@@ -9,7 +9,8 @@ keyvault/
 ├── browser-extension/   # Chrome/Firefox extension (React + Vite)
 ├── frontend/            # Web frontend (React + Vite + Wagmi)
 ├── contract/            # Solidity smart contracts (Hardhat)
-└── agent-os/            # Agent OS standards and specs
+├── docs/                # Reviews and implementation plans
+└── memory-bank/         # Architecture notes and decisions
 ```
 
 ## Quick Start
@@ -57,9 +58,10 @@ cd contract && bun run local:node          # Local Anvil node
 | Base | `0x4DecB055bC80Ad00098A2CDda4E2c76b546E9403` |
 | Localhost | `0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512` |
 
-## Standards
+## Development guidance
 
-Project standards are in `agent-os/standards/`. Key standards:
-- `global/tech-stack.md` - Full tech stack reference
-- `global/coding-style.md` - TypeScript/React conventions
-- `testing/test-writing.md` - Test patterns and commands
+- Read the relevant architecture decisions in `memory-bank/decisions/` and current plans in `docs/plans/`.
+- Run `bun run test` from the repository root for all four suites, including mounted extension hooks and isolated Hardhat tests.
+- Test behavior at the appropriate boundary: pure utilities, mounted hooks with real state machines, and local contract integration. Mock external wallet, RPC, and browser APIs where needed.
+- Preserve pending credential revisions until the exact intended publication is verified. A remote cache acknowledgement is not chain confirmation.
+- Keep unrelated working-tree changes intact and document remaining limitations in the review/implementation reports.
