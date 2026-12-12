@@ -1,0 +1,10 @@
+
+ RUN  v1.6.1 /tmp/keyvault-review-2026-12-12/frontend-check
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+ ✓ src/storage-review.test.tsx  (2 tests) 117ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  14:15:04
+   Duration  877ms (transform 46ms, setup 106ms, collect 35ms, tests 117ms, environment 245ms, prepare 121ms)

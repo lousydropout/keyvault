@@ -2,6 +2,12 @@
 
 A blockchain-based password manager that provides secure, decentralized storage for encrypted credentials using smart contracts and client-side encryption.
 
+## Accepted next direction: encrypted remote staging
+
+The next milestone adds an optional remote cache for encrypted updates awaiting publication to the user's preferred chain. A cache upload does **not** mark an update on-chain or clear pending work. Local encrypted records remain recoverable; exact revisions are confirmed against their intended chain, contract, and wallet destination.
+
+This is an accepted design, not a completed feature. Development starts with regression tests for credential preservation, storage concurrency, message validation, and transaction routing. See [ADR-004](memory-bank/decisions/adr-004-encrypted-remote-staging.md), the [test-first plan](docs/plans/2026-12-12-remote-staging.md), and the [security/readiness report](docs/reviews/2026-12-12-report.md).
+
 ## System Architecture
 
 Keyvault consists of three main components that work together to provide a complete password management solution:
@@ -220,6 +226,8 @@ bun test              # Run test suite
 
 - **Browser Extension**: Uses Bun's built-in test runner (unit tests)
 - **Frontend**: Uses Vitest with jsdom (React component tests)
+- **Mounted extension hooks**: Uses the frontend's Vitest/jsdom tooling to import and exercise the actual extension hooks
+- **Contract**: Uses Hardhat's isolated in-process network
 
 **Running Tests**:
 
@@ -231,10 +239,16 @@ bun run test
 cd browser-extension && bun test        # Browser extension tests
 cd frontend && bun run test              # Frontend tests (uses vitest)
 
+# From the repository root:
+bun run test:extension-hooks
+bun run test:contract
+
 # Note: Running `bun test` at root will discover all test files
 # but frontend tests will fail because they need jsdom.
 # Always use `bun run test` from root instead.
 ```
+
+The root runner executes every suite even when one fails. The December 12 regression milestone deliberately asserts missing safety guarantees; see the [test results and repair order](docs/plans/2026-12-12-remote-staging.md#execution-record) before interpreting its failing baseline.
 
 ## Troubleshooting
 

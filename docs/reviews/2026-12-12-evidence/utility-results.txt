@@ -1,0 +1,8 @@
+CONFIRMED: pending-only reconciliation removes the never-uploaded credential.
+CONFIRMED: receiving an unrelated encrypted entry clears the unsaved pending credential.
+CONFIRMED: old on-chain revision also prunes a newer unsaved revision by ID.
+CONFIRMED: bank.co.uk and attacker.co.uk match; alice.github.io and attacker.github.io match.
+CONFIRMED: equal-length divergent histories produce an empty delta.
+Large bundle encryption succeeded.
+CONFIRMED: supplied IV exclusion Set does not prevent a duplicate IV (forced RNG stub).
+Internal error: directory mismatch for directory "/home/lousydropout/src/keyvault/browser-extension/tsconfig.json", fd 4. You don't need to do anything, but this indicates a bug.

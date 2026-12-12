@@ -23,5 +23,7 @@ The memory bank serves as a centralized knowledge repository for:
 
 ## Usage
 
+The current accepted direction is [ADR-004: encrypted remote staging](decisions/adr-004-encrypted-remote-staging.md). Start with the [test-first implementation plan](../docs/plans/2026-12-12-remote-staging.md); older architecture and lifecycle descriptions document legacy behavior and are not guarantees of safe replication.
+
 When making significant changes or additions to the codebase, consider updating relevant memory bank entries to keep documentation in sync with the code.
 

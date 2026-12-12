@@ -673,7 +673,7 @@ describe("Error Scenarios", () => {
   });
 
   describe("prunePendingCreds", () => {
-    it("should remove pending creds that are on-chain", () => {
+    it("should preserve newer pending edits and unsaved credentials", () => {
       const onChain: PasswordCred[] = [
         {
           version: CURRENT_VERSION,
@@ -725,8 +725,7 @@ describe("Error Scenarios", () => {
       ];
 
       const result = prunePendingCreds(onChain, pending);
-      expect(result.length).toBe(1);
-      expect(result[0].id).toBe(3);
+      expect(result).toEqual(pending);
     });
 
     it("should return all pending creds when none are on-chain", () => {
@@ -750,7 +749,7 @@ describe("Error Scenarios", () => {
       expect(result).toEqual(pending);
     });
 
-    it("should return empty array when all pending are on-chain", () => {
+    it("should preserve a pending edit when only its older revision is on-chain", () => {
       const onChain: PasswordCred[] = [
         {
           version: CURRENT_VERSION,
@@ -780,7 +779,7 @@ describe("Error Scenarios", () => {
       ];
 
       const result = prunePendingCreds(onChain, pending);
-      expect(result.length).toBe(0);
+      expect(result).toEqual(pending);
     });
 
     it("should handle empty arrays", () => {

@@ -1,10 +1,31 @@
 import { getHostname } from "@/utils/getHostname";
 import { base, astar, hardhat } from "viem/chains";
+import { afterEach, beforeEach, describe, expect, it, jest, spyOn } from "bun:test";
+import { decodeFunctionData, encodeAbiParameters, Hex } from "viem";
+import { keyvaultAbi } from "@/keyvault.abi";
+import { getChainConfig } from "@/constants/chains";
 
-// Note: getEntries, getNumEntries, and updateEncrypteds tests require contract mocking
-// which is complex in Bun. These functions are integration-tested through actual usage.
-// Here we focus on getHostname which can be tested directly.
-// Additional tests below verify the chainId parameter validation.
+// Exercise the real chain configuration and ABI with only the RPC transport faked.
+const requests: { url: string; to: string; functionName: string }[] = [];
+let restoreFetch = () => {};
+beforeEach(() => {
+  requests.length = 0;
+  const fakeFetch = Object.assign(async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+    const body = JSON.parse(init?.body as string);
+    const call = body.params[0] as { to: string; data: Hex };
+    const { functionName } = decodeFunctionData({ abi: keyvaultAbi, data: call.data });
+    requests.push({ url: String(input), to: call.to, functionName });
+    const result = functionName === "getEntries"
+      ? encodeAbiParameters([{ type: "string[]" }], [["1234567890123456ciphertext"]])
+      : encodeAbiParameters([{ type: "uint256" }], [1n]);
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: body.id, result }), {
+      headers: { "Content-Type": "application/json" },
+    });
+  }, { preconnect: globalThis.fetch.preconnect });
+  const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(fakeFetch);
+  restoreFetch = () => fetchSpy.mockRestore();
+});
+afterEach(() => restoreFetch());
 
 describe("getHostname", () => {
   it("should extract hostname from full URL string", () => {
@@ -59,43 +80,31 @@ describe("getHostname", () => {
 });
 
 describe("getEntries chainId parameter", () => {
-  // These tests verify the function signature accepts chainId
-  // Full integration tests require contract mocking
-
   it("should accept Astar chain ID", async () => {
     const { getEntries } = await import("@/utils/getEntries");
     const pubkey = "0x0000000000000000000000000000000000000001" as const;
 
-    // Will throw because we can't connect to the network in tests,
-    // but this verifies the function accepts the chainId parameter
-    try {
-      await getEntries(pubkey, 0, 1, astar.id);
-    } catch (error: any) {
-      // Expected to fail on network call, but function signature is valid
-      expect(error).toBeDefined();
-    }
+    expect(await getEntries(pubkey, 0, 1, astar.id)).toEqual([{ iv: "1234567890123456", ciphertext: "ciphertext" }]);
+    expect(requests[0].url).toBe(getChainConfig(astar.id).apiUrl);
+    expect(requests[0].to.toLowerCase()).toBe(getChainConfig(astar.id).address.toLowerCase());
   });
 
   it("should accept Base chain ID", async () => {
     const { getEntries } = await import("@/utils/getEntries");
     const pubkey = "0x0000000000000000000000000000000000000001" as const;
 
-    try {
-      await getEntries(pubkey, 0, 1, base.id);
-    } catch (error: any) {
-      expect(error).toBeDefined();
-    }
+    expect(await getEntries(pubkey, 0, 1, base.id)).toEqual([{ iv: "1234567890123456", ciphertext: "ciphertext" }]);
+    expect(requests[0].url).toBe(getChainConfig(base.id).apiUrl);
+    expect(requests[0].to.toLowerCase()).toBe(getChainConfig(base.id).address.toLowerCase());
   });
 
   it("should accept Hardhat chain ID", async () => {
     const { getEntries } = await import("@/utils/getEntries");
     const pubkey = "0x0000000000000000000000000000000000000001" as const;
 
-    try {
-      await getEntries(pubkey, 0, 1, hardhat.id);
-    } catch (error: any) {
-      expect(error).toBeDefined();
-    }
+    expect(await getEntries(pubkey, 0, 1, hardhat.id)).toEqual([{ iv: "1234567890123456", ciphertext: "ciphertext" }]);
+    expect(requests[0].url).toBe(getChainConfig(hardhat.id).apiUrl);
+    expect(requests[0].to.toLowerCase()).toBe(getChainConfig(hardhat.id).address.toLowerCase());
   });
 
   it("should throw for invalid chain ID", async () => {
@@ -113,15 +122,9 @@ describe("getNumEntries chainId parameter", () => {
     const { getNumEntries } = await import("@/utils/getNumEntries");
     const pubkey = "0x0000000000000000000000000000000000000001" as const;
 
-    // Test with each supported chain - they will fail on network call
-    // but should validate the chainId parameter correctly
     for (const chainId of [astar.id, base.id, hardhat.id]) {
-      try {
-        await getNumEntries(pubkey, chainId);
-      } catch (error: any) {
-        // Expected to fail on network, not on parameter validation
-        expect(error).toBeDefined();
-      }
+      expect(await getNumEntries(pubkey, chainId)).toBe(1);
+      expect(requests.at(-1)?.url).toBe(getChainConfig(chainId).apiUrl);
     }
   });
 
@@ -144,19 +147,11 @@ describe("updateEncrypteds chainId parameter", () => {
     const setNumEntries = jest.fn();
     const setEncrypteds = jest.fn();
 
-    // Verify function signature accepts chainId
-    try {
-      await updateEncrypteds(
-        pubkey,
-        encrypteds,
-        setNumEntries,
-        setEncrypteds,
-        astar.id
-      );
-    } catch (error: any) {
-      // Expected to fail on network call
-      expect(error).toBeDefined();
-    }
+    await updateEncrypteds(pubkey, encrypteds, setNumEntries, setEncrypteds, astar.id);
+    expect(setNumEntries).toHaveBeenCalledWith(1);
+    const update = setEncrypteds.mock.calls[0][0];
+    expect(update([])).toEqual([{ iv: "1234567890123456", ciphertext: "ciphertext" }]);
+    expect(requests.map((request) => request.functionName)).toEqual(["numEntries", "getEntries"]);
   });
 
   it("should throw for invalid chain ID", async () => {

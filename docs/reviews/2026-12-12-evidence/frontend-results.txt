@@ -1,0 +1,38 @@
+
+ RUN  v1.6.1 /tmp/keyvault-review-2026-12-12/frontend-check
+
+[baseline-browser-mapping] The data in this module is over two months old.  To ensure accurate Baseline data, please update: `npm i baseline-browser-mapping@latest -D`
+stdout | src/review-regressions.test.tsx > Review reproductions (assert current defective behavior) > keeps the previous network contract address after switching to the requested chain
+[submitBatchActor] Submitting batch: {
+  batchSize: 1,
+  contractAddress: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+}
+[submitBatchActor] Transaction submitted: 0xsynthetic
+[submitBatchActor] Transaction confirmed: success
+
+stdout | src/review-regressions.test.tsx > Review reproductions (assert current defective behavior) > ignores a second distinct batch with the same entry count
+[submitBatchActor] Submitting batch: {
+  batchSize: 1,
+  contractAddress: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+}
+[submitBatchActor] Transaction submitted: 0xsynthetic
+[submitBatchActor] Transaction confirmed: success
+
+stdout | src/review-regressions.test.tsx > Review reproductions (assert current defective behavior) > accepts a foreign-origin message as extension data
+[useMessage] FROM_EXTENSION message: {
+  type: 'FROM_EXTENSION',
+  data: {
+    encrypteds: [ [Object] ],
+    address: '0x1111111111111111111111111111111111111111',
+    startIndex: 0,
+    chainId: 592
+  }
+}
+[useMessage] Received batch: 1 entries
+
+ ✓ src/review-regressions.test.tsx  (3 tests) 102ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  14:12:58
+   Duration  973ms (transform 87ms, setup 107ms, collect 94ms, tests 102ms, environment 254ms, prepare 101ms)

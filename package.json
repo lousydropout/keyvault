@@ -4,9 +4,11 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "test": "bun run test:browser-extension && bun run test:frontend",
+    "test": "node scripts/test-all.mjs",
     "test:browser-extension": "cd browser-extension && bun test",
     "test:frontend": "cd frontend && bun run test",
+    "test:extension-hooks": "cd frontend && bun run test:extension-hooks",
+    "test:contract": "cd contract && ./node_modules/.bin/hardhat test --network hardhat",
     "test:all": "bun run test"
   },
   "workspaces": [
