@@ -20,6 +20,7 @@ export type Destination = { chainId: number; contract: string; wallet: string };
 export type Intent = Destination & {
   id: string;
   operations: string[];
+  startIndex?: number;
   hash?: string;
   block?: string;
 };
@@ -279,7 +280,8 @@ export class SyncProtocol {
     return result;
   }
 
-  async prepare(destination: Destination, ids: string[]) {
+  async prepare(destination: Destination, ids: string[], startIndex?: number) {
+    check(startIndex === undefined || (Number.isSafeInteger(startIndex) && startIndex >= 0), "Invalid start index");
     const target = { chainId: destination.chainId, wallet: destination.wallet.toLowerCase(),
       contract: destination.contract.toLowerCase() };
     check(Number.isSafeInteger(target.chainId) && target.chainId > 0 &&
@@ -298,7 +300,7 @@ export class SyncProtocol {
         check(!journal.migration?.historical.includes(row.id), "Already in imported history");
         check(!journal.intents.some(intent => intent.operations.includes(row.id)), "Already submitted or reserved");
       }
-      const intent = { ...target, id: crypto.randomUUID(), operations };
+      const intent = { ...target, id: crypto.randomUUID(), operations, startIndex };
       journal.intents.push(intent);
       return { intent, entries: rows.map(row => serialize(row!)) };
     });

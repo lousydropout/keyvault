@@ -9,6 +9,8 @@ export type Context = {
   encrypted: Encrypted;
   numEntries: number;
   overwrite?: boolean;
+  publicationId?: string;
+  resumeOnly?: boolean;
 };
 
 /**
@@ -16,6 +18,8 @@ export type Context = {
  */
 type BatchData = {
   encrypteds: Encrypted[];
+  publicationId?: string;
+  resumeOnly?: boolean;
   address: string;
   startIndex: number;
   chainId: number;
@@ -46,6 +50,8 @@ function isBatchData(obj: any): obj is BatchData {
     typeof obj === "object" &&
     obj !== null &&
     Array.isArray(obj.encrypteds) &&
+    (obj.publicationId === undefined || (typeof obj.publicationId === "string" &&
+      /^[a-f0-9-]{36}$/.test(obj.publicationId) && obj.encrypteds.length <= 20)) &&
     obj.encrypteds.every(isEncrypted) &&
     typeof obj.address === "string" &&
     typeof obj.startIndex === "number" &&
@@ -94,6 +100,11 @@ export const useMessage = (): MessageResult => {
       if (typeof message === "object" && message?.type === "FROM_EXTENSION") {
         const data = message.data;
 
+        if (message.action === "publicationProbe" && typeof data?.publicationId === "string") {
+          window.postMessage({ type: "KEYVAULT_READY", publicationId: data.publicationId }, window.location.origin);
+          return;
+        }
+
         // Handle new batch format
         if (isBatchData(data)) {
           const entries: Context[] = data.encrypteds.map((encrypted, i) => ({
@@ -102,6 +113,7 @@ export const useMessage = (): MessageResult => {
             encrypted,
             numEntries: data.startIndex + i,
             overwrite: true,
+            ...(data.publicationId ? { publicationId: data.publicationId, resumeOnly: data.resumeOnly === true } : {}),
           }));
           if (!entries.length) return;
           const id = ++nextId.current;

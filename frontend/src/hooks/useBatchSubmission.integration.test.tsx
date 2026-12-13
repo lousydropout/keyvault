@@ -284,3 +284,37 @@ describe("durable publication checkpoints", () => {
     expect(env.write.mock.calls[0][0].args).toEqual([[wire]]);
   });
 });
+
+describe("extension publication bridge", () => {
+  const publicationId = crypto.randomUUID();
+  function bridge(resumeOnly: boolean) {
+    receive([], 592, { data: { type: "FROM_EXTENSION", data: {
+      address: env.address, chainId: 592, startIndex: 0, publicationId, resumeOnly,
+      encrypteds: [{ iv: "synthetic-iv:", ciphertext: "frozen" }],
+    } } });
+  }
+
+  it("acknowledges readiness and reports the checkpoint hash before finality", async () => {
+    const post = vi.spyOn(window, "postMessage").mockImplementation(() => {});
+    try {
+      env.finalized = false;
+      const { result } = renderHook(() => useBatchSubmission());
+      await act(async () => receive([], 592, { data: {
+        type: "FROM_EXTENSION", action: "publicationProbe", data: { publicationId },
+      } }));
+      expect(post).toHaveBeenCalledWith({ type: "KEYVAULT_READY", publicationId }, location.origin);
+      expect(env.write).not.toHaveBeenCalled();
+      await act(async () => bridge(false));
+      await waitFor(() => expect(result.current.error).toMatch(/finality/));
+      expect(post).toHaveBeenCalledWith({ type: "KEYVAULT_SUBMITTED", publicationId,
+        hash: "0x" + "1".repeat(64) }, location.origin);
+    } finally { post.mockRestore(); }
+  });
+
+  it("never silently signs again after losing the website checkpoint", async () => {
+    const { result } = renderHook(() => useBatchSubmission());
+    await act(async () => bridge(true));
+    await waitFor(() => expect(result.current.error).toMatch(/Broadcast status unknown/));
+    expect(env.write).not.toHaveBeenCalled();
+  });
+});

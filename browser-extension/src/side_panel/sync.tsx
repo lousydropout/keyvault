@@ -1,3 +1,4 @@
+import { PublicationRecovery } from "@/components/PublicationRecovery";
 import { MultiChainSync } from "@/components/MultiChainSync";
 import { useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import { ENCRYPTEDS, PENDING_CREDS } from "@/constants/hookVariables";
@@ -21,11 +22,14 @@ export const Sync = ({ cryptoKey }: SyncProps) => {
   const [devMode] = useBrowserStoreLocal<boolean>("devMode", false);
 
   return (
-    <MultiChainSync
-      sourceEncrypteds={encrypteds}
-      devMode={devMode}
-      pendingCreds={pendingCreds}
-      cryptoKey={cryptoKey}
-    />
+    <>
+      <PublicationRecovery cryptoKey={cryptoKey} />
+      <MultiChainSync
+        sourceEncrypteds={encrypteds}
+        devMode={devMode}
+        pendingCreds={pendingCreds}
+        cryptoKey={cryptoKey}
+      />
+    </>
   );
 };

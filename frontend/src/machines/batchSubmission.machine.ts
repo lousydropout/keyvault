@@ -21,6 +21,8 @@ export type EntryContext = {
   encrypted: Encrypted;
   numEntries: number;
   overwrite?: boolean;
+  publicationId?: string;
+  resumeOnly?: boolean;
 };
 
 /**

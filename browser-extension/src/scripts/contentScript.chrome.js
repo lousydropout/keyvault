@@ -150,7 +150,29 @@ function handleMessage(msg, sender, sendResponse) {
   if (message.action === "fillCredentials") {
     handlefillCredential(message);
   } else if ("data" in message) {
-    window.postMessage(message);
+    if (window !== window.top || message.origin !== location.origin) return;
+    const publicationId = message.data?.publicationId;
+    if (!publicationId) return;
+    const probe = message.action === "publicationProbe";
+    function finish(result) {
+      clearTimeout(timer);
+      window.removeEventListener("message", submitted);
+      sendResponse(result);
+    }
+    function submitted(event) {
+      if (event.source !== window || event.origin !== location.origin ||
+          event.data?.publicationId !== publicationId) return;
+      if (probe) {
+        if (event.data.type === "KEYVAULT_READY") finish({ ready: true });
+        return;
+      }
+      if (event.data.type !== "KEYVAULT_SUBMITTED" || typeof event.data.hash !== "string" || !/^0x[0-9a-f]{64}$/i.test(event.data.hash)) return;
+      finish({ hash: event.data.hash });
+    }
+    const timer = setTimeout(() => finish({}), probe ? 2500 : 120000);
+    window.addEventListener("message", submitted);
+    window.postMessage(message, location.origin);
+    return true;
   }
 }
 

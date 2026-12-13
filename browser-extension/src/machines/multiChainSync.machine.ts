@@ -151,72 +151,21 @@ const discoverChainStatusesActor = fromPromise<DiscoverOutput, DiscoverInput>(
   }
 );
 
-/**
- * Actor that syncs delta entries to a target chain via Chrome messaging.
- *
- * Sends all missing entries in a single batch message to the dApp page.
- * The frontend handles submitting each entry as a blockchain transaction.
- */
+// Freeze the original ciphertext before asking the wallet to sign. A sent
+// message is not confirmation. Only advance after independent chain read-back.
 const syncToChainActor = fromPromise<SyncOutput, SyncInput>(
   async ({ input }): Promise<SyncOutput> => {
     const { targetChainId, deltaEntries, address, numEntries } = input;
-
-    console.log("[syncToChainActor] Starting sync:", {
-      targetChainId,
-      address,
-      numEntries,
-      deltaEntriesCount: deltaEntries.length,
-    });
-
-    if (deltaEntries.length === 0) {
-      console.log("[syncToChainActor] No delta entries to sync");
-      return { success: true };
-    }
-
-    // Get active tab for Chrome messaging
-    const [tab] = await chrome.tabs.query({
-      active: true,
-      currentWindow: true,
-    });
-
-    console.log("[syncToChainActor] Active tab:", tab);
-
-    if (!tab?.id) {
-      throw new Error("No active tab found for sync");
-    }
-
-    // Send all entries in a single batch message
-    const data = {
-      encrypteds: deltaEntries,
-      address,
-      startIndex: numEntries,
-      chainId: targetChainId,
-    };
-
-    console.log("[syncToChainActor] Sending batch to tab", tab.id, "entries:", deltaEntries.length);
-
-    try {
-      await chrome.tabs.sendMessage(tab.id, {
-        type: "FROM_EXTENSION",
-        data,
+    if (deltaEntries.length) {
+      const { publishToBrowser } = await import("../sync/browserPublication");
+      const { getChainConfig } = await import("../constants/chains");
+      const { wireText } = await import("../../../shared/wire");
+      await publishToBrowser({
+        id: crypto.randomUUID(), chainId: targetChainId, wallet: address,
+        contract: getChainConfig(targetChainId).address, startIndex: numEntries,
+        entries: deltaEntries.map(wireText),
       });
-      console.log("[syncToChainActor] Batch sent successfully");
-    } catch (error) {
-      console.error("[syncToChainActor] Error sending batch:", error);
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
-      // Handle expected cases where content script isn't available
-      if (
-        errorMessage.includes("Receiving end does not exist") ||
-        errorMessage.includes("Could not establish connection")
-      ) {
-        throw new Error(
-          "Content script not available. Please refresh the dApp page."
-        );
-      }
-      throw error;
     }
-
     return { success: true };
   }
 );

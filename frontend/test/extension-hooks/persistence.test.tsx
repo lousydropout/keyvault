@@ -327,3 +327,16 @@ describe("encrypted sync journal", () => {
     expect(await restarted.credential(record.id)).toMatchObject({ password: "synthetic secret" });
   }, 10000);
 });
+
+it("recovers the frozen publication after unlock and rejects a stale panel", async () => {
+  const { protectedStore } = await import("../../../browser-extension/src/sync/browserJournal");
+  await migrate();
+  const outbox = () => protectedStore("publicationV1", { entries: [] as string[] });
+  const original = outbox();
+  await original.update(state => { state.entries.push("synthetic-ciphertext"); });
+  expect(JSON.stringify(storage.values.publicationV1)).not.toContain("synthetic-ciphertext");
+  closeVault();
+  await unlockVault("unlock", passphrase);
+  await expect(original.update(state => state.entries.pop())).rejects.toThrow("session ended");
+  expect(await outbox().update(state => state.entries)).toEqual(["synthetic-ciphertext"]);
+});

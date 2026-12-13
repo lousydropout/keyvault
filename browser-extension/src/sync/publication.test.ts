@@ -1,0 +1,103 @@
+import { expect, it } from "bun:test";
+import { encodeFunctionData, type PublicClient } from "viem";
+import { keyvaultAbi } from "../keyvault.abi";
+import { generateKey } from "../utils/encryption";
+import { basePasswordCred } from "../utils/credentials";
+import { SyncProtocol, emptyJournal, type Journal } from "./protocol";
+import { fromIntent, publishFrozen, type Outbox, type Publication } from "./publication";
+
+const target = { chainId: 592, wallet: "0x" + "a".repeat(40), contract: "0x" + "b".repeat(40) };
+const hash = "0x" + "1".repeat(64);
+const blockHash = "0x" + "2".repeat(64);
+const entry = "1234567890123456encoded";
+const request: Publication = { ...target, id: crypto.randomUUID(), entries: [entry], startIndex: 7 };
+
+function harness() {
+  const state: Outbox = {};
+  const store = { async update<T>(change: (state: Outbox) => T) { return change(state); } };
+  const rpc = { final: true, wrong: false, entries: [entry], stored: [entry], canonical: true };
+  const client = {
+    getChainId: async () => target.chainId,
+    getTransaction: async () => ({
+      hash, blockHash, from: target.wallet, to: target.contract,
+      input: rpc.wrong ? "0x" : encodeFunctionData({ abi: keyvaultAbi, functionName: "storeEntries", args: [rpc.entries] }),
+    }),
+    waitForTransactionReceipt: async () => ({ transactionHash: hash, blockHash, from: target.wallet,
+      to: target.contract, blockNumber: 8n, status: "success" }),
+    getBlock: async () => ({ hash: rpc.canonical ? blockHash : "stale", number: rpc.final ? 8n : 7n }),
+    readContract: async () => rpc.stored,
+  } as unknown as PublicClient;
+  return { rpc, client, state, store };
+}
+const noSend = async () => { throw new Error("Unexpected wallet request"); };
+
+it("freezes a lost response and retries exactly the original bytes in recovery mode", async () => {
+  const { client, state, store } = harness();
+  await expect(publishFrozen(store, client, async data => {
+    expect(state.pending?.entries).toEqual([entry]);
+    expect(data.resumeOnly).toBe(false);
+    return undefined;
+  }, request)).rejects.toThrow("hash");
+  await expect(publishFrozen(store, client, noSend, { ...request, entries: [entry + "new"] })).rejects.toThrow("Resume");
+  await publishFrozen(store, client, async data => {
+    expect(data.resumeOnly).toBe(true);
+    expect(data.startIndex).toBe(7);
+    expect(data.encrypteds[0].ciphertext).toBe("encoded");
+    return hash;
+  }, structuredClone(state.pending!));
+  expect(state.pending).toBeUndefined();
+});
+
+it("rejects a page-supplied unrelated transaction and keeps the batch through read-back failures", async () => {
+  const { client, rpc, state, store } = harness();
+  rpc.wrong = true;
+  await expect(publishFrozen(store, client, async () => hash, request)).rejects.toThrow("does not match");
+  expect(state.pending?.hash).toBeUndefined();
+  rpc.wrong = false;
+  rpc.stored = [];
+  await expect(publishFrozen(store, client, async () => hash, state.pending!)).rejects.toThrow("history changed");
+  expect(state.pending?.hash).toBe(hash);
+  rpc.stored = [entry];
+  rpc.canonical = false;
+  await expect(publishFrozen(store, client, noSend, state.pending!)).rejects.toThrow("canonical");
+  rpc.canonical = true;
+  await publishFrozen(store, client, noSend, state.pending!);
+  expect(state.pending).toBeUndefined();
+});
+
+it("advances the frozen range only after each batch of twenty is verified", async () => {
+  const { client, rpc, state, store } = harness();
+  const entries = Array.from({ length: 21 }, (_, i) => entry + i);
+  const starts: number[] = [];
+  await publishFrozen(store, client, async data => {
+    starts.push(data.startIndex);
+    rpc.stored = rpc.entries = state.pending!.entries.slice(0, 20);
+    return hash;
+  }, { ...request, entries });
+  expect(starts).toEqual([7, 27]);
+  expect(state.pending).toBeUndefined();
+});
+
+it("resumes a versioned journal intent after restart without contacting the page", async () => {
+  const { client, rpc, state, store } = harness();
+  const scope = { vault: crypto.randomUUID(), epoch: 1 };
+  const journal = emptyJournal(scope);
+  const disk = { async update<T>(change: (state: Journal) => T) { return change(journal); } };
+  const key = await generateKey();
+  const protocol = new SyncProtocol(scope, key, disk);
+  const row = await protocol.save({ ...basePasswordCred, id: 10, url: "https://example.test" });
+  const { intent, entries } = await protocol.prepare(target, [row.id], 9);
+  rpc.stored = rpc.entries = entries;
+  rpc.final = false;
+  await expect(publishFrozen(store, client, async data => {
+    expect(data.encrypteds[0].wire).toBe(entries[0]);
+    return hash;
+  }, await fromIntent(protocol, intent.id), protocol)).rejects.toThrow("finality");
+  expect(state.pending).toBeUndefined();
+  const restored = new SyncProtocol(scope, key, disk);
+  const saved = await fromIntent(restored, intent.id);
+  expect(saved).toMatchObject({ hash, startIndex: 9, entries });
+  rpc.final = true;
+  await publishFrozen(store, client, noSend, saved, restored);
+  expect((await restored.status()).pending).toEqual([]);
+});

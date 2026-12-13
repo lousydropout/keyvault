@@ -60,7 +60,11 @@ export async function publish({ batch, contractAddress, walletClient, publicClie
   return navigator.locks.request(storageKey, async () => {
     if (await publicClient.getChainId() !== chainId) throw new Error("RPC network mismatch");
     let saved = localStorage.getItem(storageKey);
-    if (saved === null) {
+    if (saved === null && batch[0].resumeOnly) {
+      localStorage.setItem(storageKey, "awaiting-hash");
+      throw new Error("Broadcast status unknown. Check wallet activity and enter the transaction hash.");
+    }
+    if (saved === null || saved === "refused") {
       if (walletClient.account?.address.toLowerCase() !== wallet || walletClient.chain?.id !== chainId)
         throw new Error("Wallet changed before submission");
       localStorage.setItem(storageKey, "awaiting-hash");
@@ -69,7 +73,7 @@ export async function publish({ batch, contractAddress, walletClient, publicClie
           functionName: "storeEntries", args: [entries], account: walletClient.account, chain: walletClient.chain });
       } catch (error) {
         if (refused(error)) {
-          localStorage.removeItem(storageKey);
+          localStorage.setItem(storageKey, "refused");
           throw error;
         }
         throw new Error("Broadcast status unknown. Check wallet activity and enter the transaction hash.");
@@ -81,6 +85,9 @@ export async function publish({ batch, contractAddress, walletClient, publicClie
       throw new Error("Broadcast status unknown. Check wallet activity before reconnecting a transaction hash.");
     }
     const hash = saved as Hex;
+    if (batch[0].publicationId) {
+      window.postMessage({ type: "KEYVAULT_SUBMITTED", publicationId: batch[0].publicationId, hash }, window.location.origin);
+    }
     const receipt = await publicClient.waitForTransactionReceipt({ hash });
     if (receipt.transactionHash !== hash || receipt.from.toLowerCase() !== wallet ||
         receipt.to?.toLowerCase() !== contractAddress.toLowerCase()) throw new Error("Receipt destination mismatch");

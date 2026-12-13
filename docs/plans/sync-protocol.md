@@ -1,6 +1,6 @@
 # Encrypted sync protocol v1
 
-The [protocol](../../browser-extension/src/sync/protocol.ts), [browser journal](../../browser-extension/src/sync/browserJournal.ts) and [in-memory reference adapter](../../browser-extension/src/sync/memoryCache.ts) implement the first provider-independent milestone of [ADR-004](../../memory-bank/decisions/adr-004-encrypted-remote-staging.md). The extension UI still uses its legacy publication path. The website verifies submitted batches through its connected RPC. The extension journal is not yet connected to those results or to a hosted cache.
+The [protocol](../../browser-extension/src/sync/protocol.ts), [browser journal](../../browser-extension/src/sync/browserJournal.ts) and [in-memory reference adapter](../../browser-extension/src/sync/memoryCache.ts) implement the first provider-independent milestone of [ADR-004](../../memory-bank/decisions/adr-004-encrypted-remote-staging.md). The extension and website independently check publication through their configured RPC clients. The extension saves ordinary legacy submissions and can resume prepared journal intents. Hosted sync remains disabled.
 
 ## Device lifecycle
 
@@ -35,8 +35,16 @@ Prepare up to 20 unique operations for one destination before requesting a signa
 - Supply verify() with an independent chain reader. It must establish canonical block membership, chain-specific finality, sender, contract, successful execution and the actual stored entries. For a revert return the decoded attempted entries. Never use cache responses as evidence. The protocol compares those facts to the intent. A null observation revokes confirmation. A thrown transport error leaves the last observation unchanged and requires a retry.
 - The protocol retains confirmed data and deduplicates locally by operation ID. Another device still needs chain discovery and matching before publication. The contract can append duplicates.
 
+## Browser publication and restart
+
+Deploy the website before distributing the updated extension. The [browser bridge](../../browser-extension/src/sync/browserPublication.ts) checks readiness on the configured origin in the active tab. The [publisher](../../browser-extension/src/sync/publication.ts) persists the original destination, expected starting index and ordered encrypted bytes in a protected local outbox before requesting a signature. The outbox accepts one outstanding publication at a time. Large legacy requests advance in batches of up to 20 after verified read-back.
+
+For versioned operations use `prepare(destination, ids, startIndex)` with a trusted starting index. The Sync panel exposes prepared, open intents for the selected wallet. The extension checks the returned transaction input and destination before persisting the hash. Once the journal owns the hash, it can recover independently of the temporary outbox. A page reply alone never confirms publication.
+
+After restarting, unlock the vault and open Sync with the original wallet. Use **Check confirmation** for a saved hash. Otherwise open the updated website and use **Resume** to deliver the original encrypted batch. If the website lost its checkpoint after a possible broadcast, supply the transaction hash from wallet history. A missing hash and an uncertain broadcast block further signing. A mismatched range requires manual reconciliation. A definite wallet refusal permits retry on the website.
+
 ## Verification and rollout
 
 Run `bun run test` from the repository root. The [protocol tests](../../browser-extension/src/sync/protocol.test.ts) exercise concurrent writes, explicit resolution, pagination, lost responses, malformed pages, failed persistence, restored intents, wrong destinations, reorgs, refusal and revert. The [mounted test suite](../../frontend/test/extension-hooks/persistence.test.tsx) uses the actual encrypted journal over simulated browser storage.
 
-Next, connect the journal to the frontend and exercise restart, migration and conflicts with two synthetic browser profiles. Then implement one authenticated database adapter against the same scenarios. Benchmark verified device-to-device latency, prompts, gas and hosting costs before estimating savings. No performance or cost improvement has been measured yet.
+Next, exercise restart, migration and conflicts with two synthetic browser profiles. Then implement one authenticated database adapter against the same scenarios. Benchmark verified device-to-device latency, prompts, gas and hosting costs before estimating savings. No performance or cost improvement has been measured yet.
