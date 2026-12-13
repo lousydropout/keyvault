@@ -14,7 +14,7 @@ const dist = join(extension, "dist");
 const contexts = new Set();
 const rpcUrl = "http://127.0.0.1:8545";
 const site = "http://localhost:5173";
-let node, server, writes = 0;
+let node, server, cache, writes = 0;
 
 async function rpc(method, params = []) {
   if (!node?.pid || node.exitCode !== null || node.signalCode) throw new Error("Local Anvil stopped");
@@ -151,9 +151,56 @@ try {
   assert.equal(writes, 2);
   assert.deepEqual(await a.call("restore"), { count: 2, password: "synthetic-updated" });
   console.log("PASS Two profiles restored mixed history with two wallet writes and no duplicate");
+
+  const origin = "chrome-extension://" + new URL(a.page.url()).host;
+  const token = crypto.randomUUID();
+  cache = spawn("bun", ["frontend/test/e2e/cache.ts"], { stdio: ["pipe", "pipe", "inherit"] });
+  cache.stdin.end(JSON.stringify({ origin, scope: input.scope, token, path: join(tmp, "fixture.sqlite") }));
+  const [line] = await Promise.race([once(cache.stdout, "data"),
+    once(cache, "exit").then(() => { throw new Error("Cache exited before startup"); })]);
+  const endpoint = line.toString().trim();
+  assert.equal(new URL(endpoint).hostname, "127.0.0.1");
+  const devices = [a, restarted];
+  await Promise.all(devices.map(d => d.call("cache", { endpoint, token })));
+  assert.equal(await a.call("push"), "stored");
+  await restarted.call("pull");
+  const edits = await Promise.all(devices.map((d, i) => d.call("edit", "synthetic-edit-" + i)));
+  const results = await Promise.all(devices.map(d => d.call("push")));
+  assert.deepEqual([...results].sort(), ["conflict", "stored"]);
+  const loser = devices[results.indexOf("conflict")];
+  const winner = devices[results.indexOf("stored")];
+  const conflict = await loser.call("status");
+  assert.deepEqual(new Set(conflict.items[0].heads), new Set(edits));
+  const merged = await loser.call("edit", "synthetic-resolution");
+  assert.equal(await loser.call("push"), "stored");
+  await winner.call("pull");
+  for (const device of devices) {
+    const state = await device.call("status");
+    assert.deepEqual(state.items[0].heads, [merged]);
+    assert.deepEqual(new Set(state.pending), new Set([...edits, merged]));
+  }
+  assert.equal(writes, 2);
+  assert.equal(await rpc("eth_getTransactionCount", [wallet, "latest"]), "0x4");
+  console.log("PASS SQLite preserved competing edits and converged without further wallet writes");
+
+  cache.kill();
+  await once(cache, "exit");
+  await web.bringToFront();
+  await a.call("publish", await a.call("preparePending"));
+  assert.deepEqual((await a.call("status")).pending, []);
+  assert.equal((await restarted.call("status")).pending.length, 3);
+  assert.equal(writes, 3);
+  const clean = await openProfile("restore", input);
+  assert.deepEqual(await clean.call("restore"), { count: 5, password: "synthetic-resolution" });
+  console.log("PASS Published all three revisions in one transaction with the cache offline and restored into a clean profile");
 } finally {
   await Promise.allSettled([...contexts].map(c => c.close()));
   await server?.close();
-  if (node?.pid && node.exitCode === null) { node.kill(); await once(node, "exit"); }
+  for (const service of [cache, node]) {
+    if (service?.pid && service.exitCode === null && !service.signalCode) {
+      service.kill();
+      await once(service, "exit");
+    }
+  }
   rmSync(tmp, { recursive: true, force: true });
 }

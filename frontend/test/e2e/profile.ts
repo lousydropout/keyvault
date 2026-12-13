@@ -7,11 +7,13 @@ import { unlockVault, newRecoveryCode, hasVault } from "@/utils/localVault";
 import { browserJournal, protectedStore } from "@/sync/browserJournal";
 import { SyncProtocol, type Scope } from "@/sync/protocol";
 import { publishToBrowser } from "@/sync/browserPublication";
+import { httpCache } from "@/sync/httpCache";
 import { fromIntent, type Outbox } from "@/sync/publication";
 
 const chainId = 31337;
 let key: CryptoKey;
 let protocol: SyncProtocol;
+let cache: ReturnType<typeof httpCache>;
 let wallet: `0x${string}`;
 const outbox = () => protectedStore<Outbox>("publicationV1", {});
 const history = () => createChainContract(chainId).read.getEntries([wallet, 0n, 100n]);
@@ -38,17 +40,38 @@ Object.assign(window, { fixture: {
     const { items, pending } = await protocol.status();
     if (items.length !== 1 || items[0].heads.length !== 1 || pending.length) throw new Error("Unexpected history");
     const latest = await protocol.credential(items[0].heads[0]);
+    if (!("password" in latest)) throw new Error("Expected a password");
     return { count: entries.length, password: latest.password };
   },
   async prepare() {
     const [item] = (await protocol.status()).items;
     const previous = await protocol.credential(item.heads[0]);
+    if (!("password" in previous)) throw new Error("Expected a password");
     const next = await protocol.save({ ...previous, password: "synthetic-updated", timestamp: previous.timestamp + 1 }, item);
     const { intent } = await protocol.prepare({ chainId, wallet, contract }, [next.id], (await history()).length);
     return intent.id;
   },
+  async preparePending() {
+    const { pending } = await protocol.status();
+    const { intent } = await protocol.prepare({ chainId, wallet, contract }, pending, (await history()).length);
+    return intent.id;
+  },
   async publish(id: string) {
     await publishToBrowser(await fromIntent(protocol, id), protocol);
+  },
+  cache(input: { endpoint: string; token: string }) {
+    cache = httpCache(input.endpoint, async () => input.token);
+  },
+  async push() {
+    return protocol.push(cache, (await protocol.status()).items[0].item);
+  },
+  async pull() { await protocol.pull(cache); },
+  async edit(password: string) {
+    const [item] = (await protocol.status()).items;
+    const previous = await protocol.credential(item.heads[0]);
+    if (!("password" in previous)) throw new Error("Expected a password");
+    const saved = await protocol.save({ ...previous, password, timestamp: previous.timestamp + 1 }, item);
+    return saved.id;
   },
   async status() { return protocol.status(); },
 } });

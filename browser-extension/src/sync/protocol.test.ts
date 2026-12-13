@@ -247,3 +247,17 @@ it("rejects a validly encrypted substitute for a synthetic ancestor", async () =
   expect(disk.state.cursor).toBeNull();
   expect(await a.credential(row.id)).toEqual(cred);
 });
+
+it("requires publication parents in order and on the same destination", async () => {
+  const { a } = await setup();
+  const first = await a.save(cred);
+  const next = await a.save(cred, { item: first.item, heads: [first.id] });
+  await expect(a.prepare(target, [next.id])).rejects.toThrow("parents");
+  await expect(a.prepare(target, [next.id, first.id])).rejects.toThrow("parents");
+  const { intent, entries } = await a.prepare(target, [first.id]);
+  await a.submitted(intent.id, hash);
+  await expect(a.prepare(target, [next.id])).rejects.toThrow("parents");
+  await a.verify(intent.id, async () => ({ ...target, hash, block, entries, finalized: true, success: true }));
+  await expect(a.prepare({ ...target, chainId: 8453 }, [next.id])).rejects.toThrow("parents");
+  expect((await a.prepare(target, [next.id])).entries).toEqual([serialize(next)]);
+});

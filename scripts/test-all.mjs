@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 
-const suites = ["test:browser-extension", "test:frontend", "test:extension-hooks", "test:contract"];
+const suites = ["test:cache", "test:browser-extension", "test:frontend", "test:extension-hooks", "test:contract"];
 const results = suites.map((suite) => {
   console.log(`\nRunning ${suite}`);
   const result = spawnSync("bun", ["run", suite], { stdio: "inherit" });

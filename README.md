@@ -6,11 +6,11 @@ A blockchain-based password manager that provides secure, decentralized storage 
 
 The extension prompts for a local passphrase and recovery code before opening the vault. Save the code separately and keep your chain encryption key backup. The code requires the original browser data. Read the [migration, recovery and autofill guide](docs/reviews/2026-12-12-local-vault.md) before upgrading a profile. Installed-browser migration tests are still pending.
 
-## Accepted next direction: encrypted remote staging
+## Encrypted remote staging
 
-The next milestone adds an optional remote cache for encrypted updates awaiting publication to the user's preferred chain. A cache upload does **not** mark an update on-chain or clear pending work. Local encrypted records remain recoverable; exact revisions are confirmed against their intended chain, contract, and wallet destination.
+Keyvault can stage encrypted updates in a local SQLite test service before publication to the user’s preferred chain. A cache upload does **not** mark an update on-chain or clear pending work. Local encrypted records remain recoverable; exact revisions are confirmed against their intended chain, contract, and wallet destination.
 
-The [sync protocol and encrypted browser journal](docs/plans/sync-protocol.md) are available for integration testing with an in-memory cache. The [publication and migration report](docs/reviews/2026-12-13-publication.md) covers frontend verification and restore tests. Hosted sync and automatic migration remain disabled. The extension still publishes legacy bundles. See [ADR-004](memory-bank/decisions/adr-004-encrypted-remote-staging.md), the [test-first plan](docs/plans/2026-12-12-remote-staging.md), and the [security/readiness report](docs/reviews/2026-12-12-report.md).
+The [sync protocol and encrypted browser journal](docs/plans/sync-protocol.md) are available for integration testing with in-memory and SQLite adapters. The [browser and cache report](docs/reviews/2026-12-13-cache.md) covers concurrent updates and recovery with the cache offline. The [publication and migration report](docs/reviews/2026-12-13-publication.md) covers frontend verification and restore tests. Hosted sync and automatic migration remain disabled. The extension still publishes legacy bundles. See [ADR-004](memory-bank/decisions/adr-004-encrypted-remote-staging.md), the [test-first plan](docs/plans/2026-12-12-remote-staging.md), and the [security/readiness report](docs/reviews/2026-12-12-report.md).
 
 ## System Architecture
 

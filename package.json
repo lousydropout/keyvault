@@ -9,6 +9,7 @@
     "test:frontend": "cd frontend && bun run test",
     "test:extension-hooks": "cd frontend && bun run test:extension-hooks",
     "test:contract": "cd contract && ./node_modules/.bin/hardhat test --network hardhat",
+    "test:cache": "bun test ./cache",
     "test:publication": "node frontend/test/e2e/publication.mjs",
     "test:all": "bun run test"
   },

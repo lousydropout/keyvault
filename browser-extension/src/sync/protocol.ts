@@ -295,10 +295,19 @@ export class SyncProtocol {
       await authenticate(this.key, this.scope, row);
     }
     return this.update(journal => {
+      // A cache may supply a whole branch. A chain-only restore must see
+      // every dependency before the revision that references it.
+      const available = new Set(journal.migration?.historical ?? []);
+      for (const intent of journal.intents) {
+        if (intent.block && intent.wallet === target.wallet && intent.contract === target.contract &&
+            intent.chainId === target.chainId) intent.operations.forEach(id => available.add(id));
+      }
       for (const row of rows) {
         check(row && tips(journal.records, row.item).length === 1, "Conflicting history");
         check(!journal.migration?.historical.includes(row.id), "Already in imported history");
         check(!journal.intents.some(intent => intent.operations.includes(row.id)), "Already submitted or reserved");
+        check(row.parents.every(id => available.has(id)), "Publish missing parents first");
+        available.add(row.id);
       }
       const intent = { ...target, id: crypto.randomUUID(), operations, startIndex };
       journal.intents.push(intent);

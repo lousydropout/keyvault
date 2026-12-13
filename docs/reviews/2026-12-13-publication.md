@@ -2,6 +2,8 @@
 
 December 13, 2026
 
+See the [subsequent Chromium, SQLite and Anvil report](2026-12-13-cache.md) for the browser restart and cross-device results.
+
 ## Follow-up after connecting the extension
 
 The [browser publication flow](../plans/sync-protocol.md#browser-publication-and-restart) now preserves the encrypted request in the extension and independently verifies the transaction before clearing it. The Sync panel can resume ordinary pushes and versioned intents prepared with a starting index. Deploy the updated website first. Older websites fail the readiness check.
