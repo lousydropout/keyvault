@@ -238,7 +238,7 @@ describe("useToast hook", () => {
   });
 
   it("cleans up listener on unmount", () => {
-    const { unmount, result } = renderHook(() => useToast());
+    const { unmount } = renderHook(() => useToast());
 
     // Should not throw when unmounting
     expect(() => unmount()).not.toThrow();

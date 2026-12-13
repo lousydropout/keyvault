@@ -1,5 +1,6 @@
-import { CURRENT_VERSION, isContactCred, isKeypairCred, isPasswordCred, isSecretShareCred, type Cred } from "../utils/credentials";
-import { encrypt, decrypt, type Encrypted } from "../utils/encryption";
+import { credentialRevisionKey, CURRENT_VERSION, isContactCred, isKeypairCred, isPasswordCred, isSecretShareCred, type Cred } from "../utils/credentials";
+import { readHistory } from "./migration";
+import { hash, encrypt, decrypt, type Encrypted } from "../utils/encryption";
 
 export type Scope = { vault: string; epoch: number };
 export type Envelope = Scope & Encrypted & {
@@ -35,6 +36,7 @@ export type Journal = {
   copied: string[];
   cursor: string | null;
   intents: Intent[];
+  migration?: { fingerprint: string; historical: string[]; synthetic: string[] };
 };
 export interface Store {
   // Serialize writers. Commit the whole result only after the callback succeeds.
@@ -111,7 +113,8 @@ function insert(journal: Journal, row: Envelope) {
 }
 
 function confirmed(journal: Journal) {
-  return new Set(journal.intents.filter(intent => intent.block).flatMap(intent => intent.operations));
+  return new Set([...(journal.migration?.historical ?? []),
+    ...journal.intents.filter(intent => intent.block).flatMap(intent => intent.operations)]);
 }
 
 export class SyncProtocol {
@@ -126,6 +129,45 @@ export class SyncProtocol {
       check(journal.scope.vault === this.scope.vault && journal.scope.epoch === this.scope.epoch,
         "Journal belongs to a different vault");
       return structuredClone(change(journal));
+    });
+  }
+
+  // Bootstrap one elected device from a trusted chain snapshot and local
+  // pending records. Existing on-chain bytes are never rewritten. New devices
+  // must use the same migrated journal or fetch its authenticated branches.
+  async migrate(entries: string[], pending: Cred[]) {
+    const snapshot = structuredClone({ entries, pending });
+    const fingerprint = await hash(JSON.stringify(snapshot));
+    const history = await readHistory(this.key, this.scope, snapshot.entries, snapshot.pending);
+    const imported: Envelope[] = [];
+    const historical = new Set<string>();
+    const seen = new Set<string>();
+    const last = new Map<string, Envelope>();
+    const pendingRows = history.pending.map(credential => ({ credential, id: undefined }));
+    for (const { credential, id } of [...history.legacy, ...pendingRows]) {
+      validateCredential(credential);
+      const revision = credentialRevisionKey(credential);
+      if (seen.has(revision)) continue;
+      seen.add(revision);
+      const identity = JSON.stringify([credential.type, credential.id]);
+      const parent = last.get(identity);
+      const header = { ...this.scope, version: 1 as const, item: parent?.item ?? id ?? crypto.randomUUID(),
+        id: id ?? crypto.randomUUID(), parents: parent ? [parent.id] : [] };
+      const row = { ...header, ...await encrypt(this.key, { binding: metadata(header), credential }) };
+      await authenticate(this.key, this.scope, row);
+      imported.push(row);
+      last.set(identity, row);
+      if (id) historical.add(row.id);
+    }
+    return this.update(journal => {
+      if (journal.migration?.fingerprint === fingerprint) return;
+      check(!journal.migration && !journal.records.length && !journal.intents.length, "Migration requires an empty journal");
+      for (const row of imported) insert(journal, row);
+      for (const row of history.versioned) {
+        insert(journal, row);
+        historical.add(row.id);
+      }
+      journal.migration = { fingerprint, historical: [...historical], synthetic: history.legacy.map(row => row.id) };
     });
   }
 
@@ -182,11 +224,29 @@ export class SyncProtocol {
         return;
       }
       check(typeof page.cursor === "string" && !seen.has(page.cursor), "Invalid cursor");
-      for (const row of page.records) await authenticate(this.key, this.scope, row);
+      // Two restores wrap the same legacy record with different random IVs.
+      // Adopt the first cached encoding only for a local, uncopied ancestor.
+      const synthetic = await this.update(journal => journal.records.filter(row =>
+        journal.migration?.synthetic.includes(row.id) && !journal.copied.includes(row.id) &&
+        page.records.some(remote => remote.id === row.id)));
+      for (const row of page.records) {
+        const credential = await authenticate(this.key, this.scope, row);
+        const local = synthetic.find(record => record.id === row.id);
+        if (local) {
+          const original = await authenticate(this.key, this.scope, local);
+          check(metadata(local) === metadata(row) &&
+            credentialRevisionKey(original) === credentialRevisionKey(credential), "Operation ID collision");
+        }
+      }
       await this.update(journal => {
         check(journal.cursor === cursor, "Concurrent download");
         for (const row of page.records) {
-          insert(journal, row);
+          const local = synthetic.find(record => record.id === row.id);
+          if (local && !journal.copied.includes(row.id)) {
+            const index = journal.records.findIndex(record => record.id === row.id);
+            check(index >= 0 && serialize(journal.records[index]) === serialize(local), "Concurrent migration");
+            journal.records[index] = row;
+          } else insert(journal, row);
           if (!journal.copied.includes(row.id)) journal.copied.push(row.id);
         }
         journal.cursor = page.cursor;
@@ -198,6 +258,9 @@ export class SyncProtocol {
   }
 
   async push(cache: Cache, item: string) {
+    const needsBootstrap = await this.update(journal => journal.records.some(row =>
+      row.item === item && journal.migration?.synthetic.includes(row.id) && !journal.copied.includes(row.id)));
+    if (needsBootstrap) await this.pull(cache);
     const branch = await this.update(journal => {
       check(tips(journal.records, item).length === 1, "Choose a conflict resolution first");
       return journal.records.filter(row => row.item === item && !journal.copied.includes(row.id));
@@ -232,6 +295,7 @@ export class SyncProtocol {
     return this.update(journal => {
       for (const row of rows) {
         check(row && tips(journal.records, row.item).length === 1, "Conflicting history");
+        check(!journal.migration?.historical.includes(row.id), "Already in imported history");
         check(!journal.intents.some(intent => intent.operations.includes(row.id)), "Already submitted or reserved");
       }
       const intent = { ...target, id: crypto.randomUUID(), operations };

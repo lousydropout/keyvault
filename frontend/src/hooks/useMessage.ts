@@ -1,9 +1,7 @@
+import { wireText, type WireEntry } from "../../../shared/wire";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-export type Encrypted = {
-  iv: string;
-  ciphertext: string;
-};
+export type Encrypted = WireEntry;
 
 export type Context = {
   address: string;
@@ -39,12 +37,8 @@ export type MessageResult = {
 };
 
 export function isEncrypted(obj: any): obj is Encrypted {
-  return (
-    typeof obj === "object" &&
-    obj !== null &&
-    typeof obj.iv === "string" &&
-    typeof obj.ciphertext === "string"
-  );
+  if (!obj || typeof obj.iv !== "string" || typeof obj.ciphertext !== "string") return false;
+  try { return !!wireText(obj); } catch { return false; }
 }
 
 function isBatchData(obj: any): obj is BatchData {

@@ -1,12 +1,10 @@
+import { parseVersioned, type WireEntry } from "../../../shared/wire";
 import {
   decode as msgpackDecode,
   encode as msgpackEncode,
 } from "@msgpack/msgpack";
 
-export type Encrypted = {
-  iv: string;
-  ciphertext: string;
-};
+export type Encrypted = WireEntry;
 
 export type Keys = {
   key: CryptoKey;
@@ -244,6 +242,7 @@ export const encrypt = async (
  * @throws {Error} If the encrypted text is empty, too short, or has an invalid IV length.
  */
 export const parseEncryptedText = (encryptedText: string): Encrypted => {
+  if (encryptedText?.startsWith("[")) return parseVersioned(encryptedText);
   // Validate non-empty input
   if (!encryptedText || encryptedText.length === 0) {
     throw new Error("Encrypted text cannot be empty");

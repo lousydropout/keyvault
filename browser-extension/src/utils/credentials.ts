@@ -441,9 +441,17 @@ const classifyDecryptionError = (error: Error): DecryptionErrorType => {
 export const decryptEntry = async (
   cryptoKey: CryptoKey,
   encrypted: Encrypted,
-  entryIndex: number = 0
+  entryIndex: number = 0,
+  trustedScope?: import("../sync/protocol").Scope,
+  strict = false
 ): Promise<DecryptEntryResult> => {
   try {
+    if (encrypted.wire !== undefined) {
+      const { decodeEntry } = await import("../sync/protocol");
+      const scope = trustedScope ?? await (await import("../sync/browserJournal")).storedScope();
+      const { credential } = await decodeEntry(cryptoKey, scope, encrypted.wire);
+      return { success: true, creds: [credential] };
+    }
     const _decrypteds = (await decrypt(cryptoKey, encrypted)) as any[];
     const decrypteds = _decrypteds.map((u) => {
       if (u[0] !== 1) throw new Error(`unrecognized version '${u[0]}`);
@@ -453,7 +461,8 @@ export const decryptEntry = async (
       if (u[1] === CONTACT_TYPE) return shortContact.recover(u);
     }) as Cred[];
 
-    const validCreds = decrypteds.filter((decrypted) => isValidCred(decrypted));
+    const validCreds = decrypteds.filter((decrypted) => isValidCred(decrypted) || isContactCred(decrypted));
+    if (strict && validCreds.length !== decrypteds.length) throw new Error("Invalid legacy credential");
     return { success: true, creds: validCreds };
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error));

@@ -1,3 +1,4 @@
+import { attachTransaction } from "@/machines/publication";
 import { useMachine } from "@xstate/react";
 import { useEffect, useCallback, useRef } from "react";
 import { useAccount, useChainId, useWalletClient, usePublicClient } from "wagmi";
@@ -138,6 +139,12 @@ export function useBatchSubmission() {
     blockReason: getBlockReason(context),
 
     // Actions
+    recover: async (hash: string) => {
+      if (!context.contractAddress || !state.matches("error")) throw new Error("No failed batch.");
+      if (!publicClient) throw new Error("Connect to the destination network.");
+      await attachTransaction(context.queue, context.contractAddress, hash.trim(), publicClient);
+      retry();
+    },
     retry,
     reset,
   };

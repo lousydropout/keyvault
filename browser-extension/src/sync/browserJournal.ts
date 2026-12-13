@@ -34,3 +34,10 @@ export function browserJournal(scope: Scope): Store {
     },
   };
 }
+
+export async function storedScope(): Promise<Scope> {
+  const stored = await browser.storage.local.get([field]);
+  const original = await reveal(field, stored[field]);
+  if (!original) throw new Error("Restore the trusted sync vault and key epoch first");
+  return JSON.parse(String(original)).scope;
+}

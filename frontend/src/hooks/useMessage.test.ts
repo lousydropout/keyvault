@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import { useMessage, isContext, isEncrypted, Context, Encrypted, MessageResult } from "./useMessage";
+import { useMessage, isContext, isEncrypted, Context, Encrypted } from "./useMessage";
 
 describe("useMessage", () => {
   let messageHandler: ((event: MessageEvent) => void) | null = null;

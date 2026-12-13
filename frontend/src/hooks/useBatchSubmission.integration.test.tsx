@@ -1,3 +1,5 @@
+import { encodeFunctionData } from "viem";
+import { keyvaultAbi } from "../keyvault.abi";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useBatchSubmission } from "./useBatchSubmission";
@@ -5,11 +7,25 @@ import { useBatchSubmission } from "./useBatchSubmission";
 const env = vi.hoisted(() => ({
   address: "0x1111111111111111111111111111111111111111",
   chainId: 592,
-  write: vi.fn(), receipt: vi.fn(), toast: vi.fn(),
+  read: vi.fn(), finalized: true, write: vi.fn(), receipt: vi.fn(), toast: vi.fn(),
 }));
 vi.mock("wagmi", () => {
   const wallet = { account: { address: env.address }, chain: { id: 592 }, writeContract: env.write };
-  const client = { waitForTransactionReceipt: env.receipt };
+  const call = () => env.write.mock.calls.at(-1)![0];
+  const sender = "0x1111111111111111111111111111111111111111";
+  const client = {
+    getChainId: async () => env.chainId,
+    waitForTransactionReceipt: async ({ hash }: { hash: string }) => ({
+      transactionHash: hash, blockHash: "block", blockNumber: 5n, from: sender, to: call().address,
+      ...await env.receipt({ hash }),
+    }),
+    getTransaction: async ({ hash }: { hash: string }) => ({
+      hash, blockHash: "block", from: sender, to: call().address,
+      input: hash === "0x" + "f".repeat(64) ? "0x" : encodeFunctionData({ abi: keyvaultAbi, functionName: "storeEntries", args: call().args }),
+    }),
+    getBlock: async () => ({ hash: "block", number: env.finalized ? 5n : 4n }),
+    readContract: env.read,
+  };
   return {
     useAccount: () => ({ address: env.address }),
     useChainId: () => env.chainId,
@@ -50,7 +66,13 @@ function deferredReceipt() {
 beforeEach(() => {
   env.address = "0x1111111111111111111111111111111111111111";
   env.chainId = 592;
-  env.write.mockReset().mockResolvedValue("0xsynthetic-transaction");
+  localStorage.clear();
+  Object.defineProperty(navigator, "locks", { configurable: true, value: {
+    request: (_key: string, run: () => Promise<unknown>) => run(),
+  } });
+  env.finalized = true;
+  env.read.mockReset().mockImplementation(async () => env.write.mock.calls.at(-1)![0].args[0]);
+  env.write.mockReset().mockResolvedValue("0x" + "1".repeat(64));
   env.receipt.mockReset().mockResolvedValue({ status: "success" });
   env.toast.mockReset();
 });
@@ -113,7 +135,7 @@ describe("extension message through real submission machine", () => {
   });
 
   it("keeps rejected work and retries the same payload", async () => {
-    env.write.mockRejectedValueOnce(new Error("User rejected request"));
+    env.write.mockRejectedValueOnce(Object.assign(new Error("User rejected request"), { code: 4001 }));
     const { result } = renderHook(() => useBatchSubmission());
     await act(async () => receive());
     await waitFor(() => expect(result.current.isError).toBe(true));
@@ -141,7 +163,7 @@ describe("extension message through real submission machine", () => {
   });
 
   it("revalidates the wallet before retrying a rejected request", async () => {
-    env.write.mockRejectedValueOnce(new Error("User rejected request"));
+    env.write.mockRejectedValueOnce(Object.assign(new Error("User rejected request"), { code: 4001 }));
     const { result, rerender } = renderHook(() => useBatchSubmission());
     await act(async () => receive());
     await waitFor(() => expect(result.current.isError).toBe(true));
@@ -201,5 +223,64 @@ describe("extension message through real submission machine", () => {
     expect(env.write).toHaveBeenCalledOnce();
     expect(result.current.remaining).toBe(1);
     expect(result.current.isBlocked).toBe(true);
+  });
+});
+
+describe("durable publication checkpoints", () => {
+  it("resumes the exact batch after reload without a second wallet request", async () => {
+    env.receipt.mockRejectedValueOnce(new Error("RPC unavailable"));
+    const first = renderHook(() => useBatchSubmission());
+    await act(async () => receive());
+    await waitFor(() => expect(first.result.current.isError).toBe(true));
+    first.unmount();
+    const next = renderHook(() => useBatchSubmission());
+    await act(async () => receive());
+    await waitFor(() => expect(next.result.current.isCompleted).toBe(true));
+    expect(env.write).toHaveBeenCalledOnce();
+    expect(env.receipt).toHaveBeenCalledTimes(2);
+  });
+
+  it("blocks an uncertain wallet response until the user supplies a hash", async () => {
+    env.write.mockRejectedValueOnce(new Error("Transport lost"));
+    const { result } = renderHook(() => useBatchSubmission());
+    await act(async () => receive());
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    await act(async () => result.current.retry());
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(env.write).toHaveBeenCalledOnce();
+    await expect(result.current.recover("0x" + "f".repeat(64))).rejects.toThrow("does not match");
+    await act(async () => result.current.recover("0x" + "2".repeat(64)));
+    await waitFor(() => expect(result.current.isCompleted).toBe(true));
+    expect(env.write).toHaveBeenCalledOnce();
+  });
+
+  it("waits for finality and exact read-back without resending", async () => {
+    env.finalized = false;
+    const { result } = renderHook(() => useBatchSubmission());
+    await act(async () => receive());
+    await waitFor(() => expect(result.current.error).toMatch(/finality/));
+    env.finalized = true;
+    env.read.mockResolvedValueOnce(["unrelated"]);
+    await act(async () => result.current.retry());
+    await waitFor(() => expect(result.current.error).toMatch(/records differ/));
+    expect(result.current.submitted).toBe(0);
+    await act(async () => result.current.retry());
+    await waitFor(() => expect(result.current.isCompleted).toBe(true));
+    expect(env.write).toHaveBeenCalledOnce();
+  });
+
+  it("forwards a versioned entry intact and rejects conflicting transport fields", async () => {
+    const binding = JSON.stringify(["keyvault-sync", 1, crypto.randomUUID(), 1, crypto.randomUUID(), crypto.randomUUID(), []]);
+    const iv = "abcdefghijklmnop";
+    const wire = JSON.stringify([binding, iv, "YWJj"]);
+    const { result } = renderHook(() => useBatchSubmission());
+    const send = (ciphertext: string) => receive([], 592, { data: { type: "FROM_EXTENSION", data: {
+      address: env.address, chainId: 592, startIndex: 0, encrypteds: [{ iv, ciphertext, wire }],
+    } } });
+    await act(async () => send("other"));
+    expect(env.write).not.toHaveBeenCalled();
+    await act(async () => send("YWJj"));
+    await waitFor(() => expect(result.current.isCompleted).toBe(true));
+    expect(env.write.mock.calls[0][0].args).toEqual([[wire]]);
   });
 });

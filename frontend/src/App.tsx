@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChainBanner } from "@/components/ChainBanner";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -31,8 +32,10 @@ export default function App() {
 
     // Actions
     retry,
-    reset,
+    recover,
   } = useBatchSubmission();
+
+  const [recoveryError, setRecoveryError] = useState("");
 
   return (
     <ErrorBoundary>
@@ -95,9 +98,20 @@ export default function App() {
         {isError && (
           <div className="flex flex-col items-center gap-4">
             <p className="text-red-400">{error}</p>
-            <Button variant="outline" onClick={retry}>
-              Retry batch
-            </Button>
+            {error?.startsWith("Broadcast status unknown") ? (
+              <form className="flex flex-col gap-3" onSubmit={async event => {
+                event.preventDefault();
+                setRecoveryError("");
+                try { await recover(String(new FormData(event.currentTarget).get("hash"))); }
+                catch (cause) { setRecoveryError(cause instanceof Error ? cause.message : "Could not check transaction."); }
+              }}>
+                <label>Transaction hash from your wallet
+                  <input className="block w-full rounded bg-slate-800 p-2" required name="hash" placeholder="0x…" />
+                </label>
+                {recoveryError && <p role="alert">{recoveryError}</p>}
+                <Button type="submit">Verify transaction</Button>
+              </form>
+            ) : <Button variant="outline" onClick={retry}>Retry or check confirmation</Button>}
           </div>
         )}
 

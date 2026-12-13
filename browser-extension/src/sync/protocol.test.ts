@@ -176,3 +176,74 @@ it("restores authenticated wire entries with the correct vault key only", async 
   await expect(decodeEntry(await generateKey(), scope, entry)).rejects.toThrow();
   await expect(decodeEntry(key, scope, serialize({ ...row, item: crypto.randomUUID() }))).rejects.toThrow();
 });
+
+it("migrates mixed histories once, preserving pending revisions and existing operation IDs", async () => {
+  const { key, a, b } = await setup();
+  const { encryptEntries, decryptEntry } = await import("../utils/credentials");
+  const { parseEncryptedText } = await import("../utils/encryption");
+  const legacy = await encryptEntries(key, [cred]);
+  const modern = await a.save({ ...cred, id: 99 });
+  const history = [legacy.iv + legacy.ciphertext, serialize(modern)];
+  const pending = [{ ...cred, password: "offline change", timestamp: cred.timestamp + 1 }];
+  await b.migrate(history, pending);
+  const result = await b.status();
+  expect(result.pending).toHaveLength(1);
+  expect(await b.credential(result.pending[0])).toEqual(pending[0]);
+  expect(await b.credential(modern.id)).toMatchObject({ id: 99 });
+  expect(await decryptEntry(key, parseEncryptedText(history[1]), 1, scope))
+    .toMatchObject({ success: true, creds: [{ id: 99 }] });
+  await b.migrate(history, pending);
+  expect(await b.status()).toEqual(result);
+  await expect(b.migrate(history, [])).rejects.toThrow("empty journal");
+  await expect(b.prepare(target, [modern.id])).rejects.toThrow("imported history");
+  expect(result.items).toHaveLength(2);
+});
+
+it("does not partially migrate damaged history or an envelope from a different vault", async () => {
+  const { a, b } = await setup();
+  const row = await a.save(cred);
+  await expect(b.migrate([serialize(row), "damaged"], [cred])).rejects.toThrow();
+  await expect(b.migrate([serialize({ ...row, vault: crypto.randomUUID() })], [])).rejects.toThrow();
+  expect((await b.status()).items).toEqual([]);
+});
+
+it("reconstructs legacy ancestors when another device restores a published edit", async () => {
+  const { a, b, key } = await setup();
+  const { encryptEntries } = await import("../utils/credentials");
+  const old = await encryptEntries(key, [cred]);
+  const entry = old.iv + old.ciphertext;
+  await a.migrate([entry], [{ ...cred, password: "updated" }]);
+  const publication = await a.prepare(target, (await a.status()).pending);
+  await b.migrate([entry, ...publication.entries], []);
+  expect((await b.status()).items).toEqual((await a.status()).items);
+  expect((await b.status()).pending).toEqual([]);
+});
+
+it("reconciles independently wrapped ancestors and preserves divergent edits", async () => {
+  const { a, b, key, cache } = await setup();
+  const { encryptEntries } = await import("../utils/credentials");
+  const old = await encryptEntries(key, [cred]);
+  const history = [old.iv + old.ciphertext];
+  await a.migrate(history, [{ ...cred, password: "left" }]);
+  await b.migrate(history, [{ ...cred, password: "right" }]);
+  const [{ item }] = (await a.status()).items;
+  await a.push(cache, item);
+  await b.pull(cache);
+  expect((await b.status()).items[0].heads).toHaveLength(2);
+  await expect(b.push(cache, item)).rejects.toThrow("resolution");
+});
+
+it("rejects a validly encrypted substitute for a synthetic ancestor", async () => {
+  const { a, key, cache, disk } = await setup();
+  const { encryptEntries } = await import("../utils/credentials");
+  const { encrypt, decrypt } = await import("../utils/encryption");
+  const old = await encryptEntries(key, [cred]);
+  await a.migrate([old.iv + old.ciphertext], []);
+  const row = disk.state.records[0];
+  const payload = await decrypt(key, row) as { binding: string };
+  const changed = await encrypt(key, { ...payload, credential: { ...cred, password: "different" } });
+  await cache.append(scope, [{ ...row, ...changed }]);
+  await expect(a.pull(cache)).rejects.toThrow("collision");
+  expect(disk.state.cursor).toBeNull();
+  expect(await a.credential(row.id)).toEqual(cred);
+});

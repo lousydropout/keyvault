@@ -1,6 +1,6 @@
 # Encrypted sync protocol v1
 
-The [protocol](../../browser-extension/src/sync/protocol.ts), [browser journal](../../browser-extension/src/sync/browserJournal.ts) and [in-memory reference adapter](../../browser-extension/src/sync/memoryCache.ts) implement the first provider-independent milestone of [ADR-004](../../memory-bank/decisions/adr-004-encrypted-remote-staging.md). The extension UI still uses its legacy publication path. No hosted cache or live transaction reader is connected.
+The [protocol](../../browser-extension/src/sync/protocol.ts), [browser journal](../../browser-extension/src/sync/browserJournal.ts) and [in-memory reference adapter](../../browser-extension/src/sync/memoryCache.ts) implement the first provider-independent milestone of [ADR-004](../../memory-bank/decisions/adr-004-encrypted-remote-staging.md). The extension UI still uses its legacy publication path. The website verifies submitted batches through its connected RPC. The extension journal is not yet connected to those results or to a hosted cache.
 
 ## Device lifecycle
 
@@ -18,9 +18,17 @@ Append a branch in a single transaction. Require a single item, immutable operat
 
 Return stable pages in append order with parents first and an opaque cursor. A page and its cursor commit together locally after verification. Invalid pages stop the pull without advancing past them. No automatic quarantine or repair service exists yet. The cache may omit data or present different histories. A fresh device cannot infer completeness from a successful pull.
 
+## Restoring existing records
+
+Call `migrate(entries, pending)` on an empty journal with a trusted, ordered chain snapshot and copied local pending credentials. Retain the original stores. Replaying the same snapshot is safe. Changing it after import requires reconciliation. A failed import leaves the journal unchanged.
+
+The [reader](../../browser-extension/src/sync/migration.ts) accepts legacy concatenated IV and ciphertext strings and [versioned envelopes](../../shared/wire.ts). Only the extension authenticates the encrypted binding against the trusted vault and epoch. Never infer the trusted scope from an incoming record.
+
+Legacy revisions are grouped by type and numeric ID in snapshot order. Keep original bundle bytes and order across devices. Each virtual ancestor ID depends on the scope, encrypted bundle and position. Distinct histories with reused numeric IDs may require manual review. Import pending work on one primary device first. Other devices should pull before editing. Two independent imports can produce different ciphertext for one virtual ancestor. On pull, a device can adopt the cached encoding once for an uncopied synthetic ancestor after authenticating both records and comparing every credential field and the complete parent binding. Ordinary operation IDs remain immutable. If simultaneous first uploads collide, pull again and resolve divergent heads before retrying.
+
 ## Publication boundary
 
-Prepare up to 20 unique operations for one destination before requesting a signature. The current encoding uses one canonical string per operation and exposes opaque metadata on chain. Publish ancestors in order so another device can reconstruct the history. The current legacy extension reader cannot decode these new strings. Add version dispatch and migration before enabling writes.
+Prepare up to 20 unique operations for one destination before requesting a signature. The current encoding uses one canonical string per operation and exposes opaque metadata on chain. Publish ancestors in order so another device can reconstruct the history. The extension can read them with a trusted journal scope. Its ordinary Sync action still creates legacy bundles.
 
 - Persist the returned transaction hash with submitted(). After a restart use resume() to inspect the same destination and bytes. Reconcile any possible broadcast before repeating a request.
 - Use rejectedBeforeBroadcast() only for a definite wallet refusal. An unknown outcome keeps the reservation. A verified finalized revert for the exact call releases it.
@@ -31,4 +39,4 @@ Prepare up to 20 unique operations for one destination before requesting a signa
 
 Run `bun run test` from the repository root. The [protocol tests](../../browser-extension/src/sync/protocol.test.ts) exercise concurrent writes, explicit resolution, pagination, lost responses, malformed pages, failed persistence, restored intents, wrong destinations, reorgs, refusal and revert. The [mounted test suite](../../frontend/test/extension-hooks/persistence.test.tsx) uses the actual encrypted journal over simulated browser storage.
 
-Next, test a version-aware reader and legacy migration with a copied synthetic profile, then implement one authenticated database adapter against the same scenarios. Benchmark verified device-to-device latency, prompts, gas and hosting costs before estimating savings. No performance or cost improvement has been measured yet.
+Next, connect the journal to the frontend and exercise restart, migration and conflicts with two synthetic browser profiles. Then implement one authenticated database adapter against the same scenarios. Benchmark verified device-to-device latency, prompts, gas and hosting costs before estimating savings. No performance or cost improvement has been measured yet.

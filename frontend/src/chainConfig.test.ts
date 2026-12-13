@@ -1,7 +1,6 @@
-import { base, astar, hardhat } from "wagmi/chains";
+import { base, astar, hardhat } from "viem/chains";
 import {
   CHAIN_CONFIGS,
-  ChainConfig,
   SUPPORTED_CHAIN_IDS,
   DEFAULT_CHAIN_ID,
   getChainConfig,

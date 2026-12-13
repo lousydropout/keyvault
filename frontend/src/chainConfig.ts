@@ -1,4 +1,4 @@
-import { base, astar, hardhat, Chain } from "wagmi/chains";
+import { base, astar, hardhat, Chain } from "viem/chains";
 import { Hex } from "viem";
 import { localKeyvaultAddress } from "@/localKeyvaultAddress.ts";
 

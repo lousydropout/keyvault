@@ -1,12 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderHook, act, waitFor } from "@testing-library/react";
+import { renderHook, act } from "@testing-library/react";
 
 // Mock the dependencies before importing the hook
 const mockSend = vi.fn();
 const mockToast = vi.fn();
 const mockAdvance = vi.fn();
 
-let mockState = {
+type MockContext = Pick<import("../machines/batchSubmission.machine").BatchSubmissionContext,
+  "queue" | "total" | "submitted" | "currentBatchSize" | "expectedAddress" |
+  "expectedChainId" | "error" | "lastTxHash"> & { walletAddress?: string; walletChainId?: number };
+let mockState: { value: string; context: MockContext; matches: (state: string) => boolean } = {
   value: "waiting",
   context: {
     queue: [],

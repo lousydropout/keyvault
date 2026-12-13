@@ -1,5 +1,7 @@
+import { publish } from "./publication";
 import { setup, assign, fromPromise } from "xstate";
-import { Address, PublicClient, WalletClient } from "viem";
+import type { Address } from "viem";
+import type { PublicClient, WalletClient } from "./publication";
 
 /**
  * Single encrypted entry to be stored on-chain.
@@ -7,6 +9,7 @@ import { Address, PublicClient, WalletClient } from "viem";
 export type Encrypted = {
   iv: string;
   ciphertext: string;
+  wire?: string;
 };
 
 /**
@@ -114,45 +117,7 @@ const MAX_BATCH_SIZE = 20;
  * 3. Waits for transaction confirmation
  */
 const submitBatchActor = fromPromise<SubmitBatchOutput, SubmitBatchInput>(
-  async ({ input }): Promise<SubmitBatchOutput> => {
-    const { batch, contractAddress, walletClient, publicClient, abi } = input;
-
-    if (!walletClient.account) {
-      throw new Error("Wallet not connected");
-    }
-
-    const ciphertexts = batch.map(
-      (entry) => entry.encrypted.iv + entry.encrypted.ciphertext
-    );
-
-    console.log("[submitBatchActor] Submitting batch:", {
-      batchSize: batch.length,
-      contractAddress,
-    });
-
-    // Submit transaction
-    const hash = await walletClient.writeContract({
-      abi: abi as any,
-      address: contractAddress,
-      functionName: "storeEntries",
-      args: [ciphertexts],
-      account: walletClient.account,
-      chain: walletClient.chain,
-    });
-
-    console.log("[submitBatchActor] Transaction submitted:", hash);
-
-    // Wait for confirmation
-    const receipt = await publicClient.waitForTransactionReceipt({ hash });
-
-    if (receipt.status !== "success") {
-      throw new Error(receipt.status === "reverted" ? "Transaction reverted" : "Transaction confirmation is uncertain");
-    }
-
-    console.log("[submitBatchActor] Transaction confirmed:", receipt.status);
-
-    return { batchSize: batch.length, hash };
-  }
+  ({ input }) => publish(input)
 );
 
 /**

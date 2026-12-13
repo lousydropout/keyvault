@@ -10,7 +10,7 @@ The extension prompts for a local passphrase and recovery code before opening th
 
 The next milestone adds an optional remote cache for encrypted updates awaiting publication to the user's preferred chain. A cache upload does **not** mark an update on-chain or clear pending work. Local encrypted records remain recoverable; exact revisions are confirmed against their intended chain, contract, and wallet destination.
 
-The [sync protocol and encrypted browser journal](docs/plans/sync-protocol.md) are available for integration testing with an in-memory cache. Hosted sync and the new publication format remain disabled in the extension. See [ADR-004](memory-bank/decisions/adr-004-encrypted-remote-staging.md), the [test-first plan](docs/plans/2026-12-12-remote-staging.md), and the [security/readiness report](docs/reviews/2026-12-12-report.md).
+The [sync protocol and encrypted browser journal](docs/plans/sync-protocol.md) are available for integration testing with an in-memory cache. The [publication and migration report](docs/reviews/2026-12-13-publication.md) covers frontend verification and restore tests. Hosted sync and automatic migration remain disabled. The extension still publishes legacy bundles. See [ADR-004](memory-bank/decisions/adr-004-encrypted-remote-staging.md), the [test-first plan](docs/plans/2026-12-12-remote-staging.md), and the [security/readiness report](docs/reviews/2026-12-12-report.md).
 
 ## System Architecture
 
