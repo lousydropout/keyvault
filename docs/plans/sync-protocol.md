@@ -48,3 +48,9 @@ After restarting, unlock the vault and open Sync with the original wallet. Use *
 Run `bun run test` from the repository root. The [protocol tests](../../browser-extension/src/sync/protocol.test.ts) exercise concurrent writes, explicit resolution, pagination, lost responses, malformed pages, failed persistence, restored intents, wrong destinations, reorgs, refusal and revert. The [mounted test suite](../../frontend/test/extension-hooks/persistence.test.tsx) uses the actual encrypted journal over simulated browser storage.
 
 Next, exercise restart, migration and conflicts with two synthetic browser profiles. Then implement one authenticated database adapter against the same scenarios. Benchmark verified device-to-device latency, prompts, gas and hosting costs before estimating savings. No performance or cost improvement has been measured yet.
+
+## Two-profile browser test
+
+Run `bun install`, install Chromium using `bunx playwright-core install chromium`, then run `bun run test:publication` with Node 24 and Anvil on PATH. Leave loopback ports 8545 and 5173 free. The runner starts its own chain and website and creates disposable Chromium profiles. It does not use an existing wallet or browser profile.
+
+The [runner](../../frontend/test/e2e/publication.mjs) builds a temporary extension with a [fixture page](../../frontend/test/e2e/profile.ts) to provide a synthetic shared key and trusted scope, invoke extension operations and inspect the journal. The real content script, frontend, encrypted browser storage and contract run together. A test wallet provider forwards approvals to Anvil. The second profile closes after the journal records a hash and before mining. The test resumes without a website, checks the confirmed block and restores the mixed history on the first profile. The fixture does not exercise manual onboarding, real wallet prompts or public chain finality.

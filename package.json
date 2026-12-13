@@ -9,12 +9,15 @@
     "test:frontend": "cd frontend && bun run test",
     "test:extension-hooks": "cd frontend && bun run test:extension-hooks",
     "test:contract": "cd contract && ./node_modules/.bin/hardhat test --network hardhat",
+    "test:publication": "node frontend/test/e2e/publication.mjs",
     "test:all": "bun run test"
   },
   "workspaces": [
     "browser-extension",
     "frontend",
     "contract"
-  ]
+  ],
+  "devDependencies": {
+    "playwright-core": "1.57.0"
+  }
 }
-
