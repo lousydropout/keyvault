@@ -1,90 +1,89 @@
-import { useEffect, useState } from "react";
+import { SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 import browser from "webextension-polyfill";
 import { logger } from "@/utils/logger";
 
-type StorageSet = {
-  [key: string]: any;
-};
-type StorageChange = browser.Storage.StorageChange;
+export type StorageSetter<T> = (action: SetStateAction<T>) => Promise<void>;
+type StoreResult<T> = [T, StorageSetter<T>, boolean, Error | null];
+
+function decode<T>(stored: unknown, fallback: T): T {
+  if (stored === undefined) return fallback;
+  if (typeof stored !== "string") return stored as T;
+  try { return JSON.parse(stored) as T; }
+  catch { return stored as T; }
+}
 
 /**
- * Custom hook for managing storage using the WebExtension Storage API (browser.*).
+ * Persist before acknowledging writes. Hook writers share an origin-scoped Web
+ * Lock across extension windows/workers. Direct storage.set callers must also
+ * coordinate; this is not a multi-key transaction or an encrypted outbox.
  */
 export const useBrowserStore = <T>(
-  key: string,
-  defaultValue: T,
-  persist: boolean = false
-): [T, React.Dispatch<React.SetStateAction<T>>, boolean] => {
+  key: string, defaultValue: T, persist = false,
+): StoreResult<T> => {
   const [value, setValue] = useState<T>(defaultValue);
-  const [hasLoaded, setHasLoaded] = useState<boolean>(false);
-
-  const storage = persist ? browser.storage.local : browser.storage.session;
-
-  useEffect(() => {
-    // Asynchronously get the stored value from the appropriate browser storage
-    storage.get([key]).then((result: StorageSet) => {
-      if (result[key] !== undefined) {
-        try {
-          setValue(JSON.parse(result[key]) as T);
-        } catch (error) {
-          logger.debug("Error parsing value from storage (using raw value):", error);
-          setValue(result[key] as unknown as T);
-        }
-      }
-      setHasLoaded(true);
-    });
-  }, [key]);
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+  const fallback = useRef(defaultValue);
+  fallback.current = defaultValue;
+  const area = persist ? "local" : "session";
+  const storage = browser.storage[area];
+  const identity = `${area}:${key}`;
+  const active = useRef<string | null>(identity);
 
   useEffect(() => {
-    const handleStorageChange = (
-      changes: { [key: string]: StorageChange },
-      areaName: string
-    ) => {
-      if (
-        (persist && areaName === "local") ||
-        (!persist && areaName === "session")
-      ) {
-        if (changes[key]) {
-          try {
-            const newValue = changes[key].newValue;
-            setValue(JSON.parse(newValue as string) as T);
-          } catch (error) {
-            setValue(changes[key].newValue as unknown as T);
-          }
-        }
-      }
+    active.current = identity;
+    let disposed = false;
+    let changed = false;
+    setHasLoaded(false);
+    setError(null);
+    const listener = (changes: Record<string, browser.Storage.StorageChange>, name: string) => {
+      if (name !== area || !Object.prototype.hasOwnProperty.call(changes, key)) return;
+      changed = true;
+      setValue(decode(changes[key].newValue, fallback.current));
     };
+    browser.storage.onChanged.addListener(listener);
+    storage.get([key]).then((result) => {
+      if (disposed) return;
+      if (!changed) setValue(decode(result[key], fallback.current));
+      setHasLoaded(true);
+    }).catch((cause: unknown) => {
+      if (!disposed) setError(cause instanceof Error ? cause : new Error("Unable to read local storage"));
+    });
+    return () => {
+      disposed = true;
+      active.current = null;
+      browser.storage.onChanged.removeListener(listener);
+    };
+  }, [area, identity, key, storage]);
 
-    // Listen for changes in storage
-    browser.storage.onChanged.addListener(handleStorageChange);
+  const setStoredValue = useCallback<StorageSetter<T>>((action) => {
+    const defaultSnapshot = fallback.current;
+    const write = async () => {
+      if (!navigator.locks) throw new Error("Safe storage updates require Web Locks support");
+      await navigator.locks.request(`keyvault:storage:${identity}`, async () => {
+        const stored = await storage.get([key]);
+        const current = decode(stored[key], defaultSnapshot);
+        const next = typeof action === "function" ? (action as (previous: T) => T)(current) : action;
+        await storage.set({ [key]: JSON.stringify(next) });
+        if (active.current === identity) {
+          setValue(next);
+          setError(null);
+        }
+      });
+    };
+    const pending = write();
+    // Observe errors even for legacy callers that do not await the setter.
+    // Awaiting callers still receive the rejection and can retain their form.
+    void pending.catch((cause: unknown) => {
+      const failure = cause instanceof Error ? cause : new Error("Unable to save to local storage");
+      if (active.current === identity) setError(failure);
+      logger.error("Local storage write failed", { key });
+    });
+    return pending;
+  }, [identity, key, storage]);
 
-    // Cleanup the listener when the component unmounts or the key or storage changes
-    return () => browser.storage.onChanged.removeListener(handleStorageChange);
-  }, [key]);
-
-  const setStoredValue: React.Dispatch<React.SetStateAction<T>> = (
-    valueAction
-  ) => {
-    const valueToStore: T =
-      valueAction instanceof Function ? valueAction(value) : valueAction;
-    setValue(valueToStore);
-    storage.set({ [key]: JSON.stringify(valueToStore) });
-  };
-
-  return [value, setStoredValue, hasLoaded];
+  return [value, setStoredValue, hasLoaded, error];
 };
 
-/**
- * Custom hook for accessing and updating values in the Browser local storage.
- *
- * @template T - The type of the value stored in the Browser local storage.
- * @param {string} key - The key used to access the value in the Browser local storage.
- * @param {T} defaultValue - The default value to be returned if the key does not exist in the Browser local storage.
- * @returns {[T, React.Dispatch<React.SetStateAction<T>>, boolean]} - A tuple containing the value, a function to update the value, and a boolean indicating whether the value has been loaded from the Browser local storage.
- */
-export const useBrowserStoreLocal = <T>(
-  key: string,
-  defaultValue: T
-): [T, React.Dispatch<React.SetStateAction<T>>, boolean] => {
-  return useBrowserStore<T>(key, defaultValue, true);
-};
+export const useBrowserStoreLocal = <T>(key: string, defaultValue: T): StoreResult<T> =>
+  useBrowserStore(key, defaultValue, true);

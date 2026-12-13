@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export type Encrypted = {
   iv: string;
@@ -27,6 +27,7 @@ type BatchData = {
  * Result type for useMessage hook with batch support.
  */
 export type MessageResult = {
+  requestId: number;
   /** Full queue of entries to process */
   queue: Context[];
   /** Total entries in current batch */
@@ -74,27 +75,33 @@ export function isContext(obj: any): obj is Context {
 
 export const useMessage = (): MessageResult => {
   // Queue of entries to process
-  const [queue, setQueue] = useState<Context[]>([]);
-  const [total, setTotal] = useState(0);
+  const [requests, setRequests] = useState<{ id: number; queue: Context[]; total: number }[]>([]);
+  const nextId = useRef(0);
+  const queue = requests[0]?.queue ?? [];
+  const total = requests[0]?.total ?? 0;
 
   const remaining = queue.length;
 
   // Advance queue by count after successful batch submission
   const advance = useCallback((count: number) => {
-    setQueue((prev) => prev.slice(count));
+    setRequests((previous) => {
+      if (!previous.length || count <= 0) return previous;
+      const [head, ...rest] = previous;
+      const queue = head.queue.slice(count);
+      return queue.length ? [{ ...head, queue }, ...rest] : rest;
+    });
   }, []);
 
   useEffect(() => {
     const handleMessage = (event: MessageEvent) => {
+      if (event.source !== window || event.origin !== window.location.origin) return;
       const { data: message } = event;
 
       if (typeof message === "object" && message?.type === "FROM_EXTENSION") {
-        console.log("[useMessage] FROM_EXTENSION message:", message);
         const data = message.data;
 
         // Handle new batch format
         if (isBatchData(data)) {
-          console.log("[useMessage] Received batch:", data.encrypteds.length, "entries");
           const entries: Context[] = data.encrypteds.map((encrypted, i) => ({
             address: data.address,
             chainId: data.chainId,
@@ -102,20 +109,19 @@ export const useMessage = (): MessageResult => {
             numEntries: data.startIndex + i,
             overwrite: true,
           }));
-          setQueue(entries);
-          setTotal(entries.length);
+          if (!entries.length) return;
+          const id = ++nextId.current;
+          setRequests((previous) => [...previous, { id, queue: entries, total: entries.length }]);
           return;
         }
 
         // Handle legacy single-entry format
         if (isContext(data)) {
-          console.log("[useMessage] Received single entry (legacy format)");
-          setQueue([data]);
-          setTotal(1);
+          const id = ++nextId.current;
+          setRequests((previous) => [...previous, { id, queue: [data], total: 1 }]);
           return;
         }
 
-        console.log("[useMessage] Validation failed. Unknown format:", data);
       }
     };
 
@@ -123,5 +129,5 @@ export const useMessage = (): MessageResult => {
     return () => window.removeEventListener("message", handleMessage);
   }, []);
 
-  return { queue, total, remaining, advance };
+  return { queue, total, remaining, advance, requestId: requests[0]?.id ?? 0 };
 };

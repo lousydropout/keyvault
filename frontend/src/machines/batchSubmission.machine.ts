@@ -82,14 +82,14 @@ export type BatchSubmissionEvent =
       entries: EntryContext[];
       walletAddress: Address;
       walletChainId: number;
-      contractAddress: Address;
+      contractAddress: Address | null;
     }
   | {
       type: "WALLET_CHANGED";
-      address: Address;
+      address: Address | null;
       chainId: number;
-      walletClient: WalletClient;
-      publicClient: PublicClient;
+      walletClient: WalletClient | null;
+      publicClient: PublicClient | null;
     }
   | { type: "RETRY" }
   | { type: "RESET" };
@@ -145,8 +145,8 @@ const submitBatchActor = fromPromise<SubmitBatchOutput, SubmitBatchInput>(
     // Wait for confirmation
     const receipt = await publicClient.waitForTransactionReceipt({ hash });
 
-    if (receipt.status === "reverted") {
-      throw new Error("Transaction reverted");
+    if (receipt.status !== "success") {
+      throw new Error(receipt.status === "reverted" ? "Transaction reverted" : "Transaction confirmation is uncertain");
     }
 
     console.log("[submitBatchActor] Transaction confirmed:", receipt.status);
@@ -188,6 +188,13 @@ export const batchSubmissionMachine = setup({
       if (!context.walletAddress || !context.expectedAddress) return false;
       if (!context.walletChainId || !context.expectedChainId) return false;
       if (!context.walletClient || !context.publicClient) return false;
+      if (!context.contractAddress || !context.queue.length) return false;
+      if (!context.queue.every((entry) =>
+        entry.chainId === context.expectedChainId &&
+        entry.address.toLowerCase() === context.expectedAddress!.toLowerCase()
+      )) return false;
+      if (context.walletClient.account?.address.toLowerCase() !== context.expectedAddress.toLowerCase()) return false;
+      if (context.walletClient.chain?.id !== context.expectedChainId) return false;
 
       const addressMatch =
         context.walletAddress.toLowerCase() ===
@@ -226,25 +233,25 @@ export const batchSubmissionMachine = setup({
     assignWallet: assign({
       walletAddress: (
         _,
-        params: { address: Address; chainId: number; contractAddress: Address }
+        params: { address: Address | null; chainId: number; contractAddress: Address | null }
       ) => params.address,
       walletChainId: (
         _,
-        params: { address: Address; chainId: number; contractAddress: Address }
+        params: { address: Address | null; chainId: number; contractAddress: Address | null }
       ) => params.chainId,
       contractAddress: (
         _,
-        params: { address: Address; chainId: number; contractAddress: Address }
+        params: { address: Address | null; chainId: number; contractAddress: Address | null }
       ) => params.contractAddress,
     }),
     assignClients: assign({
       walletClient: (
         _,
-        params: { walletClient: WalletClient; publicClient: PublicClient }
+        params: { walletClient: WalletClient | null; publicClient: PublicClient | null }
       ) => params.walletClient,
       publicClient: (
         _,
-        params: { walletClient: WalletClient; publicClient: PublicClient }
+        params: { walletClient: WalletClient | null; publicClient: PublicClient | null }
       ) => params.publicClient,
     }),
     assignCurrentBatch: assign({
@@ -297,6 +304,14 @@ export const batchSubmissionMachine = setup({
     error: null,
   }),
   on: {
+    WALLET_CHANGED: {
+      actions: assign(({ event }) => ({
+        walletAddress: event.address,
+        walletChainId: event.chainId,
+        walletClient: event.walletClient,
+        publicClient: event.publicClient,
+      })),
+    },
     RESET: {
       target: ".waiting",
       actions: "resetContext",
@@ -356,6 +371,7 @@ export const batchSubmissionMachine = setup({
           target: "blocked",
           guard: "isMissingClients",
         },
+        { target: "blocked" },
       ],
       on: {
         WALLET_CHANGED: {
@@ -456,9 +472,8 @@ export const batchSubmissionMachine = setup({
           guard: "isQueueEmpty",
         },
         {
-          target: "submitting",
+          target: "validating",
           guard: "hasEntriesInQueue",
-          actions: "assignCurrentBatch",
         },
       ],
     },
@@ -466,8 +481,8 @@ export const batchSubmissionMachine = setup({
     error: {
       on: {
         RETRY: {
-          target: "submitting",
-          actions: ["clearError", "assignCurrentBatch"],
+          target: "validating",
+          actions: "clearError",
         },
         RESET: {
           target: "waiting",

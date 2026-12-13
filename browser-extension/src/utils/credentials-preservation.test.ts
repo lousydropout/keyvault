@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   CURRENT_VERSION, PasswordCred, decryptAndCategorizeEntries,
-  encryptEntries, prunePendingCreds,
+  encryptEntries, reconcileChainRead, prunePendingCreds, getCredsByUrl, mergeCredsByUrl,
 } from "./credentials";
 import { generateKey } from "./encryption";
 
@@ -18,6 +18,40 @@ const deletion: PasswordCred = {
 const unrelated: PasswordCred = { ...saved, id: 202 };
 
 describe("pending revision preservation", () => {
+  it("reopening cached history leaves every pending revision intact", async () => {
+    const key = await generateKey();
+    const read = await reconcileChainRead(key, [await encryptEntries(key, [edit])], []);
+    expect(read.credentials).toEqual([edit]);
+    expect(read.reconcilePending([edit])).toEqual([edit]);
+  });
+
+  it("only fresh chain records can acknowledge work, preserving later edits", async () => {
+    const key = await generateKey();
+    const read = await reconcileChainRead(key,
+      [await encryptEntries(key, [unrelated])], [await encryptEntries(key, [edit])]);
+    expect(read.reconcilePending([unrelated, edit, deletion])).toEqual([unrelated, deletion]);
+  });
+
+  it("merges a pending URL change into the confirmed history without changing confirmed input", () => {
+    const moved = { ...edit, url: "https://moved.example.com" };
+    const confirmed = getCredsByUrl([saved]);
+    const merged = mergeCredsByUrl(confirmed, getCredsByUrl([moved]));
+    expect(merged[saved.url]).toBeUndefined();
+    expect(merged[moved.url]).toEqual([[saved, moved]]);
+    expect(confirmed).toEqual(getCredsByUrl([saved]));
+  });
+
+  it("keeps a pending tombstone as the latest revision in the displayed history", () => {
+    const merged = mergeCredsByUrl(getCredsByUrl([saved]), getCredsByUrl([edit, deletion]));
+    expect(merged[saved.url]).toEqual([[saved, edit, deletion]]);
+  });
+
+  it("does not discard conflicting content with the same ID and timestamp when merging", () => {
+    const conflicting = { ...saved, password: "different" };
+    const merged = mergeCredsByUrl(getCredsByUrl([saved]), getCredsByUrl([saved, conflicting]));
+    expect(merged[saved.url]).toEqual([[saved, conflicting]]);
+  });
+
   it.each([
     ["newer edit", edit], ["deletion", deletion],
     ["same-timestamp conflicting content", { ...saved, password: "conflict" }],

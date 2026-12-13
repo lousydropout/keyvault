@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader } from "@/components/ui/card";
 import {
   CRED_TO_BE_EDITED,
-  CREDS_BY_URL,
   PENDING_CREDS,
   VIEW,
 } from "@/constants/hookVariables";
@@ -12,9 +11,7 @@ import { useBrowserStore, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import {
   basePasswordCred,
   Cred,
-  CredsByUrl,
   deletePasswordCred,
-  updateOrAddPasswordCred,
   type PasswordAdditionCred,
 } from "@/utils/credentials";
 import { useState } from "react";
@@ -59,13 +56,13 @@ const Left = ({ className }: { className: string }) => (
     xmlns="http://www.w3.org/2000/svg"
     fill="none"
     viewBox="0 0 24 24"
-    stroke-width="1.5"
+    strokeWidth="1.5"
     stroke="currentColor"
     className={className}
   >
     <path
-      stroke-linecap="round"
-      stroke-linejoin="round"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       d="M15.75 19.5 8.25 12l7.5-7.5"
     />
   </svg>
@@ -81,11 +78,7 @@ const CredentialCard = ({
   const [_view, setView] = useBrowserStore<View>(VIEW, "Current Page");
   const [_credToBeEdited, setCredToBeEdited] =
     useBrowserStore<PasswordAdditionCred>(CRED_TO_BE_EDITED, basePasswordCred);
-  const [credsByUrl, setCredsByUrl] = useBrowserStoreLocal<CredsByUrl>(
-    CREDS_BY_URL,
-    {}
-  );
-  const [_pendingCreds, setPendingCreds] = useBrowserStoreLocal<Cred[]>(
+  const [_pendingCreds, setPendingCreds, pendingLoaded, saveError] = useBrowserStoreLocal<Cred[]>(
     PENDING_CREDS,
     []
   );
@@ -134,9 +127,11 @@ const CredentialCard = ({
         <Button
           variant="link"
           className="text-slate-400 text-md p-0 text-left"
-          onClick={() => {
-            setCredToBeEdited(cred);
-            setView("Edit Credential");
+          onClick={async () => {
+            try {
+              await setCredToBeEdited(cred);
+              await setView("Edit Credential");
+            } catch { /* The storage hook records persistence failures. */ }
           }}
         >
           EDIT
@@ -144,26 +139,20 @@ const CredentialCard = ({
         <Button
           variant="link"
           className="text-red-500 text-md px-2 text-left"
+          disabled={!pendingLoaded}
           onClick={async () => {
             const deletedCred = deletePasswordCred(cred);
             
-            // Check if this credential is unsynced (in pendingCreds) or synced (in credsByUrl)
-            const isUnsynced = _pendingCreds.some((c) => c.id === cred.id);
-            
-            if (isUnsynced) {
-              // Remove from unsynced credentials
-              setPendingCreds((prev) => prev.filter((c) => c.id !== cred.id));
-            } else {
-              // For synced credentials, add deletion record to pendingCreds for sync
-              // and update credsByUrl to reflect the deletion
-              const record = updateOrAddPasswordCred(deletedCred, credsByUrl);
-              setPendingCreds((prev) => [...prev, deletedCred]);
-              setCredsByUrl(record);
-            }
+            // A pending edit does not prove that no revision was published.
+            // Always retain a tombstone, including for never-published entries.
+            try {
+              await setPendingCreds((previous) => [...previous, deletedCred]);
+            } catch { /* Keep the credential visible and display the error. */ }
           }}
         >
           DELETE
         </Button>
+        {saveError && <p role="alert">Could not save the deletion. Please try again.</p>}
       </div>
     </div>
   );

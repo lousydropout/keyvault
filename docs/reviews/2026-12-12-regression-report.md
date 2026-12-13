@@ -2,7 +2,30 @@
 
 Date: December 12, 2026. Follow-up to the [original review](2026-12-12-report.md).
 
-## Outcome
+## Repair results
+
+The December 12 working tree passes **764 of 764 tests** with `bun run test`. All 19 original failures now pass. The repair pass added 16 further cases and revised two legacy message tests to require queued requests to survive until the active one is acknowledged.
+
+| Suite | Passed |
+|---|---:|
+| Extension units | 518 |
+| Frontend | 198 |
+| Mounted extension hooks | 11 |
+| Isolated Hardhat contract | 37 |
+
+### Changes
+
+- Legacy reconciliation compares complete revisions. Only successfully decrypted fresh chain records can prune the current pending list. Reopening local history, retrying cached decryption and copying to GitHub leave pending work intact. Edits preserve earlier revisions and deletion appends a tombstone.
+- Storage setters read and write under a per-key Web Lock. Missing lock support fails the write. Add and edit forms wait for persistence and retain input on failure. Clearing or replacing the JWK invalidates the active key and late imports.
+- The frontend checks message origin and window source, queues distinct requests, selects the contract from the requested chain and revalidates the wallet between batches and before retry. Resetting a blocked request releases the next queued request. A message from another script in the same page still needs stronger authentication.
+- The extension production typecheck passed. The frontend and isolated Chrome builds passed during the repair pass. The frontend typecheck still reports existing dependency and source/test errors. The mounted tests simulate browser storage and locks. Installed-browser behavior and Firefox packaging remain unverified in this pass.
+
+### Remaining risks
+
+A fresh read from the discovered source chain does not yet establish finality or bind a revision to an independently persisted publication intent. A failed or interrupted reconciliation may leave work pending. The request queue lives in memory. Reconcile uncertain receipts before repeating a publication. Web Locks coordinate cooperating same-origin writers only. Local protection of secrets, safe autofill, recovery, divergent chain histories, Firefox packaging and the [staging protocol](../../memory-bank/decisions/adr-004-encrypted-remote-staging.md) still need work. These results include the existing uncommitted GitHub integration.
+
+## Original test-first baseline
+
 
 Added 32 tests and corrected two existing assertions that treated an older saved credential as confirmation of a newer pending edit. The full suite now contains 748 tests: **729 pass and 19 fail**. The failures are ordinary assertions of required behavior, exposing existing defects without changing application code. This completes the test-first milestone; it does not complete the fixes or make remote staging available.
 

@@ -33,6 +33,7 @@ import {
   DecryptionError,
   getCredsByUrl,
   isPasswordCred,
+  reconcileChainRead,
   KeypairCred,
   SecretShareCred,
 } from "@/utils/credentials";
@@ -50,7 +51,7 @@ export const Root = () => {
   const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
   const [_jwk, _setJwk, cryptoKey] = useCryptoKeyManager();
   const [numOnChain] = useBrowserStoreLocal<number>(NUM_ENTRIES, -1);
-  const [encrypteds, setEncrypteds] = useBrowserStoreLocal<Encrypted[]>(
+  const [encrypteds, setEncrypteds, encryptedsLoaded] = useBrowserStoreLocal<Encrypted[]>(
     ENCRYPTEDS,
     []
   );
@@ -113,7 +114,7 @@ export const Root = () => {
           const syncedCredsByUrl = getCredsByUrl(onChainPasswords);
           setCredsByUrl(syncedCredsByUrl);
 
-          // Now decrypt with pendingCreds to prune them
+          // Include pending records when rebuilding the other categories.
           return decryptAndCategorizeEntries(
             cryptoKey as CryptoKey,
             encrypteds,
@@ -124,7 +125,7 @@ export const Root = () => {
           // credsByUrl already set above with only synced creds
           setKeypairs(decrypted.keypairs);
           setSecretShares(decrypted.secretShares);
-          setPendingCreds(decrypted.pendings);
+
           setDecryptionErrors(decrypted.errors);
         });
     } else {
@@ -138,7 +139,7 @@ export const Root = () => {
     if (!cryptoKey || step !== DASHBOARD) return;
     // Wait for pendingCreds to load from storage before running
     // to avoid overwriting stored values with empty array
-    if (!pendingCredsLoaded) return;
+    if (!pendingCredsLoaded || !encryptedsLoaded || !pubkey) return;
     // Wait for source chain discovery to complete
     if (!sourceChainId) return;
 
@@ -153,23 +154,24 @@ export const Root = () => {
       const updatedEncrypteds = structuredClone(encrypteds);
 
       getEntries(pubkey as Hex, encrypteds.length, limit, sourceChainId)
-        .then((newEntries) => {
+        .then(async (newEntries) => {
           logger.debug("[Main] getEntries: ", JSON.stringify(newEntries));
           updatedEncrypteds.push(...newEntries);
-          setEncrypteds(updatedEncrypteds);
+          await setEncrypteds(updatedEncrypteds);
 
           // Decrypt only on-chain entries to get synced credentials
-          return decryptEntries(cryptoKey as CryptoKey, updatedEncrypteds);
+          return reconcileChainRead(cryptoKey, encrypteds, newEntries);
         })
-        .then((onChainResult) => {
+        .then(async (onChainResult) => {
           // Extract only on-chain password credentials for credsByUrl
           const onChainPasswords = onChainResult.credentials.filter(
             isPasswordCred
           );
           const syncedCredsByUrl = getCredsByUrl(onChainPasswords);
-          setCredsByUrl(syncedCredsByUrl);
+          await setCredsByUrl(syncedCredsByUrl);
+          await setPendingCreds(onChainResult.reconcilePending);
 
-          // Now decrypt with pendingCreds to prune them
+          // Include pending records when rebuilding the other categories.
           return decryptAndCategorizeEntries(
             cryptoKey as CryptoKey,
             updatedEncrypteds,
@@ -184,7 +186,7 @@ export const Root = () => {
           // credsByUrl already set above with only synced creds
           setKeypairs(decrypted.keypairs);
           setSecretShares(decrypted.secretShares);
-          setPendingCreds(decrypted.pendings);
+
           setDecryptionErrors(decrypted.errors);
         })
         .catch((error) => {
@@ -193,8 +195,7 @@ export const Root = () => {
         });
     } else if (encrypteds.length > 0) {
       // Decrypt existing entries to get synced credentials
-      // Don't prune pendingCreds here - only prune when new entries are added
-      // This prevents overwriting pendingCreds when sidebar reopens
+      // Reopening cached history cannot acknowledge pending work.
       decryptEntries(cryptoKey as CryptoKey, encrypteds)
         .then((onChainResult) => {
           // Extract only on-chain password credentials for credsByUrl
@@ -204,9 +205,7 @@ export const Root = () => {
           const syncedCredsByUrl = getCredsByUrl(onChainPasswords);
           setCredsByUrl(syncedCredsByUrl);
           
-          // Don't call decryptAndCategorizeEntries here - it would prune pendingCreds
-          // Pruning only happens when new entries are detected (in the if branch above)
-          // Just set the errors if any
+          // Keep decryption failures visible without acknowledging invalid records.
           setDecryptionErrors(onChainResult.errors);
         })
         .catch((error) => {
@@ -214,7 +213,7 @@ export const Root = () => {
         });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [numOnChain, cryptoKey, step, pendingCredsLoaded, sourceChainId]);
+  }, [numOnChain, encrypteds.length, cryptoKey, step, pendingCredsLoaded, encryptedsLoaded, pubkey, sourceChainId]);
 
   return (
     <>

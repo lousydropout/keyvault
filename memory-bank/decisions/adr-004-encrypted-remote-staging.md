@@ -18,6 +18,16 @@ Saved locally → Copied to remote cache → Submitted to chain → Confirmed on
 
 These are separate facts, not a mandatory linear sequence: direct local-to-chain publication remains possible when staging is unavailable or disabled. Cache upload/download failures do not discard local work. Pending and conflicting updates remain visibly distinct from confirmed state.
 
+## Coordination, speed and cost
+
+An online browser can learn about an encrypted password change before the user publishes it. Refresh on reconnect and before editing when possible. Deliver incremental changes using a cursor, with notifications as an optional prompt to fetch. The receiving device verifies and persists each revision before showing it as available. Local saves still work offline.
+
+Use a random opaque identifier per credential and authenticate its parent revision IDs inside each encrypted operation. A cooperating provider must atomically append the immutable operation and advance the credential's current revision only if the submitted parent still matches. Repeating an operation ID with identical bytes returns the original result. A different payload under that ID is an error. A per-credential check lets unrelated edits proceed independently. The provider can observe update timing and link revisions of the same opaque identifier.
+
+For example, two browsers start from revision A. One saves B. The other tries to save C based on A. The provider reports a stale parent. Keep C in the local outbox, fetch and verify B, and present both choices, including edit-versus-delete conflicts. A user resolution creates D referencing both B and C. Preserve and upload the missing branch with the resolution and conditionally advance from B. If the head changed again, repeat reconciliation. Never silently rebase a password edit. A malicious cache can hide branches or report different histories to different devices, so clients retain known history and check ancestry independently.
+
+Devices can exchange staged changes without a wallet prompt or a chain fee per edit. Publishing several changes together can reduce transaction overhead. The existing contract accepts up to 20 encrypted entries per call and each entry may contain several revisions. Publishing the same bytes still incurs data and storage costs. Hosting and transfer also cost money. Measure time to verified visibility on another device, wallet prompts, transactions, gas and provider costs for the same workload before claiming savings. Chain finality remains a separate milestone.
+
 ## Required guarantees
 
 1. Each revision has an immutable, collision-resistant operation ID. Credential ID alone, timestamps alone, array indices, and record counts are not acknowledgements.

@@ -248,7 +248,7 @@ bun run test:contract
 # Always use `bun run test` from root instead.
 ```
 
-The root runner executes every suite even when one fails. The December 12 regression milestone deliberately asserts missing safety guarantees; see the [test results and repair order](docs/plans/2026-12-12-remote-staging.md#execution-record) before interpreting its failing baseline.
+The root runner executes every suite even when one fails. The [repair results](docs/reviews/2026-12-12-regression-report.md#repair-results) cover the December 12 regressions and remaining verification gaps.
 
 ## Troubleshooting
 

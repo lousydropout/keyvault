@@ -42,7 +42,7 @@ const generatePassword = (
 };
 
 export const AddCred = () => {
-  const [_pendingCreds, setPendingCreds] = useBrowserStoreLocal<Cred[]>(
+  const [_pendingCreds, setPendingCreds, pendingLoaded, saveError] = useBrowserStoreLocal<Cred[]>(
     PENDING_CREDS,
     []
   );
@@ -86,8 +86,12 @@ export const AddCred = () => {
     setTimeout(() => setShowTooltip(false), 1000);
   };
 
+  const [saving, setSaving] = useState(false);
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (saving || !pendingLoaded) return;
+    setSaving(true);
     const bareCred = createNewPasswordCred({
       url,
       username,
@@ -95,11 +99,15 @@ export const AddCred = () => {
       description,
     });
 
-    setPendingCreds((prev) => [...prev, bareCred]);
+    try {
+      await setPendingCreds((prev) => [...prev, bareCred]);
+    } catch { setSaving(false); return; }
     // Note: We don't add to credsByUrl here because unsynced creds should only be in pendingCreds.
     // They will be merged with credsByUrl (synced) at display time in credentials.tsx.
 
-    setView("Current Page");
+    try { await setView("Current Page"); }
+    catch { /* The credential is already persisted; keep the form open. */ }
+    finally { setSaving(false); }
   };
 
   const handleTogglePassword = () => {
@@ -117,6 +125,7 @@ export const AddCred = () => {
 
   return (
     <form onSubmit={handleSubmit}>
+      {saveError && <p role="alert">Could not save this credential. Keep this form open and try again.</p>}
       <div className="flex flex-col w-[340px] mx-auto align-top justify-start gap-5">
         <div className="flex flex-col gap-2 pt-8">
           <Label htmlFor="URL" className="block text-xl">
@@ -338,7 +347,7 @@ export const AddCred = () => {
             type="submit"
             variant="outline"
             className="bg-purple-600 hover:bg-purple-700 bg-opacity-80 hover:bg-opacity-80 text-white hover:text-white px-4 py-3 rounded disabled:bg-gray-400 disabled:cursor-not-allowed text-lg"
-            disabled={!username || !password || !url}
+            disabled={!pendingLoaded || saving || !username || !password || !url}
           >
             Add credential
           </Button>

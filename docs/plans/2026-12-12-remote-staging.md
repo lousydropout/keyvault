@@ -1,6 +1,6 @@
 # Remote staging: test-first implementation plan
 
-Date: December 12, 2026. Direction accepted in [ADR-004](../../memory-bank/decisions/adr-004-encrypted-remote-staging.md). Implementation is pending; the immediate authorized work is documentation and regression coverage.
+Date: December 12, 2026. Direction accepted in [ADR-004](../../memory-bank/decisions/adr-004-encrypted-remote-staging.md). The regression repairs pass. The database adapter and multi-device staging protocol remain planned.
 
 ## First milestone: make the missing guarantees executable
 
@@ -15,7 +15,7 @@ The review baseline passed 716 tests but missed dangerous lifecycle behavior. In
 
 Correct existing tests that incorrectly expect old on-chain revisions to delete newer pending edits. Preserve valid happy-path tests. Run all package suites even when an earlier suite fails, and record the red baseline transparently.
 
-## Next milestone: repair the red baseline
+## Repairs following the first test run
 
 1. Separate confirmed records from pending reconciliation and acknowledge exact revisions.
 2. Serialize durable local writes and handle storage failures; lock must revoke active key material without destroying pending records.
@@ -35,6 +35,8 @@ Required scenarios:
 - An update arrives while another snapshot uploads: the later update remains pending.
 - Cache modifies ciphertext, reuses an ID with different content, substitutes a different vault, or replays old data: authenticate, reject/quarantine, and preserve known state.
 - Two devices edit the same credential: preserve both revisions and surface a conflict; cache order does not select a silent winner.
+- Race two conditional writes from the same parent. Exactly one advances the current revision. Preserve the rejected branch through restart and resolve it against the verified winner. Repeat with delete versus edit, stale resolution, duplicate delivery and independent credentials.
+- Compare immediate publication with staged sync and batched publication over identical edits. Record median and p95 time to verified visibility on the second device, wallet prompts, transaction count, gas, provider costs and time to finality separately. Include offline catch-up and report any extra costs.
 - The process stops after remote success but before local acknowledgement: restart reconciles safely.
 - User submits on preferred chain A while changing preference to B: the intent/receipt remains bound to A.
 - Transaction response is lost, replaced, reverted, or reorganized: no premature confirmation/eviction; reconcile before retry.
@@ -56,6 +58,10 @@ End-to-end acceptance: device A saves offline, reconnects and stages; device B a
 - Run all suites plus actual Chrome/Firefox installation and recovery tests. Keep the original [security review](../reviews/2026-12-12-report.md) as the remaining-release-risk checklist.
 
 ## Execution record
+
+The [repair run](../reviews/2026-12-12-regression-report.md#repair-results) passed all 764 tests. The next staging milestone is a fault-injected adapter with per-credential conditional writes and a two-device benchmark. The earlier results below document the original failures.
+
+### Original baseline
 
 December 12, 2026: added **32 tests** (12 credential units, 9 frontend integration cases, 4 mounted extension-hook cases, 7 contract cases), corrected two unsafe existing pruning expectations, and replaced live RPC calls in the existing chain-read tests with deterministic transport responses.
 

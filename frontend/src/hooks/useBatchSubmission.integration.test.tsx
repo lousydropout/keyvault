@@ -56,6 +56,17 @@ beforeEach(() => {
 });
 
 describe("extension message through real submission machine", () => {
+  it("resetting a blocked request allows the next request to proceed", async () => {
+    const { result } = renderHook(() => useBatchSubmission());
+    await act(async () => receive(["blocked"], 8453));
+    expect(result.current.isBlocked).toBe(true);
+    await act(async () => receive(["next"]));
+    await act(async () => result.current.reset());
+    await waitFor(() => expect(result.current.isCompleted).toBe(true));
+    expect(env.write).toHaveBeenCalledOnce();
+    expect(env.write.mock.calls[0][0].args).toEqual([["synthetic-iv:next"]]);
+  });
+
   it("submits the exact ciphertext to the matching chain contract", async () => {
     const { result } = renderHook(() => useBatchSubmission());
     await act(async () => receive());
@@ -111,6 +122,49 @@ describe("extension message through real submission machine", () => {
     await act(async () => result.current.retry());
     await waitFor(() => expect(result.current.isCompleted).toBe(true));
     expect(env.write.mock.calls[1][0].args).toEqual(env.write.mock.calls[0][0].args);
+  });
+
+  it("retains multiple requests received while a transaction is in flight", async () => {
+    const receipt = deferredReceipt();
+    env.receipt.mockReturnValueOnce(receipt.promise);
+    const { result } = renderHook(() => useBatchSubmission());
+    await act(async () => receive(["first"]));
+    await waitFor(() => expect(env.receipt).toHaveBeenCalledOnce());
+    await act(async () => { receive(["second"]); receive(["third"]); });
+    expect(env.write).toHaveBeenCalledOnce();
+    await act(async () => receipt.resolve({ status: "success" }));
+    await waitFor(() => expect(env.write).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(result.current.isCompleted).toBe(true));
+    expect(env.write.mock.calls.map(([call]) => call.args)).toEqual([
+      [["synthetic-iv:first"]], [["synthetic-iv:second"]], [["synthetic-iv:third"]],
+    ]);
+  });
+
+  it("revalidates the wallet before retrying a rejected request", async () => {
+    env.write.mockRejectedValueOnce(new Error("User rejected request"));
+    const { result, rerender } = renderHook(() => useBatchSubmission());
+    await act(async () => receive());
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    env.address = "0x2222222222222222222222222222222222222222";
+    rerender();
+    await act(async () => result.current.retry());
+    expect(env.write).toHaveBeenCalledOnce();
+    expect(result.current.isBlocked).toBe(true);
+    expect(result.current.remaining).toBe(1);
+  });
+
+  it("pauses later batches when the wallet disconnects", async () => {
+    const receipt = deferredReceipt();
+    env.receipt.mockReturnValueOnce(receipt.promise);
+    const { result, rerender } = renderHook(() => useBatchSubmission());
+    await act(async () => receive(Array.from({ length: 21 }, (_, i) => `record-${i}`)));
+    await waitFor(() => expect(env.receipt).toHaveBeenCalledOnce());
+    env.address = "";
+    rerender();
+    await act(async () => receipt.resolve({ status: "success" }));
+    expect(env.write).toHaveBeenCalledOnce();
+    expect(result.current.isBlocked).toBe(true);
+    expect(result.current.remaining).toBe(1);
   });
 
   it("does not acknowledge a transaction until its receipt succeeds", async () => {

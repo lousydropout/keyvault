@@ -520,9 +520,35 @@ export const decryptEntries = async (
   return { credentials, errors };
 };
 
+/** Cached entries contribute to display history only. A fresh chain read
+ * supplies the only revisions eligible for pending-work acknowledgement. */
+export async function reconcileChainRead(
+  key: CryptoKey, cached: Encrypted[], fetched: Encrypted[]
+) {
+  const [history, fresh] = await Promise.all([
+    decryptEntries(key, cached), decryptEntries(key, fetched),
+  ]);
+  return {
+    credentials: [...history.credentials, ...fresh.credentials],
+    errors: [...history.errors, ...fresh.errors.map((error) => ({
+      ...error, entryIndex: cached.length + error.entryIndex,
+    }))],
+    reconcilePending: (current: Cred[]) => prunePendingCreds(fresh.credentials, current),
+  };
+}
+
+// Legacy records have no operation ID: compare their full serialized content.
+export const credentialRevisionKey = (cred: Cred): string =>
+  JSON.stringify(cred, (_key, value: unknown) => {
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)));
+    }
+    return value;
+  });
+
 export const prunePendingCreds = (onChain: Cred[], pending: Cred[]): Cred[] => {
-  const onChainIds = new Set(onChain.map((c) => c.id));
-  return pending.filter((c) => !onChainIds.has(c.id));
+  const confirmed = new Set(onChain.map(credentialRevisionKey));
+  return pending.filter((cred) => !confirmed.has(credentialRevisionKey(cred)));
 };
 
 /**
@@ -613,13 +639,15 @@ export const decryptAndCategorizeEntries = async (
   result.errors = errors;
 
   // Continue processing successful decryptions
-  _creds.push(...pendings);
+  result.pendings = prunePendingCreds(_creds, pendings);
+  const allCreds = [..._creds, ...pendings];
   const seen = new Set();
 
   const passwords: PasswordCred[] = [];
-  for (const cred of _creds) {
-    if (seen.has(`${cred.id}${cred.timestamp}`)) continue;
-    seen.add(`${cred.id}${cred.timestamp}`);
+  for (const cred of allCreds) {
+    const revision = credentialRevisionKey(cred);
+    if (seen.has(revision)) continue;
+    seen.add(revision);
 
     if (isPasswordCred(cred)) {
       passwords.push(cred);
@@ -640,7 +668,6 @@ export const decryptAndCategorizeEntries = async (
   result.keypairs = result.keypairs.sort(byTimestamp);
   result.secretShares = result.secretShares.sort(byTimestamp);
   result.contacts = result.contacts.sort(byTimestamp);
-  result.pendings = prunePendingCreds(_creds, pendings);
 
   return result;
 };
@@ -719,76 +746,17 @@ export const mergeCredsByUrl = (
   existing: CredsByUrl,
   newCreds: CredsByUrl
 ): CredsByUrl => {
-  const merged: CredsByUrl = structuredClone(existing);
-
-  // For each URL in newCreds
-  for (const url in newCreds) {
-    const newChains = newCreds[url];
-
-    // If URL doesn't exist in existing, add all chains
-    if (!(url in merged)) {
-      merged[url] = structuredClone(newChains);
-      continue;
-    }
-
-    // URL exists, merge chains
-    const existingChains = merged[url];
-    const chainMap = new Map<string, PasswordCred[]>();
-
-    // Index existing chains by credential ID
-    for (const chain of existingChains) {
-      if (chain.length > 0) {
-        const chainId = chain[0].id.toString(16);
-        chainMap.set(chainId, structuredClone(chain));
+  // Merge by revision before grouping by URL, so a pending URL change or
+  // tombstone belongs to the same history as its confirmed predecessor.
+  const revisions = new Map<string, PasswordCred>();
+  for (const records of [existing, newCreds]) {
+    for (const chains of Object.values(records)) {
+      for (const chain of chains) {
+        for (const cred of chain) revisions.set(credentialRevisionKey(cred), structuredClone(cred));
       }
     }
-
-    // Merge new chains
-    for (const newChain of newChains) {
-      if (newChain.length === 0) continue;
-
-      const chainId = newChain[0].id.toString(16);
-      const existingChain = chainMap.get(chainId);
-
-      if (existingChain) {
-        // Chain with same ID exists, merge credential arrays
-        const seen = new Set<string>();
-        const mergedCreds: PasswordCred[] = [];
-
-        // Add all credentials from existing chain
-        for (const cred of existingChain) {
-          const key = `${cred.id}${cred.timestamp}`;
-          if (!seen.has(key)) {
-            seen.add(key);
-            mergedCreds.push(cred);
-          }
-        }
-
-        // Add all credentials from new chain
-        for (const cred of newChain) {
-          const key = `${cred.id}${cred.timestamp}`;
-          if (!seen.has(key)) {
-            seen.add(key);
-            mergedCreds.push(cred);
-          }
-        }
-
-        // Sort by timestamp and update the chain
-        mergedCreds.sort(byTimestamp);
-        chainMap.set(chainId, mergedCreds);
-      } else {
-        // New chain with different ID, add it
-        chainMap.set(chainId, structuredClone(newChain));
-      }
-    }
-
-    // Convert map back to array and sort chains by latest timestamp
-    merged[url] = Array.from(chainMap.values()).sort(
-      (a, b) => b[b.length - 1].timestamp - a[a.length - 1].timestamp
-    );
   }
-
-  return merged;
+  return getCredsByUrl([...revisions.values()]);
 };
 
 /**

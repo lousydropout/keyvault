@@ -13,24 +13,27 @@ export function useCryptoKeyManager(): [
   () => Promise<void>
 ] {
   const [jwk, setJwk] = useBrowserStoreLocal<JsonWebKey | null>("jwk", null);
-  const [cryptoKey, setCryptoKey] = useState<CryptoKey | null>(null);
+  const [imported, setImported] = useState<{ jwk: JsonWebKey; key: CryptoKey } | null>(null);
 
   const generateKeyHandler = async () => {
     const key = await generateKey(); // Generate the key
     const jwk = await exportCryptoKey(key); // Export the key to JWK for storage
-    setJwk(jwk); // Store the JWK in Chrome's local storage
+    await setJwk(jwk);
   };
 
   useEffect(() => {
+    let cancelled = false;
+    setImported(null);
     const setKey = async () => {
       if (jwk) {
         const key = await importCryptoKey(jwk); // Import the key from JWK to get a CryptoKey object
-        setCryptoKey(key); // Set the CryptoKey object in state
+        if (!cancelled) setImported({ jwk, key });
       }
     };
-    setKey();
+    void setKey().catch(() => { if (!cancelled) setImported(null); });
+    return () => { cancelled = true; };
   }, [jwk]); // Re-run this effect if the JWK changes
 
   // Return the CryptoKey object and the handler function to allow generating a new key
-  return [jwk, setJwk, cryptoKey, generateKeyHandler];
+  return [jwk, setJwk, imported?.jwk === jwk ? imported.key : null, generateKeyHandler];
 }
