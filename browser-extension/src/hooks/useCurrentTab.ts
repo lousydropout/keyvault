@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getHostname } from "@/utils/getHostname";
+import { credentialOrigin } from "@/utils/credentialOrigin";
 
 export function useCurrentTab(): [chrome.tabs.Tab | undefined, string | null] {
   const [tab, setTab] = useState<chrome.tabs.Tab | undefined>(undefined);
@@ -30,5 +30,5 @@ export function useCurrentTab(): [chrome.tabs.Tab | undefined, string | null] {
     };
   }, []);
 
-  return [tab, getHostname(tab)];
+  return [tab, credentialOrigin(tab?.url)];
 }

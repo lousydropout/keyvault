@@ -1,8 +1,6 @@
 import {
   ACCOUNT_CREATED,
   FROM_EXTENSION,
-  INITIALIZATION,
-  TO_EXTENSION,
 } from "@/scripts/constants";
 import browser, { Runtime, windows } from "webextension-polyfill";
 import { logger } from "@/utils/logger";
@@ -26,7 +24,6 @@ const messageListener = (
   sender: Runtime.MessageSender,
   sendResponse: (response: unknown) => void
 ) => {
-  logger.debug("[background] Message received: ", message);
 
   // Type assertion to extract the actual message
   const msg = message as Message;
@@ -41,23 +38,12 @@ const messageListener = (
     return true; // Indicate message was handled but no response needed
   }
 
-  logger.debug("[background] Message received: ", msg);
 
   if (!msg.type) msg.type = null;
 
   switch (msg.type) {
     case ACCOUNT_CREATED:
       browser.storage.local.set({ walletAddress: msg.address });
-      break;
-
-    case TO_EXTENSION:
-      browser.storage.local.set({
-        [msg.key!]: JSON.stringify(msg.value), // Use `!` if you're sure key is defined
-      });
-      break;
-
-    case INITIALIZATION:
-      browser.storage.local.set({ [msg.key!]: INITIALIZATION });
       break;
 
     case FROM_EXTENSION:

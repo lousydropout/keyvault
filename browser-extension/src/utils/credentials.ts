@@ -333,7 +333,7 @@ export const isKeypairCred = (obj: any): obj is KeypairCred => {
 /**
  * Checks if the given object is a SecretShareCred.
  */
-const isSecretShareCred = (obj: any): obj is SecretShareCred => {
+export const isSecretShareCred = (obj: any): obj is SecretShareCred => {
   if (!isBaseCred(obj)) return false;
 
   return (

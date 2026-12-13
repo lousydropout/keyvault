@@ -1,3 +1,5 @@
+import { VaultGate } from "../../../browser-extension/src/side_panel/VaultGate";
+import { closeVault, unlockVault, protect, reveal, newRecoveryCode, HEADER } from "../../../browser-extension/src/utils/localVault";
 import { webcrypto } from "node:crypto";
 import { act, fireEvent, render, renderHook, waitFor } from "@testing-library/react";
 import { createElement } from "react";
@@ -47,7 +49,14 @@ vi.mock("webextension-polyfill", () => {
   } } };
 });
 
+const passphrase = "synthetic test passphrase";
+async function migrate() {
+  const code = newRecoveryCode();
+  await unlockVault("create", passphrase, code);
+  return code;
+}
 beforeEach(() => {
+  closeVault();
   storage.values = {};
   storage.listeners.clear();
   storage.readGate = undefined;
@@ -159,6 +168,7 @@ describe("mounted extension persistence", () => {
   it("revokes the active key reference when its stored JWK is cleared", async () => {
     const key = await webcrypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
     storage.values.jwk = JSON.stringify(await webcrypto.subtle.exportKey("jwk", key));
+    await migrate();
     const { result } = renderHook(() => useCryptoKeyManager());
     await waitFor(() => expect(result.current[2]).not.toBeNull());
     await act(async () => result.current[1](null));
@@ -171,6 +181,7 @@ describe("mounted extension persistence", () => {
     storage.values.jwk = JSON.stringify(await webcrypto.subtle.exportKey("jwk", key));
     let finish!: (value: typeof key) => void;
     const delayed = new Promise<typeof key>((resolve) => { finish = resolve; });
+    await migrate();
     const imported = vi.spyOn(webcrypto.subtle, "importKey").mockImplementationOnce(() => delayed);
     const { result } = renderHook(() => useCryptoKeyManager());
     await waitFor(() => expect(imported).toHaveBeenCalledOnce());
@@ -185,12 +196,13 @@ describe("mounted extension persistence", () => {
     const later = { id: 1, timestamp: 2 };
     storage.values[PENDING_CREDS] = JSON.stringify([original]);
     storage.values[ENCRYPTEDS] = JSON.stringify([]);
+    await migrate();
     render(createElement(Sync, { cryptoKey: null }));
     const { result } = renderHook(() => useBrowserStoreLocal(PENDING_CREDS, [original]));
     await waitFor(() => expect(result.current[2]).toBe(true));
     await act(async () => { await result.current[1]((previous) => [...previous, later]); });
     await act(async () => { storage.onCacheSuccess?.({ iv: "synthetic", ciphertext: "copy" }); });
-    expect(JSON.parse(storage.values[PENDING_CREDS] as string)).toEqual([original, later]);
+    expect(JSON.parse(await reveal(PENDING_CREDS, storage.values[PENDING_CREDS]) as string)).toEqual([original, later]);
     expect(JSON.parse(storage.values[ENCRYPTEDS] as string)).toEqual([]);
   });
 
@@ -200,13 +212,118 @@ describe("mounted extension persistence", () => {
       url: "https://example.com", username: "synthetic", password: "synthetic", description: "",
     };
     storage.values[PENDING_CREDS] = JSON.stringify([edit]);
+    await migrate();
     const { getByRole } = render(createElement(CredentialCard, { cred: edit, tab: undefined }));
     const button = getByRole("button", { name: "DELETE" });
     await waitFor(() => expect(button).not.toBeDisabled());
     await act(async () => { fireEvent.click(button); });
-    const pending = JSON.parse(storage.values[PENDING_CREDS] as string);
+    await waitFor(async () => expect(JSON.parse(await reveal(PENDING_CREDS, storage.values[PENDING_CREDS]) as string)).toHaveLength(2));
+    const pending = JSON.parse(await reveal(PENDING_CREDS, storage.values[PENDING_CREDS]) as string);
     expect(pending).toHaveLength(2);
     expect(pending[0]).toEqual(edit);
     expect(pending[1]).toMatchObject({ id: edit.id, isDeleted: true });
   });
+});
+
+describe("local vault protection", () => {
+  it("migrates legacy secrets and recovers the same data after a passphrase reset", async () => {
+    const original = JSON.stringify([{ password: "synthetic private value" }]);
+    for (const field of ["jwk", "pendingCreds", "credsByUrl", "keypairs", "secretShares", "githubRepos"]) {
+      storage.values[field] = original;
+    }
+    const code = await migrate();
+    const disk = JSON.stringify(storage.values);
+    expect(disk).not.toContain("synthetic private value");
+    expect(disk).not.toContain(passphrase);
+    expect(disk).not.toContain(code);
+    closeVault();
+    await expect(reveal("pendingCreds", storage.values.pendingCreds)).rejects.toThrow();
+    await expect(unlockVault("unlock", "incorrect passphrase")).rejects.toThrow();
+    await expect(unlockVault("recover", passphrase, newRecoveryCode())).rejects.toThrow();
+    expect(JSON.stringify(storage.values)).toBe(disk);
+    await unlockVault("recover", "replacement passphrase", code);
+    closeVault();
+    await expect(unlockVault("unlock", passphrase)).rejects.toThrow();
+    await unlockVault("unlock", "replacement passphrase");
+    expect(await reveal("pendingCreds", storage.values.pendingCreds)).toBe(original);
+  }, 15000);
+
+  it("rejects substituted fields, plaintext downgrade and corrupted data", async () => {
+    await migrate();
+    const box = await protect("pendingCreds", "private");
+    await expect(reveal("keypairs", box)).rejects.toThrow();
+    await expect(reveal("pendingCreds", "[]")).rejects.toThrow();
+    storage.values.pendingCreds = { ...box, data: "AAAA" };
+    closeVault();
+    await expect(unlockVault("unlock", passphrase)).rejects.toThrow();
+    await expect(protect("jwk", "value")).rejects.toThrow();
+  });
+
+  it("preserves the original records when migration fails", async () => {
+    storage.values.pendingCreds = "legacy";
+    storage.writeGate = async () => { throw new Error("quota"); };
+    await expect(migrate()).rejects.toThrow("quota");
+    expect(storage.values).toEqual({ pendingCreds: "legacy" });
+    expect(storage.values[HEADER]).toBeUndefined();
+  });
+
+  it("keeps stale writers out after lock and re-unlock", async () => {
+    await migrate();
+    const { result } = renderHook(() => useBrowserStoreLocal<string[]>(PENDING_CREDS, []));
+    await waitFor(() => expect(result.current[2]).toBe(true));
+    const stale = result.current[1];
+    await act(async () => { await stale(["synthetic private value"]); });
+    expect(JSON.stringify(storage.values)).not.toContain("synthetic private value");
+    closeVault();
+    await unlockVault("unlock", passphrase);
+    await act(async () => { await expect(stale([])).rejects.toThrow("session ended"); });
+    expect(await reveal(PENDING_CREDS, storage.values.pendingCreds)).toBe('["synthetic private value"]');
+  });
+});
+
+describe("vault screen", () => {
+  it("gates the panel during setup, lock and subsequent unlock", async () => {
+    const view = render(createElement(VaultGate, { children: "Private dashboard" }));
+    expect(view.queryByText("Private dashboard")).toBeNull();
+    const password = await view.findByLabelText(/New passphrase/);
+    fireEvent.change(password, { target: { value: passphrase } });
+    fireEvent.change(view.getByLabelText("Confirm passphrase"), { target: { value: passphrase } });
+    fireEvent.click(view.getByRole("checkbox"));
+    fireEvent.click(view.getByRole("button", { name: "Encrypt local vault" }));
+    const lock = await view.findByRole("button", { name: "Lock vault" }, { timeout: 5000 });
+    expect(view.getByText("Private dashboard")).toBeTruthy();
+    fireEvent.click(lock);
+    expect(view.queryByText("Private dashboard")).toBeNull();
+    await expect(protect("jwk", "test")).rejects.toThrow("Vault locked");
+    fireEvent.change(view.getByLabelText("Passphrase"), { target: { value: passphrase } });
+    fireEvent.click(view.getByRole("button", { name: "Unlock" }));
+    await view.findByText("Private dashboard", {}, { timeout: 5000 });
+    fireEvent(window, new Event("pagehide"));
+    expect(view.queryByText("Private dashboard")).toBeNull();
+  }, 12000);
+});
+
+describe("encrypted sync journal", () => {
+  it("survives lock and restart without exposing pending content or destination", async () => {
+    const { browserJournal } = await import("../../../browser-extension/src/sync/browserJournal");
+    const { SyncProtocol } = await import("../../../browser-extension/src/sync/protocol");
+    await migrate();
+    const scope = { vault: crypto.randomUUID(), epoch: 1 };
+    const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+    const first = new SyncProtocol(scope, key, browserJournal(scope));
+    const record = await first.save({ type: 0, version: 1, id: 1, timestamp: 1, isDeleted: false,
+      url: "https://private.example", password: "synthetic secret", username: "test", description: "" });
+    const wallet = "0x" + "1".repeat(40);
+    const batch = await first.prepare({ wallet, contract: "0x" + "2".repeat(40), chainId: 592 }, [record.id]);
+    const disk = JSON.stringify(storage.values);
+    for (const secret of ["synthetic secret", "private.example", wallet, batch.intent.id]) {
+      expect(disk).not.toContain(secret);
+    }
+    closeVault();
+    await expect(first.status()).rejects.toThrow("session ended");
+    await unlockVault("unlock", passphrase);
+    const restarted = new SyncProtocol(scope, key, browserJournal(scope));
+    expect((await restarted.status()).intents).toEqual([batch.intent]);
+    expect(await restarted.credential(record.id)).toMatchObject({ password: "synthetic secret" });
+  }, 10000);
 });

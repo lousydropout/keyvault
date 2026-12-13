@@ -1,3 +1,4 @@
+import { credentialOrigin } from "@/utils/credentialOrigin";
 import { View } from "@/components/header";
 import { CopyIcon } from "@/components/icons/copy";
 import { Button } from "@/components/ui/button";
@@ -83,39 +84,29 @@ const CredentialCard = ({
     []
   );
 
+  const origin = credentialOrigin(cred.url);
+  const canFill = !!origin && origin === credentialOrigin(tab?.url) && tab?.id !== undefined;
   return (
     <div className="flex w-full sm:w-96 mx-auto gap-2 items-center justify-end">
       <Card className="flex w-fit p-0 py-4 bg-transparent border-opacity-10 text-purple-200">
         <CardHeader className="my-0 py-0 w-full flex">
           <CardDescription className={`grid grid-cols-9 gap-4 items-center`}>
-            <div
-              className="self-end col-span-3 cursor-pointer"
+            <button
+              type="button"
+              disabled={!canFill}
+              aria-label="Fill credentials"
+              title={canFill ? "Fill this page" : "Open the matching HTTPS site or edit the saved URL to include https://"}
+              className="self-end col-span-3 disabled:opacity-30"
               onClick={() => {
-                chrome.tabs
-                  .sendMessage(tab?.id || chrome.tabs.TAB_ID_NONE, {
-                    type: "FROM_EXTENSION",
-                    action: "fillCredentials",
-                    username: cred.username,
-                    password: cred.password,
-                  })
-                  .catch((error) => {
-                    // Handle cases where content script is not available
-                    // This is expected for pages without form fields or restricted pages
-                    const errorMessage = error?.message || String(error);
-                    if (
-                      errorMessage.includes("Receiving end does not exist") ||
-                      errorMessage.includes("Could not establish connection")
-                    ) {
-                      // Expected case - silently ignore
-                      return;
-                    }
-                    // Unexpected error - log for debugging
-                    console.debug("[credentialCard] Failed to send fillCredentials:", error);
-                  });
+                if (!canFill || tab?.id === undefined) return;
+                void chrome.tabs.sendMessage(tab.id, {
+                  type: "FROM_EXTENSION", action: "fillCredentials",
+                  expectedOrigin: origin, username: cred.username, password: cred.password,
+                }, { frameId: 0 }).catch(() => undefined);
               }}
             >
-              <Left className="w-12 text-purple-400 hover:text-purple-500 active:text-purple-600" />
-            </div>
+              <Left className="w-12 text-purple-400" />
+            </button>
             <div className="col-span-6 flex flex-col gap-4 items-end">
               <CardRow value={cred.username} />
               <CardRow value={cred.password} isSecret />

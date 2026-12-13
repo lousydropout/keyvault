@@ -1,18 +1,19 @@
-import { useBrowserStoreLocal } from "@/hooks/useBrowserStore";
+import { StorageSetter, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import {
   exportCryptoKey,
   generateKey,
   importCryptoKey,
 } from "@/utils/encryption";
-import { Dispatch, SetStateAction, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 export function useCryptoKeyManager(): [
   JsonWebKey | null,
-  Dispatch<SetStateAction<JsonWebKey | null>>,
+  StorageSetter<JsonWebKey | null>,
   CryptoKey | null,
-  () => Promise<void>
+  () => Promise<void>,
+  boolean
 ] {
-  const [jwk, setJwk] = useBrowserStoreLocal<JsonWebKey | null>("jwk", null);
+  const [jwk, setJwk, loaded] = useBrowserStoreLocal<JsonWebKey | null>("jwk", null);
   const [imported, setImported] = useState<{ jwk: JsonWebKey; key: CryptoKey } | null>(null);
 
   const generateKeyHandler = async () => {
@@ -35,5 +36,5 @@ export function useCryptoKeyManager(): [
   }, [jwk]); // Re-run this effect if the JWK changes
 
   // Return the CryptoKey object and the handler function to allow generating a new key
-  return [jwk, setJwk, imported?.jwk === jwk ? imported.key : null, generateKeyHandler];
+  return [jwk, setJwk, imported?.jwk === jwk ? imported.key : null, generateKeyHandler, loaded];
 }

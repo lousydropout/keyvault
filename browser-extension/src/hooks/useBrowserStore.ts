@@ -1,3 +1,4 @@
+import { protect, protectedField, reveal, sessionId } from "@/utils/localVault";
 import { SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 import browser from "webextension-polyfill";
 import { logger } from "@/utils/logger";
@@ -28,24 +29,39 @@ export const useBrowserStore = <T>(
   const area = persist ? "local" : "session";
   const storage = browser.storage[area];
   const identity = `${area}:${key}`;
+  const secure = protectedField(key);
+  const session = sessionId();
   const active = useRef<string | null>(identity);
 
   useEffect(() => {
     active.current = identity;
     let disposed = false;
-    let changed = false;
+    let revision = 0;
+    const read = async (stored: unknown) => {
+      const id = ++revision;
+      try {
+        const raw = secure ? await reveal(key, stored) : stored;
+        if (disposed || id !== revision || session !== sessionId()) return;
+        setValue(decode(raw, fallback.current));
+        setHasLoaded(true);
+        setError(null);
+      } catch {
+        if (disposed || id !== revision) return;
+        setValue(fallback.current);
+        setHasLoaded(false);
+        setError(new Error("Unable to authenticate stored data"));
+      }
+    };
     setHasLoaded(false);
     setError(null);
     const listener = (changes: Record<string, browser.Storage.StorageChange>, name: string) => {
       if (name !== area || !Object.prototype.hasOwnProperty.call(changes, key)) return;
-      changed = true;
-      setValue(decode(changes[key].newValue, fallback.current));
+      void read(changes[key].newValue);
     };
     browser.storage.onChanged.addListener(listener);
     storage.get([key]).then((result) => {
       if (disposed) return;
-      if (!changed) setValue(decode(result[key], fallback.current));
-      setHasLoaded(true);
+      if (!revision) void read(result[key]);
     }).catch((cause: unknown) => {
       if (!disposed) setError(cause instanceof Error ? cause : new Error("Unable to read local storage"));
     });
@@ -54,7 +70,7 @@ export const useBrowserStore = <T>(
       active.current = null;
       browser.storage.onChanged.removeListener(listener);
     };
-  }, [area, identity, key, storage]);
+  }, [area, identity, key, storage, secure, session]);
 
   const setStoredValue = useCallback<StorageSetter<T>>((action) => {
     const defaultSnapshot = fallback.current;
@@ -62,9 +78,13 @@ export const useBrowserStore = <T>(
       if (!navigator.locks) throw new Error("Safe storage updates require Web Locks support");
       await navigator.locks.request(`keyvault:storage:${identity}`, async () => {
         const stored = await storage.get([key]);
-        const current = decode(stored[key], defaultSnapshot);
+        if (session !== sessionId()) throw new Error("Vault session ended");
+        const current = decode(secure ? await reveal(key, stored[key]) : stored[key], defaultSnapshot);
         const next = typeof action === "function" ? (action as (previous: T) => T)(current) : action;
-        await storage.set({ [key]: JSON.stringify(next) });
+        const serialized = JSON.stringify(next);
+        const payload = secure ? await protect(key, serialized) : serialized;
+        if (session !== sessionId()) throw new Error("Vault session ended");
+        await storage.set({ [key]: payload });
         if (active.current === identity) {
           setValue(next);
           setError(null);
@@ -80,7 +100,7 @@ export const useBrowserStore = <T>(
       logger.error("Local storage write failed", { key });
     });
     return pending;
-  }, [identity, key, storage]);
+  }, [identity, key, storage, secure, session]);
 
   return [value, setStoredValue, hasLoaded, error];
 };

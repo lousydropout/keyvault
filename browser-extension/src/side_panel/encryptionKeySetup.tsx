@@ -14,23 +14,19 @@ import { logger } from "@/utils/logger";
 import { importCryptoKey } from "@/utils/encryption";
 import { discoverAccounts, ChainAccountInfo, ChainStatus } from "@/utils/discoverAccounts";
 import { download } from "@/utils/utility";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Hex } from "viem";
 import { CheckCircle2, XCircle, AlertCircle, Loader2 } from "lucide-react";
 
 type DiscoveryState = "loading" | "complete";
 type UserAction = "pending" | "chainSelection" | "import" | "reset";
 
-// Module-level flag to prevent duplicate discovery calls across remounts
-let setupDiscoveryInProgress = false;
-let setupDiscoveryPubkey: string | null = null;
-
 type EncryptionKeySetupProps = {
   setStep: (step: number) => void;
 };
 export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
   const [pubkey, setPubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
-  const [jwk, setJwk, _, generateKeyHandler] = useCryptoKeyManager();
+  const [jwk, setJwk, _, generateKeyHandler, keyLoaded] = useCryptoKeyManager();
   const [numOnChain, setNumOnChain] = useBrowserStoreLocal<number>(
     NUM_ENTRIES,
     -1
@@ -47,9 +43,7 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
 
   // Go back to pubkey entry step
   const handleBack = () => {
-    // Reset module-level discovery state
-    setupDiscoveryInProgress = false;
-    setupDiscoveryPubkey = null;
+
     // Clear pubkey to allow re-entry
     setPubkey("");
     // Go back to welcome step
@@ -58,20 +52,18 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
 
   // Discover accounts across all chains (runs once per pubkey)
   useEffect(() => {
-    // Guard: skip if no pubkey, already in progress, or already done for this pubkey
-    if (!pubkey || setupDiscoveryInProgress || setupDiscoveryPubkey === pubkey) {
+    if (!pubkey) {
       return;
     }
 
-    setupDiscoveryInProgress = true;
-    setupDiscoveryPubkey = pubkey;
+    let cancelled = false;
     setDiscoveryState("loading");
 
     discoverAccounts(pubkey as Hex).then((result) => {
+      if (cancelled) return;
       setAllChainStatuses(result.allChains);
       setDiscoveredAccounts(result.accounts);
       setDiscoveryState("complete");
-      setupDiscoveryInProgress = false;
 
       // If single account found, auto-select and auto-enable it
       if (result.accounts.length === 1) {
@@ -82,23 +74,14 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
         setNumOnChain(singleAccount.numEntries);
       }
     }).catch(() => {
-      setupDiscoveryInProgress = false;
+      if (!cancelled) setKeyError("Discovery failed. Reopen the panel to retry.");
     });
+    return () => { cancelled = true; };
   }, [pubkey]);
 
-  // Generate key when user chooses reset or no accounts exist
-  useEffect(() => {
-    if (userAction === "reset" && !jwk) {
-      generateKeyHandler();
-    }
-  }, [userAction]);
-
-  // Generate key when discovery completes with no accounts
-  useEffect(() => {
-    if (discoveryState === "complete" && discoveredAccounts.length === 0 && !jwk) {
-      generateKeyHandler();
-    }
-  }, [discoveryState, discoveredAccounts]);
+  // Generating a key requires a deliberate action after the encrypted store loads.
+  const [keyError, setKeyError] = useState("");
+  const [generating, setGenerating] = useState(false);
 
   type CreatingOrResetingAccountProps = {
     isNew: boolean;
@@ -119,9 +102,16 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
         <h1 className="text-4xl text-center mt-4">
           {isNew ? "No account was detected" : "Account reset"}
         </h1>
-        <p className="text-xl mt-4">
-          A new encryption key has been generated for you.
-        </p>
+        {allChainStatuses.some(status => status.status === "error") &&
+          <p role="alert">Some networks were unavailable. Import your existing backup if you already have a vault.</p>}
+        {!jwk && <Button disabled={!keyLoaded || generating} onClick={async () => {
+          setGenerating(true);
+          try { await generateKeyHandler(); }
+          catch { setKeyError("Unable to save your encryption key. Please retry."); }
+          finally { setGenerating(false); }
+        }}>Generate new encryption key</Button>}
+        {keyError && <p role="alert">{keyError}</p>}
+        {jwk && <>
         <p className="text-xl mt-4">
           Please download a copy of the key and keep it safe.
         </p>
@@ -140,6 +130,7 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
           Done with setup
         </Button>
 
+        </>}
         {isNew && (
           <>
             <CustomSeparator text="Or" />
@@ -178,7 +169,7 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
       if (!tmpJwk) return;
       try {
         const _ = await importCryptoKey(tmpJwk ?? {});
-        setJwk(tmpJwk);
+        await setJwk(tmpJwk);
         setStep(DASHBOARD);
       } catch (e) {
         logger.error("Error importing key: ", e);
@@ -400,6 +391,7 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
         {discoveryState === "loading" ? "Searching for existing accounts" : "Accounts search"}
       </h1>
 
+      {keyError && <p role="alert">{keyError}</p>}
       {/* Chain status list */}
       <div className="flex flex-col gap-2 mt-4">
         {discoveryState === "loading" ? (

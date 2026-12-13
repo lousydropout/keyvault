@@ -1,8 +1,6 @@
 import {
   ACCOUNT_CREATED,
   FROM_EXTENSION,
-  INITIALIZATION,
-  TO_EXTENSION,
 } from "@/scripts/constants";
 import { logger } from "@/utils/logger";
 
@@ -32,25 +30,12 @@ chrome.runtime.onMessage.addListener(
       message.source === "react-devtools-bridge"
     )
       return false;
-    logger.debug("[background] Message received: ", message);
 
     if (!message.type) message.type = null;
 
     switch (message.type) {
       case ACCOUNT_CREATED:
         chrome.storage.local.set({ walletAddress: message.address });
-        break;
-
-      case TO_EXTENSION:
-        chrome.storage.local.set({
-          [message.key ?? "missing"]: JSON.stringify(message.value),
-        });
-        break;
-
-      case INITIALIZATION:
-        chrome.storage.local.set({
-          [message.key ?? "missing"]: INITIALIZATION,
-        });
         break;
 
       case FROM_EXTENSION:

@@ -2,11 +2,15 @@
 
 A blockchain-based password manager that provides secure, decentralized storage for encrypted credentials using smart contracts and client-side encryption.
 
+## Local vault and recovery
+
+The extension prompts for a local passphrase and recovery code before opening the vault. Save the code separately and keep your chain encryption key backup. The code requires the original browser data. Read the [migration, recovery and autofill guide](docs/reviews/2026-12-12-local-vault.md) before upgrading a profile. Installed-browser migration tests are still pending.
+
 ## Accepted next direction: encrypted remote staging
 
 The next milestone adds an optional remote cache for encrypted updates awaiting publication to the user's preferred chain. A cache upload does **not** mark an update on-chain or clear pending work. Local encrypted records remain recoverable; exact revisions are confirmed against their intended chain, contract, and wallet destination.
 
-This is an accepted design, not a completed feature. Development starts with regression tests for credential preservation, storage concurrency, message validation, and transaction routing. See [ADR-004](memory-bank/decisions/adr-004-encrypted-remote-staging.md), the [test-first plan](docs/plans/2026-12-12-remote-staging.md), and the [security/readiness report](docs/reviews/2026-12-12-report.md).
+The [sync protocol and encrypted browser journal](docs/plans/sync-protocol.md) are available for integration testing with an in-memory cache. Hosted sync and the new publication format remain disabled in the extension. See [ADR-004](memory-bank/decisions/adr-004-encrypted-remote-staging.md), the [test-first plan](docs/plans/2026-12-12-remote-staging.md), and the [security/readiness report](docs/reviews/2026-12-12-report.md).
 
 ## System Architecture
 

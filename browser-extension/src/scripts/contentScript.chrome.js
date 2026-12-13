@@ -1,5 +1,3 @@
-import { logger } from "@/utils/logger";
-
 // Inject CSS style for visual feedback (only once)
 let styleInjected = false;
 function injectVisualFeedbackStyle() {
@@ -29,7 +27,6 @@ function setFieldValue(field, value) {
     field.dispatchEvent(new Event("input", { bubbles: true }));
     field.dispatchEvent(new Event("change", { bubbles: true }));
   } catch (error) {
-    logger.debug("[keyvault] Error setting field value:", error);
     // Fallback to simple assignment
     field.value = value;
   }
@@ -103,23 +100,6 @@ function findPasswordField() {
 // Fill credentials into form fields
 async function fillCredentials(username, password) {
   try {
-    // Try to use Credential Management API (only works on secure origins)
-    try {
-      if (navigator.credentials && navigator.credentials.store) {
-        await navigator.credentials.store(
-          new PasswordCredential({
-            id: username,
-            password: password,
-          })
-        );
-      }
-    } catch (credError) {
-      // Silently fail - API only works on secure origins (https)
-      // Not available on localhost or file:// URLs
-      // Often requires user gesture - don't rely on it for critical persistence
-      logger.debug("[keyvault] Credential Management API not available:", credError);
-    }
-
     // Find and fill username field
     const usernameField = findUsernameField();
     if (usernameField) {
@@ -136,21 +116,16 @@ async function fillCredentials(username, password) {
       addVisualFeedback(passwordField);
     }
 
-    // Log success (without credentials)
-    if (usernameField || passwordField) {
-      logger.debug("[keyvault] Credentials filled successfully");
-    } else {
-      logger.debug("[keyvault] No matching form fields found");
-    }
-  } catch (error) {
-    logger.debug("[keyvault] Error filling credentials:", error);
+  } catch {
+    // The document may have navigated during fill.
   }
 }
 
 // Handle fill credentials message
 function handlefillCredential(message) {
+  if (window !== window.top || location.protocol !== "https:" ||
+      message.expectedOrigin !== location.origin) return;
   if (!message.username || !message.password) {
-    logger.debug("[keyvault] Missing username or password in message");
     return;
   }
   

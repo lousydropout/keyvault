@@ -9,7 +9,6 @@ import {
   PENDING_CREDS,
   PUBKEY,
 } from "@/constants/hookVariables";
-import { WELCOME } from "@/constants/steps";
 import { useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import { useCryptoKeyManager } from "@/hooks/useCryptoKey";
 import { useEnabledChains } from "@/hooks/useEnabledChains";
@@ -51,21 +50,6 @@ const downloadCSV = (content: string, filename: string) => {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
-};
-
-const logOut = async () => {
-  await chrome.storage.local.set({
-    step: WELCOME.toString(),
-    // Reset all the creds-related data
-    pubkey: "",
-    jwk: null,
-    numEntries: "0",
-    encrypteds: "[]",
-    pendingCreds: "[]",
-    keypairs: "[]",
-    credsByUrl: "{}",
-    tabIds: "[]",
-  });
 };
 
 type ImportStatus =
@@ -214,7 +198,7 @@ export const Settings = () => {
         return;
       }
 
-      setPendingCreds((prev) => [...prev, ...newCreds]);
+      await setPendingCreds((prev) => [...prev, ...newCreds]);
       setModifiedEncrypteds(true);
 
       setImportStatus({
@@ -337,10 +321,6 @@ export const Settings = () => {
         </div>
       )}
 
-      {/* log out */}
-      <Button variant="destructive" onClick={logOut} className="mt-4">
-        Log out
-      </Button>
     </div>
   );
 };

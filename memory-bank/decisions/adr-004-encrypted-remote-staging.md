@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted direction — December 12, 2026. Implementation pending. This decision narrows the exploratory [storage-integrity discussion](../../docs/reviews/2026-12-12-storage-integrity-addendum.md); it does not declare the current GitHub feature safe or complete.
+Accepted direction — December 12, 2026. The [protocol core and reference adapter](../../docs/plans/sync-protocol.md) are implemented. Hosted storage, migration and product integration remain pending. This decision narrows the exploratory [storage-integrity discussion](../../docs/reviews/2026-12-12-storage-integrity-addendum.md); it does not declare the current GitHub feature safe or complete.
 
 ## Decision
 

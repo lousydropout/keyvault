@@ -1,3 +1,4 @@
+import { VaultGate } from "./VaultGate";
 import { Header, View } from "@/components/header";
 import {
   CREDS_BY_URL,
@@ -179,10 +180,6 @@ export const Root = () => {
           );
         })
         .then((decrypted) => {
-          logger.debug(
-            "[Main] decryptAndCategorizeEntries: ",
-            JSON.stringify(decrypted)
-          );
           // credsByUrl already set above with only synced creds
           setKeypairs(decrypted.keypairs);
           setSecretShares(decrypted.secretShares);
@@ -254,4 +251,4 @@ export const Root = () => {
   );
 };
 
-ReactDOM.render(<Root />, document.getElementById("root"));
+ReactDOM.render(<VaultGate><Root /></VaultGate>, document.getElementById("root"));

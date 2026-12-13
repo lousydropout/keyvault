@@ -1,0 +1,178 @@
+import { expect, it } from "bun:test";
+import { generateKey } from "../utils/encryption";
+import { basePasswordCred } from "../utils/credentials";
+import { MemoryCache } from "./memoryCache";
+import { SyncProtocol, emptyJournal, decodeEntry, serialize, type Journal, type Store } from "./protocol";
+
+const scope = { vault: crypto.randomUUID(), epoch: 1 };
+const target = { chainId: 592, wallet: "0x" + "a".repeat(40), contract: "0x" + "b".repeat(40) };
+const hash = "0x" + "1".repeat(64);
+const block = "0x" + "2".repeat(64);
+const cred = { ...basePasswordCred, id: 17, url: "https://private.example", password: "synthetic-secret" };
+class Disk implements Store {
+  state = emptyJournal(scope);
+  fail = false;
+  async update<T>(change: (journal: Journal) => T) {
+    const next = structuredClone(this.state);
+    const result = change(next);
+    if (this.fail) throw new Error("quota");
+    this.state = next;
+    return result;
+  }
+}
+async function setup() {
+  const key = await generateKey();
+  const disk = new Disk();
+  const cache = new MemoryCache(1);
+  const device = (storage = new Disk()) => new SyncProtocol(scope, key, storage);
+  return { a: device(disk), b: device(), cache, device, disk, key };
+}
+
+it("saves offline and transfers only encrypted revisions through paginated reads", async () => {
+  const { a, b, cache, disk } = await setup();
+  const first = await a.save(cred);
+  const second = await a.save({ ...cred, password: "next" }, { item: first.item, heads: [first.id] });
+  expect(JSON.stringify(disk.state)).not.toContain(cred.password);
+  expect(JSON.stringify(disk.state)).not.toContain(cred.url);
+  await a.push(cache, first.item);
+  await b.pull(cache);
+  await b.pull(cache);
+  expect((await b.status()).pending).toEqual([first.id, second.id]);
+  expect((await a.status()).pending).toEqual([first.id, second.id]);
+  expect(await b.credential(second.id)).toEqual({ ...cred, password: "next" });
+});
+
+it("keeps concurrent edit and deletion across restart and publishes an explicit resolution", async () => {
+  const { a, cache, device } = await setup();
+  const disk = new Disk();
+  const b = device(disk);
+  const original = await a.save(cred);
+  await a.push(cache, original.item);
+  await b.pull(cache);
+  const base = { item: original.item, heads: [original.id] };
+  const edit = await a.save({ ...cred, password: "changed" }, base);
+  const deletion = await b.save({ id: cred.id, timestamp: 5, type: 0, version: 1,
+    isDeleted: true, url: cred.url }, base);
+  expect(await Promise.all([a.push(cache, base.item), b.push(cache, base.item)])).toEqual(["stored", "conflict"]);
+  const restarted = device(disk);
+  const conflict = (await restarted.status()).items[0];
+  expect(new Set(conflict.heads)).toEqual(new Set([edit.id, deletion.id]));
+  await expect(restarted.save(cred, base)).rejects.toThrow("Stale");
+  await expect(restarted.prepare(target, [deletion.id])).rejects.toThrow("Conflicting");
+  const resolved = await restarted.save(cred, conflict);
+  expect(await restarted.push(cache, base.item)).toBe("stored");
+  await a.pull(cache);
+  expect((await a.status()).items[0].heads).toEqual([resolved.id]);
+  expect(await a.credential(deletion.id)).toMatchObject({ isDeleted: true });
+});
+
+it("retries the original bytes after a lost response and preserves an edit made during upload", async () => {
+  const { a, disk, cache, device } = await setup();
+  const first = await a.save(cred);
+  const second = { ...cred, password: "during upload" };
+  const lost = {
+    read: cache.read.bind(cache),
+    async append(...args: Parameters<MemoryCache["append"]>): Promise<never> {
+      await cache.append(...args);
+      await a.save(second, { item: first.item, heads: [first.id] });
+      throw new Error("timeout");
+    },
+  };
+  await expect(a.push(lost, first.item)).rejects.toThrow("timeout");
+  const restart = device(disk);
+  expect((await restart.status()).copied).toEqual([]);
+  await restart.push(cache, first.item);
+  const remote = await cache.read(scope, null);
+  expect(serialize(remote.records[0])).toEqual(serialize(first));
+  expect((await cache.read(scope, first.id)).more).toBe(false);
+  expect((await restart.status()).pending).toHaveLength(2);
+});
+
+it("rejects a poisoned page without acknowledging its cursor or replacing valid state", async () => {
+  const { a, b, cache } = await setup();
+  const row = await a.save(cred);
+  await a.push(cache, row.item);
+  for (const patch of [{ epoch: 2 }, { vault: crypto.randomUUID() }, { item: crypto.randomUUID() },
+    { id: crypto.randomUUID() }, { ciphertext: "AAAA" }, { version: 2 }, { parents: [crypto.randomUUID()] }]) {
+    const bad = { ...row, ...patch } as typeof row;
+    await expect(b.pull({ append: cache.append.bind(cache), read: async () =>
+      ({ records: [row, bad], cursor: "bad", more: false }) })).rejects.toThrow();
+    expect((await b.status()).pending).toEqual([]);
+  }
+  await b.pull(cache);
+  expect(await b.credential(row.id)).toEqual(cred);
+  await expect(cache.append(scope, [{ ...row, ciphertext: "AAAA" }])).rejects.toThrow("collision");
+});
+
+it("refuses a missing ancestor and keeps local changes recoverable after a failed write", async () => {
+  const { a, b, cache, disk } = await setup();
+  const first = await a.save(cred);
+  const next = await a.save(cred, { item: first.item, heads: [first.id] });
+  await expect(b.pull({ append: cache.append.bind(cache), read: async () =>
+    ({ records: [next], cursor: next.id, more: false }) })).rejects.toThrow("parent");
+  disk.fail = true;
+  await expect(a.save(cred)).rejects.toThrow("quota");
+  disk.fail = false;
+  expect((await a.status()).pending).toEqual([first.id, next.id]);
+});
+
+it("binds confirmation to frozen bytes and destination, and reverses it on reorg", async () => {
+  const { a, device, disk } = await setup();
+  const first = await a.save(cred);
+  const destination = { ...target };
+  const { intent, entries } = await a.prepare(destination, [first.id]);
+  destination.chainId = 8453;
+  const later = await a.save(cred, { item: first.item, heads: [first.id] });
+  const restarted = device(disk);
+  expect(await restarted.resume(intent.id)).toEqual({ intent, entries });
+  await expect(restarted.prepare(target, [first.id])).rejects.toThrow("reserved");
+  await restarted.submitted(intent.id, hash);
+  const evidence = { ...target, entries, hash, block, finalized: true, success: true };
+  for (const patch of [{ chainId: 8453 }, { wallet: target.contract }, { contract: target.wallet },
+    { success: false, finalized: false }, { finalized: false }, { hash: block }, { entries: [serialize(later)] }]) {
+    expect(await restarted.verify(intent.id, async () => ({ ...evidence, ...patch }))).toBe(false);
+    expect((await restarted.status()).pending).toEqual([first.id, later.id]);
+  }
+  expect(await restarted.verify(intent.id, async () => evidence)).toBe(true);
+  expect((await restarted.status()).pending).toEqual([later.id]);
+  expect(await restarted.credential(first.id)).toEqual(cred);
+  expect(await restarted.verify(intent.id, async () => null)).toBe(false);
+  expect((await restarted.status()).pending).toEqual([first.id, later.id]);
+});
+
+it("releases a refused or definitively reverted batch but keeps uncertain submissions reserved", async () => {
+  const { a } = await setup();
+  const row = await a.save(cred);
+  const first = await a.prepare(target, [row.id]);
+  await a.rejectedBeforeBroadcast(first.intent.id);
+  const retry = await a.prepare(target, [row.id]);
+  expect(retry.entries).toEqual(first.entries);
+  await a.submitted(retry.intent.id, hash);
+  await expect(a.rejectedBeforeBroadcast(retry.intent.id)).rejects.toThrow("submitted");
+  await a.verify(retry.intent.id, async () => null);
+  await expect(a.prepare(target, [row.id])).rejects.toThrow("reserved");
+  await a.verify(retry.intent.id, async () => ({
+    ...target, entries: retry.entries, hash, block, finalized: true, success: false,
+  }));
+  expect((await a.prepare(target, [row.id])).entries).toEqual(first.entries);
+});
+
+it("keeps independent credentials separate even when legacy IDs coincide", async () => {
+  const { a, b, cache } = await setup();
+  const left = await a.save(cred);
+  const right = await b.save(cred);
+  await Promise.all([a.push(cache, left.item), b.push(cache, right.item)]);
+  await a.pull(cache);
+  expect((await a.status()).items).toHaveLength(2);
+  await expect(a.save({ ...cred, id: 42 }, { item: left.item, heads: [left.id] }))
+    .rejects.toThrow("Unrelated");
+});
+
+it("restores authenticated wire entries with the correct vault key only", async () => {
+  const { a, key } = await setup();
+  const row = await a.save(cred);
+  const entry = serialize(row);
+  expect(await decodeEntry(key, scope, entry)).toEqual({ row, credential: cred });
+  await expect(decodeEntry(await generateKey(), scope, entry)).rejects.toThrow();
+  await expect(decodeEntry(key, scope, serialize({ ...row, item: crypto.randomUUID() }))).rejects.toThrow();
+});

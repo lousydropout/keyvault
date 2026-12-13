@@ -1,0 +1,34 @@
+# Encrypted sync protocol v1
+
+The [protocol](../../browser-extension/src/sync/protocol.ts), [browser journal](../../browser-extension/src/sync/browserJournal.ts) and [in-memory reference adapter](../../browser-extension/src/sync/memoryCache.ts) implement the first provider-independent milestone of [ADR-004](../../memory-bank/decisions/adr-004-encrypted-remote-staging.md). The extension UI still uses its legacy publication path. No hosted cache or live transaction reader is connected.
+
+## Device lifecycle
+
+1. After unlock, obtain the same trusted vault UUID, positive key epoch and shared AES-GCM key on each device. Use a fresh scope for a new vault. Provisioning and key rotation remain integration work. Construct a SyncProtocol with that scope, key and browserJournal(scope). The journal supports one scope per browser profile. Drop the protocol instance on lock and construct a new one after unlock.
+2. Save a new credential offline with save(credential). Keep its generated opaque item UUID with the UI model. For an edit or deletion pass the item and the heads observed when the form opened. An outdated local form fails without mutating history. Preserve the form for resolution.
+3. Call pull(cache) on reconnect and push(cache, item) for items with uncopied work. Uploading marks only the snapshot as copied. Call status() to inspect pending IDs, copy acknowledgements, per-item heads and outstanding or confirmed intents. Copy status records historical acceptance. It cannot establish current availability.
+4. When two edits share a parent, the second upload returns conflict and pulls remote history. Show both authenticated values using credential(id). Save a deliberate resolution referencing all current heads. Push the resulting branch, including any missing ancestors. Repeat if another writer has advanced the head. A failed pull leaves the original local edit intact.
+5. Keep the entire encrypted journal. The current implementation rewrites one protected browser storage value under a Web Lock. Measure storage quota, memory, and write latency before rolling out to large vaults. A write failure rejects the operation. Never report success before the promise resolves.
+
+## Cache contract
+
+Partition every read and write by authenticated tenant, vault and epoch. Enforce authorization independently of caller-provided IDs. The server sees opaque identifiers, parent relationships, size and timing. The encrypted payload contains a copy of the routing metadata and the credential. The client authenticates both and rejects mismatches.
+
+Append a branch in a single transaction. Require a single item, immutable operation IDs and existing or earlier same-item parents. The previously committed head must be an ancestor of the new tip. It may be several revisions behind after offline editing. Return stored for an exact retry, conflict for a stale branch and an error for reused IDs with different bytes. Serialize competing writes to one item while allowing separate items to advance independently.
+
+Return stable pages in append order with parents first and an opaque cursor. A page and its cursor commit together locally after verification. Invalid pages stop the pull without advancing past them. No automatic quarantine or repair service exists yet. The cache may omit data or present different histories. A fresh device cannot infer completeness from a successful pull.
+
+## Publication boundary
+
+Prepare up to 20 unique operations for one destination before requesting a signature. The current encoding uses one canonical string per operation and exposes opaque metadata on chain. Publish ancestors in order so another device can reconstruct the history. The current legacy extension reader cannot decode these new strings. Add version dispatch and migration before enabling writes.
+
+- Persist the returned transaction hash with submitted(). After a restart use resume() to inspect the same destination and bytes. Reconcile any possible broadcast before repeating a request.
+- Use rejectedBeforeBroadcast() only for a definite wallet refusal. An unknown outcome keeps the reservation. A verified finalized revert for the exact call releases it.
+- Supply verify() with an independent chain reader. It must establish canonical block membership, chain-specific finality, sender, contract, successful execution and the actual stored entries. For a revert return the decoded attempted entries. Never use cache responses as evidence. The protocol compares those facts to the intent. A null observation revokes confirmation. A thrown transport error leaves the last observation unchanged and requires a retry.
+- The protocol retains confirmed data and deduplicates locally by operation ID. Another device still needs chain discovery and matching before publication. The contract can append duplicates.
+
+## Verification and rollout
+
+Run `bun run test` from the repository root. The [protocol tests](../../browser-extension/src/sync/protocol.test.ts) exercise concurrent writes, explicit resolution, pagination, lost responses, malformed pages, failed persistence, restored intents, wrong destinations, reorgs, refusal and revert. The [mounted test suite](../../frontend/test/extension-hooks/persistence.test.tsx) uses the actual encrypted journal over simulated browser storage.
+
+Next, test a version-aware reader and legacy migration with a copied synthetic profile, then implement one authenticated database adapter against the same scenarios. Benchmark verified device-to-device latency, prompts, gas and hosting costs before estimating savings. No performance or cost improvement has been measured yet.
