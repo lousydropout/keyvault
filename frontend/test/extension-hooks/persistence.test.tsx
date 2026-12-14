@@ -341,23 +341,24 @@ it("recovers the frozen publication after unlock and rejects a stale panel", asy
   expect(await outbox().update(state => state.entries)).toEqual(["synthetic-ciphertext"]);
 });
 
-it("seals distinct signing keys, serializes first use and invalidates signing on lock", async () => {
-  const { vaultSigner } = await import("../../../browser-extension/src/sync/signingKey");
+it("restores encryption, signing and routing from a single sealed backup", async () => {
+  const { openVaultKeys } = await import("../../../browser-extension/src/sync/vaultKeys");
   await migrate();
-  const vault = crypto.randomUUID();
-  const [first, second, owner] = await Promise.all([
-    vaultSigner(vault, "device"), vaultSigner(vault, "device"), vaultSigner(vault, "owner"),
-  ]);
-  expect(first.publicKey).toBe(second.publicKey);
-  expect(owner.publicKey).not.toBe(first.publicKey);
-  expect(storage.values.syncSigningV1).toMatchObject({ sealed: 1 });
-  expect(JSON.stringify(storage.values.syncSigningV1)).not.toContain(first.publicKey);
-  await expect(vaultSigner(crypto.randomUUID(), "device")).rejects.toThrow("Wrong signing vault");
-  const signature = await first.sign("synthetic test");
+  const { result } = renderHook(() => useCryptoKeyManager());
+  await waitFor(() => expect(result.current[4]).toBe(true));
+  await act(async () => { await result.current[3](); });
+  await waitFor(() => expect(result.current[5]).not.toBeNull());
+  const original = result.current[5]!;
+  const backup = JSON.parse(JSON.stringify(result.current[0]));
+  expect(backup.format).toBe("keyvault-master-v1");
+  expect(JSON.stringify(storage.values)).not.toContain(backup.secret);
+  expect(storage.values.syncSigningV1).toBeUndefined();
+  const signature = await original.signing.sign("synthetic test");
   closeVault();
-  await expect(first.sign("synthetic test")).rejects.toThrow("session ended");
+  await expect(original.signing.sign("synthetic test")).rejects.toThrow("session ended");
   await unlockVault("unlock", passphrase);
-  const restored = await vaultSigner(vault, "device");
-  expect(await restored.sign("synthetic test")).toBe(signature);
-  await expect(owner.sign("test")).rejects.toThrow("session ended");
+  const restored = await openVaultKeys(backup);
+  expect(restored.scope).toEqual(original.scope);
+  expect(await restored.signing.sign("synthetic test")).toEqual(signature);
+  await expect(original.signing.sign("test")).rejects.toThrow("session ended");
 });

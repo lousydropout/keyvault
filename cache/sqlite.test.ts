@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { approve, generateSigningKey, pinPolicy, signer, unpack } from "../shared/signing";
+import { approve, pinPolicy, signerFromSeed, unpack } from "../shared/signing";
 import { cacheHandler } from "./http";
 import { SQLiteCache } from "./sqlite";
 import { httpCache } from "../browser-extension/src/sync/httpCache";
@@ -26,24 +26,22 @@ async function setup() {
   const scope = { vault: crypto.randomUUID(), epoch: 1 };
   const grant = { ...scope, tenant: "first" };
   const cache = new SQLiteCache(db, 1);
-  const owner = await signer(await generateSigningKey());
-  const deviceKey = await signer(await generateSigningKey());
-  const unauthorized = await signer(await generateSigningKey());
-  const pin = { ...grant, owner: owner.publicKey, revision: 1 };
-  const enroll = async (tenant: string) => {
+  const owner = await signerFromSeed(crypto.getRandomValues(new Uint8Array(32)).buffer, () => true);
+  const unauthorized = await signerFromSeed(crypto.getRandomValues(new Uint8Array(32)).buffer, () => true);
+  const pin = { ...grant, publicKey: owner.publicKey, revision: 1 };
+  const access = async (tenant: string) => {
     const identity = { ...pin, tenant };
-    return pinPolicy(identity, await approve(owner, { ...identity, publicRead: false,
-      devices: [deviceKey.publicKey], retained: [] }));
+    return pinPolicy(identity, await approve(owner, { ...identity, publicRead: false }));
   };
-  const first = await enroll("first");
-  const second = await enroll("second");
+  const first = await access("first");
+  const second = await access("second");
   const handler = cacheHandler(cache, "https://example.test", tenant =>
     tenant === "first" ? first : tenant === "second" ? second : null);
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: handler, maxRequestBodySize: 1024 * 1024 });
   cleanup.push(() => server.stop(true));
   const endpoint = new URL("/sync", server.url).href;
   const client = (id = "first") => httpCache(endpoint, id === "second" ? second : first,
-    id === "bad" ? unauthorized : deviceKey);
+    id === "bad" ? unauthorized : owner);
   const key = await generateKey();
   const device = () => {
     let journal = emptyJournal(scope);

@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TursoCache } from "./turso";
-import { approve, generateSigningKey, pinPolicy, signer, signRecord, signRequest } from "../shared/signing";
+import { approve, pinPolicy, signerFromSeed, signRecord, signRequest } from "../shared/signing";
 import { cacheHandler } from "./http";
 import { encrypt, generateKey } from "../browser-extension/src/utils/encryption";
 
@@ -18,11 +18,9 @@ async function setup() {
   cleanup.push(() => db.close());
   const store = new TursoCache(db, 1);
   await store.initialize();
-  const owner = await signer(await generateSigningKey());
-  const writer = await signer(await generateSigningKey());
-  const pin = { tenant: "test", vault: crypto.randomUUID(), epoch: 1, owner: owner.publicKey, revision: 1 };
-  const grant = await pinPolicy(pin, await approve(owner, { ...pin, publicRead: false,
-    devices: [writer.publicKey], retained: [] }));
+  const writer = await signerFromSeed(crypto.getRandomValues(new Uint8Array(32)).buffer, () => true);
+  const pin = { tenant: "test", vault: crypto.randomUUID(), epoch: 1, publicKey: writer.publicKey, revision: 1 };
+  const grant = await pinPolicy(pin, await approve(writer, { ...pin, publicRead: false }));
   const item = crypto.randomUUID();
   const key = await generateKey();
   async function operation(parents: string[] = [], id = crypto.randomUUID()) {

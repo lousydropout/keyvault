@@ -1,3 +1,5 @@
+import { advanceSession, sessionId } from "./vaultSession";
+export { sessionId };
 import browser from "webextension-polyfill";
 import { generateKey, unwrapKey, wrapKey, base64ToBuffer } from "./encryption";
 
@@ -8,9 +10,7 @@ export const protectedField = (key: string) => fields.includes(key);
 type Header = { version: 1; password: string; recovery: string };
 type Box = { sealed: 1; iv: string; data: string };
 let active: CryptoKey | null = null;
-let generation = 0;
-export const sessionId = () => generation;
-export function closeVault() { active = null; generation++; }
+export function closeVault() { active = null; advanceSession(); }
 
 function base64(bytes: Uint8Array) {
   let binary = "";
@@ -53,7 +53,7 @@ export async function hasVault() {
 // install the header in one storage operation, without first deleting anything.
 export async function unlockVault(mode: "create" | "unlock" | "recover",
   password: string, code = "") {
-  const started = generation;
+  const started = sessionId();
   if (mode !== "unlock" && password.length < 15) throw new Error("Choose a longer passphrase");
   if (mode !== "unlock" && !/^[A-Za-z0-9+/]{43}=$/.test(code)) throw new Error("Invalid recovery code");
   await navigator.locks.request("keyvault:local-vault", async () => {
@@ -82,10 +82,10 @@ export async function unlockVault(mode: "create" | "unlock" | "recover",
       }
       if (mode === "recover") changes[HEADER] = { ...header, password: await wrapKey(key, password) };
     }
-    if (started !== generation) throw new Error("Unlock cancelled");
+    if (started !== sessionId()) throw new Error("Unlock cancelled");
     if (mode !== "unlock") await local.set(changes);
-    if (started !== generation) throw new Error("Unlock cancelled");
+    if (started !== sessionId()) throw new Error("Unlock cancelled");
     active = key;
-    generation++;
+    advanceSession();
   });
 }

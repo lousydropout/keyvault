@@ -1,7 +1,7 @@
 import { InvalidRequest, type CacheStore } from "./branch";
 import { verifyRequest, type Policy } from "../shared/signing";
 
-// resolve() returns a host-pinned policy. Never accept a roster from the request.
+// resolve() returns a host-pinned policy. Never accept a vault key from the request.
 export function cacheHandler(cache: CacheStore, origin: string,
   resolve: (tenant: string, vault: string, epoch: number) => Policy | null) {
   if (!origin || origin === "*" || origin === "null") throw new Error("Expected an explicit client origin");

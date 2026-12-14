@@ -3,7 +3,7 @@ import { pinPolicy } from "../../../shared/signing";
 import { cacheHandler } from "../../../cache/http";
 import { SQLiteCache } from "../../../cache/sqlite";
 
-// The parent supplies the trusted owner and signed device roster via stdin. Nothing is deployed.
+// The parent supplies the trusted vault public key and signed read policy via stdin. Nothing is deployed.
 const { origin, pin, signed, path, hosted } = await Bun.stdin.json();
 const policy = await pinPolicy(pin, signed);
 async function hostedCache() {

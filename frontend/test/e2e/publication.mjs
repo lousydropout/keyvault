@@ -114,9 +114,8 @@ try {
   const wallet = await startChain();
   console.log("Local contract deployed");
   await prepareApps();
-  const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
-  const input = { wallet, scope: { vault: crypto.randomUUID(), epoch: 1 }, jwk: await crypto.subtle.exportKey("jwk", key) };
-  const a = await openProfile("first", input);
+  const a = await openProfile("first", { wallet, generate: true });
+  const input = { wallet, backup: await a.call("exportBackup") };
   const web = await connect(a.context);
   assert.equal(await a.call("publishLegacy"), true);
   await web.getByText(/synced successfully/).waitFor();
@@ -124,7 +123,8 @@ try {
   console.log("First profile published a legacy bundle");
   const b = await openProfile("second", input);
   assert.deepEqual(await b.call("restore"), { count: 1, password: "synthetic-original" });
-  const secondKey = await b.call("deviceKey");
+  const identity = await a.call("identity");
+  assert.deepEqual(await b.call("identity"), identity);
   const id = await b.call("prepare");
   await connect(b.context);
   await rpc("evm_setAutomine", [false]);
@@ -145,7 +145,7 @@ try {
   await rpc("evm_mine");
   await rpc("evm_setAutomine", [true]);
   console.log("Restarting second profile after broadcast");
-  const restarted = await openProfile("second", input, true);
+  const restarted = await openProfile("second", { wallet }, true);
   await restarted.call("publish", id);
   const status = await restarted.call("status");
   assert.ok(status.intents[0].block);
@@ -155,11 +155,9 @@ try {
   console.log("PASS Two profiles restored mixed history with two wallet writes and no duplicate");
 
   const origin = "chrome-extension://" + new URL(a.page.url()).host;
-  const firstKey = await a.call("deviceKey");
-  assert.notEqual(firstKey, secondKey);
-  assert.equal(await restarted.call("deviceKey"), secondKey);
-  const pin = { ...input.scope, tenant: "fixture", owner: await a.call("ownerKey"), revision: 1 };
-  const signed = await a.call("approveDevices", [firstKey, secondKey]);
+  assert.deepEqual(await restarted.call("identity"), identity);
+  const pin = { ...identity, tenant: "fixture", revision: 1 };
+  const signed = await a.call("policy");
   cache = spawn("bun", ["frontend/test/e2e/cache.ts"], { stdio: ["pipe", "pipe", "inherit"] });
   cache.stdin.end(JSON.stringify({ hosted, origin, pin, signed, path: join(tmp, "fixture.sqlite") }));
   const [line] = await Promise.race([once(cache.stdout, "data"),
@@ -167,7 +165,7 @@ try {
   const endpoint = line.toString().trim();
   assert.equal(new URL(endpoint).hostname, "127.0.0.1");
   const devices = [a, restarted];
-  await Promise.all(devices.map(d => d.call("cache", { endpoint, pin, signed })));
+  await Promise.all(devices.map(d => d.call("cache", { endpoint, signed })));
   assert.equal(await a.call("push"), "stored");
   await restarted.call("pull");
   const edits = await Promise.all(devices.map((d, i) => d.call("edit", "synthetic-edit-" + i)));
@@ -190,10 +188,10 @@ try {
   console.log("PASS", hosted ? "Turso" : "SQLite", "preserved competing edits and converged without further wallet writes");
 
   const clean = await openProfile("restore", input);
-  await clean.call("cache", { endpoint, pin, signed });
-  await assert.rejects(clean.call("pull"), /401/);
-  await assert.rejects(clean.call("unauthorizedWrite"), /401/);
-  console.log("PASS Distinct signing keys survived restart and an unenrolled device was refused");
+  await assert.rejects(clean.call("wrongSecret", { endpoint, signed }), /401/);
+  assert.deepEqual(await clean.call("identity"), identity);
+  await clean.call("cache", { endpoint, signed });
+  console.log("PASS One backup restored the same signing identity without pairing and a different secret was rejected");
 
   cache.kill();
   await once(cache, "exit");

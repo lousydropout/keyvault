@@ -2,6 +2,8 @@
 
 December 13, 2026
 
+**Historical report.** The [single-backup model](2026-12-13-vault-secret.md) supersedes the per-device authorization design below. Current personal vaults use one shared signing identity.
+
 ## Decision
 
 Use Ed25519 signatures to authorize off-chain writes. Each device signs with its own key. The vault owner approves the device list with a separate key. The existing AES-GCM key encrypts credentials and the wallet still authorizes blockchain transactions. No user account or wallet signature is required for a cache edit.

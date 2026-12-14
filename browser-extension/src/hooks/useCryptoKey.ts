@@ -1,40 +1,37 @@
 import { StorageSetter, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
-import {
-  exportCryptoKey,
-  generateKey,
-  importCryptoKey,
-} from "@/utils/encryption";
+import { createVaultBackup, openVaultKeys, type VaultBackup } from "@/sync/vaultKeys";
 import { useEffect, useState } from "react";
 
+type Keys = Awaited<ReturnType<typeof openVaultKeys>>;
+
 export function useCryptoKeyManager(): [
-  JsonWebKey | null,
-  StorageSetter<JsonWebKey | null>,
+  VaultBackup | null,
+  StorageSetter<VaultBackup | null>,
   CryptoKey | null,
   () => Promise<void>,
-  boolean
+  boolean,
+  Keys | null,
 ] {
-  const [jwk, setJwk, loaded] = useBrowserStoreLocal<JsonWebKey | null>("jwk", null);
-  const [imported, setImported] = useState<{ jwk: JsonWebKey; key: CryptoKey } | null>(null);
+  // Keep the protected storage field so old AES JWKs open in place.
+  const [backup, setBackup, loaded] = useBrowserStoreLocal<VaultBackup | null>("jwk", null);
+  const [imported, setImported] = useState<{ backup: VaultBackup; keys: Keys } | null>(null);
 
-  const generateKeyHandler = async () => {
-    const key = await generateKey(); // Generate the key
-    const jwk = await exportCryptoKey(key); // Export the key to JWK for storage
-    await setJwk(jwk);
+  const generate = async () => {
+    const candidate = await createVaultBackup();
+    await setBackup(previous => previous ?? candidate);
   };
 
   useEffect(() => {
     let cancelled = false;
     setImported(null);
-    const setKey = async () => {
-      if (jwk) {
-        const key = await importCryptoKey(jwk); // Import the key from JWK to get a CryptoKey object
-        if (!cancelled) setImported({ jwk, key });
-      }
-    };
-    void setKey().catch(() => { if (!cancelled) setImported(null); });
+    if (backup) {
+      void openVaultKeys(backup, () => !cancelled).then(keys => {
+        if (!cancelled) setImported({ backup, keys });
+      }).catch(() => { if (!cancelled) setImported(null); });
+    }
     return () => { cancelled = true; };
-  }, [jwk]); // Re-run this effect if the JWK changes
+  }, [backup]);
 
-  // Return the CryptoKey object and the handler function to allow generating a new key
-  return [jwk, setJwk, imported?.jwk === jwk ? imported.key : null, generateKeyHandler, loaded];
+  const current = imported?.backup === backup ? imported.keys : null;
+  return [backup, setBackup, current?.key ?? null, generate, loaded, current];
 }

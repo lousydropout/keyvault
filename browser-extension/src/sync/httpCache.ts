@@ -1,14 +1,14 @@
 import { signRecord, signRequest, verifyRecord, type Policy, type RequestBody, type Signer } from "../../../shared/signing";
 import { serialize, type Cache, type Envelope, type Scope } from "./protocol";
 
-export function httpCache(endpoint: string, policy: Policy, device?: Signer): Cache {
+export function httpCache(endpoint: string, policy: Policy, vaultSigner?: Signer): Cache {
   const url = new URL(endpoint);
   if (url.protocol !== "https:" && !(url.protocol === "http:" && url.hostname === "127.0.0.1"))
     throw new Error("Cache requires HTTPS or loopback");
   if (url.username || url.password || url.search || url.hash || url.pathname !== "/sync")
     throw new Error("Invalid cache endpoint");
   async function request(body: RequestBody) {
-    const proof = device ? await signRequest(policy, device, body) : undefined;
+    const proof = vaultSigner ? await signRequest(policy, vaultSigner, body) : undefined;
     const response = await fetch(url, {
       method: "POST", credentials: "omit", redirect: "error", cache: "no-store",
       signal: AbortSignal.timeout(15000),
@@ -25,8 +25,8 @@ export function httpCache(endpoint: string, policy: Policy, device?: Signer): Ca
   return {
     async append(scope: Scope, branch: Envelope[]) {
       const target = destination(scope);
-      if (!device) throw new Error("Missing device signer");
-      const records = await Promise.all(branch.map(row => signRecord(policy, device, serialize(row))));
+      if (!vaultSigner) throw new Error("Missing vault signer");
+      const records = await Promise.all(branch.map(row => signRecord(policy, vaultSigner, serialize(row))));
       const { result } = await request({ ...target, action: "append", records });
       if (result !== "stored" && result !== "conflict") throw new Error("Invalid cache acknowledgement");
       return result;

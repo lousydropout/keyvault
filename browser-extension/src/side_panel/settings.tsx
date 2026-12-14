@@ -59,7 +59,7 @@ type ImportStatus =
 
 export const Settings = () => {
   const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
-  const [jwk, , cryptoKey] = useCryptoKeyManager();
+  const [backup, , cryptoKey] = useCryptoKeyManager();
   const [credsByUrl] = useBrowserStoreLocal<CredsByUrl>(CREDS_BY_URL, {});
   const [pendingCreds, setPendingCreds] = useBrowserStoreLocal<Cred[]>(
     PENDING_CREDS,
@@ -254,12 +254,14 @@ export const Settings = () => {
       />
 
       {/* encryption key */}
-      <h3 className="mt-8 mb-4 text-center text-lg">Encryption key</h3>
+      <h3 className="mt-8 mb-4 text-center text-lg">Vault backup</h3>
+      <p className="text-sm text-slate-300 mb-3">This unencrypted file lets anyone read the vault and sign sync updates. Store it securely.</p>
       <Button
         variant="secondary"
-        onClick={() => downloadJSON(jwk as JsonWebKey, "encryption_key.json")}
+        disabled={!backup || !cryptoKey}
+        onClick={() => backup && downloadJSON(backup, "format" in backup ? "keyvault_backup.json" : "encryption_key.json")}
       >
-        Download encryption key
+        Download vault backup
       </Button>
 
       {/* Export credentials */}

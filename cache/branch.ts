@@ -11,7 +11,7 @@ export interface CacheStore {
   read(grant: Grant, after: string | null): Page | Promise<Page>;
 }
 
-export const namespace = (grant: Grant) => JSON.stringify(["signed-v1", grant.tenant, grant.vault, grant.epoch]);
+export const namespace = (grant: Grant) => JSON.stringify(["vault-signed-v2", grant.tenant, grant.vault, grant.epoch]);
 export const schema = [
   `CREATE TABLE IF NOT EXISTS operations (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,

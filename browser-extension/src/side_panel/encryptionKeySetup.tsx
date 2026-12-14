@@ -11,7 +11,7 @@ import { useCryptoKeyManager } from "@/hooks/useCryptoKey";
 import { useEnabledChains, getChainWithMostEntries } from "@/hooks/useEnabledChains";
 import { useChain } from "@/side_panel/chain";
 import { logger } from "@/utils/logger";
-import { importCryptoKey } from "@/utils/encryption";
+import { openVaultKeys, type VaultBackup } from "@/sync/vaultKeys";
 import { discoverAccounts, ChainAccountInfo, ChainStatus } from "@/utils/discoverAccounts";
 import { download } from "@/utils/utility";
 import { useEffect, useState } from "react";
@@ -26,7 +26,7 @@ type EncryptionKeySetupProps = {
 };
 export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
   const [pubkey, setPubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
-  const [jwk, setJwk, _, generateKeyHandler, keyLoaded] = useCryptoKeyManager();
+  const [backup, setBackup, _, generateKeyHandler, keyLoaded] = useCryptoKeyManager();
   const [numOnChain, setNumOnChain] = useBrowserStoreLocal<number>(
     NUM_ENTRIES,
     -1
@@ -92,7 +92,7 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
   }: CreatingOrResetingAccountProps) => {
     const [showImport, setShowImport] = useState(false);
 
-    // Import encryption key flow for new accounts
+    // Import vault backup flow for new accounts
     if (showImport) {
       return <ImportKeyFlow onBack={() => setShowImport(false)} />;
     }
@@ -104,22 +104,22 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
         </h1>
         {allChainStatuses.some(status => status.status === "error") &&
           <p role="alert">Some networks were unavailable. Import your existing backup if you already have a vault.</p>}
-        {!jwk && <Button disabled={!keyLoaded || generating} onClick={async () => {
+        {!backup && <Button disabled={!keyLoaded || generating} onClick={async () => {
           setGenerating(true);
           try { await generateKeyHandler(); }
-          catch { setKeyError("Unable to save your encryption key. Please retry."); }
+          catch { setKeyError("Unable to save your vault key. Please retry."); }
           finally { setGenerating(false); }
-        }}>Generate new encryption key</Button>}
+        }}>Generate new vault key</Button>}
         {keyError && <p role="alert">{keyError}</p>}
-        {jwk && <>
+        {backup && <>
         <p className="text-xl mt-4">
-          Please download a copy of the key and keep it safe.
+          Save this unencrypted backup somewhere safe. Anyone with the file can read your vault and sign sync updates.
         </p>
         <Button
           className="border rounded-xl"
-          onClick={() => download(jwk ?? {}, "encryption_key.json")}
+          onClick={() => download(backup, "format" in backup ? "keyvault_backup.json" : "encryption_key.json")}
         >
-          Download encryption key
+          Download vault backup
         </Button>
 
         <p className="text-xl mt-4">When ready, click "Done with setup".</p>
@@ -135,14 +135,14 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
           <>
             <CustomSeparator text="Or" />
             <p className="text-lg text-slate-300">
-              Already have an encryption key from a previous setup?
+              Already have a vault backup or an older encryption key?
             </p>
             <Button
               variant="outline"
               className="border rounded-xl"
               onClick={() => setShowImport(true)}
             >
-              Import existing encryption key
+              Import existing backup
             </Button>
           </>
         )}
@@ -160,70 +160,67 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
 
   // Reusable import key flow component
   const ImportKeyFlow = ({ onBack }: { onBack?: () => void }) => {
-    const [tmpJwk, setTmpJwk] = useState<JsonWebKey | null>(null);
+    const [candidate, setCandidate] = useState<VaultBackup | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [fileErrorMessage, setFileErrorMessage] = useState<string | null>(null);
 
-    const importJwk = async () => {
+    const importBackup = async () => {
       setErrorMessage(null);
-      if (!tmpJwk) return;
+      if (!candidate) return;
       try {
-        const _ = await importCryptoKey(tmpJwk ?? {});
-        await setJwk(tmpJwk);
+        await openVaultKeys(candidate);
+        await setBackup(candidate);
         setStep(DASHBOARD);
       } catch (e) {
-        logger.error("Error importing key: ", e);
-        setErrorMessage("Invalid encryption key");
+        setErrorMessage("Unable to open this backup. Check the file and try again.");
       }
     };
 
-    const handleJWKFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0];
       if (!file) {
-        logger.error("No file selected: ", { event });
         return;
       }
 
       const reader = new FileReader();
       reader.onload = () => {
         try {
-          const _jwk = JSON.parse(reader.result as string) as JsonWebKey;
-          setTmpJwk(_jwk);
+          const parsed = JSON.parse(reader.result as string) as VaultBackup;
+          setCandidate(parsed);
         } catch (e) {
-          setFileErrorMessage("Invalid JWK file");
-          logger.error("Error parsing file:", e);
+          setFileErrorMessage("Invalid backup file");
         }
       };
       reader.readAsText(file);
     };
 
-    const updateTmpJwk = () => {
-      const _jwkString = (
-        document.getElementById("jwkInput") as HTMLInputElement
+    const parsePastedBackup = () => {
+      const text = (
+        document.getElementById("backupInput") as HTMLInputElement
       ).value;
       try {
-        const _jwk = JSON.parse(_jwkString) as JsonWebKey;
-        setTmpJwk(_jwk);
+        const parsed = JSON.parse(text) as VaultBackup;
+        setCandidate(parsed);
       } catch (e) {
         setErrorMessage("Invalid JSON format");
       }
     };
 
     useEffect(() => {
-      if (tmpJwk) importJwk();
-    }, [tmpJwk]);
+      if (candidate) importBackup();
+    }, [candidate]);
 
     return (
       <div className="flex flex-col gap-4 px-2 py-4">
-        <h1 className="text-4xl text-center mt-4">Import encryption key</h1>
+        <h1 className="text-4xl text-center mt-4">Import vault backup</h1>
         <p className="text-xl mt-4">
-          Please select your encryption key file to import
+          Select your vault backup or legacy encryption key JSON file.
         </p>
         <Input
           type="file"
-          id="jwt-file-selector"
+          id="backup-file-selector"
           className="cursor-pointer"
-          onChange={handleJWKFileUpload}
+          onChange={handleFileUpload}
         />
         {fileErrorMessage && (
           <p className="text-red-400">{fileErrorMessage}</p>
@@ -232,11 +229,11 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
         <CustomSeparator text="Alternatively" />
 
         <p className="text-xl">
-          Please paste your encryption key (JWK format) here:
+          Paste the contents of your backup here.
         </p>
-        <Textarea id="jwkInput" className="min-h-24" />
+        <Textarea id="backupInput" autoComplete="off" spellCheck={false} className="min-h-24" />
         {errorMessage && <p className="text-red-400">{errorMessage}</p>}
-        <Button className="border rounded-xl" onClick={updateTmpJwk}>
+        <Button className="border rounded-xl" onClick={parsePastedBackup}>
           Import key
         </Button>
 
@@ -263,14 +260,14 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
         <div className="flex flex-col gap-4 px-2 py-4">
           <h1 className="text-4xl text-center mt-4">Account found</h1>
           <p className="text-xl mt-4">
-            Would you like to import your encryption key or reset your account?
+            Would you like to restore your vault backup or reset your account?
           </p>
           <div className="flex gap-4">
             <Button
               className="border rounded-xl"
               onClick={() => setImportAccount(true)}
             >
-              Import encryption key
+              Import vault backup
             </Button>
             <Button
               className="border rounded-xl"
@@ -461,7 +458,7 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
                   className="border rounded-xl"
                   onClick={handleImport}
                 >
-                  Import encryption key
+                  Import vault backup
                 </Button>
                 <Button
                   className="border rounded-xl"

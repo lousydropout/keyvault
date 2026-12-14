@@ -448,7 +448,8 @@ export const decryptEntry = async (
   try {
     if (encrypted.wire !== undefined) {
       const { decodeEntry } = await import("../sync/protocol");
-      const scope = trustedScope ?? await (await import("../sync/browserJournal")).storedScope();
+      const scope = trustedScope ?? (await import("../sync/vaultKeys")).scopeForKey(cryptoKey)
+        ?? await (await import("../sync/browserJournal")).storedScope();
       const { credential } = await decodeEntry(cryptoKey, scope, encrypted.wire);
       return { success: true, creds: [credential] };
     }

@@ -1,18 +1,18 @@
 import { expect, it } from "bun:test";
 import { Database } from "bun:sqlite";
-import { approve, generateSigningKey, pinPolicy, signer, signRecord, signRequest, unpack,
+import { approve, pinPolicy, signerFromSeed, signRecord, signRequest, unpack,
   verifyRecord, type Policy, type RequestBody, type Signer } from "../shared/signing";
 import { cacheHandler } from "./http";
 import { SQLiteCache } from "./sqlite";
 import { encrypt, generateKey } from "../browser-extension/src/utils/encryption";
 
-const newSigner = async () => signer(await generateSigningKey());
+const newSigner = async () => signerFromSeed(crypto.getRandomValues(new Uint8Array(32)).buffer, () => true);
 async function fixture() {
-  const [owner, a, b] = await Promise.all([newSigner(), newSigner(), newSigner()]);
+  const [a, b] = await Promise.all([newSigner(), newSigner()]);
   const scope = { tenant: "fixture", vault: crypto.randomUUID(), epoch: 1 };
-  const pin = { ...scope, owner: owner.publicKey, revision: 1 };
-  const enrollment = await approve(owner, { ...pin, devices: [a.publicKey], publicRead: false, retained: [] });
-  let policy = await pinPolicy(pin, enrollment);
+  const pin = { ...scope, publicKey: a.publicKey, revision: 1 };
+  const authorization = await approve(a, { ...pin, publicRead: false });
+  let policy = await pinPolicy(pin, authorization);
   const db = new Database(":memory:");
   const store = new SQLiteCache(db);
   const dispatch = () => cacheHandler(store, "https://example.test", () => policy);
@@ -32,23 +32,23 @@ async function fixture() {
     return new Request("https://example.test/sync", { method: "POST",
       headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, proof }) });
   }
-  async function change(changes: Partial<Pick<Policy, "publicRead" | "devices" | "retained">>) {
+  async function change(changes: Pick<Policy, "publicRead">) {
     const next = { ...policy, revision: policy.revision + 1, ...changes };
-    policy = await pinPolicy(next, await approve(owner, next));
+    policy = await pinPolicy(next, await approve(a, next));
     return policy;
   }
-  return { owner, a, b, policy, pin, enrollment, store, handle, dispatch, record, append, read, request, change,
+  return { a, b, policy, pin, authorization, store, handle, dispatch, record, append, read, request, change,
     [Symbol.dispose]() { db.close(); } };
 }
 
-it("rejects an untrusted owner, a modified public-read setting and an obsolete policy", async () => {
+it("rejects a different vault key, a modified public-read setting and an obsolete policy", async () => {
   using t = await fixture();
-  await expect(pinPolicy({ ...t.pin, owner: t.b.publicKey }, t.enrollment)).rejects.toThrow("Untrusted");
-  const changed = structuredClone(t.enrollment);
+  await expect(pinPolicy({ ...t.pin, publicKey: t.b.publicKey }, t.authorization)).rejects.toThrow("Untrusted");
+  const changed = structuredClone(t.authorization);
   changed.policy.publicRead = true;
   await expect(pinPolicy(t.pin, changed)).rejects.toThrow("signature");
-  await expect(pinPolicy({ ...t.pin, revision: 2 }, t.enrollment)).rejects.toThrow("Untrusted");
-  await expect(approve(t.a, t.policy)).rejects.toThrow("owner");
+  await expect(pinPolicy({ ...t.pin, revision: 2 }, t.authorization)).rejects.toThrow("Untrusted");
+  await expect(approve(t.b, t.policy)).rejects.toThrow("vault key");
 });
 
 it("keeps reads private by default and permits anonymous reads only after explicit opt-in", async () => {
@@ -65,22 +65,12 @@ it("keeps reads private by default and permits anonymous reads only after explic
   expect((await t.handle(await t.request(t.append([signed]), t.b))).status).toBe(401);
 });
 
-it("enrolls a second device and revokes it while retaining only approved historical signatures", async () => {
+it("rejects records signed by another vault even inside a valid request", async () => {
   using t = await fixture();
-  const first = await t.record(t.b);
-  const write = t.append([first.signed]);
-  expect((await t.handle(await t.request(write, t.b))).status).toBe(401);
-  await t.change({ devices: [t.a.publicKey, t.b.publicKey] });
-  expect((await t.handle(await t.request(write, t.b))).status).toBe(200);
-  const next = await t.record(t.b, [first.id]);
-  const before = await t.request(t.append([next.signed]), t.b);
-  const active = await t.change({ devices: [t.a.publicKey], retained: [unpack(first.signed).signature] });
-  expect((await t.handle(before)).status).toBe(401);
-  expect((await t.handle(await t.request(write, t.b))).status).toBe(401);
-  expect((await verifyRecord(active, first.signed)).id).toBe(first.id);
-  await expect(verifyRecord(active, next.signed)).rejects.toThrow("Untrusted");
-  expect((await t.handle(await t.request(t.append([next.signed]), t.a))).status).toBe(401);
-  expect(t.store.read(active, null).records).toEqual([first.signed]);
+  const wrong = await t.record(t.b);
+  await expect(verifyRecord(t.policy, wrong.signed)).rejects.toThrow("Untrusted");
+  expect((await t.handle(await t.request(t.append([wrong.signed]), t.a))).status).toBe(401);
+  expect(t.store.read(t.policy, null).records).toEqual([]);
 });
 
 it("rejects expired, future, replayed and reordered requests while allowing a freshly signed retry", async () => {

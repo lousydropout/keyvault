@@ -74,7 +74,7 @@ export function VaultGate({ children }: { children: ReactNode }) {
     {creating && <>
       <p>Choose a local passphrase to encrypt existing and future vault data. Save this recovery code separately before continuing.</p>
       <code className="break-all select-all rounded bg-slate-800 p-3">{code}</code>
-      <p>This code resets your passphrase while this browser’s data exists. Keep your chain encryption key backup for other devices.</p>
+      <p>This code resets your passphrase while this browser’s data exists. Keep your vault backup file to restore on other devices.</p>
       <label><input required type="checkbox" /> I saved my recovery code</label>
     </>}
     {mode === "recover" && <label>Local recovery code<Input name="code" type="password" required autoComplete="off" /></label>}

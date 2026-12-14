@@ -2,19 +2,18 @@
 import { createChainContract } from "@/config";
 import { localKeyvaultAddress as contract } from "@/utils/localKeyvaultAddress";
 import { basePasswordCred, encryptEntries } from "@/utils/credentials";
-import { importCryptoKey } from "@/utils/encryption";
+import { createVaultBackup, openVaultKeys, type VaultBackup } from "@/sync/vaultKeys";
 import { unlockVault, newRecoveryCode, hasVault } from "@/utils/localVault";
 import { browserJournal, protectedStore } from "@/sync/browserJournal";
 import { SyncProtocol, type Scope } from "@/sync/protocol";
 import { publishToBrowser } from "@/sync/browserPublication";
-import { vaultSigner } from "@/sync/signingKey";
-import { approve, pinPolicy, type Identity, type Signer } from "@/../../shared/signing";
+import { approve, pinPolicy, type Signer } from "@/../../shared/signing";
 import { httpCache } from "@/sync/httpCache";
 import { fromIntent, type Outbox } from "@/sync/publication";
 
 const chainId = 31337;
 let key: CryptoKey;
-let device: Signer;
+let signing: Signer;
 let scope: Scope;
 let protocol: SyncProtocol;
 let cache: ReturnType<typeof httpCache>;
@@ -23,15 +22,21 @@ const outbox = () => protectedStore<Outbox>("publicationV1", {});
 const history = () => createChainContract(chainId).read.getEntries([wallet, 0n, 100n]);
 
 Object.assign(window, { fixture: {
-  async open(input: { scope: Scope; jwk: JsonWebKey; wallet: typeof wallet }) {
+  async open(input: { backup?: VaultBackup; generate?: boolean; wallet: typeof wallet }) {
     const exists = await hasVault();
     await unlockVault(exists ? "unlock" : "create", "synthetic profile passphrase", exists ? "" : newRecoveryCode());
-    key = await importCryptoKey(input.jwk);
-    scope = input.scope;
-    device = await vaultSigner(scope.vault, "device");
+    const store = protectedStore<VaultBackup | null>("jwk", input.generate ? await createVaultBackup() : input.backup ?? null);
+    // This fixture uses the same protected field as setup. On restart no
+    // backup is supplied, so it must unlock the saved file.
+    const backup = await store.update(value => value);
+    if (!backup) throw new Error("Missing vault backup");
+    ({ key, signing, scope } = await openVaultKeys(backup));
     wallet = input.wallet;
-    protocol = new SyncProtocol(input.scope, key, browserJournal(input.scope));
+    protocol = new SyncProtocol(scope, key, browserJournal(scope));
     return exists;
+  },
+  async exportBackup() {
+    return protectedStore<VaultBackup | null>("jwk", null).update(value => value);
   },
   async publishLegacy() {
     const encrypted = await encryptEntries(key, [{ ...basePasswordCred, id: 11, url: "https://example.test",
@@ -65,22 +70,18 @@ Object.assign(window, { fixture: {
   async publish(id: string) {
     await publishToBrowser(await fromIntent(protocol, id), protocol);
   },
-  deviceKey() { return device.publicKey; },
-  async ownerKey() { return (await vaultSigner(scope.vault, "owner")).publicKey; },
-  async approveDevices(devices: string[]) {
-    const owner = await vaultSigner(scope.vault, "owner");
-    return approve(owner, { ...scope, tenant: "fixture", owner: owner.publicKey, revision: 1,
-      publicRead: false, devices, retained: [] });
+  identity() { return { ...scope, publicKey: signing.publicKey }; },
+  async policy() {
+    return approve(signing, { ...scope, tenant: "fixture", publicKey: signing.publicKey, revision: 1, publicRead: false });
   },
-  async cache(input: { endpoint: string; pin: Identity & { revision: number }; signed: Awaited<ReturnType<typeof approve>> }) {
-    const policy = await pinPolicy(input.pin, input.signed);
-    cache = httpCache(input.endpoint, policy, device);
+  async cache(input: { endpoint: string; signed: Awaited<ReturnType<typeof approve>> }) {
+    const policy = await pinPolicy({ ...scope, tenant: "fixture", publicKey: signing.publicKey, revision: 1 }, input.signed);
+    cache = httpCache(input.endpoint, policy, signing);
   },
-  async unauthorizedWrite() {
-    // Re-submit a genuine on-chain record with this unapproved device key.
-    const { decodeEntry } = await import("@/sync/protocol");
-    const { row } = await decodeEntry(key, scope, (await history())[1]);
-    await cache.append(scope, [row]);
+  async wrongSecret(input: { endpoint: string; signed: Awaited<ReturnType<typeof approve>> }) {
+    const wrong = await openVaultKeys(await createVaultBackup());
+    const other = httpCache(input.endpoint, input.signed.policy, wrong.signing);
+    await other.read(scope, null);
   },
   async push() {
     return protocol.push(cache, (await protocol.status()).items[0].item);
