@@ -8,7 +8,7 @@ Download **Vault backup** during setup or in Settings. New vaults use `keyvault_
 
 On another browser, set a local passphrase, select your wallet and choose **Import vault backup**. Select the original file or paste its complete JSON. There is no pairing request, device list or separate owner key. Use a current browser with Web Crypto support for Ed25519 and HKDF. Earlier extension versions do not understand the new master backup format.
 
-The local recovery code resets a browser's passphrase only while its profile data survives. It cannot replace the vault backup. The backup restores keys, not the contents of pending work saved only on a lost device. Cache integration remains in testing. Ordinary extension use still publishes legacy bundles and does not automatically fetch Turso records.
+The local recovery code resets a browser's passphrase only while its profile data survives. It cannot replace the vault backup. The backup restores keys, not the contents of pending work saved only on a lost device. The extension still publishes legacy bundles. [Automatic sync](2026-12-13-automatic-sync.md) can fetch encrypted updates from a configured service while the panel is unlocked.
 
 ## What changed
 
@@ -27,4 +27,4 @@ If the secret may have leaked, treat affected credentials as exposed. Change the
 
 The working-tree suite passed 820 tests. Both Chrome and Firefox production builds passed. [Fixed test vectors](../../browser-extension/src/sync/vaultKeys.test.ts) cover AES and signing derivation, legacy decryption and corrupted backups. The Chromium test ran against local SQLite and again with Turso staging. A second profile received a single exported backup, reproduced the vault identity and resumed an interrupted publication without receiving the backup again. A wrong secret failed authentication. The synthetic profiles converged after conflicting edits, and a clean profile restored the resolved record from the local chain with the cache offline.
 
-The [test runner](../../frontend/test/e2e/publication.mjs) drives the vault APIs and supplies the local service with a trusted public key and read-policy revision. It uses a test wallet and Anvil. Production service provisioning, a deployed API, recognition of another browser's blockchain confirmation and a manual review of the recovery UI remain open. No production deployment or real credential migration occurred.
+The [test runner](../../frontend/test/e2e/publication.mjs) drives the vault APIs and supplies the local service with a trusted public key and read-policy revision. It uses a test wallet and Anvil. A [subsequent integration test](2026-12-13-automatic-sync.md) verified recognition of another browser’s blockchain confirmation. Production service provisioning, a deployed API and a manual review of the recovery UI remain open. No production deployment or real credential migration occurred.

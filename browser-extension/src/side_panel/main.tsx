@@ -1,3 +1,5 @@
+import { AutomaticSync } from "../components/AutomaticSync";
+import { cacheField, type Connection } from "../sync/browserSync";
 import { VaultGate } from "./VaultGate";
 import { Header, View } from "@/components/header";
 import {
@@ -50,7 +52,7 @@ export const Root = () => {
   const [step, setStep] = useBrowserStoreLocal<number>(STEP, WELCOME);
   const [view] = useBrowserStore<View>(VIEW, "Current Page");
   const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
-  const [_jwk, _setJwk, cryptoKey] = useCryptoKeyManager();
+  const [_jwk, _setJwk, cryptoKey, , , keys] = useCryptoKeyManager();
   const [numOnChain] = useBrowserStoreLocal<number>(NUM_ENTRIES, -1);
   const [encrypteds, setEncrypteds, encryptedsLoaded] = useBrowserStoreLocal<Encrypted[]>(
     ENCRYPTEDS,
@@ -74,7 +76,9 @@ export const Root = () => {
   );
   const [devMode] = useBrowserStoreLocal<boolean>("devMode", false);
   const { enabledChainIds, removeChain, hasLoaded: chainsLoaded } = useEnabledChains();
-  const { sourceChainId } = useSourceChain({ step });
+  const [connection, , cacheLoaded, cacheFailure] = useBrowserStoreLocal<Connection | null>(cacheField, null);
+  const [blocked, setBlocked] = useState(true);
+  const { sourceChainId, discoverSourceChain } = useSourceChain({ step });
 
   // Sync: remove localhost from enabledChainIds when devMode is off
   useEffect(() => {
@@ -83,6 +87,18 @@ export const Root = () => {
       removeChain(hardhat.id);
     }
   }, [chainsLoaded, devMode, enabledChainIds, removeChain]);
+
+  // Cache-only changes also need to update the non-password views.
+  useEffect(() => {
+    if (!connection || !cryptoKey || !pendingCredsLoaded || !encryptedsLoaded || step !== DASHBOARD) return;
+    let active = true;
+    void decryptAndCategorizeEntries(cryptoKey, encrypteds, pendingCreds).then(result => {
+      if (!active || result.errors.length) return;
+      void setKeypairs(result.keypairs);
+      void setSecretShares(result.secretShares);
+    });
+    return () => { active = false; };
+  }, [connection, cryptoKey, pendingCredsLoaded, encryptedsLoaded, step, encrypteds, pendingCreds, setKeypairs, setSecretShares]);
 
   // Retry failed decryptions
   const retryFailed = async () => {
@@ -123,9 +139,10 @@ export const Root = () => {
           );
         })
         .then((decrypted) => {
-          // credsByUrl already set above with only synced creds
-          setKeypairs(decrypted.keypairs);
-          setSecretShares(decrypted.secretShares);
+          if (!connection) {
+            setKeypairs(decrypted.keypairs);
+            setSecretShares(decrypted.secretShares);
+          }
 
           setDecryptionErrors(decrypted.errors);
         });
@@ -140,7 +157,7 @@ export const Root = () => {
     if (!cryptoKey || step !== DASHBOARD) return;
     // Wait for pendingCreds to load from storage before running
     // to avoid overwriting stored values with empty array
-    if (!pendingCredsLoaded || !encryptedsLoaded || !pubkey) return;
+    if (!cacheLoaded || !pendingCredsLoaded || !encryptedsLoaded || !pubkey) return;
     // Wait for source chain discovery to complete
     if (!sourceChainId) return;
 
@@ -170,7 +187,7 @@ export const Root = () => {
           );
           const syncedCredsByUrl = getCredsByUrl(onChainPasswords);
           await setCredsByUrl(syncedCredsByUrl);
-          await setPendingCreds(onChainResult.reconcilePending);
+          if (!connection) await setPendingCreds(onChainResult.reconcilePending);
 
           // Include pending records when rebuilding the other categories.
           return decryptAndCategorizeEntries(
@@ -180,9 +197,10 @@ export const Root = () => {
           );
         })
         .then((decrypted) => {
-          // credsByUrl already set above with only synced creds
-          setKeypairs(decrypted.keypairs);
-          setSecretShares(decrypted.secretShares);
+          if (!connection) {
+            setKeypairs(decrypted.keypairs);
+            setSecretShares(decrypted.secretShares);
+          }
 
           setDecryptionErrors(decrypted.errors);
         })
@@ -210,7 +228,7 @@ export const Root = () => {
         });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [numOnChain, encrypteds.length, cryptoKey, step, pendingCredsLoaded, encryptedsLoaded, pubkey, sourceChainId]);
+  }, [cacheLoaded, connection, numOnChain, encrypteds.length, cryptoKey, step, pendingCredsLoaded, encryptedsLoaded, pubkey, sourceChainId]);
 
   return (
     <>
@@ -226,6 +244,11 @@ export const Root = () => {
       {step === DASHBOARD && (
         <>
           <Header />
+          {cacheFailure && <p role="alert">Unable to open automatic sync settings.</p>}
+          {cacheLoaded && keys && pubkey && pendingCredsLoaded && encryptedsLoaded &&
+            <AutomaticSync keys={keys} wallet={pubkey} chainId={sourceChainId} history={encrypteds}
+              pending={pendingCreds} connection={connection} visible={view === "Sync"}
+              refresh={discoverSourceChain} report={setBlocked} />}
           {decryptionErrors.length > 0 && (
             <div className="bg-red-900/20 border border-red-500 p-2 rounded-md text-sm text-red-400 mx-4 mt-2">
               {decryptionErrors.length} credential(s) failed to decrypt.
@@ -240,7 +263,7 @@ export const Root = () => {
           {view === "All Credentials" && <Credentials />}
           {view === "Current Page" && <Credentials />}
           {view === "Settings" && <Settings />}
-          {view === "Sync" && <Sync cryptoKey={cryptoKey} />}
+          {view === "Sync" && cacheLoaded && (!connection || !blocked) && <Sync cryptoKey={cryptoKey} />}
           {view === "New Credential" && <AddCred />}
           {view === "Edit Credential" && <EditCred />}
           {view === "Generate Keypair" && <GenerateKeypair />}

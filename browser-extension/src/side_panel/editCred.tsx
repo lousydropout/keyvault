@@ -9,12 +9,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  CREDS_BY_URL,
   CRED_TO_BE_EDITED,
   PENDING_CREDS,
   VIEW,
 } from "@/constants/hookVariables";
 import { useBrowserStore, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import {
+  appendPasswordChange,
+  type CredsByUrl,
   basePasswordCred,
   Cred,
   updatePasswordCred,
@@ -48,6 +51,7 @@ export const EditCred = () => {
     basePasswordCred
   );
   const [_view, setView] = useBrowserStore<View>(VIEW, "Current Page");
+  const [confirmed, , confirmedLoaded] = useBrowserStoreLocal<CredsByUrl>(CREDS_BY_URL, {});
   const [_pendingCreds, setPendingCreds, pendingLoaded, saveError] = useBrowserStoreLocal<Cred[]>(
     PENDING_CREDS,
     []
@@ -88,7 +92,7 @@ export const EditCred = () => {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving || !pendingLoaded) return;
+    if (saving || !pendingLoaded || !confirmedLoaded) return;
     setSaving(true);
     const updatedCred = updatePasswordCred(cred, {
       url,
@@ -99,7 +103,7 @@ export const EditCred = () => {
 
     // Retain earlier pending revisions: they may already be in flight.
     try {
-      await setPendingCreds((previous) => [...previous, updatedCred]);
+      await setPendingCreds((previous) => appendPasswordChange(previous, cred, updatedCred, confirmed));
     } catch { setSaving(false); return; }
 
     try { await setView("Current Page"); }
@@ -132,7 +136,7 @@ export const EditCred = () => {
 
   return (
     <form onSubmit={handleSubmit}>
-      {saveError && <p role="alert">Could not save this edit. Keep this form open and try again.</p>}
+      {saveError && <p role="alert">Could not save this edit. Check for newer changes before retrying.</p>}
       <div className="flex flex-col w-[340px] mx-auto align-top justify-start gap-5">
         <div className="flex flex-col gap-2 pt-8">
           <Label htmlFor="URL" className="block text-xl">
@@ -354,7 +358,7 @@ export const EditCred = () => {
             type="submit"
             variant="outline"
             className="bg-purple-600 hover:bg-purple-700 bg-opacity-80 hover:bg-opacity-80 text-white hover:text-white px-4 py-3 rounded disabled:bg-gray-400 disabled:cursor-not-allowed text-lg"
-            disabled={!pendingLoaded || saving || !username || !password || !url}
+            disabled={!pendingLoaded || !confirmedLoaded || saving || !username || !password || !url}
           >
             Update credential
           </Button>

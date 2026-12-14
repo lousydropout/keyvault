@@ -1,11 +1,13 @@
 // Copied only into the temporary test build. This page never ships in the extension.
 import { createChainContract } from "@/config";
 import { localKeyvaultAddress as contract } from "@/utils/localKeyvaultAddress";
-import { basePasswordCred, encryptEntries } from "@/utils/credentials";
+import { syncBrowser } from "@/sync/browserSync";
+import { parseEncryptedText } from "@/utils/encryption";
+import { basePasswordCred, encryptEntries, type Cred } from "@/utils/credentials";
 import { createVaultBackup, openVaultKeys, type VaultBackup } from "@/sync/vaultKeys";
 import { unlockVault, newRecoveryCode, hasVault } from "@/utils/localVault";
 import { browserJournal, protectedStore } from "@/sync/browserJournal";
-import { SyncProtocol, type Scope } from "@/sync/protocol";
+import { SyncProtocol } from "@/sync/protocol";
 import { publishToBrowser } from "@/sync/browserPublication";
 import { approve, pinPolicy, type Signer } from "@/../../shared/signing";
 import { httpCache } from "@/sync/httpCache";
@@ -14,7 +16,7 @@ import { fromIntent, type Outbox } from "@/sync/publication";
 const chainId = 31337;
 let key: CryptoKey;
 let signing: Signer;
-let scope: Scope;
+let scope: Awaited<ReturnType<typeof openVaultKeys>>["scope"];
 let protocol: SyncProtocol;
 let cache: ReturnType<typeof httpCache>;
 let wallet: `0x${string}`;
@@ -72,16 +74,37 @@ Object.assign(window, { fixture: {
   },
   identity() { return { ...scope, publicKey: signing.publicKey }; },
   async policy() {
-    return approve(signing, { ...scope, tenant: "fixture", publicKey: signing.publicKey, revision: 1, publicRead: false });
+    return approve(signing, { ...scope, tenant: "personal", publicKey: signing.publicKey, revision: 1, publicRead: false });
   },
   async cache(input: { endpoint: string; signed: Awaited<ReturnType<typeof approve>> }) {
-    const policy = await pinPolicy({ ...scope, tenant: "fixture", publicKey: signing.publicKey, revision: 1 }, input.signed);
+    const policy = await pinPolicy({ ...scope, tenant: "personal", publicKey: signing.publicKey, revision: 1 }, input.signed);
     cache = httpCache(input.endpoint, policy, signing);
   },
   async wrongSecret(input: { endpoint: string; signed: Awaited<ReturnType<typeof approve>> }) {
     const wrong = await openVaultKeys(await createVaultBackup());
     const other = httpCache(input.endpoint, input.signed.policy, wrong.signing);
     await other.read(scope, null);
+  },
+  async dashboard() {
+    await chrome.storage.local.set({ step: "3", pubkey: JSON.stringify(wallet), devMode: "true", enabledChainIds: "[31337]" });
+    await chrome.storage.session.set({ view: JSON.stringify("Sync") });
+  },
+  pendingCount() {
+    return protectedStore<Cred[]>("pendingCreds", []).update(rows => rows.length);
+  },
+  async automatic({ endpoint, add }: { endpoint: string; add?: boolean }) {
+    const pending = protectedStore<Cred[]>("pendingCreds", []);
+    if (add) await pending.update(rows => rows.push({ ...basePasswordCred, id: 32,
+      url: "https://example.test", password: "synthetic-auto" }));
+    const result = await syncBrowser({ key, signing, scope }, { endpoint, wallet: wallet.toLowerCase(), vault: scope.vault },
+      wallet, chainId, (await history()).map(parseEncryptedText), () => true);
+    return { ...result, pending: await pending.update(rows => rows.length) };
+  },
+  async publishQueue() {
+    const pending = await protectedStore<Cred[]>("pendingCreds", []).update(rows => rows);
+    const encrypted = await encryptEntries(key, pending);
+    await publishToBrowser({ id: crypto.randomUUID(), chainId, wallet, contract, startIndex: (await history()).length,
+      entries: [encrypted.iv + encrypted.ciphertext] });
   },
   async push() {
     return protocol.push(cache, (await protocol.status()).items[0].item);

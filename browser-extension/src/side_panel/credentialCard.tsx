@@ -4,12 +4,15 @@ import { CopyIcon } from "@/components/icons/copy";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader } from "@/components/ui/card";
 import {
+  CREDS_BY_URL,
   CRED_TO_BE_EDITED,
   PENDING_CREDS,
   VIEW,
 } from "@/constants/hookVariables";
 import { useBrowserStore, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import {
+  appendPasswordChange,
+  type CredsByUrl,
   basePasswordCred,
   Cred,
   deletePasswordCred,
@@ -79,6 +82,7 @@ const CredentialCard = ({
   const [_view, setView] = useBrowserStore<View>(VIEW, "Current Page");
   const [_credToBeEdited, setCredToBeEdited] =
     useBrowserStore<PasswordAdditionCred>(CRED_TO_BE_EDITED, basePasswordCred);
+  const [confirmed, , confirmedLoaded] = useBrowserStoreLocal<CredsByUrl>(CREDS_BY_URL, {});
   const [_pendingCreds, setPendingCreds, pendingLoaded, saveError] = useBrowserStoreLocal<Cred[]>(
     PENDING_CREDS,
     []
@@ -130,20 +134,20 @@ const CredentialCard = ({
         <Button
           variant="link"
           className="text-red-500 text-md px-2 text-left"
-          disabled={!pendingLoaded}
+          disabled={!pendingLoaded || !confirmedLoaded}
           onClick={async () => {
             const deletedCred = deletePasswordCred(cred);
             
             // A pending edit does not prove that no revision was published.
             // Always retain a tombstone, including for never-published entries.
             try {
-              await setPendingCreds((previous) => [...previous, deletedCred]);
+              await setPendingCreds((previous) => appendPasswordChange(previous, cred, deletedCred, confirmed));
             } catch { /* Keep the credential visible and display the error. */ }
           }}
         >
           DELETE
         </Button>
-        {saveError && <p role="alert">Could not save the deletion. Please try again.</p>}
+        {saveError && <p role="alert">Could not delete. Check for newer changes before retrying.</p>}
       </div>
     </div>
   );

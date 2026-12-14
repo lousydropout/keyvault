@@ -556,6 +556,17 @@ export const credentialRevisionKey = (cred: Cred): string =>
     return value;
   });
 
+// Recheck the form's base while holding the pending queue write lock.
+export function appendPasswordChange(previous: Cred[], base: PasswordAdditionCred, next: PasswordCred,
+  confirmed: CredsByUrl): Cred[] {
+  const same = [...Object.values(confirmed).flat(2), ...previous]
+    .filter(row => row.type === PASSWORD_TYPE && row.id === base.id);
+  const latest = same.sort(byTimestamp).pop();
+  if (latest && credentialRevisionKey(latest) !== credentialRevisionKey(base))
+    throw new Error("Credential changed during editing");
+  return [...previous, next];
+}
+
 export const prunePendingCreds = (onChain: Cred[], pending: Cred[]): Cred[] => {
   const confirmed = new Set(onChain.map(credentialRevisionKey));
   return pending.filter((cred) => !confirmed.has(credentialRevisionKey(cred)));

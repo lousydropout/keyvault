@@ -37,6 +37,8 @@ export type Journal = {
   copied: string[];
   cursor: string | null;
   intents: Intent[];
+  observed?: Destination & { operations: string[] };
+  mirror?: string;
   migration?: { fingerprint: string; historical: string[]; synthetic: string[] };
 };
 export interface Store {
@@ -115,6 +117,7 @@ function insert(journal: Journal, row: Envelope) {
 
 function confirmed(journal: Journal) {
   return new Set([...(journal.migration?.historical ?? []),
+    ...(journal.observed?.operations ?? []),
     ...journal.intents.filter(intent => intent.block).flatMap(intent => intent.operations)]);
 }
 
@@ -172,6 +175,39 @@ export class SyncProtocol {
     });
   }
 
+  // A cursor and upload acknowledgements belong to a single service.
+  async bindMirror(identity: string) {
+    await this.update(journal => {
+      check(!journal.mirror || journal.mirror === identity || (!journal.cursor && !journal.copied.length), "Cache destination changed");
+      journal.mirror = identity;
+    });
+  }
+
+  async revisions() {
+    const rows = await this.update(journal => journal.records);
+    return Promise.all(rows.map(async row => ({
+      row, credential: await authenticate(this.key, this.scope, row),
+    })));
+  }
+
+  // Only pass a complete, independently verified finalized contract snapshot.
+  // Legacy bundles use new IVs. Match their full plaintext revisions. Versioned
+  // entries additionally require the exact operation bytes, including parents.
+  async observeChain(target: Destination, entries: string[]) {
+    check(Number.isSafeInteger(target.chainId) && target.chainId > 0 &&
+      address.test(target.wallet) && address.test(target.contract), "Invalid destination");
+    const history = await readHistory(this.key, this.scope, entries, []);
+    const legacy = new Set(history.legacy.map(value => credentialRevisionKey(value.credential)));
+    const wires = new Set(history.versioned.map(serialize));
+    const revisions = await this.revisions();
+    const operations = revisions.filter(({ row, credential }) =>
+      wires.has(serialize(row)) || legacy.has(credentialRevisionKey(credential))).map(({ row }) => row.id);
+    await this.update(journal => {
+      if (journal.observed) check(journal.observed.wallet === target.wallet, "Wallet changed");
+      journal.observed = { ...target, operations };
+    });
+  }
+
   async status() {
     return this.update(journal => {
       const done = confirmed(journal);
@@ -192,7 +228,7 @@ export class SyncProtocol {
   }
 
   // Caller supplies the revisions actually edited. Never silently rebase a stale form.
-  async save(credential: Cred, base?: { item: string; heads: string[] }) {
+  async save(credential: Cred, base?: { item: string; heads: string[] }, newItem?: string) {
     validateCredential(credential);
     if (base) {
       for (const parent of base.heads) {
@@ -200,7 +236,7 @@ export class SyncProtocol {
         check(previous.type === credential.type && previous.id === credential.id, "Unrelated credential");
       }
     }
-    const header = { ...this.scope, version: 1 as const, item: base?.item ?? crypto.randomUUID(),
+    const header = { ...this.scope, version: 1 as const, item: base?.item ?? newItem ?? crypto.randomUUID(),
       id: crypto.randomUUID(), parents: base ? [...base.heads] : [] };
     const encrypted = await encrypt(this.key, { binding: metadata(header), credential });
     const row = { ...header, ...encrypted };
@@ -211,6 +247,19 @@ export class SyncProtocol {
         current.every(head => row.parents.includes(head.id)), "Stale edit or unresolved conflict");
       insert(journal, row);
       return row;
+    });
+  }
+
+  // An edit made while another panel was fetching may have no provable
+  // parent. Preserve it as a competing root until the user reviews both.
+  async competingEdit(credential: Cred, item: string) {
+    validateCredential(credential);
+    const header = { ...this.scope, version: 1 as const, item, id: crypto.randomUUID(), parents: [] };
+    const row = { ...header, ...await encrypt(this.key, { binding: metadata(header), credential }) };
+    await authenticate(this.key, this.scope, row);
+    await this.update(journal => {
+      check(tips(journal.records, item).length, "Missing competing branch");
+      insert(journal, row);
     });
   }
 
@@ -304,6 +353,7 @@ export class SyncProtocol {
       }
       for (const row of rows) {
         check(row && tips(journal.records, row.item).length === 1, "Conflicting history");
+        check(!journal.observed?.operations.includes(row.id), "Already on chain");
         check(!journal.migration?.historical.includes(row.id), "Already in imported history");
         check(!journal.intents.some(intent => intent.operations.includes(row.id)), "Already submitted or reserved");
         check(row.parents.every(id => available.has(id)), "Publish missing parents first");

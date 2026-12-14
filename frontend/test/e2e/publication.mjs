@@ -156,7 +156,7 @@ try {
 
   const origin = "chrome-extension://" + new URL(a.page.url()).host;
   assert.deepEqual(await restarted.call("identity"), identity);
-  const pin = { ...identity, tenant: "fixture", revision: 1 };
+  const pin = { ...identity, tenant: "personal", revision: 1 };
   const signed = await a.call("policy");
   cache = spawn("bun", ["frontend/test/e2e/cache.ts"], { stdio: ["pipe", "pipe", "inherit"] });
   cache.stdin.end(JSON.stringify({ hosted, origin, pin, signed, path: join(tmp, "fixture.sqlite") }));
@@ -193,15 +193,45 @@ try {
   await clean.call("cache", { endpoint, signed });
   console.log("PASS One backup restored the same signing identity without pairing and a different secret was rejected");
 
+  const before = { offline: false, verified: true, count: 2, conflicts: [], pending: 3 };
+  assert.deepEqual(await restarted.call("automatic", { endpoint }), before);
+  assert.deepEqual(await restarted.call("automatic", { endpoint, add: true }), { ...before, pending: 4 });
+  const fourth = await openProfile("automatic", input);
+  await fourth.call("dashboard");
+  const panel = await fourth.context.newPage();
+  panel.on("pageerror", error => console.error("Dashboard", error.message));
+  await panel.goto(origin + "/side_panel/index.html");
+  await panel.locator("input[name=password]").fill("synthetic profile passphrase");
+  await panel.getByRole("button", { name: "Unlock", exact: true }).click();
+  await panel.getByLabel("Cache API URL").fill(endpoint);
+  await panel.getByRole("button", { name: "Enable sync" }).click();
+  await panel.getByText(/Cache checked/).waitFor({ timeout: 35000 });
+  assert.equal(await fourth.call("pendingCount"), 4);
+  await panel.getByRole("button", { name: "Lock vault" }).click();
+  await panel.getByRole("button", { name: "Unlock", exact: true }).waitFor();
+  await panel.close();
+  console.log("PASS Automatic sync mirrored a pending edit to a new profile without a wallet write");
   cache.kill();
   await once(cache, "exit");
   await web.bringToFront();
   await a.call("publish", await a.call("preparePending"));
   assert.deepEqual((await a.call("status")).pending, []);
-  assert.equal((await restarted.call("status")).pending.length, 3);
+  assert.equal((await restarted.call("status")).pending.length, 4);
   assert.equal(writes, 3);
   assert.deepEqual(await clean.call("restore"), { count: 5, password: "synthetic-resolution" });
+  const after = { offline: true, verified: true, count: 5, conflicts: [], pending: 1 };
+  assert.deepEqual(await restarted.call("automatic", { endpoint }), after);
+  assert.deepEqual((await restarted.call("status")).pending.length, 1);
+  await web.bringToFront();
+  assert.deepEqual(await a.call("automatic", { endpoint }), { ...after, pending: 0 });
   console.log("PASS Published all three revisions in one transaction with the cache offline and restored into a clean profile");
+  await connect(fourth.context);
+  assert.deepEqual(await fourth.call("automatic", { endpoint }), after);
+  await fourth.call("publishQueue");
+  assert.deepEqual(await restarted.call("automatic", { endpoint }), { ...after, count: 6, pending: 0 });
+  assert.deepEqual((await restarted.call("status")).pending, []);
+  assert.equal(writes, 4);
+  console.log("PASS Another browser recognized exact versioned and bundled revisions with the cache offline");
 } finally {
   await Promise.allSettled([...contexts].map(c => c.close()));
   await server?.close();
