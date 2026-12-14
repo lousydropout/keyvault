@@ -1,6 +1,6 @@
 # Encrypted sync protocol v1
 
-The [protocol](../../browser-extension/src/sync/protocol.ts), [browser journal](../../browser-extension/src/sync/browserJournal.ts) and [in-memory reference adapter](../../browser-extension/src/sync/memoryCache.ts) implement the first provider-independent milestone of [ADR-004](../../memory-bank/decisions/adr-004-encrypted-remote-staging.md). The extension and website independently check publication through their configured RPC clients. The extension saves ordinary legacy submissions and can resume prepared journal intents. Hosted sync remains disabled.
+The [protocol](../../browser-extension/src/sync/protocol.ts), [browser journal](../../browser-extension/src/sync/browserJournal.ts) and [in-memory reference adapter](../../browser-extension/src/sync/memoryCache.ts) implement the first provider-independent milestone of [ADR-004](../../memory-bank/decisions/adr-004-encrypted-remote-staging.md). The extension and website independently check publication through their configured RPC clients. The extension saves ordinary legacy submissions and can resume prepared journal intents. The [Turso staging test](../reviews/2026-12-13-turso.md) uses a local API with a hosted database. Normal extension use does not contact Turso.
 
 ## Device lifecycle
 

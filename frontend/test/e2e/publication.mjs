@@ -12,6 +12,7 @@ const tmp = mkdtempSync(join(tmpdir(), "keyvault-publication-"));
 const extension = join(tmp, "browser-extension");
 const dist = join(extension, "dist");
 const contexts = new Set();
+const hosted = process.argv.includes("--turso");
 const rpcUrl = "http://127.0.0.1:8545";
 const site = "http://localhost:5173";
 let node, server, cache, writes = 0;
@@ -155,7 +156,7 @@ try {
   const origin = "chrome-extension://" + new URL(a.page.url()).host;
   const token = crypto.randomUUID();
   cache = spawn("bun", ["frontend/test/e2e/cache.ts"], { stdio: ["pipe", "pipe", "inherit"] });
-  cache.stdin.end(JSON.stringify({ origin, scope: input.scope, token, path: join(tmp, "fixture.sqlite") }));
+  cache.stdin.end(JSON.stringify({ hosted, origin, scope: input.scope, token, path: join(tmp, "fixture.sqlite") }));
   const [line] = await Promise.race([once(cache.stdout, "data"),
     once(cache, "exit").then(() => { throw new Error("Cache exited before startup"); })]);
   const endpoint = line.toString().trim();
@@ -181,7 +182,7 @@ try {
   }
   assert.equal(writes, 2);
   assert.equal(await rpc("eth_getTransactionCount", [wallet, "latest"]), "0x4");
-  console.log("PASS SQLite preserved competing edits and converged without further wallet writes");
+  console.log("PASS", hosted ? "Turso" : "SQLite", "preserved competing edits and converged without further wallet writes");
 
   cache.kill();
   await once(cache, "exit");
