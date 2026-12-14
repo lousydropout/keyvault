@@ -340,3 +340,24 @@ it("recovers the frozen publication after unlock and rejects a stale panel", asy
   await expect(original.update(state => state.entries.pop())).rejects.toThrow("session ended");
   expect(await outbox().update(state => state.entries)).toEqual(["synthetic-ciphertext"]);
 });
+
+it("seals distinct signing keys, serializes first use and invalidates signing on lock", async () => {
+  const { vaultSigner } = await import("../../../browser-extension/src/sync/signingKey");
+  await migrate();
+  const vault = crypto.randomUUID();
+  const [first, second, owner] = await Promise.all([
+    vaultSigner(vault, "device"), vaultSigner(vault, "device"), vaultSigner(vault, "owner"),
+  ]);
+  expect(first.publicKey).toBe(second.publicKey);
+  expect(owner.publicKey).not.toBe(first.publicKey);
+  expect(storage.values.syncSigningV1).toMatchObject({ sealed: 1 });
+  expect(JSON.stringify(storage.values.syncSigningV1)).not.toContain(first.publicKey);
+  await expect(vaultSigner(crypto.randomUUID(), "device")).rejects.toThrow("Wrong signing vault");
+  const signature = await first.sign("synthetic test");
+  closeVault();
+  await expect(first.sign("synthetic test")).rejects.toThrow("session ended");
+  await unlockVault("unlock", passphrase);
+  const restored = await vaultSigner(vault, "device");
+  expect(await restored.sign("synthetic test")).toBe(signature);
+  await expect(owner.sign("test")).rejects.toThrow("session ended");
+});

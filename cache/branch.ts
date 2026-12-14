@@ -1,3 +1,4 @@
+import { unpack } from "../shared/signing";
 import { parseEnvelope } from "../shared/wire";
 
 export class InvalidRequest extends Error {}
@@ -10,7 +11,7 @@ export interface CacheStore {
   read(grant: Grant, after: string | null): Page | Promise<Page>;
 }
 
-export const namespace = (grant: Grant) => JSON.stringify([grant.tenant, grant.vault, grant.epoch]);
+export const namespace = (grant: Grant) => JSON.stringify(["signed-v1", grant.tenant, grant.vault, grant.epoch]);
 export const schema = [
   `CREATE TABLE IF NOT EXISTS operations (
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -24,9 +25,9 @@ export const schema = [
 export function branch(grant: Grant, wires: string[]) {
   if (!Array.isArray(wires) || !wires.length || wires.length > 128) throw new InvalidRequest("Invalid batch");
   const rows = wires.map(wire => {
-    if (typeof wire !== "string" || wire.length > 65536) throw new InvalidRequest("Invalid record");
+    if (typeof wire !== "string" || wire.length > 131072) throw new InvalidRequest("Invalid record");
     let envelope;
-    try { envelope = parseEnvelope(wire); }
+    try { envelope = parseEnvelope(unpack(wire).wire); }
     catch { throw new InvalidRequest("Invalid envelope"); }
     const { id, item, parents, vault, epoch } = envelope;
     if (vault !== grant.vault || epoch !== grant.epoch) throw new InvalidRequest("Invalid scope");
@@ -51,7 +52,7 @@ export function additions(batch: ReturnType<typeof branch>, head: string | undef
   for (const row of rows) {
     const prior = lookup(row.id);
     if (prior) {
-      if (prior.wire !== row.wire) throw new InvalidRequest("Operation ID collision");
+      if (unpack(prior.wire).wire !== unpack(row.wire).wire) throw new InvalidRequest("Operation ID collision");
       if (pending.size && row.id === tip.id) return null;
       continue;
     }

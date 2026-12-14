@@ -3,6 +3,7 @@ import { Database } from "bun:sqlite";
 import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { approve, generateSigningKey, pinPolicy, signer, unpack } from "../shared/signing";
 import { cacheHandler } from "./http";
 import { SQLiteCache } from "./sqlite";
 import { httpCache } from "../browser-extension/src/sync/httpCache";
@@ -25,12 +26,24 @@ async function setup() {
   const scope = { vault: crypto.randomUUID(), epoch: 1 };
   const grant = { ...scope, tenant: "first" };
   const cache = new SQLiteCache(db, 1);
-  const handler = cacheHandler(cache, "https://example.test", token =>
-    token === "first" || token === "second" ? { ...grant, tenant: token } : null);
+  const owner = await signer(await generateSigningKey());
+  const deviceKey = await signer(await generateSigningKey());
+  const unauthorized = await signer(await generateSigningKey());
+  const pin = { ...grant, owner: owner.publicKey, revision: 1 };
+  const enroll = async (tenant: string) => {
+    const identity = { ...pin, tenant };
+    return pinPolicy(identity, await approve(owner, { ...identity, publicRead: false,
+      devices: [deviceKey.publicKey], retained: [] }));
+  };
+  const first = await enroll("first");
+  const second = await enroll("second");
+  const handler = cacheHandler(cache, "https://example.test", tenant =>
+    tenant === "first" ? first : tenant === "second" ? second : null);
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: handler, maxRequestBodySize: 1024 * 1024 });
   cleanup.push(() => server.stop(true));
   const endpoint = new URL("/sync", server.url).href;
-  const client = (token = "first") => httpCache(endpoint, async () => token);
+  const client = (id = "first") => httpCache(endpoint, id === "second" ? second : first,
+    id === "bad" ? unauthorized : deviceKey);
   const key = await generateKey();
   const device = () => {
     let journal = emptyJournal(scope);
@@ -41,20 +54,20 @@ async function setup() {
       return result;
     } });
   };
-  return { db, open, scope, grant, endpoint, cache, client, a: device(), b: device() };
+  return { db, open, scope, grant, pin: first, endpoint, cache, client, a: device(), b: device() };
 }
 
-it("scopes access by token, vault, epoch and origin, including cursors", async () => {
-  const { a, scope, client, endpoint } = await setup();
+it("scopes access by signing key, vault, epoch and origin, including cursors", async () => {
+  const { a, scope, client, endpoint, pin } = await setup();
   const row = await a.save(cred);
   await a.push(client(), row.item);
   expect((await client("second").read(scope, null)).records).toHaveLength(0);
   await expect(client("second").read(scope, row.id)).rejects.toThrow("400");
   await expect(client("bad").read(scope, null)).rejects.toThrow("401");
-  await expect(client().read({ ...scope, epoch: 2 }, null)).rejects.toThrow("403");
-  await expect(client().append({ ...scope, vault: crypto.randomUUID() }, [row])).rejects.toThrow("403");
+  await expect(client().read({ ...scope, epoch: 2 }, null)).rejects.toThrow("scope mismatch");
+  await expect(client().append({ ...scope, vault: crypto.randomUUID() }, [row])).rejects.toThrow("scope mismatch");
   expect((await fetch(endpoint, { method: "OPTIONS", headers: { Origin: "https://wrong.test" } })).status).toBe(403);
-  expect(() => httpCache("http://example.test/sync", async () => "bad")).toThrow("HTTPS");
+  expect(() => httpCache("http://example.test/sync", pin)).toThrow("HTTPS");
 });
 
 it("durably stores encrypted revisions once, pages across restart and leaves publication pending", async () => {
@@ -70,7 +83,7 @@ it("durably stores encrypted revisions once, pages across restart and leaves pub
   db.close();
   const restarted = new SQLiteCache(open(), 1);
   expect(restarted.read(grant, null)).toMatchObject({ more: true, cursor: first.id });
-  expect(restarted.read(grant, first.id).records).toEqual([serialize(second)]);
+  expect(restarted.read(grant, first.id).records.map(record => unpack(record).wire)).toEqual([serialize(second)]);
   expect((await a.status()).pending).toEqual([first.id, second.id]);
   expect((await b.status()).items).toHaveLength(0);
 });
@@ -104,10 +117,12 @@ it("rolls back partial branches and rejects ID reuse and substituted cache data"
   await a.push(client(), row.item);
   const altered = { ...row, ciphertext: child.ciphertext };
   await expect(client().append(scope, [altered])).rejects.toThrow("400");
-  db.query("UPDATE operations SET wire = ? WHERE id = ?").run(serialize(altered), row.id);
+  const original = db.query<{ wire: string }, [string]>("SELECT wire FROM operations WHERE id = ?").get(row.id)!.wire;
+  const { key, signature } = unpack(original);
+  db.query("UPDATE operations SET wire = ? WHERE id = ?").run(JSON.stringify([key, signature, serialize(altered)]), row.id);
   await expect(b.pull(client())).rejects.toThrow();
   expect((await b.status()).items).toEqual([]);
-  db.query("UPDATE operations SET wire = ? WHERE id = ?").run(serialize(row), row.id);
+  db.query("UPDATE operations SET wire = ? WHERE id = ?").run(original, row.id);
   await b.pull(client());
   expect(await b.credential(row.id)).toEqual(cred);
 });

@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TursoCache } from "./turso";
+import { approve, generateSigningKey, pinPolicy, signer, signRecord, signRequest } from "../shared/signing";
 import { cacheHandler } from "./http";
 import { encrypt, generateKey } from "../browser-extension/src/utils/encryption";
 
@@ -17,15 +18,19 @@ async function setup() {
   cleanup.push(() => db.close());
   const store = new TursoCache(db, 1);
   await store.initialize();
-  const grant = { tenant: "test", vault: crypto.randomUUID(), epoch: 1 };
+  const owner = await signer(await generateSigningKey());
+  const writer = await signer(await generateSigningKey());
+  const pin = { tenant: "test", vault: crypto.randomUUID(), epoch: 1, owner: owner.publicKey, revision: 1 };
+  const grant = await pinPolicy(pin, await approve(owner, { ...pin, publicRead: false,
+    devices: [writer.publicKey], retained: [] }));
   const item = crypto.randomUUID();
   const key = await generateKey();
   async function operation(parents: string[] = [], id = crypto.randomUUID()) {
     const binding = JSON.stringify(["keyvault-sync", 1, grant.vault, grant.epoch, item, id, parents]);
     const { iv, ciphertext } = await encrypt(key, { binding, test: true });
-    return { id, wire: JSON.stringify([binding, iv, ciphertext]) };
+    return { id, wire: await signRecord(grant, writer, JSON.stringify([binding, iv, ciphertext])) };
   }
-  return { store, grant, operation, db };
+  return { store, grant, operation, db, writer };
 }
 
 it("pages scoped history and treats exact retries as idempotent even after a later edit", async () => {
@@ -70,12 +75,14 @@ it("rolls back a failed multi-row insert and allows a later retry", async () => 
 });
 
 it("does not acknowledge a provider failure or expose its error to the browser", async () => {
-  const { grant, operation } = await setup();
+  const { grant, operation, writer } = await setup();
   const db = { async transaction() { throw new Error("provider details"); } } as unknown as Client;
   const handler = cacheHandler(new TursoCache(db), "https://example.test", () => grant);
+  const body = { action: "append" as const, tenant: grant.tenant, vault: grant.vault, epoch: grant.epoch,
+    records: [(await operation()).wire] };
   const response = await handler(new Request("https://example.test/sync", {
-    method: "POST", headers: { Authorization: "Bearer test", "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "append", ...grant, records: [(await operation()).wire] }),
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...body, proof: await signRequest(grant, writer, body) }),
   }));
   expect(response.status).toBe(503);
   expect(await response.text()).toBe("");

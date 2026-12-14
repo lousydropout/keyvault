@@ -7,11 +7,15 @@ import { unlockVault, newRecoveryCode, hasVault } from "@/utils/localVault";
 import { browserJournal, protectedStore } from "@/sync/browserJournal";
 import { SyncProtocol, type Scope } from "@/sync/protocol";
 import { publishToBrowser } from "@/sync/browserPublication";
+import { vaultSigner } from "@/sync/signingKey";
+import { approve, pinPolicy, type Identity, type Signer } from "@/../../shared/signing";
 import { httpCache } from "@/sync/httpCache";
 import { fromIntent, type Outbox } from "@/sync/publication";
 
 const chainId = 31337;
 let key: CryptoKey;
+let device: Signer;
+let scope: Scope;
 let protocol: SyncProtocol;
 let cache: ReturnType<typeof httpCache>;
 let wallet: `0x${string}`;
@@ -23,6 +27,8 @@ Object.assign(window, { fixture: {
     const exists = await hasVault();
     await unlockVault(exists ? "unlock" : "create", "synthetic profile passphrase", exists ? "" : newRecoveryCode());
     key = await importCryptoKey(input.jwk);
+    scope = input.scope;
+    device = await vaultSigner(scope.vault, "device");
     wallet = input.wallet;
     protocol = new SyncProtocol(input.scope, key, browserJournal(input.scope));
     return exists;
@@ -59,8 +65,22 @@ Object.assign(window, { fixture: {
   async publish(id: string) {
     await publishToBrowser(await fromIntent(protocol, id), protocol);
   },
-  cache(input: { endpoint: string; token: string }) {
-    cache = httpCache(input.endpoint, async () => input.token);
+  deviceKey() { return device.publicKey; },
+  async ownerKey() { return (await vaultSigner(scope.vault, "owner")).publicKey; },
+  async approveDevices(devices: string[]) {
+    const owner = await vaultSigner(scope.vault, "owner");
+    return approve(owner, { ...scope, tenant: "fixture", owner: owner.publicKey, revision: 1,
+      publicRead: false, devices, retained: [] });
+  },
+  async cache(input: { endpoint: string; pin: Identity & { revision: number }; signed: Awaited<ReturnType<typeof approve>> }) {
+    const policy = await pinPolicy(input.pin, input.signed);
+    cache = httpCache(input.endpoint, policy, device);
+  },
+  async unauthorizedWrite() {
+    // Re-submit a genuine on-chain record with this unapproved device key.
+    const { decodeEntry } = await import("@/sync/protocol");
+    const { row } = await decodeEntry(key, scope, (await history())[1]);
+    await cache.append(scope, [row]);
   },
   async push() {
     return protocol.push(cache, (await protocol.status()).items[0].item);

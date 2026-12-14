@@ -124,6 +124,7 @@ try {
   console.log("First profile published a legacy bundle");
   const b = await openProfile("second", input);
   assert.deepEqual(await b.call("restore"), { count: 1, password: "synthetic-original" });
+  const secondKey = await b.call("deviceKey");
   const id = await b.call("prepare");
   await connect(b.context);
   await rpc("evm_setAutomine", [false]);
@@ -154,15 +155,19 @@ try {
   console.log("PASS Two profiles restored mixed history with two wallet writes and no duplicate");
 
   const origin = "chrome-extension://" + new URL(a.page.url()).host;
-  const token = crypto.randomUUID();
+  const firstKey = await a.call("deviceKey");
+  assert.notEqual(firstKey, secondKey);
+  assert.equal(await restarted.call("deviceKey"), secondKey);
+  const pin = { ...input.scope, tenant: "fixture", owner: await a.call("ownerKey"), revision: 1 };
+  const signed = await a.call("approveDevices", [firstKey, secondKey]);
   cache = spawn("bun", ["frontend/test/e2e/cache.ts"], { stdio: ["pipe", "pipe", "inherit"] });
-  cache.stdin.end(JSON.stringify({ hosted, origin, scope: input.scope, token, path: join(tmp, "fixture.sqlite") }));
+  cache.stdin.end(JSON.stringify({ hosted, origin, pin, signed, path: join(tmp, "fixture.sqlite") }));
   const [line] = await Promise.race([once(cache.stdout, "data"),
     once(cache, "exit").then(() => { throw new Error("Cache exited before startup"); })]);
   const endpoint = line.toString().trim();
   assert.equal(new URL(endpoint).hostname, "127.0.0.1");
   const devices = [a, restarted];
-  await Promise.all(devices.map(d => d.call("cache", { endpoint, token })));
+  await Promise.all(devices.map(d => d.call("cache", { endpoint, pin, signed })));
   assert.equal(await a.call("push"), "stored");
   await restarted.call("pull");
   const edits = await Promise.all(devices.map((d, i) => d.call("edit", "synthetic-edit-" + i)));
@@ -184,6 +189,12 @@ try {
   assert.equal(await rpc("eth_getTransactionCount", [wallet, "latest"]), "0x4");
   console.log("PASS", hosted ? "Turso" : "SQLite", "preserved competing edits and converged without further wallet writes");
 
+  const clean = await openProfile("restore", input);
+  await clean.call("cache", { endpoint, pin, signed });
+  await assert.rejects(clean.call("pull"), /401/);
+  await assert.rejects(clean.call("unauthorizedWrite"), /401/);
+  console.log("PASS Distinct signing keys survived restart and an unenrolled device was refused");
+
   cache.kill();
   await once(cache, "exit");
   await web.bringToFront();
@@ -191,7 +202,6 @@ try {
   assert.deepEqual((await a.call("status")).pending, []);
   assert.equal((await restarted.call("status")).pending.length, 3);
   assert.equal(writes, 3);
-  const clean = await openProfile("restore", input);
   assert.deepEqual(await clean.call("restore"), { count: 5, password: "synthetic-resolution" });
   console.log("PASS Published all three revisions in one transaction with the cache offline and restored into a clean profile");
 } finally {

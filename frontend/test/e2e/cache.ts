@@ -1,9 +1,11 @@
 import { Database } from "bun:sqlite";
+import { pinPolicy } from "../../../shared/signing";
 import { cacheHandler } from "../../../cache/http";
 import { SQLiteCache } from "../../../cache/sqlite";
 
-// The parent supplies a short-lived test grant via stdin. Nothing is deployed.
-const { origin, scope, token, path, hosted } = await Bun.stdin.json();
+// The parent supplies the trusted owner and signed device roster via stdin. Nothing is deployed.
+const { origin, pin, signed, path, hosted } = await Bun.stdin.json();
+const policy = await pinPolicy(pin, signed);
 async function hostedCache() {
   const { TursoCache } = await import("../../../cache/turso");
   const { stagingClient } = await import("../../../cache/staging");
@@ -15,6 +17,6 @@ async function hostedCache() {
 const cache = hosted ? await hostedCache() : new SQLiteCache(new Database(path), 1);
 const server = Bun.serve({
   hostname: "127.0.0.1", port: 0, maxRequestBodySize: 1024 * 1024,
-  fetch: cacheHandler(cache, origin, supplied => supplied === token ? { tenant: "fixture", ...scope } : null),
+  fetch: cacheHandler(cache, origin, () => policy),
 });
 console.log(new URL("/sync", server.url).href);
