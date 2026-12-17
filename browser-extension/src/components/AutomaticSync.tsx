@@ -127,7 +127,7 @@ export function AutomaticSync({ keys, wallet, chainId, history, pending, connect
             <p>{new Date(cred.timestamp).toLocaleString()}</p>
             <p>{cred.type === 0 ? cred.url + (cred.isDeleted ? " · Deleted" : " · " + cred.username) : "Credential " + cred.id}</p>
             <button className="mr-3 underline" onClick={() => setShown(shown === id ? "" : id)}>{shown === id ? "Hide" : "Reveal details"}</button>
-            {shown === id && <pre className="whitespace-pre-wrap">{JSON.stringify(cred, null, 2)}</pre>}
+            {shown === id && <pre className="whitespace-pre-wrap">{JSON.stringify(cred, (field, value) => field === "secret" || field === "privateKey" ? "••••••" : value, 2)}</pre>}
             <Button size="sm" disabled={busy} onClick={() => { setShown(""); trigger.current({ conflict, index }); }}>Keep this version</Button>
           </div>;
         })}

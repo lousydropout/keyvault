@@ -1,3 +1,4 @@
+import { PasskeyControl } from "./passkeys";
 import { credentialOrigin } from "@/utils/credentialOrigin";
 import { Card, CardHeader } from "@/components/ui/card";
 import { useCurrentTab } from "@/hooks/useCurrentTab";
@@ -18,16 +19,14 @@ export const CurrentPage = ({ credsUrl }: CurrentPageProps) => {
   // Check if there are any credentials at all
   const hasNoCredentials = Object.keys(credsUrl).length === 0;
 
-  if (hasNoCredentials) {
-    return <EmptyChainState isLoading={false} />;
-  }
-
   return (
     <div className="flex flex-col gap-2 mt-4">
       <h2 className="text-xl text-center italic font-semibold">{currentUrl}</h2>
-      {chains.length > 0 ? (
-        chains.map((chain, index) => (
-          <CredentialChain key={`${currentUrl}-${index}`} chain={chain} tab={tab} />
+      {tab?.id !== undefined && currentUrl &&
+        <PasskeyControl key={tab.id + currentUrl} tabId={tab.id} origin={currentUrl} credsUrl={credsUrl} />}
+      {hasNoCredentials ? <EmptyChainState isLoading={false} /> : chains.length > 0 ? (
+        chains.map((chain) => (
+          <CredentialChain key={chain[0].id} chain={chain} tab={tab} />
         ))
       ) : (
         <Card className="bg-transparent mt-4 px-2 text-white">

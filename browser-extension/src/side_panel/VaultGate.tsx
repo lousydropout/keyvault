@@ -44,7 +44,7 @@ export function VaultGate({ children }: { children: ReactNode }) {
   }, []);
   if (mode === "open") return <>
     <div className="flex justify-end px-4 pt-2">
-      <Button variant="outline" onClick={() => window.dispatchEvent(new Event("keyvault-lock"))}>Lock vault</Button>
+      <Button variant="outline" className="bg-transparent text-slate-200" onClick={() => window.dispatchEvent(new Event("keyvault-lock"))}>Lock vault</Button>
     </div>
     {children}
   </>;

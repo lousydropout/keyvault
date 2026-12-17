@@ -1,40 +1,14 @@
 import { describe, it, expect } from "bun:test";
 
-/**
- * Logger Tests
- *
- * Since the logger module uses import.meta.env.PROD which is evaluated at module load time,
- * and console methods are called internally, we test the sanitize function behavior
- * by testing the patterns directly.
- */
+import { sanitize } from "./logger";
 
-// Sanitize function extracted for testing (mirrors logger.ts implementation)
-function sanitize(input: any): any {
-  if (typeof input === "string") {
-    return input
-      .replace(/"password":".*?"/gi, '"password":"[REDACTED]"')
-      .replace(/"username":".*?"/gi, '"username":"[REDACTED]"')
-      .replace(/"encrypted":".*?"/gi, '"encrypted":"[REDACTED]"')
-      .replace(/"privateKey":".*?"/gi, '"privateKey":"[REDACTED]"')
-      .replace(/"passphrase":".*?"/gi, '"passphrase":"[REDACTED]"');
-  }
-
-  if (typeof input === "object" && input !== null) {
-    const clone: any = Array.isArray(input) ? [] : {};
-
-    for (const [key, value] of Object.entries(input)) {
-      if (/password|username|encrypted|privateKey|passphrase/i.test(key)) {
-        clone[key] = "[REDACTED]";
-      } else {
-        clone[key] = sanitize(value);
-      }
-    }
-
-    return clone;
-  }
-
-  return input;
-}
+it("redacts login factors in structured and serialized messages", () => {
+  const login = { otp: { secret: "MY" }, passkeys: [{ privateKey: "sensitive" }] };
+  expect(sanitize(login)).toEqual({ otp: "[REDACTED]", passkeys: "[REDACTED]" });
+  const text = sanitize(JSON.stringify(login));
+  expect(text).not.toContain("MY");
+  expect(text).not.toContain("sensitive");
+});
 
 describe("logger sanitization logic", () => {
   describe("string sanitization patterns", () => {

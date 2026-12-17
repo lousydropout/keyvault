@@ -1,0 +1,124 @@
+import { useEffect, useState } from "react";
+import { CopyIcon } from "@/components/icons/copy";
+import { Input } from "@/components/ui/input";
+import { updatePasswordCred, type PasswordAdditionCred } from "@/utils/credentials";
+import { withCurrentLogins } from "@/utils/loginStore";
+import { advanceHotp, otpCode, parseOtp, type Otp } from "@/utils/otp";
+
+export function useOtpEditor(original?: Otp) {
+  const [input, setInput] = useState("");
+  const [type, setType] = useState<Otp["type"]>("totp");
+  const [counter, setCounter] = useState("0");
+  const [removed, setRemoved] = useState(false);
+  const link = /^otpauth:/i.test(input.trim());
+  let value = removed ? undefined : original;
+  let error = "";
+  if (input.trim()) {
+    try { value = parseOtp(input, type, counter); }
+    catch (e) { error = (e as Error).message; }
+  }
+  const field = <div className="flex flex-col gap-2">
+    <label htmlFor="otp-key" className="text-xl">Authenticator</label>
+    {original && <div className="flex justify-between text-sm">
+      <span>{removed ? "Will be removed" : "Setup key saved"}</span>
+      <button className="underline" type="button" onClick={() => {
+        setInput(""); setRemoved(!removed);
+      }}>{removed ? "Undo" : "Remove"}</button>
+    </div>}
+    {!removed && <>
+      <Input id="otp-key" type="password" autoComplete="off" spellCheck={false}
+        className="bg-transparent" placeholder={original ? "Replace key or otpauth:// link" : "Base32 key or otpauth:// link (optional)"}
+        value={input} onChange={event => setInput(event.target.value)} />
+      {!link && input && <div className="flex items-center gap-3">
+        <select aria-label="Code type" className="bg-slate-800 p-2 rounded" value={type}
+          onChange={event => setType(event.target.value as Otp["type"])}>
+          <option value="totp">Time (TOTP)</option>
+          <option value="hotp">Counter (HOTP)</option>
+        </select>
+        {type === "hotp" && <label className="text-sm">Next counter
+          <Input className="bg-transparent" inputMode="numeric" value={counter}
+            onChange={event => setCounter(event.target.value)} /></label>}
+      </div>}
+      {error ? <p className="text-red-300 text-sm" role="alert">{error}</p> : value &&
+        <p className="text-sm text-slate-300">{value.type.toUpperCase()} · {value.algorithm} · {value.digits} digits · {value.type === "hotp"
+          ? "Next counter " + value.counter : value.period + " seconds"}</p>}
+      {value?.type === "hotp" && <p className="text-sm text-amber-200">Generate codes on one device. Sync before switching devices.</p>}
+    </>}
+  </div>;
+  return { field, value, valid: !error };
+}
+
+function Code({ code, copy }: { code: string; copy: () => Promise<string> }) {
+  const [status, setStatus] = useState("");
+  useEffect(() => {
+    if (!status) return;
+    const timer = setTimeout(() => setStatus(""), 1500);
+    return () => clearTimeout(timer);
+  }, [status]);
+  return <button type="button" aria-label="Copy one-time code" className="flex gap-2 items-center"
+    onClick={async () => {
+      try { await navigator.clipboard.writeText(await copy()); setStatus("Copied"); }
+      catch { setStatus("Copy failed"); }
+    }}>
+    <span className="text-lg font-mono tracking-wider">{status || code}</span>
+    <CopyIcon className="w-5 h-5" />
+  </button>;
+}
+
+function TimedCode({ otp }: { otp: Otp & { type: "totp" } }) {
+  const [seconds, setSeconds] = useState(() => Math.floor(Date.now() / 1000));
+  const [code, setCode] = useState("");
+  const step = Math.floor(seconds / otp.period);
+  useEffect(() => {
+    const tick = () => setSeconds(Math.floor(Date.now() / 1000));
+    const timer = setInterval(tick, 1000);
+    document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
+  }, []);
+  useEffect(() => {
+    let active = true;
+    setCode("");
+    void otpCode(otp).then(value => { if (active) setCode(value); })
+      .catch(() => { if (active) setCode("Error"); });
+    return () => { active = false; };
+  }, [otp, step]);
+  return <div className="flex items-center justify-between gap-3">
+    <span>TOTP · {otp.period - seconds % otp.period}s</span>
+    {code === "Error" ? <span role="alert">Code unavailable</span> :
+      code && <Code code={code} copy={() => otpCode(otp)} />}
+  </div>;
+}
+
+export function AuthenticatorCode({ cred }: { cred: PasswordAdditionCred }) {
+  const [issued, setIssued] = useState<{ code: string; timestamp: number }>();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const otp = cred.otp;
+  if (!otp) return null;
+  if (otp.type === "totp") return <TimedCode otp={otp} />;
+
+  async function generate() {
+    if (busy || !otp) return;
+    setBusy(true);
+    setFailed(false);
+    setIssued(undefined);
+    try {
+      const next = updatePasswordCred(cred, { otp: advanceHotp(otp) });
+      const code = await otpCode(otp);
+      await withCurrentLogins((_, append) => append(next, cred));
+      setIssued({ code, timestamp: next.timestamp });
+    } catch { setFailed(true); }
+    finally { setBusy(false); }
+  }
+  const current = issued?.timestamp === cred.timestamp ? issued : undefined;
+  return <>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <span>HOTP</span>
+      {current && <Code code={current.code} copy={async () => current.code} />}
+      <button type="button" disabled={busy} onClick={generate} className="underline">
+        {busy ? "Saving…" : current ? "Next code" : "Generate code"}
+      </button>
+    </div>
+    {failed && <p role="alert" className="text-red-300">Could not advance the counter. Check for newer changes.</p>}
+  </>;
+}

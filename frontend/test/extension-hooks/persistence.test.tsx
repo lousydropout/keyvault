@@ -9,7 +9,9 @@ import { useCryptoKeyManager } from "../../../browser-extension/src/hooks/useCry
 import { Sync } from "../../../browser-extension/src/side_panel/sync";
 import { ENCRYPTEDS, PENDING_CREDS } from "../../../browser-extension/src/constants/hookVariables";
 import { CredentialCard } from "../../../browser-extension/src/side_panel/credentialCard";
-import { PasswordAdditionCred } from "../../../browser-extension/src/utils/credentials";
+import { withCurrentLogins } from "../../../browser-extension/src/utils/loginStore";
+import { advanceHotp, parseOtp } from "../../../browser-extension/src/utils/otp";
+import { updatePasswordCred, PasswordAdditionCred } from "../../../browser-extension/src/utils/credentials";
 
 type Changes = Record<string, { newValue: unknown }>;
 const storage = vi.hoisted(() => ({
@@ -223,6 +225,30 @@ describe("mounted extension persistence", () => {
     expect(pending[0]).toEqual(edit);
     expect(pending[1]).toMatchObject({ id: edit.id, isDeleted: true });
   });
+});
+
+describe("authenticator updates", () => {
+  it("allows only one HOTP reservation per revision and never acknowledges a failed write", async () => {
+    const otp = parseOtp("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "hotp");
+    const login: PasswordAdditionCred = {
+      version: 1, type: 0, id: 1, timestamp: 1, isDeleted: false,
+      url: "https://example.com", username: "synthetic", password: "", description: "", otp,
+    };
+    storage.values[PENDING_CREDS] = JSON.stringify([login]);
+    await migrate();
+    const next = updatePasswordCred(login, { otp: advanceHotp(otp) });
+    const advance = () => withCurrentLogins((_, append) => append(next, login));
+    storage.writeGate = async () => { throw new Error("Quota exceeded"); };
+    await expect(advance()).rejects.toThrow("Quota exceeded");
+    storage.writeGate = undefined;
+    const results = await Promise.allSettled([advance(), advance()]);
+    expect(results.map(result => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(JSON.stringify(storage.values)).not.toContain(otp.secret);
+    closeVault();
+    await unlockVault("unlock", passphrase);
+    expect(await withCurrentLogins(logins => logins)).toEqual([next]);
+    await expect(advance()).rejects.toThrow("changed");
+  }, 15000);
 });
 
 describe("local vault protection", () => {

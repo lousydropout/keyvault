@@ -16,11 +16,13 @@ import {
   Cred,
   CredsByUrl,
   flattenCredsByUrl,
+  getCredsByUrl,
+  mergeCredsByUrl,
   PasswordAdditionCred,
 } from "@/utils/credentials";
 import {
   credentialsToCSV,
-  credentialsToEncryptedCSV,
+  encryptLoginBackup,
   decryptAndParseCSV,
   isEncryptedCSV,
   mergeImportedCredentials,
@@ -60,16 +62,16 @@ type ImportStatus =
 export const Settings = () => {
   const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
   const [backup, , cryptoKey] = useCryptoKeyManager();
-  const [credsByUrl] = useBrowserStoreLocal<CredsByUrl>(CREDS_BY_URL, {});
-  const [pendingCreds, setPendingCreds] = useBrowserStoreLocal<Cred[]>(
+  const [credsByUrl, , confirmedLoaded] = useBrowserStoreLocal<CredsByUrl>(CREDS_BY_URL, {});
+  const [pendingCreds, setPendingCreds, pendingLoaded] = useBrowserStoreLocal<Cred[]>(
     PENDING_CREDS,
     []
   );
 
-  // Flatten synced credentials and combine with pending for export
+  const loaded = confirmedLoaded && pendingLoaded;
+  // Export the current login only, including pending changes and deletions.
   const allCreds = useMemo(() => {
-    const synced = flattenCredsByUrl(credsByUrl);
-    return [...synced, ...pendingCreds];
+    return flattenCredsByUrl(mergeCredsByUrl(credsByUrl, getCredsByUrl(pendingCreds)));
   }, [credsByUrl, pendingCreds]);
   const [, setModifiedEncrypteds] = useBrowserStoreLocal<boolean>(
     MODIFIED_ENCRYPTEDS,
@@ -130,7 +132,7 @@ export const Settings = () => {
     if (!cryptoKey) {
       return;
     }
-    const encrypted = await credentialsToEncryptedCSV(cryptoKey, allCreds);
+    const encrypted = await encryptLoginBackup(cryptoKey, allCreds);
     const timestamp = new Date().toISOString().split("T")[0];
     downloadJSON(encrypted, `keyvault_credentials_${timestamp}.encrypted.json`);
   };
@@ -266,18 +268,19 @@ export const Settings = () => {
 
       {/* Export credentials */}
       <h3 className="mt-8 mb-4 text-center text-lg">Export Credentials</h3>
-      <Button variant="secondary" onClick={handleExportCSV}>
+      <Button variant="secondary" disabled={!loaded} onClick={handleExportCSV}>
         Export as CSV (unencrypted)
       </Button>
       <Button
         variant="secondary"
         onClick={handleExportEncryptedJSON}
-        disabled={!cryptoKey}
+        disabled={!cryptoKey || !loaded}
       >
         Export as Encrypted JSON
       </Button>
       <p className="text-xs text-slate-400 text-center px-4">
-        Encrypted exports require your encryption key to import.
+        Only encrypted JSON includes authenticator keys and passkeys.
+        Keep your vault backup separately to decrypt the export.
       </p>
 
       {/* Import */}
@@ -293,7 +296,7 @@ export const Settings = () => {
       <Button
         variant="secondary"
         onClick={handleImportClick}
-        disabled={isImporting}
+        disabled={isImporting || !loaded}
       >
         {isImporting ? "Importing..." : "Import from File"}
       </Button>

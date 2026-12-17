@@ -4,6 +4,7 @@ import {
   Cred,
   isPasswordAdditionCred,
   PasswordAdditionCred,
+  CURRENT_VERSION,
 } from "@/utils/credentials";
 
 /**
@@ -251,7 +252,20 @@ export const decryptAndParseCSV = async (
       return { success: false, error: "Invalid encrypted format" };
     }
 
-    const decrypted = (await decrypt(cryptoKey, encrypted)) as { csv?: string };
+    const decrypted = (await decrypt(cryptoKey, encrypted)) as { csv?: string; format?: string; logins?: unknown };
+
+    if (decrypted.format === "keyvault-logins-v1") {
+      if (!Array.isArray(decrypted.logins) || !decrypted.logins.every(isPasswordAdditionCred) ||
+          decrypted.logins.some(login => login.version !== CURRENT_VERSION))
+        return { success: false, error: "Invalid login backup" };
+      // Import creates new items just like CSV. Do not let an old backup
+      // choose a revision ID or overwrite an existing HOTP counter.
+      const credentials = decrypted.logins.map(({ url, username, password, description, otp, passkeys }) =>
+        createNewPasswordCred({ url, username, password, description,
+          ...(otp && { otp }), ...(passkeys && { passkeys }),
+        }));
+      return { success: true, credentials };
+    }
 
     if (!decrypted.csv) {
       return { success: false, error: "Decrypted content does not contain CSV data" };
@@ -293,10 +307,20 @@ export const credentialsToCSV = (credentials: Cred[]): string => {
       isPasswordAdditionCred(cred) && !cred.isDeleted
   );
 
-  const rows = passwordCreds.map(credentialToCSVRow);
+  const rows = passwordCreds.filter(login => login.password || (!login.otp && !login.passkeys?.length))
+    .map(credentialToCSVRow);
 
   return [CSV_HEADER, ...rows].join("\n");
 };
+
+// Only authenticated, encrypted backups contain OTP seeds and signing keys.
+// Retain the old CSV payload for password-only vaults and older clients.
+export async function encryptLoginBackup(cryptoKey: CryptoKey, credentials: Cred[]) {
+  const logins = credentials.filter(isPasswordAdditionCred);
+  if (!logins.some(login => login.otp || login.passkeys?.length))
+    return credentialsToEncryptedCSV(cryptoKey, logins);
+  return encrypt(cryptoKey, { format: "keyvault-logins-v1", logins });
+}
 
 /**
  * Encrypts CSV content using the provided encryption key.

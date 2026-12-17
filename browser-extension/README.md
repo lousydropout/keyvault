@@ -1,5 +1,14 @@
 # KeyVault Browser extension
 
+## Authenticator codes and passkeys
+
+See the [setup, sign-in and backup guide](../README.md#authenticator-codes-and-passkeys) for step-by-step instructions.
+
+- To attach [TOTP](https://www.rfc-editor.org/rfc/rfc6238) or [HOTP](https://www.rfc-editor.org/rfc/rfc4226) to a login, paste a manual key or an `otpauth://` link into **Authenticator** when adding or editing a credential.
+- For [WebAuthn](https://www.w3.org/TR/webauthn-3/) registration and sign-in, select **Use passkeys on this tab** in **Current Page** before starting the request on the website. This needs browser support for main-world content scripts.
+
+The panel binds each request to the active top-level HTTPS origin, checks the relying party domain against public and private suffixes and requires fresh local passphrase verification. Registration saves the encrypted login before returning the public key. The content scripts relay public WebAuthn inputs and responses. Signing happens in the unlocked extension panel.
+
 ## Installation
 
 Requirements: I use `bun` and the `package.json` scripts assume you have `bun` installed. If you don't, please check out the [Bun installation page](https://bun.sh/docs/installation) for information on how to install `bun` on your computer.
@@ -24,6 +33,17 @@ $ bun test
 ```
 
 ## Testing
+
+### Testing authenticators
+
+Run these commands from the repository root. The browser test builds the Chrome extension, loads it in a disposable Chromium profile and uses a synthetic HTTPS site. It exercises OTP setup and edits, passkey creation, cancellation, locking, signature verification and deletion without a wallet or live account.
+
+```bash
+bun install --frozen-lockfile
+bun run test
+bunx playwright-core install chromium
+bun run test:authenticators
+```
 
 ### Running Tests
 
@@ -60,13 +80,7 @@ Current coverage: **82.83% lines**, **71.06% functions** (429 tests)
 
 ## Development
 
-Build the extension for Chromium/Brave and Firefox:
-
-```bash
-$ bun dev
-```
-
-This will create a `package/keyvault-firefox.zip` for Firefox and a `dist/` directory for Chromium/Brave.
+From `browser-extension/`, run `bun run build-firefox` for `packages/keyvault-firefox.zip` or `bun run build` for an unpacked Chromium/Brave build in `dist/`. Both commands write to `dist/`, so build Chromium last if you need both outputs.
 
 For whatever reason(s), Firefox and Chromium-based browsers (i.e. Brave, Chrome, Chromium) expect different formats for their browser extensions. Firefox expects a `XPI` file for the Mozilla-approved version and a `zip` file otherwise (Developer edition). For Chromium-based browsers, you have to provide the path to the directory containing your extracted files.
 
@@ -83,7 +97,7 @@ Then, to install the add-on,
 
 1. On Firefox, go to [about:addons](about:addons).
 2. To the right of `Manage Your Extensions`, there is a Settings/Gear icon. Click on it.
-3. Select `Install Add-on From File...` and select `keyvault/browser-extension/package/keyvault-firefox.zip`.
+3. Select `Install Add-on From File...` and select `keyvault/browser-extension/packages/keyvault-firefox.zip`.
 
 ## Loading the keyvault extension into a Chromium browser (e.g. Chrome and Brave)
 

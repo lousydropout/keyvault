@@ -1,20 +1,17 @@
+import { AuthenticatorCode } from "./otp";
 import { credentialOrigin } from "@/utils/credentialOrigin";
 import { View } from "@/components/header";
 import { CopyIcon } from "@/components/icons/copy";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader } from "@/components/ui/card";
+import { Card, CardHeader } from "@/components/ui/card";
 import {
-  CREDS_BY_URL,
   CRED_TO_BE_EDITED,
-  PENDING_CREDS,
   VIEW,
 } from "@/constants/hookVariables";
-import { useBrowserStore, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
+import { withCurrentLogins } from "@/utils/loginStore";
+import { useBrowserStore } from "@/hooks/useBrowserStore";
 import {
-  appendPasswordChange,
-  type CredsByUrl,
   basePasswordCred,
-  Cred,
   deletePasswordCred,
   type PasswordAdditionCred,
 } from "@/utils/credentials";
@@ -82,25 +79,21 @@ const CredentialCard = ({
   const [_view, setView] = useBrowserStore<View>(VIEW, "Current Page");
   const [_credToBeEdited, setCredToBeEdited] =
     useBrowserStore<PasswordAdditionCred>(CRED_TO_BE_EDITED, basePasswordCred);
-  const [confirmed, , confirmedLoaded] = useBrowserStoreLocal<CredsByUrl>(CREDS_BY_URL, {});
-  const [_pendingCreds, setPendingCreds, pendingLoaded, saveError] = useBrowserStoreLocal<Cred[]>(
-    PENDING_CREDS,
-    []
-  );
-
+  const [saveError, setSaveError] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const origin = credentialOrigin(cred.url);
-  const canFill = !!origin && origin === credentialOrigin(tab?.url) && tab?.id !== undefined;
+  const canFill = !!cred.password && !!origin && origin === credentialOrigin(tab?.url) && tab?.id !== undefined;
   return (
     <div className="flex w-full sm:w-96 mx-auto gap-2 items-center justify-end">
-      <Card className="flex w-fit p-0 py-4 bg-transparent border-opacity-10 text-purple-200">
+      <Card className="flex flex-1 min-w-0 p-0 py-4 bg-transparent border-opacity-10 text-purple-200">
         <CardHeader className="my-0 py-0 w-full flex">
-          <CardDescription className={`grid grid-cols-9 gap-4 items-center`}>
-            <button
+          <div className="flex gap-2 justify-between items-center">
+            {cred.password && <button
               type="button"
               disabled={!canFill}
               aria-label="Fill credentials"
               title={canFill ? "Fill this page" : "Open the matching HTTPS site or edit the saved URL to include https://"}
-              className="self-end col-span-3 disabled:opacity-30"
+              className="self-end disabled:opacity-30"
               onClick={() => {
                 if (!canFill || tab?.id === undefined) return;
                 void chrome.tabs.sendMessage(tab.id, {
@@ -110,12 +103,18 @@ const CredentialCard = ({
               }}
             >
               <Left className="w-12 text-purple-400" />
-            </button>
-            <div className="col-span-6 flex flex-col gap-4 items-end">
+            </button>}
+            <div className="flex flex-col gap-2 items-end ml-auto break-all">
               <CardRow value={cred.username} />
-              <CardRow value={cred.password} isSecret />
+              {cred.password && <CardRow value={cred.password} isSecret />}
             </div>
-          </CardDescription>
+          </div>
+          {cred.passkeys?.map(key => <p className="text-sm break-all" key={key.id}>
+            Passkey · {key.rpId} · <bdi>{key.username}</bdi>
+          </p>)}
+          {cred.otp && <div className="text-sm pt-2 mt-2 border-t border-purple-200/20">
+            <AuthenticatorCode cred={cred} />
+          </div>}
         </CardHeader>
       </Card>
       <div className="h-full flex flex-col gap-2 justify-start">
@@ -134,15 +133,18 @@ const CredentialCard = ({
         <Button
           variant="link"
           className="text-red-500 text-md px-2 text-left"
-          disabled={!pendingLoaded || !confirmedLoaded}
+          disabled={deleting}
           onClick={async () => {
+            if ((cred.otp || cred.passkeys?.length) &&
+                !window.confirm("Delete this login and its authenticators from Keyvault? Make sure you have another way to sign in.")) return;
+            setDeleting(true);
             const deletedCred = deletePasswordCred(cred);
             
             // A pending edit does not prove that no revision was published.
             // Always retain a tombstone, including for never-published entries.
             try {
-              await setPendingCreds((previous) => appendPasswordChange(previous, cred, deletedCred, confirmed));
-            } catch { /* Keep the credential visible and display the error. */ }
+              await withCurrentLogins((_, append) => append(deletedCred, cred));
+            } catch { setSaveError(true); setDeleting(false); }
           }}
         >
           DELETE

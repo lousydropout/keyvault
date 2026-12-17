@@ -1,3 +1,4 @@
+import { useOtpEditor } from "./otp";
 import { View } from "@/components/header";
 import { CopyIcon } from "@/components/icons/copy";
 import { RepeatIcon } from "@/components/icons/repeat";
@@ -86,17 +87,19 @@ export const AddCred = () => {
     setTimeout(() => setShowTooltip(false), 1000);
   };
 
+  const otp = useOtpEditor();
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (saving || !pendingLoaded) return;
+    if (saving || !otp.valid || (!password && !otp.value) || !pendingLoaded) return;
     setSaving(true);
     const bareCred = createNewPasswordCred({
       url,
       username,
       password,
       description,
+      otp: otp.value,
     });
 
     try {
@@ -126,7 +129,7 @@ export const AddCred = () => {
   return (
     <form onSubmit={handleSubmit}>
       {saveError && <p role="alert">Could not save this credential. Keep this form open and try again.</p>}
-      <div className="flex flex-col w-[340px] mx-auto align-top justify-start gap-5">
+      <div className="flex flex-col w-full max-w-[364px] px-3 pb-6 mx-auto align-top justify-start gap-5">
         <div className="flex flex-col gap-2 pt-8">
           <Label htmlFor="URL" className="block text-xl">
             URL
@@ -193,7 +196,7 @@ export const AddCred = () => {
                 setPassword(newPassword);
               }}
               placeholder="Enter password"
-              required
+              required={!otp.value}
               className="px-2 py-1 bg-transparent rounded focus:outline-none text-lg"
             />
             <div className="flex justify-end items-center gap-1">
@@ -331,6 +334,7 @@ export const AddCred = () => {
             </div>
           </div>
         </div>
+        {otp.field}
         <div className="flex flex-col gap-2">
           <Label htmlFor="description" className="block text-xl">
             Description
@@ -347,7 +351,7 @@ export const AddCred = () => {
             type="submit"
             variant="outline"
             className="bg-purple-600 hover:bg-purple-700 bg-opacity-80 hover:bg-opacity-80 text-white hover:text-white px-4 py-3 rounded disabled:bg-gray-400 disabled:cursor-not-allowed text-lg"
-            disabled={!pendingLoaded || saving || !username || !password || !url}
+            disabled={!pendingLoaded || saving || !username || !otp.valid || (!password && !otp.value) || !url}
           >
             Add credential
           </Button>

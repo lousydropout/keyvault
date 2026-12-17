@@ -1,5 +1,4 @@
 import { useCurrentTab } from "@/hooks/useCurrentTab";
-import { logger } from "@/utils/logger";
 import { CredentialChain } from "@/side_panel/credentialChain";
 import { CredsByUrl, PASSWORD_TYPE, PasswordCred } from "@/utils/credentials";
 import { EmptyChainState } from "@/components/EmptyChainState";
@@ -18,8 +17,6 @@ type CredentialsAllProps = {
 
 export const CredentialsAll = ({ credsUrl }: CredentialsAllProps) => {
   const [tab] = useCurrentTab();
-
-  logger.debug("[CredentialsAll] credsUrl: ", credsUrl);
 
   // Check if still loading (credsUrl is falsy)
   const isLoading = !credsUrl;
@@ -52,8 +49,8 @@ export const CredentialsAll = ({ credsUrl }: CredentialsAllProps) => {
           <h2 className="text-xl text-center italic font-semibold mb-4">
             {url}
           </h2>
-          {chains.map((chain, index) => (
-            <CredentialChain key={`${url}-${index}`} chain={chain} tab={tab} />
+          {chains.map((chain) => (
+            <CredentialChain key={chain[0].id} chain={chain} tab={tab} />
           ))}
         </div>
       ))}

@@ -1,10 +1,50 @@
 # Keyvault
 
-A blockchain-based password manager that provides secure, decentralized storage for encrypted credentials using smart contracts and client-side encryption.
+Keyvault is a browser password manager that encrypts logins on your device and stores encrypted revisions through smart contracts. The extension can also [generate TOTP and HOTP codes and create or use passkeys](#authenticator-codes-and-passkeys).
 
 ## Local vault and recovery
 
 The extension prompts for a local passphrase and recovery code before opening the vault. Keep the local recovery code separate from your [vault backup](docs/reviews/2026-12-13-vault-secret.md). The backup restores both encryption and signing on another browser without pairing. Existing AES key files still work. The code requires the original browser data. Read the [migration, recovery and autofill guide](docs/reviews/2026-12-12-local-vault.md) before upgrading a profile. Installed-browser migration tests are still pending.
+
+## Authenticator codes and passkeys
+
+A login in the browser extension can hold a password, one authenticator setup key and multiple passkeys. You can also save a login with just an authenticator or passkey. Existing password entries work as before. **Update the extension on every device before editing these logins.** Older versions can drop the new fields when saving a change.
+
+### Set up TOTP or HOTP
+
+1. Open the site's two-factor authentication settings and choose an authenticator app. If it shows a QR code, look for the manual setup key. Keep the site's recovery codes somewhere separate from Keyvault.
+2. Unlock Keyvault. Choose **Edit** on the login or **Actions → New Credential**. For a new entry, fill in the URL and username. Clear the generated password if you only want to save codes.
+3. In **Authenticator**, paste the Base32 setup key or the entire `otpauth://` link. A temporary six-digit code won't work as a setup key. Check the settings shown below the field and choose **Add credential** or **Update credential**.
+4. Copy a code from the credential card and enter it on the site to finish setup.
+
+| Code type | Setup with a manual key | Using the credential card |
+| --- | --- | --- |
+| Time-based (TOTP) | Keep **Time (TOTP)**. The default is six digits, SHA-1 and 30 seconds. | Click the code to copy it. The countdown shows when the code will refresh. If codes fail, check the device clock. |
+| Counter-based (HOTP) | Choose **Counter (HOTP)** and enter the site's **Next counter**, starting at 0 unless the site specifies another value. | Choose **Generate code**, then click the code to copy it. **Next code** consumes another counter value. Copying a code again leaves the counter unchanged. |
+
+An `otpauth://totp/` or `otpauth://hotp/` link supplies its own settings. Keyvault supports SHA-1, SHA-256 and SHA-512 with 6–8 digits. A TOTP link can specify the period in seconds. An HOTP link must include a counter.
+
+**Use HOTP on one device at a time.** Keyvault saves the next counter as an encrypted edit before displaying each code. Sync the change and check the next counter on the receiving device before switching. Two offline devices or a stale backup can reuse a counter. If you advance too far, follow the site's instructions for resynchronizing the authenticator.
+
+### Create or use a passkey
+
+1. Open the site's HTTPS sign-in or security page. Unlock the extension and select **Creds → Current Page → Use passkeys on this tab**. Wait until the panel says **Ready**.
+2. Start the action on the website. To register, choose the site's option to add a passkey. To sign in, choose its passkey sign-in option.
+3. Check the site address, passkey domain and account shown by Keyvault. When registering, choose an existing login for that site or **New login**. When signing in, select the matching account.
+4. Enter your local vault passphrase **only in the extension panel** and choose **Save passkey** or **Sign in**. Wait for the website to confirm success.
+
+Choose **Use browser instead** to use a different provider. **Stop**, locking the vault, changing tabs, leaving Current Page or loading another document ends the connection. If the browser prompt appears first, cancel it, enable Keyvault for the current page and retry the site's action.
+
+Keyvault creates software passkeys for top-level HTTPS pages using WebAuthn ES256 (P-256). It supports discoverable credentials, anonymous attestation and sites that specify which keys to allow or exclude. The browser handles conditional and silent requests, external security keys, requests without ES256 support and extensions beyond `credProps`. Some sites start a request before the panel connects. To use Keyvault for an account with an existing device-bound passkey, register an additional passkey on the site.
+
+### Sync, backup and removal
+
+- **Sync** transfers authenticator settings and passkeys with the encrypted login. Each HOTP use adds a pending edit. TOTP refreshes and passkey sign-ins do not create new revisions.
+- **Settings → Export as Encrypted JSON** includes the current OTP settings, HOTP counters and passkey private keys. Keep the file separate from **Download vault backup**, which supplies the keys needed to decrypt it. Use **Import from File** to restore credentials with the same vault key. Import skips existing URL and username pairs.
+- **Export as CSV (unencrypted)** omits OTP secrets and passkeys. It skips entries that only contain authenticators.
+- **Edit → Remove → Update credential** removes a factor from a login. If it is the only sign-in method, add another method first or delete the login. Revoke the old factor on the website too. Removing it from Keyvault leaves earlier encrypted revisions in the append-only history.
+
+Anyone with both your vault decryption key and your encrypted records can recover the password and its stored factors. Keep independent recovery methods outside this vault.
 
 ## Encrypted remote staging
 
@@ -128,6 +168,8 @@ Keyvault stores credentials as encrypted JSON objects with the following structu
   "description": "<optional_description>"
 }
 ```
+
+A live login may also carry an `otp` object and a `passkeys` array. These are optional trailing fields in the encrypted credential array. HOTP counters use decimal strings to preserve 64-bit values. Each passkey includes the relying party ID, credential ID, user handle, username, creation time and PKCS#8 private key. The extension returns only public registration data and signed assertions to the site.
 
 #### Password Credentials (Deletion)
 ```json

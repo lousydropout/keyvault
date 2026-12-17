@@ -1,7 +1,7 @@
 import { advanceSession, sessionId } from "./vaultSession";
 export { sessionId };
 import browser from "webextension-polyfill";
-import { generateKey, unwrapKey, wrapKey, base64ToBuffer } from "./encryption";
+import { generateKey, unwrapKey, wrapKey, base64ToBuffer, bufferToBase64 } from "./encryption";
 
 export const HEADER = "localVaultV1";
 const fields = ["automaticCacheV1", "syncSigningV1", "publicationV1", "syncJournalV1", "jwk", "pendingCreds", "credsByUrl", "credentials", "keypairs",
@@ -12,13 +12,7 @@ type Box = { sealed: 1; iv: string; data: string };
 let active: CryptoKey | null = null;
 export function closeVault() { active = null; advanceSession(); }
 
-function base64(bytes: Uint8Array) {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 8192)
-    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  return btoa(binary);
-}
-export const newRecoveryCode = () => base64(crypto.getRandomValues(new Uint8Array(32)));
+export const newRecoveryCode = () => bufferToBase64(crypto.getRandomValues(new Uint8Array(32)).buffer);
 
 function params(field: string, iv: ArrayBuffer) {
   return { name: "AES-GCM", iv, additionalData: new TextEncoder().encode("keyvault/local/v1/" + field) };
@@ -27,7 +21,7 @@ async function seal(key: CryptoKey, field: string, value: unknown): Promise<Box>
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const data = await crypto.subtle.encrypt(params(field, iv.buffer), key,
     new TextEncoder().encode(JSON.stringify(value)));
-  return { sealed: 1, iv: base64(iv), data: base64(new Uint8Array(data)) };
+  return { sealed: 1, iv: bufferToBase64(iv.buffer), data: bufferToBase64(data) };
 }
 async function open(key: CryptoKey, field: string, value: unknown) {
   const box = value as Box;
@@ -88,4 +82,16 @@ export async function unlockVault(mode: "create" | "unlock" | "recover",
     active = key;
     advanceSession();
   });
+}
+
+// Verify against the key of this exact open session without unlocking a
+// different vault or extending the lifetime of its active key.
+export async function verifyPassphrase(password: string) {
+  const session = sessionId();
+  if (!active) throw new Error("Vault locked");
+  const proof = await seal(active, "passkey-verification", crypto.randomUUID());
+  const stored = await browser.storage.local.get([HEADER]);
+  const key = await unwrapKey((stored[HEADER] as Header).password, password);
+  await open(key, "passkey-verification", proof);
+  if (!active || session !== sessionId()) throw new Error("Vault session ended");
 }
