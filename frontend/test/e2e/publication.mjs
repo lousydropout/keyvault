@@ -54,6 +54,7 @@ async function prepareApps() {
     cpSync(join("browser-extension", name), join(extension, name), { recursive: true });
   }
   cpSync("shared", join(tmp, "shared"), { recursive: true });
+  cpSync("frontend/src/lib/wire.ts", join(tmp, "frontend/src/lib/wire.ts"));
   symlinkSync(resolve("browser-extension/node_modules"), join(extension, "node_modules"));
   cpSync("frontend/test/e2e/profile.ts", join(extension, "profile.ts"));
   writeFileSync(join(extension, "profile.html"), '<script type="module" src="./profile.ts"></script>');
