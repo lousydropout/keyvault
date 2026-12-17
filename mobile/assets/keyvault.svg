@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 104 104">
+  <radialGradient id="shade"><stop stop-color="#20463F"/><stop offset="1" stop-color="#0B1015"/></radialGradient>
+  <rect width="104" height="104" fill="url(#shade)"/>
+  <g transform="translate(22,22) scale(.75)">
+    <path fill="#6CE9BC" fill-rule="evenodd" d="M40 2 73 15V37C73 55 57 71 40 78 23 71 7 55 7 37V15ZM40 20A12 12 0 0 0 34 42L30 58H50L46 42A12 12 0 0 0 40 20Z"/>
+  </g>
+</svg>

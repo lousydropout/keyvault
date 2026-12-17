@@ -1,0 +1,40 @@
+apply plugin: "com.android.application"
+apply plugin: "org.jetbrains.kotlin.android"
+apply plugin: "com.facebook.react"
+
+react {
+    autolinkLibrariesWithApp()
+}
+
+android {
+    namespace "com.keyvault"
+    ndkVersion rootProject.ext.ndkVersion
+    buildToolsVersion rootProject.ext.buildToolsVersion
+    compileSdk rootProject.ext.compileSdkVersion
+
+    defaultConfig {
+        applicationId "com.keyvault"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 1
+        versionName "0.1.0"
+    }
+
+    // Self-contained build for device testing. Production signing is separate.
+    buildTypes {
+        preview {
+            initWith release
+            manifestPlaceholders = [usesCleartextTraffic: 'false']
+            signingConfig signingConfigs.debug
+            applicationIdSuffix ".preview"
+            matchingFallbacks = ['release']
+        }
+    }
+}
+
+dependencies {
+    implementation("com.facebook.react:react-android")
+    implementation("com.facebook.react:hermes-android")
+    implementation("androidx.credentials:credentials:1.6.0")
+    testImplementation("junit:junit:4.13.2")
+}
