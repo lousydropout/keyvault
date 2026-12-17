@@ -61,7 +61,13 @@ try {
   }, { kind, id, rpId });
   const result = () => site.evaluate(() => window.result);
   const approve = async (label, value = passphrase) => {
-    await panel.getByLabel("Local vault passphrase").fill(value);
+    const field = panel.getByLabel("Local vault passphrase", { exact: true });
+    await field.fill(value);
+    assert.equal(await field.getAttribute("type"), "password");
+    await button("Show local vault passphrase").click();
+    assert.equal(await field.getAttribute("type"), "text");
+    assert.equal(await field.inputValue(), value);
+    await button("Hide local vault passphrase").click();
     await button(label).click();
   };
   await request("get", null, "example.org");

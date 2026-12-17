@@ -4,13 +4,17 @@ Keyvault is a browser password manager that encrypts logins on your device and s
 
 ## Local vault and recovery
 
-The extension prompts for a local passphrase and recovery code before opening the vault. Keep the local recovery code separate from your [vault backup](docs/reviews/2026-12-13-vault-secret.md). The backup restores both encryption and signing on another browser without pairing. Existing AES key files still work. The code requires the original browser data. Read the [migration, recovery and autofill guide](docs/reviews/2026-12-12-local-vault.md) before upgrading a profile. The Chrome panel test covers an upgrade with synthetic data in a disposable browser profile.
+The passphrase unlocks the local copy of your vault. On first setup, Keyvault encrypts your saved logins, pending changes, vault key and GitHub settings (including the access token) in this browser. It retains the key used for existing encrypted backups. Setup does not upload anything to GitHub or change files in your repository. After unlocking, use **Sync** to check the repository and **Push** to send encrypted changes.
+
+Save the recovery code separately. If you forget your passphrase, select **Use recovery code** on the unlock screen to set a replacement. The code still works after a passphrase reset. It needs the original browser data. Losing both unlock methods can leave unsynced changes inaccessible.
+
+For a new device, keep your [vault backup](docs/reviews/2026-12-13-vault-secret.md) and an encrypted login export. Existing AES key files still work. Read the [migration, recovery and autofill guide](docs/reviews/2026-12-12-local-vault.md) before upgrading a profile. The Chrome panel test covers an upgrade with synthetic data in a disposable browser profile.
 
 ### Upgrading an unpacked extension
 
 1. Keep a current copy of your vault key and an encrypted credential export. A backup of the extension folder contains program files only.
 2. In Chrome, check **Extensions → Keyvault → Details → Loaded from**. Rebuild or copy the Chrome build into that same folder. Close other Keyvault panels, click **Reload** on the existing extension and refresh any open sign-in pages. Loading a separate worktree as a new extension can open a separate vault.
-3. Look for **Keyvault v0.3.1** in the panel. When upgrading from unprotected storage, **Protect this browser** asks for a local passphrase of at least 15 characters. Save the recovery code privately and select **Encrypt local vault**. Older builds cannot open this encrypted storage. Avoid downgrading in place.
+3. Look for **Keyvault v0.3.2** in the panel. When upgrading from unprotected storage, **Protect this browser** asks for a local passphrase of at least 15 characters. Use the eye beside each field to check what you typed. Reveal or copy the recovery code, save it privately and select **Encrypt local vault**. If you close setup before submitting, save the new code shown the next time you open the panel. Older builds cannot open this encrypted storage. Avoid downgrading in place.
 4. Open **Vault → All** to find your logins. Search checks sites, usernames and notes. **This site** and **Fill** require an exact HTTPS origin. If you have older entries saved as hostnames, use the pencil to edit the website to its full, verified HTTPS address. The panel locks after five minutes of inactivity or when you select **Lock vault**.
 
 ## Authenticator codes and passkeys

@@ -1,4 +1,5 @@
-import { Eye, EyeOff, Fingerprint, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { SecretInput } from "@/components/SecretInput";
+import { Fingerprint, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +24,6 @@ function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; 
   const [username, setUsername] = useState(original?.username ?? "");
   const [password, setPassword] = useState(() => original?.password ?? generatePassword(16, Object.values(groups)));
   const [description, setDescription] = useState(original?.description ?? "");
-  const [visible, setVisible] = useState(false);
   const [length, setLength] = useState(16);
   const [symbols, setSymbols] = useState(groups.Symbols);
   const [enabled, setEnabled] = useState(Object.keys(groups));
@@ -76,16 +76,10 @@ function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; 
         <button className="text-action flex items-center gap-1.5" type="button" disabled={!canGenerate}
           onClick={() => setPassword(generatePassword(length, sets))}><RefreshCw size={13} />Generate</button>
       </div>
-      <div className="relative">
-        <Input id="password-input" autoComplete="new-password" spellCheck={false} className="pr-[76px]"
-          value={password} type={visible ? "text" : "password"} placeholder="Enter a password"
-          onChange={event => setPassword(event.target.value)} />
-        <div className="absolute flex right-1 top-1">
-          <button type="button" className="icon-button" aria-label={visible ? "Hide password" : "Show password"}
-            onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={17} /> : <Eye size={17} />}</button>
-          <CopyButton value={password} label="Copy password" />
-        </div>
-      </div>
+      <SecretInput id="password-input" label="Password" externalLabel autoComplete="new-password"
+        value={password} placeholder="Enter a password" onChange={event => setPassword(event.target.value)}>
+        <CopyButton value={password} label="Copy password" />
+      </SecretInput>
       <button type="button" className="flex items-center gap-2 hint hover:text-foreground" aria-expanded={advanced}
         onClick={() => setAdvanced(!advanced)}><SlidersHorizontal size={14} />Generator options · {length} characters</button>
       {advanced && <section className="surface space-y-3">

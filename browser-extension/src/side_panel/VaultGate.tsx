@@ -3,13 +3,14 @@ import { closeVault, hasVault, newRecoveryCode, unlockVault } from "@/utils/loca
 import { Lock, ShieldCheck, KeyRound } from "lucide-react";
 import { CopyButton } from "@/components/CopyButton";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SecretInput, useSecretVisibility } from "@/components/SecretInput";
 
 export function VaultGate({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<"loading" | "create" | "unlock" | "recover" | "open">("loading");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const recovery = useSecretVisibility("recovery code", busy || mode !== "create");
   useEffect(() => {
     hasVault().then(exists => {
       if (!exists) setCode(newRecoveryCode());
@@ -79,21 +80,25 @@ export function VaultGate({ children }: { children: ReactNode }) {
     <div className="bg-accent text-violet-300 p-3 rounded-xl w-fit"><ShieldCheck size={26} /></div>
     <div className="space-y-2">
       <h1>{creating ? "Protect this browser" : changing ? "Recover local vault" : "Unlock Keyvault"}</h1>
-      <p className="hint">{creating ? "Choose a passphrase to encrypt new and existing vault data in this browser." :
+      <p className="hint">{creating ? "Your passphrase protects logins and sync tokens stored in this browser. Your existing logins and GitHub settings stay in place." :
         changing ? "Enter the recovery code you saved when you set up this browser." : "Enter your local passphrase to access your vault."}</p>
     </div>
-    {mode === "recover" && <label className="field">Local recovery code<Input name="code" type="password" required autoComplete="off" /></label>}
-    <label className="field">{changing ? "New passphrase" : "Passphrase"}
-      <Input type="password" name="password" required minLength={changing ? 15 : 1}
-        placeholder={changing ? "At least 15 characters" : ""} autoComplete={changing ? "new-password" : "current-password"} /></label>
-    {changing && <label className="field">Confirm passphrase<Input type="password" required name="confirm" autoComplete="new-password" /></label>}
+    {mode === "recover" && <SecretInput id="recovery-code" label="Local recovery code" name="code" required disabled={busy} />}
+    <SecretInput id="vault-password" label={changing ? "New passphrase" : "Passphrase"}
+      name="password" required disabled={busy} minLength={changing ? 15 : 1}
+      placeholder={changing ? "At least 15 characters" : ""} autoComplete={changing ? "new-password" : "current-password"} />
+    {changing && <SecretInput id="vault-confirm" label="Confirm passphrase" name="confirm"
+      required disabled={busy} autoComplete="new-password" />}
     {creating && <section className="surface space-y-3">
       <div className="row">
         <h2 className="flex items-center gap-2"><KeyRound size={16} className="text-violet-300" />Recovery code</h2>
-        <CopyButton value={code} label="Copy recovery code" />
+        <div className="flex">
+          {recovery.toggle}
+          <CopyButton value={code} label="Copy recovery code" />
+        </div>
       </div>
-      <code className="block break-all select-all rounded-lg bg-background p-3 text-violet-200">{code}</code>
-      <p className="hint">Save this code separately. It can reset your passphrase only while this browser’s data exists. Keep a vault backup for other devices.</p>
+      {recovery.visible && <code className="block break-all select-all rounded-lg bg-background p-3 text-violet-200">{code}</code>}
+      <p className="hint">Show or copy this code and save it separately. It resets a forgotten passphrase only while this browser’s data exists. Keep a vault backup for other devices.</p>
       <label className="flex items-center gap-2 cursor-pointer"><input className="w-4 h-4" required type="checkbox" /> I saved my recovery code</label>
     </section>}
     {error && <p role="alert">{error}</p>}

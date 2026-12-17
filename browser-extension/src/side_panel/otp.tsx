@@ -1,3 +1,4 @@
+import { SecretInput } from "@/components/SecretInput";
 import { useEffect, useState } from "react";
 import { Copy } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -26,8 +27,8 @@ export function useOtpEditor(original?: Otp) {
       }}>{removed ? "Undo" : "Remove"}</button>
     </div>}
     {!removed && <>
-      <Input id="otp-key" type="password" autoComplete="off" spellCheck={false}
-        className="bg-card" placeholder={original ? "Replace key or otpauth:// link" : "Base32 key or otpauth:// link (optional)"}
+      <SecretInput id="otp-key" label="Authenticator setup key" externalLabel
+        className="bg-card" placeholder={original ? "Replace key or otpauth:// link" : "Base32 key or otpauth:// link"}
         value={input} onChange={event => setInput(event.target.value)} />
       {!link && input && <div className="flex items-end gap-3">
         <select aria-label="Code type" className="shrink-0 bg-card border border-input h-10 px-2 rounded-lg" value={type}

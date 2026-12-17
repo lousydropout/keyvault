@@ -309,6 +309,25 @@ describe("local vault protection", () => {
 });
 
 describe("vault screen", () => {
+  it("reveals each field separately and hides secrets again when the panel loses focus", async () => {
+    const view = render(createElement(VaultGate, { children: "Private dashboard" }));
+    const password = await view.findByLabelText("New passphrase");
+    const confirmation = view.getByLabelText("Confirm passphrase");
+    fireEvent.change(password, { target: { value: passphrase } });
+    expect(password.getAttribute("type")).toBe("password");
+    expect(view.container.querySelector("code")).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "Show new passphrase" }));
+    expect(password.getAttribute("type")).toBe("text");
+    expect(confirmation.getAttribute("type")).toBe("password");
+    fireEvent.click(view.getByRole("button", { name: "Show recovery code" }));
+    expect(view.container.querySelector("code")?.textContent).toHaveLength(44);
+    fireEvent(window, new Event("blur"));
+    expect(password.getAttribute("type")).toBe("password");
+    expect((password as HTMLInputElement).value).toBe(passphrase);
+    expect(view.container.querySelector("code")).toBeNull();
+    expect(storage.values[HEADER]).toBeUndefined();
+  });
+
   it("gates the panel during setup, lock and subsequent unlock", async () => {
     const view = render(createElement(VaultGate, { children: "Private dashboard" }));
     expect(view.queryByText("Private dashboard")).toBeNull();

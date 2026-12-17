@@ -1,7 +1,7 @@
 import { Fingerprint } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SecretInput } from "@/components/SecretInput";
 import { credentialOrigin } from "@/utils/credentialOrigin";
 import {
   createNewPasswordCred, flattenCredsByUrl, isPasswordAdditionCred, updatePasswordCred,
@@ -182,9 +182,8 @@ function PasskeyPrompt({ request, logins, approve, cancel }: PromptProps) {
           </> : keys.map(key => <option key={key.id} value={key.id}>{key.username} · {new Date(key.createdAt).toLocaleDateString()}</option>)}
         </select>
       </label>
-      <label className="field">Local vault passphrase
-        <Input className="bg-background text-white" type="password" autoComplete="off" name="passphrase" required disabled={busy} />
-      </label>
+      <SecretInput id="passkey-passphrase" label="Local vault passphrase" className="bg-background text-white"
+        name="passphrase" required disabled={busy} />
       {error && <p role="alert" className="text-red-300">Could not verify or complete this request. Check the passphrase and login.</p>}
       <Button type="submit" className="w-full" disabled={!valid || busy}>{busy ? "Verifying…" : create ? "Save passkey" : "Sign in"}</Button>
     </>}

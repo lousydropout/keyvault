@@ -1,3 +1,4 @@
+import { SecretInput } from "@/components/SecretInput";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -140,8 +141,8 @@ export function GitHubReposSection({ githubRepos, addRepo, removeRepo, hasLoaded
       <label className="field">Repository URL<Input required type="url" placeholder="https://github.com/owner/repo"
         value={url} onChange={e => setUrl(e.target.value)} /></label>
       {url && validation.urlError && <p role="alert">{validation.urlError}</p>}
-      <label className="field">Personal access token<Input required type="password" autoComplete="off"
-        value={pat} onChange={e => setPat(e.target.value)} /></label>
+      <SecretInput id="github-token" label="Personal access token" required disabled={busy}
+        value={pat} onChange={e => setPat(e.target.value)} />
       {pat && validation.patWarning && <p className="hint">{validation.patWarning}</p>}
       <label className="field">Display name<Input placeholder="Optional" value={displayName} onChange={e => setDisplayName(e.target.value)} /></label>
       <div className="row">
