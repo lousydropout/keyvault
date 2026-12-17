@@ -2,9 +2,29 @@
 
 A blockchain-based password manager that provides secure, decentralized storage for encrypted credentials using smart contracts and client-side encryption.
 
+## Agent CLI and desktop approvals (preview)
+
+**User guide** · [Markdown](agent-cli/USER_GUIDE.md) · [PDF](output/pdf/keyvault-agent-user-guide.pdf)
+
+The [agent-cli workspace](agent-cli/README.md) lets a coding agent check GitHub CI results or Vercel deployment states through a CLI or a local MCP server. You choose one repository and Git ref, one Vercel project, or both. A trusted host makes the requests and returns counts and states. Agents cannot request passwords, run arbitrary HTTP calls, deploy, or sign transactions.
+
+**Try the offline desktop demo** from the repository root on Linux or macOS with Bun, Node.js 22.19+ and Python 3 with Tk. No account, token, wallet or backup is required.
+
+```sh
+bun install --frozen-lockfile
+bun run build:agent
+node agent-cli/dist/keyvault-host.cjs demo codex --desktop
+```
+
+Select **GitHub checks** or **Vercel deployments** and click **Simulate agent request**. Choose **Approve once** or **Deny** within 30 seconds. The result and session activity appear in the same window. Click **Revoke access** to end the demo.
+
+For a terminal-only walkthrough, see [Try the CLI manually](agent-cli/README.md#try-the-cli-manually).
+
+**Before using real tokens**, follow the [owner setup, sandbox and MCP guide](agent-cli/README.md#using-real-tokens). The host uses a separate encrypted local token store. Anyone who can reach a session socket can exercise its grant. Give an isolated agent only its own socket directory and the client bundle. An agent with unrestricted access to your user account can bypass this separation.
+
 ## System Architecture
 
-Keyvault consists of three main components that work together to provide a complete password management solution:
+The browser vault uses three main components. The optional agent host runs separately and shares [local key wrapping](shared/vaultCrypto.ts) with the extension.
 
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
@@ -35,7 +55,7 @@ Keyvault consists of three main components that work together to provide a compl
 ## Quick Start
 
 ### Prerequisites
-- Node.js 18+ and bun
+- Node.js 22.19+ and Bun for the full monorepo test suite
 - [Foundry](https://book.getfoundry.sh/getting-started/installation) for local blockchain
 - MetaMask or compatible Web3 wallet
 - Firefox Developer Edition (for Firefox users) or Chromium-based browser (Chrome, Brave, etc.)
@@ -84,6 +104,7 @@ Keyvault consists of three main components that work together to provide a compl
 
 ## Project Structure
 
+- [**`/agent-cli`**](agent-cli/README.md) - Owner service, desktop approvals, read-only CLI and MCP server
 - **`/contract`** - Hardhat project containing the Keyvault smart contract
 - **`/frontend`** - React application for Web3 interactions and UI
 - **`/browser-extension`** - Browser extension for credential management and encryption
@@ -218,6 +239,7 @@ bun test              # Run test suite
 
 **Important**: This monorepo uses different test runners for different components:
 
+- **Agent CLI** uses Node’s test runner with an offline broker, mock providers and real CLI and MCP clients.
 - **Browser Extension**: Uses Bun's built-in test runner (unit tests)
 - **Frontend**: Uses Vitest with jsdom (React component tests)
 
@@ -228,6 +250,7 @@ bun test              # Run test suite
 bun run test
 
 # Or run tests individually:
+bun run test:agent
 cd browser-extension && bun test        # Browser extension tests
 cd frontend && bun run test              # Frontend tests (uses vitest)
 

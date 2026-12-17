@@ -4,7 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "test": "bun run test:browser-extension && bun run test:frontend",
+    "build:agent": "cd agent-cli && bun run build",
+    "test:agent": "cd agent-cli && bun run test",
+    "test": "bun run test:agent && bun run test:browser-extension && bun run test:frontend",
     "test:browser-extension": "cd browser-extension && bun test",
     "test:frontend": "cd frontend && bun run test",
     "test:all": "bun run test"
@@ -12,7 +14,8 @@
   "workspaces": [
     "browser-extension",
     "frontend",
-    "contract"
+    "contract",
+    "agent-cli"
   ]
 }
 
