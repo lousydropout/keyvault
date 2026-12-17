@@ -1,6 +1,8 @@
 import { decrypt, encrypt, Encrypted } from "@/utils/encryption";
 import {
   createNewPasswordCred,
+  flattenCredsByUrl,
+  getCredsByUrl,
   Cred,
   isPasswordAdditionCred,
   PasswordAdditionCred,
@@ -316,10 +318,11 @@ export const credentialsToCSV = (credentials: Cred[]): string => {
 // Only authenticated, encrypted backups contain OTP seeds and signing keys.
 // Retain the old CSV payload for password-only vaults and older clients.
 export async function encryptLoginBackup(cryptoKey: CryptoKey, credentials: Cred[]) {
-  const logins = credentials.filter(isPasswordAdditionCred);
+  // Resolve pending edits and deletion markers before dropping revision IDs.
+  const logins = flattenCredsByUrl(getCredsByUrl(credentials)).filter(isPasswordAdditionCred);
   if (!logins.some(login => login.otp || login.passkeys?.length))
-    return credentialsToEncryptedCSV(cryptoKey, logins);
-  return encrypt(cryptoKey, { format: "keyvault-logins-v1", logins });
+    return encryptCSV(cryptoKey, credentialsToCSV(logins));
+  return encrypt(cryptoKey, { format: "keyvault-logins-v1", logins, csv: credentialsToCSV(logins) });
 }
 
 /**
@@ -347,7 +350,7 @@ export const credentialsToEncryptedCSV = async (
   cryptoKey: CryptoKey,
   credentials: Cred[]
 ): Promise<Encrypted> => {
-  const csvContent = credentialsToCSV(credentials);
+  const csvContent = credentialsToCSV(flattenCredsByUrl(getCredsByUrl(credentials)));
   return encryptCSV(cryptoKey, csvContent);
 };
 

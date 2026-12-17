@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Keyvault Password Manager",
-  "version": "0.2.0",
+  "version": "0.3.1",
   "description": "A blockchain-based password manager.",
   "permissions": ["storage", "activeTab", "tabs", "browserSettings"],
   "host_permissions": [
@@ -10,7 +10,9 @@
     "https://dev.blockchainkeyvault.com/*",
     "http://localhost:5173/UpdatePublicKey",
     "https://dapp.blockchainkeyvault.com/UpdatePublicKey",
-    "https://dev.blockchainkeyvault.com/UpdatePublicKey"
+    "https://dev.blockchainkeyvault.com/UpdatePublicKey",
+    "https://github.com/*",
+    "https://api.github.com/*"
   ],
   "action": {
     "default_icon": {

@@ -106,13 +106,13 @@ export function AutomaticSync({ keys, wallet, chainId, history, pending, connect
 
   if (!visible) return connection && (error || result?.conflicts.length || result?.offline)
     ? <p role="status" className="mx-4 text-amber-200">Check Sync for {result?.conflicts.length ? "conflicting edits" : "a cache issue"}.</p> : null;
-  return <section className="m-4 space-y-3 rounded-lg bg-slate-800 p-4 text-sm text-white">
-    <h2 className="font-semibold">Automatic sync</h2>
+  return <details className="surface m-4 space-y-3 hint" open={!!connection}>
+    <summary className="font-semibold text-foreground text-[15px]">Automatic sync</summary>
     <p>Share encrypted edits while the panel is unlocked. Blockchain publication still needs your wallet.</p>
     {!connection ? <>
       <p>Use a trusted cache service. The first successful transfer pins this profile to its URL. It can see update times and record sizes. Never enter a database token.</p>
       <Button size="sm" onClick={() => void exportPolicy().catch(() => setError("Could not export policy."))}>Download public service policy</Button>
-      <input className="w-full rounded bg-slate-700 p-2" aria-label="Cache API URL" placeholder="https://example.com/sync"
+      <input className="w-full rounded bg-background p-2" aria-label="Cache API URL" placeholder="https://example.com/sync"
         value={endpoint} onChange={event => setEndpoint(event.target.value)} />
     </> : <>
       <p className="break-all">{connection.endpoint}</p>
@@ -123,7 +123,7 @@ export function AutomaticSync({ keys, wallet, chainId, history, pending, connect
         <p>Conflicting edits. Choose the version to keep. Both revisions stay in history.</p>
         {conflict.choices.map((cred, index) => {
           const id = conflict.heads[index];
-          return <div key={id} className="break-all rounded bg-slate-700 p-2">
+          return <div key={id} className="break-all rounded bg-background p-2">
             <p>{new Date(cred.timestamp).toLocaleString()}</p>
             <p>{cred.type === 0 ? cred.url + (cred.isDeleted ? " · Deleted" : " · " + cred.username) : "Credential " + cred.id}</p>
             <button className="mr-3 underline" onClick={() => setShown(shown === id ? "" : id)}>{shown === id ? "Hide" : "Reveal details"}</button>
@@ -133,7 +133,7 @@ export function AutomaticSync({ keys, wallet, chainId, history, pending, connect
         })}
       </div>)}
     </>}
-    <Button className="ml-2" size="sm" disabled={!connection && !endpoint.trim()} onClick={configure}>{connection ? "Turn off" : "Enable sync"}</Button>
+    <Button className="w-full" variant="secondary" size="sm" disabled={!connection && !endpoint.trim()} onClick={configure}>{connection ? "Turn off" : "Enable sync"}</Button>
     {error && <p role="alert">{error}</p>}
-  </section>;
+  </details>;
 }

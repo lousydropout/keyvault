@@ -730,7 +730,7 @@ export const decryptAndCategorizeEntries = async (
  */
 export const getCredsByUrl = (creds: Cred[]): CredsByUrl => {
   const chains: Record<string, PasswordCred[]> = {};
-  const credsByUrl: CredsByUrl = {};
+  const credsByUrl: CredsByUrl = Object.create(null);
 
   // group by `id` into `chains`
   for (let i = 0; i < creds.length; i++) {

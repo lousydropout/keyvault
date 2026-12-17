@@ -1,3 +1,4 @@
+import { Fingerprint } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -118,9 +119,10 @@ export function PasskeyControl({ tabId, origin, credsUrl }: Props) {
     }
   }
 
-  return <section className="text-sm text-slate-200 space-y-2">
-    {!enabled ? <Button variant="outline" size="sm" className="border-purple-300/60 bg-transparent text-purple-200" onClick={() => { setError(""); setEnabled(true); }}>
-      Use passkeys on this tab
+  return <section className="text-sm space-y-2">
+    {!prompt && <p className="hint">{origin}</p>}
+    {!enabled ? <Button variant="outline" size="sm" className="bg-accent text-violet-200 border-violet-400/20 w-full" onClick={() => { setError(""); setEnabled(true); }}>
+      <Fingerprint size={17} />Use passkeys on this tab
     </Button> : !prompt ? <div className="flex items-center justify-between gap-2">
       <p>{ready ? "Ready. Create a passkey or sign in on the site." : "Connecting…"}</p>
       <Button variant="outline" size="sm" className="border-purple-300/60 bg-transparent text-purple-200" onClick={() => setEnabled(false)}>Stop</Button>
@@ -143,6 +145,8 @@ type PromptProps = {
 function PasskeyPrompt({ request, logins, approve, cancel }: PromptProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => { form.current?.scrollIntoView({ block: "nearest" }); }, []);
   const create = request.kind === "create";
   const keys = matchingKeys(logins, request);
   const candidates = logins.filter(login => credentialOrigin(login.url) === request.origin);
@@ -164,13 +168,13 @@ function PasskeyPrompt({ request, logins, approve, cancel }: PromptProps) {
     try { await approve(password, selection, base); }
     catch { setBusy(false); setError(true); }
   }
-  return <form className="space-y-3 rounded-lg border border-purple-400 p-4 bg-slate-800" onSubmit={submit}>
-    <h3 className="font-semibold text-lg">{create ? "Create a passkey" : "Sign in with a passkey"}</h3>
+  return <form ref={form} className="space-y-3 surface border-violet-400 scroll-mt-16" onSubmit={submit}>
+    <h3 className="font-semibold text-base flex gap-2 items-center"><Fingerprint size={18} className="text-violet-300" />{create ? "Create a passkey" : "Sign in with a passkey"}</h3>
     <p className="break-all">{request.origin}</p>
     <p className="break-all">Passkey for <strong>{request.rpId}</strong>{create && <> · <bdi>{request.username}</bdi></>}</p>
     {unavailable ? <p role="alert">{create ? "This passkey is already registered." : "No matching passkeys in this vault."}</p> : <>
-      <label className="block">{create ? "Save to" : "Account"}
-        <select className="block w-full rounded bg-slate-700 p-2" value={selection} disabled={busy}
+      <label className="field">{create ? "Save to" : "Account"}
+        <select className="w-full rounded-lg border border-input bg-background p-2 h-10" value={selection} disabled={busy}
           onChange={event => setSelection(event.target.value)}>
           {create ? <>
             <option value="new">New login</option>
@@ -178,15 +182,15 @@ function PasskeyPrompt({ request, logins, approve, cancel }: PromptProps) {
           </> : keys.map(key => <option key={key.id} value={key.id}>{key.username} · {new Date(key.createdAt).toLocaleDateString()}</option>)}
         </select>
       </label>
-      <label className="block">Local vault passphrase
-        <Input className="bg-slate-700 text-white" type="password" autoComplete="off" name="passphrase" required disabled={busy} />
+      <label className="field">Local vault passphrase
+        <Input className="bg-background text-white" type="password" autoComplete="off" name="passphrase" required disabled={busy} />
       </label>
       {error && <p role="alert" className="text-red-300">Could not verify or complete this request. Check the passphrase and login.</p>}
-      <Button type="submit" className="bg-purple-600 hover:bg-purple-700" disabled={!valid || busy}>{busy ? "Verifying…" : create ? "Save passkey" : "Sign in"}</Button>
+      <Button type="submit" className="w-full" disabled={!valid || busy}>{busy ? "Verifying…" : create ? "Save passkey" : "Sign in"}</Button>
     </>}
     <div className="flex justify-between">
-      <button type="button" className="underline" onClick={() => cancel(true)} disabled={busy}>Use browser instead</button>
-      <button type="button" className="underline" onClick={() => cancel(false)}>Cancel</button>
+      <button type="button" className="text-action" onClick={() => cancel(true)} disabled={busy}>Use browser instead</button>
+      <button type="button" className="text-action" onClick={() => cancel(false)}>Cancel</button>
     </div>
   </form>;
 }

@@ -4,66 +4,59 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 222.2 47.4% 11.2%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 222.2 84% 4.9%;
-    --radius: 0.5rem;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
+    color-scheme: dark;
+    --background: 240 14% 10%;
+    --foreground: 245 30% 97%;
+    --card: 242 13% 14%;
+    --card-foreground: var(--foreground);
+    --popover: 242 13% 17%;
+    --popover-foreground: var(--foreground);
+    --primary: 258 79% 60%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 242 12% 23%;
+    --secondary-foreground: var(--foreground);
+    --muted: 242 12% 19%;
+    --muted-foreground: 244 12% 72%;
+    --accent: 252 22% 25%;
+    --accent-foreground: 258 100% 89%;
+    --destructive: 353 66% 47%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 242 10% 23%;
+    --input: 242 10% 32%;
+    --ring: 258 100% 79%;
+    --radius: 0.75rem;
+    scrollbar-color: hsl(var(--input)) transparent;
+    scrollbar-width: thin;
   }
-
-  .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 210 40% 98%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 212.7 26.8% 83.9%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
-  }
-}
-
-@layer base {
-  * {
-    @apply border-border;
-  }
+  * { @apply border-border; }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground text-sm;
+    font-family: system-ui, sans-serif;
+    overflow-wrap: anywhere;
   }
+  #root { @apply mx-auto min-h-screen max-w-lg pb-6; }
+  button, input, select, textarea { min-width: 0; accent-color: hsl(var(--primary)); }
+  button:disabled { @apply cursor-not-allowed opacity-50; }
+  :focus-visible { @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background; }
+  svg { flex-shrink: 0; }
+  h1 { @apply text-[22px] leading-7 tracking-tight font-semibold; }
+  h2 { @apply text-[15px] font-semibold; }
+  summary { @apply cursor-pointer; }
+  [role="alert"] { @apply text-sm text-rose-300; }
+}
+@layer components {
+  .page { @apply px-4 pt-5 flex flex-col gap-4; }
+  .surface { @apply border bg-card rounded-xl p-3.5; }
+  .row { @apply flex items-center justify-between gap-2; }
+  .hint { @apply text-[13px] leading-5 text-muted-foreground; }
+  .field { @apply flex flex-col gap-1.5 font-medium; }
+  .field input, .field textarea { @apply font-normal; }
+  .icon-button {
+    @apply flex items-center justify-center shrink-0 rounded-lg w-8 h-8 text-muted-foreground hover:text-violet-200 hover:bg-accent;
+  }
+  .segments { @apply flex flex-1 bg-card border rounded-lg p-1 gap-1; }
+  .segments button { @apply flex-1 rounded-md text-[13px] font-medium text-muted-foreground py-1.5; }
+  .segments button:hover { @apply text-foreground; }
+  .segments button[aria-pressed=true] { @apply bg-accent text-violet-200; }
+  .text-action { @apply text-[13px] text-violet-300 hover:text-violet-200 hover:underline font-medium; }
 }

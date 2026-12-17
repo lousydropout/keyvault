@@ -4,7 +4,14 @@ Keyvault is a browser password manager that encrypts logins on your device and s
 
 ## Local vault and recovery
 
-The extension prompts for a local passphrase and recovery code before opening the vault. Keep the local recovery code separate from your [vault backup](docs/reviews/2026-12-13-vault-secret.md). The backup restores both encryption and signing on another browser without pairing. Existing AES key files still work. The code requires the original browser data. Read the [migration, recovery and autofill guide](docs/reviews/2026-12-12-local-vault.md) before upgrading a profile. Installed-browser migration tests are still pending.
+The extension prompts for a local passphrase and recovery code before opening the vault. Keep the local recovery code separate from your [vault backup](docs/reviews/2026-12-13-vault-secret.md). The backup restores both encryption and signing on another browser without pairing. Existing AES key files still work. The code requires the original browser data. Read the [migration, recovery and autofill guide](docs/reviews/2026-12-12-local-vault.md) before upgrading a profile. The Chrome panel test covers an upgrade with synthetic data in a disposable browser profile.
+
+### Upgrading an unpacked extension
+
+1. Keep a current copy of your vault key and an encrypted credential export. A backup of the extension folder contains program files only.
+2. In Chrome, check **Extensions → Keyvault → Details → Loaded from**. Rebuild or copy the Chrome build into that same folder. Close other Keyvault panels, click **Reload** on the existing extension and refresh any open sign-in pages. Loading a separate worktree as a new extension can open a separate vault.
+3. Look for **Keyvault v0.3.1** in the panel. When upgrading from unprotected storage, **Protect this browser** asks for a local passphrase of at least 15 characters. Save the recovery code privately and select **Encrypt local vault**. Older builds cannot open this encrypted storage. Avoid downgrading in place.
+4. Open **Vault → All** to find your logins. Search checks sites, usernames and notes. **This site** and **Fill** require an exact HTTPS origin. If you have older entries saved as hostnames, use the pencil to edit the website to its full, verified HTTPS address. The panel locks after five minutes of inactivity or when you select **Lock vault**.
 
 ## Authenticator codes and passkeys
 
@@ -13,7 +20,7 @@ A login in the browser extension can hold a password, one authenticator setup ke
 ### Set up TOTP or HOTP
 
 1. Open the site's two-factor authentication settings and choose an authenticator app. If it shows a QR code, look for the manual setup key. Keep the site's recovery codes somewhere separate from Keyvault.
-2. Unlock Keyvault. Choose **Edit** on the login or **Actions → New Credential**. For a new entry, fill in the URL and username. Clear the generated password if you only want to save codes.
+2. Unlock Keyvault. Choose the pencil (**Edit login**) or **Vault → New login**. For a new entry, fill in the URL and username. Clear the generated password if you only want to save codes.
 3. In **Authenticator**, paste the Base32 setup key or the entire `otpauth://` link. A temporary six-digit code won't work as a setup key. Check the settings shown below the field and choose **Add credential** or **Update credential**.
 4. Copy a code from the credential card and enter it on the site to finish setup.
 
@@ -28,21 +35,24 @@ An `otpauth://totp/` or `otpauth://hotp/` link supplies its own settings. Keyvau
 
 ### Create or use a passkey
 
-1. Open the site's HTTPS sign-in or security page. Unlock the extension and select **Creds → Current Page → Use passkeys on this tab**. Wait until the panel says **Ready**.
+1. Open the site's HTTPS sign-in or security page. Unlock the extension and select **Vault → This site → Use passkeys on this tab**. Wait until the panel says **Ready**.
 2. Start the action on the website. To register, choose the site's option to add a passkey. To sign in, choose its passkey sign-in option.
 3. Check the site address, passkey domain and account shown by Keyvault. When registering, choose an existing login for that site or **New login**. When signing in, select the matching account.
 4. Enter your local vault passphrase **only in the extension panel** and choose **Save passkey** or **Sign in**. Wait for the website to confirm success.
 
-Choose **Use browser instead** to use a different provider. **Stop**, locking the vault, changing tabs, leaving Current Page or loading another document ends the connection. If the browser prompt appears first, cancel it, enable Keyvault for the current page and retry the site's action.
+Choose **Use browser instead** to use a different provider. **Stop**, locking the vault, changing tabs, leaving **This site** or loading another document ends the connection. If the browser prompt appears first, cancel it, enable Keyvault for the current page and retry the site's action.
 
 Keyvault creates software passkeys for top-level HTTPS pages using WebAuthn ES256 (P-256). It supports discoverable credentials, anonymous attestation and sites that specify which keys to allow or exclude. The browser handles conditional and silent requests, external security keys, requests without ES256 support and extensions beyond `credProps`. Some sites start a request before the panel connects. To use Keyvault for an account with an existing device-bound passkey, register an additional passkey on the site.
+
+**Tools → Generate keypair** is for OpenPGP messages between wallets. Register passkeys from the website’s own security page.
 
 ### Sync, backup and removal
 
 - **Sync** transfers authenticator settings and passkeys with the encrypted login. Each HOTP use adds a pending edit. TOTP refreshes and passkey sign-ins do not create new revisions.
-- **Settings → Export as Encrypted JSON** includes the current OTP settings, HOTP counters and passkey private keys. Keep the file separate from **Download vault backup**, which supplies the keys needed to decrypt it. Use **Import from File** to restore credentials with the same vault key. Import skips existing URL and username pairs.
-- **Export as CSV (unencrypted)** omits OTP secrets and passkeys. It skips entries that only contain authenticators.
-- **Edit → Remove → Update credential** removes a factor from a login. If it is the only sign-in method, add another method first or delete the login. Revoke the old factor on the website too. Removing it from Keyvault leaves earlier encrypted revisions in the append-only history.
+- **Settings → GitHub repositories** configures a private repository and a fine-grained token with Contents read/write access for that repository. **Sync → GitHub Repositories → Push** appends encrypted copies. GitHub status compares entry counts only. It cannot verify matching contents or confirm a blockchain update. A repeated push of pending edits can create additional copies.
+- **Settings → Export encrypted JSON** includes the current OTP settings, HOTP counters and passkey private keys. Keep the file separate from **Download vault backup**, which supplies the keys needed to decrypt it. Use **Import CSV or encrypted JSON** to restore credentials with the same vault key. Import skips existing URL and username pairs.
+- **Export unencrypted CSV** omits OTP secrets and passkeys. It skips entries that only contain authenticators.
+- **Edit login → Remove → Update credential** removes a factor from a login. If it is the only sign-in method, add another method first or delete the login. Revoke the old factor on the website too. Removing it from Keyvault leaves earlier encrypted revisions in the append-only history.
 
 Anyone with both your vault decryption key and your encrypted records can recover the password and its stored factors. Keep independent recovery methods outside this vault.
 

@@ -5,7 +5,7 @@ import { createHash, createPublicKey, verify } from "node:crypto";
 import { resolve } from "node:path";
 import { chromium } from "playwright-core";
 
-const dist = resolve("browser-extension/dist");
+const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
 const context = await chromium.launchPersistentContext("", {
   channel: "chromium", headless: true,
   args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
@@ -67,6 +67,11 @@ try {
   await request("get", null, "example.org");
   assert.equal(await result(), "NotAllowedError");
   await request("create");
+  await button("Save passkey").waitFor();
+  if (process.env.PANEL_SCREENSHOTS) {
+    await panel.setViewportSize({ width: 360, height: 900 });
+    await panel.screenshot({ path: resolve(process.env.PANEL_SCREENSHOTS, "passkey.png"), fullPage: true });
+  }
   await approve("Save passkey", "wrong passphrase");
   await panel.getByRole("alert").filter({ hasText: /Could not verify or complete/ }).waitFor();
   assert.equal(await worker.evaluate(async () => (await chrome.storage.local.get("pendingCreds")).pendingCreds), undefined);
@@ -103,7 +108,7 @@ try {
   assert(verify("sha256", Buffer.concat([authData, hash(clientData)]), key, bytes(signed.response.signature)));
   // Add OTP to the passkey-only login, then verify editing preserves both.
   const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
-  await button("EDIT").click();
+  await button("Edit login").click();
   const setup = panel.getByLabel("Authenticator", { exact: true });
   await setup.fill("bad key 123");
   assert(await button("Update credential").isDisabled());
@@ -114,7 +119,7 @@ try {
   await panel.getByText("755224", { exact: true }).waitFor();
   await button("Next code").click();
   await panel.getByText("287082", { exact: true }).waitFor();
-  await button("EDIT").click();
+  await button("Edit login").click();
   await panel.getByText(/Next counter 2/).waitFor();
   await setup.fill(secret);
   await button("Update credential").click();
@@ -126,22 +131,22 @@ try {
   assert.equal(disk.pendingCreds.sealed, 1);
   assert(!JSON.stringify(disk).includes("alice"));
   assert(!JSON.stringify(disk).includes(secret));
-  await button("EDIT").click();
+  await button("Edit login").click();
   await button("Remove").first().click();
   await button("Update credential").click();
   await panel.getByText(/Passkey · example.test/).waitFor();
   assert.equal(await button("Copy one-time code").count(), 0);
   // Delete the login and ensure that its old private key is no longer offered.
-  panel.once("dialog", dialog => dialog.accept());
-  await button("DELETE").click();
-  await button("EDIT").waitFor({ state: "hidden" });
+  await button("Delete login").click();
+  await button("Confirm delete").click();
+  await button("Edit login").waitFor({ state: "hidden" });
   await button("Use passkeys on this tab").click();
   await panel.getByText(/Ready\. Create/).waitFor();
   await request("get", created.id);
   await panel.getByText("No matching passkeys in this vault.").waitFor();
   await button("Cancel").click();
   assert.equal(await result(), "NotAllowedError");
-  await worker.evaluate(() => chrome.storage.session.set({ view: JSON.stringify("New Credential") }));
+  await button("New login").click();
   await panel.locator("#username").fill("alice");
   await setup.fill(secret);
   await panel.getByLabel("Code type").selectOption("hotp");
@@ -156,7 +161,7 @@ try {
   const linked = await result();
   assert.notEqual(linked.id, created.id);
   await panel.getByText(/Passkey · example.test/).waitFor();
-  assert.equal(await button("EDIT").count(), 1);
+  assert.equal(await button("Edit login").count(), 1);
   await panel.getByText("HOTP", { exact: true }).waitFor();
   console.log("Verified OTP setup, HOTP advancement, replacement with TOTP and removal.");
   console.log("Verified registration, cancellation, lock, encrypted persistence and ES256 assertion.");

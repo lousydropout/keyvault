@@ -20,9 +20,8 @@ import { useEnabledChains } from "@/hooks/useEnabledChains";
 import { useSourceChain } from "@/hooks/useSourceChain";
 import "@/index.css";
 import { PubkeyRequest } from "@/side_panel/PubkeyRequest";
-import { AddCred } from "@/side_panel/addCred";
+import { AddCred, EditCred } from "@/side_panel/loginForm";
 import { Credentials } from "@/side_panel/credentials";
-import { EditCred } from "@/side_panel/editCred";
 import { EncryptDecrypt } from "@/side_panel/encryptDecrypt";
 import { EncryptionKeySetup } from "@/side_panel/encryptionKeySetup";
 import { GenerateKeypair } from "@/side_panel/generateKeypair";
@@ -245,6 +244,7 @@ export const Root = () => {
         <>
           <Header />
           {cacheFailure && <p role="alert">Unable to open automatic sync settings.</p>}
+          {view === "Sync" && cacheLoaded && (!connection || !blocked) && <Sync cryptoKey={cryptoKey} />}
           {cacheLoaded && keys && pubkey && pendingCredsLoaded && encryptedsLoaded &&
             <AutomaticSync keys={keys} wallet={pubkey} chainId={sourceChainId} history={encrypteds}
               pending={pendingCreds} connection={connection} visible={view === "Sync"}
@@ -263,7 +263,6 @@ export const Root = () => {
           {view === "All Credentials" && <Credentials />}
           {view === "Current Page" && <Credentials />}
           {view === "Settings" && <Settings />}
-          {view === "Sync" && cacheLoaded && (!connection || !blocked) && <Sync cryptoKey={cryptoKey} />}
           {view === "New Credential" && <AddCred />}
           {view === "Edit Credential" && <EditCred />}
           {view === "Generate Keypair" && <GenerateKeypair />}

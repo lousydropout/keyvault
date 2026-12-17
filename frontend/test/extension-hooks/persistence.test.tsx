@@ -216,9 +216,10 @@ describe("mounted extension persistence", () => {
     storage.values[PENDING_CREDS] = JSON.stringify([edit]);
     await migrate();
     const { getByRole } = render(createElement(CredentialCard, { cred: edit, tab: undefined }));
-    const button = getByRole("button", { name: "DELETE" });
+    const button = getByRole("button", { name: "Delete login" });
     await waitFor(() => expect(button).not.toBeDisabled());
     await act(async () => { fireEvent.click(button); });
+    await act(async () => { fireEvent.click(getByRole("button", { name: "Confirm delete" })); });
     await waitFor(async () => expect(JSON.parse(await reveal(PENDING_CREDS, storage.values[PENDING_CREDS]) as string)).toHaveLength(2));
     const pending = JSON.parse(await reveal(PENDING_CREDS, storage.values[PENDING_CREDS]) as string);
     expect(pending).toHaveLength(2);

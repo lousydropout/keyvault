@@ -4,8 +4,8 @@
 
 See the [setup, sign-in and backup guide](../README.md#authenticator-codes-and-passkeys) for step-by-step instructions.
 
-- To attach [TOTP](https://www.rfc-editor.org/rfc/rfc6238) or [HOTP](https://www.rfc-editor.org/rfc/rfc4226) to a login, paste a manual key or an `otpauth://` link into **Authenticator** when adding or editing a credential.
-- For [WebAuthn](https://www.w3.org/TR/webauthn-3/) registration and sign-in, select **Use passkeys on this tab** in **Current Page** before starting the request on the website. This needs browser support for main-world content scripts.
+- To attach [TOTP](https://www.rfc-editor.org/rfc/rfc6238) or [HOTP](https://www.rfc-editor.org/rfc/rfc4226) to a login, paste a manual key or an `otpauth://` link into **Authenticator** under **Vault → New login** or **Edit login** (the pencil).
+- For [WebAuthn](https://www.w3.org/TR/webauthn-3/) registration and sign-in, select **Use passkeys on this tab** in **Vault → This site** before starting the request on the website. This needs browser support for main-world content scripts.
 
 The panel binds each request to the active top-level HTTPS origin, checks the relying party domain against public and private suffixes and requires fresh local passphrase verification. Registration saves the encrypted login before returning the public key. The content scripts relay public WebAuthn inputs and responses. Signing happens in the unlocked extension panel.
 
@@ -43,7 +43,10 @@ bun install --frozen-lockfile
 bun run test
 bunx playwright-core install chromium
 bun run test:authenticators
+node frontend/test/e2e/panel.mjs
 ```
+
+The panel test seeds synthetic legacy storage, checks in-place encryption and verifies the login editor, search, GitHub settings, sync and message tools at 320, 360 and 480 pixels. Set `PANEL_SCREENSHOTS` to a local directory to save sample previews. Both tests accept `KEYVAULT_DIST` to test a specific unpacked Chrome build in a temporary profile.
 
 ### Running Tests
 
@@ -104,6 +107,8 @@ Then, to install the add-on,
 1. Go to [chrome://extensions/](chrome://extensions/)
 2. Ensure that `Developer mode` is `enabled`.
 3. Click on `Load unpacked` and select the `keyvault/browser-extension/dist/` directory.
+
+For an existing installation, [upgrade the same unpacked folder](../README.md#upgrading-an-unpacked-extension) and use **Reload**. Verify **v0.3.1** in the panel before setting up a passphrase. Keep your recovery code and vault backup separately. A previous build cannot read migrated storage.
 
 ## Credential Storage Architecture
 

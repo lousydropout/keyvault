@@ -1,6 +1,9 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { CopyButton } from "@/components/CopyButton";
+import { Database, Download, Globe, Wallet, Layers } from "lucide-react";
+import { GitHubReposSection } from "@/components/GitHubReposSection";
+import { useGitHubRepos } from "@/hooks/useGitHubRepos";
 import { Switch } from "@/components/ui/switch";
 import { EnabledChainsSection } from "@/components/EnabledChainsSection";
 import {
@@ -224,108 +227,59 @@ export const Settings = () => {
     fileInputRef.current?.click();
   };
 
-  return (
-    <div className="flex flex-col gap-4 justify-end">
-      <h3 className="mt-8 mb-4 text-center text-lg">
-        Wallet address: {pubkey || "N/A"}
-      </h3>
-
-      {/* Developer Mode */}
-      <div className="flex items-center justify-between py-2 px-4">
-        <div>
-          <Label htmlFor="dev-mode" className="text-white">
-            Developer Mode
-          </Label>
-          <p className="text-xs text-slate-400 mt-1">
-            Enables localhost network for development testing
-          </p>
-        </div>
-        <Switch
-          id="dev-mode"
-          checked={devMode}
-          onCheckedChange={handleDevModeChange}
-        />
+  const repositories = useGitHubRepos();
+  const [exportError, setExportError] = useState(false);
+  return <main className="page">
+    <h1>Settings</h1>
+    <section className="surface space-y-3">
+      <h2 className="flex items-center gap-2"><Wallet size={16} className="text-violet-300" />Wallet address</h2>
+      <div className="row">
+        <span className="font-mono text-[13px] text-muted-foreground">{pubkey || "No wallet connected"}</span>
+        {pubkey && <CopyButton value={pubkey} label="Copy wallet address" />}
       </div>
-
-      {/* Enabled Chains */}
-      <h3 className="mt-8 mb-4 text-center text-lg">Enabled Chains</h3>
-      <EnabledChainsSection
-        chainStatuses={chainStatuses}
-        isLoading={isDiscovering}
-        devMode={devMode}
-      />
-
-      {/* encryption key */}
-      <h3 className="mt-8 mb-4 text-center text-lg">Vault backup</h3>
-      <p className="text-sm text-slate-300 mb-3">This unencrypted file lets anyone read the vault and sign sync updates. Store it securely.</p>
-      <Button
-        variant="secondary"
-        disabled={!backup || !cryptoKey}
-        onClick={() => backup && downloadJSON(backup, "format" in backup ? "keyvault_backup.json" : "encryption_key.json")}
-      >
+    </section>
+    <section className="surface space-y-2">
+      <h2 className="flex items-center gap-2"><Layers size={16} className="text-violet-300" />Enabled chains</h2>
+      <EnabledChainsSection chainStatuses={chainStatuses} isLoading={isDiscovering} devMode={devMode} />
+    </section>
+    <GitHubReposSection {...repositories} />
+    <section className="surface space-y-3">
+      <h2 className="flex items-center gap-2"><Database size={16} className="text-violet-300" />Import and export</h2>
+      <p className="hint">Encrypted JSON includes passwords, authenticator keys and passkeys. Keep your vault backup separately to decrypt it.</p>
+      <Button variant="secondary" className="w-full" disabled={!cryptoKey || !loaded}
+        onClick={() => { setExportError(false); void handleExportEncryptedJSON().catch(() => setExportError(true)); }}>
+        Export encrypted JSON
+      </Button>
+      {exportError && <p role="alert">Could not export logins.</p>}
+      <Input ref={fileInputRef} type="file" accept=".csv,.json" onChange={handleFileSelect}
+        className="hidden" aria-label="Select file to import" />
+      <Button variant="outline" className="w-full" onClick={handleImportClick} disabled={isImporting || !loaded}>
+        {isImporting ? "Importing…" : "Import CSV or encrypted JSON"}
+      </Button>
+      {importStatus.type === "success" && <p role="status" className="text-emerald-300">
+        Imported {importStatus.count}. Skipped {importStatus.skipped} duplicates.
+      </p>}
+      {importStatus.type === "error" && <p role="alert">{importStatus.message}</p>}
+      <details>
+        <summary className="hint">Export unencrypted CSV</summary>
+        <p className="hint my-2">This file exposes your passwords and omits authenticator keys and passkeys.</p>
+        <Button variant="outline" className="w-full" disabled={!loaded} onClick={handleExportCSV}>Download CSV</Button>
+      </details>
+    </section>
+    <section className="surface space-y-3">
+      <h2 className="flex items-center gap-2"><Download size={16} className="text-violet-300" />Vault backup</h2>
+      <p className="hint">Store this key file securely. Anyone with it can read encrypted vault data and sign sync updates. Export your logins separately.</p>
+      <Button variant="secondary" className="w-full" disabled={!backup || !cryptoKey}
+        onClick={() => backup && downloadJSON(backup, "format" in backup ? "keyvault_backup.json" : "encryption_key.json")}>
         Download vault backup
       </Button>
-
-      {/* Export credentials */}
-      <h3 className="mt-8 mb-4 text-center text-lg">Export Credentials</h3>
-      <Button variant="secondary" disabled={!loaded} onClick={handleExportCSV}>
-        Export as CSV (unencrypted)
-      </Button>
-      <Button
-        variant="secondary"
-        onClick={handleExportEncryptedJSON}
-        disabled={!cryptoKey || !loaded}
-      >
-        Export as Encrypted JSON
-      </Button>
-      <p className="text-xs text-slate-400 text-center px-4">
-        Only encrypted JSON includes authenticator keys and passkeys.
-        Keep your vault backup separately to decrypt the export.
-      </p>
-
-      {/* Import */}
-      <h3 className="mt-8 mb-4 text-center text-lg">Import Credentials</h3>
-      <Input
-        ref={fileInputRef}
-        type="file"
-        accept=".csv,.json"
-        onChange={handleFileSelect}
-        className="hidden"
-        aria-label="Select file to import"
-      />
-      <Button
-        variant="secondary"
-        onClick={handleImportClick}
-        disabled={isImporting || !loaded}
-      >
-        {isImporting ? "Importing..." : "Import from File"}
-      </Button>
-      <p className="text-xs text-slate-400 text-center px-4">
-        Supports CSV (Chrome password manager format) and encrypted JSON exports.
-      </p>
-
-      {/* Import status messages */}
-      {importStatus.type === "success" && (
-        <div className="px-4 py-2 bg-green-900/50 border border-green-700 rounded-md text-center">
-          <p className="text-green-300 text-sm">
-            {importStatus.count > 0
-              ? `Successfully imported ${importStatus.count} credential${importStatus.count !== 1 ? "s" : ""}.`
-              : "No new credentials to import."}
-            {importStatus.skipped > 0 && (
-              <span className="block text-xs text-green-400 mt-1">
-                {importStatus.skipped} duplicate
-                {importStatus.skipped !== 1 ? "s" : ""} skipped.
-              </span>
-            )}
-          </p>
-        </div>
-      )}
-      {importStatus.type === "error" && (
-        <div className="px-4 py-2 bg-red-900/50 border border-red-700 rounded-md text-center">
-          <p className="text-red-300 text-sm">{importStatus.message}</p>
-        </div>
-      )}
-
-    </div>
-  );
+    </section>
+    <section className="surface row">
+      <div>
+        <label htmlFor="dev-mode" className="flex items-center gap-2 font-medium"><Globe size={16} />Developer mode</label>
+        <p className="hint mt-1">Enable localhost for testing.</p>
+      </div>
+      <Switch id="dev-mode" checked={devMode} onCheckedChange={handleDevModeChange} />
+    </section>
+  </main>;
 };

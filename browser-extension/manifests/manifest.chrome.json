@@ -1,13 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Keyvault Password Manager",
-  "version": "0.2.0",
+  "version": "0.3.1",
   "description": "A blockchain-based password manager.",
   "permissions": ["storage", "activeTab", "sidePanel", "tabs"],
   "host_permissions": [
     "http://localhost:5173/*",
     "https://dev.blockchainkeyvault.com/*",
-    "https://dapp.blockchainkeyvault.com/*"
+    "https://dapp.blockchainkeyvault.com/*",
+    "https://github.com/*",
+    "https://api.github.com/*"
   ],
   "externally_connectable": {
     "matches": [

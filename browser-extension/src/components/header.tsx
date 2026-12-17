@@ -1,15 +1,8 @@
-import { CredsIcon } from "@/components/icons/credsIcon";
-import { MoreIcon } from "@/components/icons/moreIcon";
-import { SettingsIcon } from "@/components/icons/settingsIcon";
-import { SyncIcon } from "@/components/icons/syncIcon";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { KeyRound, RefreshCw, Settings, Wrench, Plus, Mail, KeySquare } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useBrowserStore } from "@/hooks/useBrowserStore";
-import { useState } from "react";
+import { VIEW } from "@/constants/hookVariables";
+import { useEffect } from "react";
 
 export type View =
   | "All Credentials"
@@ -21,119 +14,42 @@ export type View =
   | "Settings"
   | "Sync";
 
-const Icon = ({
-  view,
-  children,
-  label,
-  onClick,
-  disableFor = 0,
-}: {
-  view: View;
-  children: React.ReactNode;
-  label: string;
-  onClick: () => void;
-  disableFor?: number;
-}) => {
-  const [disabled, setDisabled] = useState<boolean>(false);
-
-  const viewToLabel: Record<View, string> = {
-    "Current Page": "Creds",
-    "New Credential": "Add Cred",
-    Settings: "Settings",
-    Sync: "Sync",
-    "All Credentials": "Creds",
-    "Edit Credential": "Edit Cred",
-    "Encrypt message": "Encrypt message",
-    "Generate Keypair": "Generate Keypair",
-  };
-  const isActive = viewToLabel[view] === label;
-
-  const buttonClass =
-    "bg-transparent focus:outline-none focus-visible:outline-none w-auto h-auto p-1";
-  const iconClass = `flex flex-col items-center text-center text-lg
-    ${
-      isActive
-        ? `text-purple-200`
-        : `text-purple-300 hover:text-purple-400 active:text-purple-500 focus:text-purple-500`
-    }
-    `;
-  const disabledIconClass = `
-    flex flex-col items-center text-center 
-    text-lg text-purple-300 text-opacity-50
-    cursor-not-allowed
-    `;
-
-  const handleClick = () => {
-    if (disableFor > 0) {
-      setDisabled(true);
-      setTimeout(() => setDisabled(false), disableFor);
-    }
-    onClick();
-  };
-
-  return (
-    <button className={buttonClass} onClick={handleClick} disabled={disabled}>
-      <div className={disabled ? disabledIconClass : iconClass}>
-        {children}
-        <p className={isActive ? "underline italic" : ""}>{label}</p>
-      </div>
-    </button>
-  );
-};
+const tabs = [
+  ["Vault", KeyRound, "Current Page"],
+  ["Sync", RefreshCw, "Sync"],
+  ["Settings", Settings, "Settings"],
+] as const;
+const tools = [
+  ["New login", Plus, "New Credential"],
+  ["Generate keypair", KeySquare, "Generate Keypair"],
+  ["Encrypt / decrypt", Mail, "Encrypt message"],
+] as const;
 
 export const Header = () => {
-  const [view, setView] = useBrowserStore<View>("view", "Current Page");
-
-  return (
-    <div className="flex justify-around items-end px-4 mt-4">
-      {/* Dashboard */}
-      <Icon view={view} label="Creds" onClick={() => setView("Current Page")}>
-        <CredsIcon className="w-6 h-6" />
-      </Icon>
-
-      {/* Sync - navigates to sync page, per-chain buttons open frontend */}
-      <Icon view={view} label="Sync" onClick={() => setView("Sync")}>
-        <SyncIcon className="w-6 h-6" />
-      </Icon>
-
-      {/* Settings */}
-      <Icon view={view} label="Settings" onClick={() => setView("Settings")}>
-        <SettingsIcon className="w-6 h-6" />
-      </Icon>
-
-      <DropdownMenu>
-        <DropdownMenuTrigger>
-          <Icon view={view} label="Actions" onClick={() => {}}>
-            <MoreIcon className="w-6 h-6" />
-          </Icon>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="flex flex-col gap-4 bg-slate-600 text-white border-slate-500 mr-8 p-4 z-50">
-          <DropdownMenuItem
-            className="text-lg cursor-pointer p-2"
-            onClick={() => setView("New Credential")}
-          >
-            New Credential
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            className="text-lg cursor-pointer p-2"
-            onClick={() => setView("Generate Keypair")}
-          >
-            Generate Keypair
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            className="text-lg cursor-pointer p-2"
-            onClick={() => setView("Encrypt message")}
-          >
-            Encrypt / Decrypt
-          </DropdownMenuItem>
-          {/* <DropdownMenuItem
-            className="text-lg cursor-pointer p-2"
-            onClick={() => setView("Encrypt message")}
-          >
-            Generate encryption key shares
-          </DropdownMenuItem> */}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
-  );
+  const [view, setView] = useBrowserStore<View>(VIEW, "Current Page");
+  const active = view === "Settings" || view === "Sync" ? view :
+    view === "Encrypt message" || view === "Generate Keypair" ? "Tools" : "Vault";
+  const style = (label: string) =>
+    "flex flex-col gap-1 py-2 items-center text-xs font-medium border-b-2 hover:text-violet-200 " +
+    (label === active ? "border-violet-400 text-violet-300" : "border-transparent text-muted-foreground");
+  useEffect(() => { window.scrollTo(0, 0); }, [view]);
+  return <nav aria-label="Main" className="sticky top-0 z-10 grid grid-cols-4 bg-background border-b px-3">
+    {tabs.map(([label, Icon, target]) => <button key={label} className={style(label)}
+      aria-current={active === label ? "page" : undefined} onClick={() => setView(target)}>
+      <Icon size={18} />{label}
+    </button>)}
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button className={style("Tools")} aria-current={active === "Tools" ? "page" : undefined}>
+          <Wrench size={18} />Tools
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="p-1.5 shadow-xl">
+        {tools.map(([label, Icon, target]) => <DropdownMenuItem key={label} className="gap-2 p-2.5 cursor-pointer"
+          onSelect={() => { void setView(target); }}>
+          <Icon size={16} />{label}
+        </DropdownMenuItem>)}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  </nav>;
 };

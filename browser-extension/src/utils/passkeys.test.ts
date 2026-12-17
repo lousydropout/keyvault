@@ -96,13 +96,14 @@ it("preserves both factors through edits and legacy encryption without copying t
     expect(JSON.stringify([stripped, deleted])).not.toContain(secret);
   }
   const key = await generateKey();
-  const backup = JSON.stringify(await encryptLoginBackup(key, [login, deleted]));
+  const removed = { ...login, id: login.id + 1, username: "removed" };
+  const backup = JSON.stringify(await encryptLoginBackup(key, [login, changed, removed, deletePasswordCred(removed)]));
   expect(backup).not.toContain(passkey.privateKey);
   expect(backup).not.toContain(otp.secret);
   const imported = await decryptAndParseCSV(key, backup);
   if (!imported.success) throw new Error(imported.error);
   expect(imported.credentials).toHaveLength(1);
-  expect(imported.credentials[0]).toMatchObject({ otp, passkeys: [passkey] });
+  expect(imported.credentials[0]).toMatchObject({ username: "alice", password: "new", otp, passkeys: [passkey] });
   expect(imported.credentials[0].id).not.toBe(login.id);
   expect((await decryptAndParseCSV(await generateKey(), backup)).success).toBe(false);
   const records = [login, changed, stripped, deleted];

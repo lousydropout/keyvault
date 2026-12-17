@@ -1,58 +1,89 @@
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { KEYPAIRS } from "@/constants/hookVariables";
-import { useBrowserStoreLocal } from "@/hooks/useBrowserStore";
+import { FormEvent, useState } from "react";
+import { isAddress } from "viem";
+import { KeySquare } from "lucide-react";
+import { CopyButton } from "@/components/CopyButton";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { View } from "@/components/header";
+import { KEYPAIRS, VIEW } from "@/constants/hookVariables";
+import { useBrowserStore, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import { KeypairCred } from "@/utils/credentials";
-import { importPrivateKey } from "@/utils/openpgp";
-import { PrivateKey } from "openpgp";
+import { getPublicKey } from "@/utils/getPublicKey";
+import { decryptMessage, encryptMessage, importPrivateKey, importPublicKey } from "@/utils/openpgp";
+import { useChain } from "./chain";
 
-import { DecryptMessage } from "@/side_panel/decrypt";
-import { EncryptMessage } from "@/side_panel/encrypt";
-import { useEffect, useState } from "react";
-
-export const EncryptDecrypt = () => {
-  const [creds] = useBrowserStoreLocal<KeypairCred[]>(KEYPAIRS, []);
-  const [encryptionMode, setEncryptionMode] = useState<boolean>(true);
-  const [privateKey, setPrivateKey] = useState<PrivateKey | undefined>(
-    undefined
-  );
-
-  useEffect(() => {
-    if (creds.length === 0) return;
-
-    const _privateKey = creds[creds.length - 1].privateKey;
-    if (_privateKey) {
-      importPrivateKey(_privateKey).then((key) => setPrivateKey(key));
-    }
-  }, [creds]);
-
-  return (
-    <div className="flex flex-col gap-4 px-4 py-4">
-      <div className="flex flex-col items-center">
-        <div>
-          <div className="my-4 flex items-center justify-center space-x-2 cursor-pointer">
-            <Switch
-              id="see-all-mode"
-              checked={encryptionMode}
-              onCheckedChange={() => setEncryptionMode((prev) => !prev)}
-              className="border-purple-200"
-            />
-            <Label htmlFor="see-all-mode" className="text-4xl">
-              <h1>{encryptionMode ? "Encrypt" : "Decrypt"}</h1>
-            </Label>
-          </div>
+export function EncryptDecrypt() {
+  const [keys, , loaded, error] = useBrowserStoreLocal<KeypairCred[]>(KEYPAIRS, []);
+  const [, setView] = useBrowserStore<View>(VIEW, "Encrypt message");
+  const [encrypt, setEncrypt] = useState(true);
+  const pair = keys[keys.length - 1];
+  return <main className="page">
+    <h1>Secure messages</h1>
+    {error ? <p role="alert">Could not read your message keys.</p> :
+      !loaded ? <p role="status">Loading message keys…</p> :
+      !pair ? <section className="surface space-y-3">
+        <KeySquare className="text-violet-300" size={24} />
+        <h2>Set up a message key</h2>
+        <p className="hint">Create an OpenPGP keypair to sign, encrypt and decrypt messages between wallet addresses.</p>
+        <Button className="w-full" onClick={() => setView("Generate Keypair")}>Generate keypair</Button>
+      </section> : <>
+        <div className="segments" role="group" aria-label="Message action">
+          <button aria-pressed={encrypt} onClick={() => setEncrypt(true)}>Encrypt</button>
+          <button aria-pressed={!encrypt} onClick={() => setEncrypt(false)}>Decrypt</button>
         </div>
-        {!privateKey && (
-          <p className="text-red-400 my-4 text-lg">
-            No encryption key found. Please generate one first.
-          </p>
-        )}
-        {encryptionMode && privateKey ? (
-          <EncryptMessage privateKey={privateKey as PrivateKey} />
-        ) : (
-          <DecryptMessage privateKey={privateKey as PrivateKey} />
-        )}
-      </div>
-    </div>
-  );
-};
+        <MessageForm key={String(encrypt) + pair.id} encrypt={encrypt} pair={pair} />
+      </>}
+  </main>;
+}
+
+function MessageForm({ encrypt, pair }: { encrypt: boolean; pair: KeypairCred }) {
+  const { chainId, chainConfig } = useChain();
+  const [address, setAddress] = useState("");
+  const [message, setMessage] = useState("");
+  const [result, setResult] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy || !message) return;
+    if (!isAddress(address)) return setError("Enter a valid wallet address.");
+    setBusy(true);
+    setResult("");
+    setError("");
+    try {
+      const key = await getPublicKey(address, chainId);
+      if (!key) return setError("No public key found for this address on " + chainConfig.name + ".");
+      const publicKey = await importPublicKey(key);
+      const privateKey = await importPrivateKey(pair.privateKey);
+      if (encrypt) {
+        setResult(await encryptMessage({ message, receviersPublicKey: publicKey, privateKey }));
+      } else {
+        const verified = await decryptMessage({ ciphertext: message, sendersPublicKey: publicKey, privateKey });
+        if (!verified.isValid) return setError("Could not verify the sender’s signature.");
+        setResult(verified.plaintext);
+      }
+    } catch { setError("Could not process this message. Check the address, network and message."); }
+    finally { setBusy(false); }
+  }
+
+  return <form className="space-y-4" onSubmit={submit} onChange={() => { setError(""); setResult(""); }}>
+    <label className="field">{encrypt ? "Recipient’s address" : "Sender’s address"} on {chainConfig.name}
+      <Input disabled={busy} required value={address} placeholder="0x…" onChange={e => setAddress(e.target.value.trim())} />
+    </label>
+    <label className="field">{encrypt ? "Message to encrypt" : "Message to decrypt"}
+      <Textarea disabled={busy} required spellCheck={false} className="bg-card rounded-lg" rows={5}
+        value={message} onChange={e => setMessage(e.target.value)} />
+    </label>
+    <Button type="submit" disabled={busy || !address || !message} className="w-full">
+      {busy ? "Working…" : encrypt ? "Encrypt" : "Decrypt"}
+    </Button>
+    {error && <p role="alert">{error}</p>}
+    {result && <div className="surface">
+      <div className="row"><h2>{encrypt ? "Encrypted message" : "Verified message"}</h2>
+        <CopyButton label="Copy message" value={result} /></div>
+      <p className="whitespace-pre-wrap mt-2">{result}</p>
+    </div>}
+  </form>;
+}

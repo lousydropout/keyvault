@@ -182,6 +182,20 @@ describe("CSV Export", () => {
   });
 
   describe("encrypted export produces encrypted file", () => {
+    it("exports the current password without reviving pending deletions on another device", async () => {
+      const key = await generateKey();
+      const old = createPasswordCred({ id: 1, timestamp: 10, password: "obsolete" });
+      const removed = createPasswordCred({ id: 2, timestamp: 12, password: "removed" });
+      const encrypted = await credentialsToEncryptedCSV(key, [
+        old, removed, { ...old, timestamp: 20, password: "current" },
+        { ...removed, timestamp: 21, isDeleted: true },
+      ]);
+      const { csv } = await decrypt(key, encrypted) as { csv: string };
+      expect(csv).toContain("current");
+      expect(csv).not.toContain("obsolete");
+      expect(csv).not.toContain("removed");
+    });
+
     it("should encrypt CSV content", async () => {
       const key = await generateKey();
       const creds = [

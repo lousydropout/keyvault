@@ -1,5 +1,5 @@
 import { useMachine } from "@xstate/react";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useEnabledChains } from "@/hooks/useEnabledChains";
 import { useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import { PUBKEY } from "@/constants/hookVariables";
@@ -22,6 +22,12 @@ type MultiChainSyncProps = {
   devMode?: boolean;
   pendingCreds?: Cred[];
   cryptoKey?: CryptoKey | null;
+  /**
+   * Optional callback invoked when the user clicks "Refresh Status".
+   * Allows the parent (Sync page) to also trigger discovery on sibling
+   * sync targets, e.g. the GitHub sync section.
+   */
+  onRefreshGitHub?: () => void;
 };
 
 /**
@@ -34,6 +40,7 @@ export const MultiChainSync = ({
   devMode = false,
   pendingCreds = [],
   cryptoKey = null,
+  onRefreshGitHub,
 }: MultiChainSyncProps) => {
   // Total local entries = synced entries + 1 if there are pending creds to encrypt
   // Each push of pendingCreds becomes one new encrypted entry
@@ -69,10 +76,13 @@ export const MultiChainSync = ({
     await chrome.tabs.create({ url });
   };
 
+  const [preparing, setPreparing] = useState(false);
+  const [prepareError, setPrepareError] = useState("");
+
   // Pushes delta entries to the frontend via Chrome messaging
   const handlePush = async (targetChainId: number) => {
     const targetStatus = state.context.chainStatuses.get(targetChainId);
-    if (!targetStatus || !pubkey) return;
+    if (preparing || !targetStatus || !pubkey) return;
 
     // Get entries from sourceEncrypteds that target chain is missing
     const deltaFromEncrypteds = calculateDeltaEntries(
@@ -80,17 +90,20 @@ export const MultiChainSync = ({
       targetStatus.numEntries
     );
 
-    // Encrypt pending credentials if any exist and we have a crypto key
-    let deltaEntries = [...deltaFromEncrypteds];
-    if (pendingCreds.length > 0 && cryptoKey) {
-      const encryptedPending = await encryptEntries(cryptoKey, pendingCreds);
-      deltaEntries.push(encryptedPending);
-    }
-
-    send({ type: "SYNC", targetChainId, deltaEntries, address: pubkey as Hex });
+    setPreparing(true);
+    setPrepareError("");
+    try {
+      if (pendingCreds.length) {
+        if (!cryptoKey) throw new Error();
+        deltaFromEncrypteds.push(await encryptEntries(cryptoKey, pendingCreds));
+      }
+      send({ type: "SYNC", targetChainId, deltaEntries: deltaFromEncrypteds, address: pubkey as Hex });
+    } catch { setPrepareError("Could not encrypt pending changes. Check your vault key."); }
+    finally { setPreparing(false); }
   };
 
   const handleRetry = () => {
+    setPrepareError("");
     send({
       type: "DISCOVER",
       pubkey: pubkey as Hex,
@@ -100,12 +113,15 @@ export const MultiChainSync = ({
   };
 
   const handleDiscover = () => {
+    setPrepareError("");
     send({
       type: "DISCOVER",
       pubkey: pubkey as Hex,
       enabledChainIds: filteredChainIds,
       localCredentialCount: totalLocalCredentialCount,
     });
+    // Also refresh GitHub repo statuses when the user requests a status refresh
+    onRefreshGitHub?.();
   };
 
   const isDiscovering = state.matches("discovering");
@@ -116,9 +132,9 @@ export const MultiChainSync = ({
       enabledChainIds={filteredChainIds}
       chainStatuses={state.context.chainStatuses}
       isDiscovering={isDiscovering}
-      isSyncing={isSyncing}
+      isSyncing={isSyncing || preparing}
       syncTargetChainId={state.context.syncTargetChainId}
-      error={state.context.error}
+      error={prepareError || state.context.error}
       onOpenFrontend={handleOpenFrontend}
       onPush={handlePush}
       onRetry={handleRetry}
