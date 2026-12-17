@@ -2,9 +2,45 @@
 
 A blockchain-based password manager that provides secure, decentralized storage for encrypted credentials using smart contracts and client-side encryption.
 
+## Mobile app and password autofill
+
+**[Mobile user guide](mobile/docs/user-guide.md)** · [Download the PDF](output/pdf/keyvault-mobile-user-guide.pdf)
+
+[Keyvault Mobile](mobile/README.md) is a React Native app for Android and iPhone. You can generate, save, search, edit, favorite and delete logins offline. Unlock with device authentication and use Keyvault as a password provider in other apps. You can start with an empty vault without a wallet.
+
+**This is a development preview. Use test logins.** Android has been exercised on an emulator. The iOS app and AutoFill extension still need a signed build and device testing. Mobile changes stay on the phone until you export them. There is no automatic sync, wallet signing or blockchain publication on mobile.
+
+| Platform | Password provider | How to try it |
+| --- | --- | --- |
+| Android 11+ | Autofill for supported login forms. Android 14+ also supports password retrieval and saving through Credential Manager. | In Keyvault, open **Settings → Open autofill settings** and select Keyvault. Edit a login and choose **Link an Android app** for native apps. |
+| iOS 15.1+ | Password AutoFill extension for matching domains. Add and edit passwords in Keyvault. | Build both targets in Xcode, then enable Keyvault in the system password AutoFill settings. |
+
+For Chrome on Android, also select **Chrome → Settings → Autofill services → Autofill using another service** and restart Chrome. Save the exact HTTPS sign-in domain in Keyvault.
+
+### Run the Android preview
+
+Install Node.js 22.11+ and the [Android build prerequisites](mobile/README.md#android). Connect a test device with a screen lock or start an emulator with a PIN. The mobile app has its own npm lockfile.
+
+```bash
+cd mobile
+npm ci
+cd android
+./gradlew :app:installPreview
+```
+
+Open **Keyvault → Create vault**. The preview includes its JavaScript bundle and runs without a development server. See the [iOS build instructions](mobile/README.md#ios) for signing, App Groups and extension setup.
+
+### Move passwords between devices
+
+1. In the extension's **Settings**, choose **Export as Encrypted JSON** and **Download encryption key**. Newer versions call the second option **Download vault backup**. Keep the unencrypted key private and separate from the encrypted logins.
+2. In the mobile app, open **Settings → Backups & transfers → Import from extension**. Select the encrypted JSON first, then the matching `keyvault_backup.json` or legacy `encryption_key.json`. Unlock, review and import. Matching saved logins are skipped.
+3. For phone recovery, choose **Create encrypted backup** and store its new recovery code separately from the file. Make a new backup after changes. The browser's key file alone cannot restore phone-only passwords.
+
+See [backups and transfers](mobile/README.md#backups-and-transfers) for the reverse transfer, limitations and restore steps.
+
 ## System Architecture
 
-Keyvault consists of three main components that work together to provide a complete password management solution:
+The mobile app uses a local encrypted vault and native password providers. It exchanges encrypted files with the browser extension. The existing blockchain publication path has three components.
 
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
@@ -84,6 +120,7 @@ Keyvault consists of three main components that work together to provide a compl
 
 ## Project Structure
 
+- **`/mobile`** - React Native vault, Android Autofill and Credential Manager services, iOS AutoFill extension
 - **`/contract`** - Hardhat project containing the Keyvault smart contract
 - **`/frontend`** - React application for Web3 interactions and UI
 - **`/browser-extension`** - Browser extension for credential management and encryption
@@ -94,7 +131,7 @@ Keyvault consists of three main components that work together to provide a compl
 Keyvault provides a blockchain-based solution for securely storing, managing, and accessing encrypted credentials. It leverages blockchain's inherent security features (transparency, immutability, tamper resistance) while maintaining user privacy through client-side encryption.
 
 ### Security Approach
-- **Client-Side Encryption**: All encryption/decryption occurs in the browser extension using AES-GCM
+- **Client-Side Encryption**: The extension and mobile app encrypt credentials locally using AES-GCM.
 - **Append-Only Storage**: Prevents race conditions and ensures data consistency across devices
 - **Public Key Infrastructure**: Enables secure sharing of credentials between users
 - **Wallet-Based Authentication**: Uses blockchain wallet signatures for access control
@@ -224,7 +261,7 @@ bun test              # Run test suite
 **Running Tests**:
 
 ```bash
-# From root - runs all tests with appropriate runners
+# From root - runs the browser extension and frontend suites
 bun run test
 
 # Or run tests individually:
@@ -235,6 +272,8 @@ cd frontend && bun run test              # Frontend tests (uses vitest)
 # but frontend tests will fail because they need jsdom.
 # Always use `bun run test` from root instead.
 ```
+
+Run the [mobile checks](mobile/README.md#verification) separately with `cd mobile && npm ci && npm run typecheck && npm test`. After the [Android emulator setup](mobile/README.md#android-end-to-end-tests), run `npm run test:e2e` from `mobile/` to exercise the app, Android password providers, encrypted backup recovery and extension transfers on a temporary emulator.
 
 ## Troubleshooting
 

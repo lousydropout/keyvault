@@ -2,6 +2,8 @@ import { decrypt, encrypt, Encrypted } from "@/utils/encryption";
 import {
   createNewPasswordCred,
   Cred,
+  flattenCredsByUrl,
+  getCredsByUrl,
   isPasswordAdditionCred,
   PasswordAdditionCred,
 } from "@/utils/credentials";
@@ -323,7 +325,9 @@ export const credentialsToEncryptedCSV = async (
   cryptoKey: CryptoKey,
   credentials: Cred[]
 ): Promise<Encrypted> => {
-  const csvContent = credentialsToCSV(credentials);
+  // Settings combines confirmed and pending revisions. Resolve each chain
+  // before dropping deletion markers, since CSV loses all revision metadata.
+  const csvContent = credentialsToCSV(flattenCredsByUrl(getCredsByUrl(credentials)));
   return encryptCSV(cryptoKey, csvContent);
 };
 
