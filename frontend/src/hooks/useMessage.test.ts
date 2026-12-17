@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import { useMessage, isContext, isEncrypted, Context, Encrypted, MessageResult } from "./useMessage";
+import { useMessage, isContext, isEncrypted, Context, Encrypted } from "./useMessage";
 
 describe("useMessage", () => {
   let messageHandler: ((event: MessageEvent) => void) | null = null;
@@ -74,6 +74,7 @@ describe("useMessage", () => {
         const event = new MessageEvent("message", {
           data: message,
           origin: window.location.origin,
+          source: window,
         });
         messageHandler(event);
       }
@@ -85,7 +86,7 @@ describe("useMessage", () => {
     expect(result.current.remaining).toBe(1);
   });
 
-  it("should replace queue with new context (no merging)", () => {
+  it("queues a new request until the current request is acknowledged", () => {
     const { result } = renderHook(() => useMessage());
 
     const initialContext: Context = {
@@ -119,6 +120,7 @@ describe("useMessage", () => {
             data: initialContext,
           },
           origin: window.location.origin,
+          source: window,
         });
         messageHandler(event1);
       }
@@ -134,12 +136,15 @@ describe("useMessage", () => {
             data: updateContext,
           },
           origin: window.location.origin,
+          source: window,
         });
         messageHandler(event2);
       }
     });
 
-    // Queue should contain only the latest context
+    expect(result.current.queue).toEqual([initialContext]);
+    act(() => result.current.advance(1));
+    // Acknowledgement advances to the next request without losing it.
     expect(result.current.queue).toHaveLength(1);
     expect(result.current.queue[0].address).toBe(updateContext.address);
     expect(result.current.queue[0].chainId).toBe(updateContext.chainId);
@@ -147,7 +152,7 @@ describe("useMessage", () => {
     expect(result.current.queue[0].numEntries).toBe(updateContext.numEntries);
   });
 
-  it("should replace queue when overwrite is true", () => {
+  it("does not let the legacy overwrite flag discard outstanding work", () => {
     const { result } = renderHook(() => useMessage());
 
     const initialContext: Context = {
@@ -181,6 +186,7 @@ describe("useMessage", () => {
             data: initialContext,
           },
           origin: window.location.origin,
+          source: window,
         });
         messageHandler(event1);
       }
@@ -196,12 +202,15 @@ describe("useMessage", () => {
             data: overwriteContext,
           },
           origin: window.location.origin,
+          source: window,
         });
         messageHandler(event2);
       }
     });
 
     expect(result.current.queue).toHaveLength(1);
+    expect(result.current.queue[0]).toEqual(initialContext);
+    act(() => result.current.advance(1));
     expect(result.current.queue[0]).toEqual(overwriteContext);
   });
 
@@ -217,6 +226,7 @@ describe("useMessage", () => {
             data: {},
           },
           origin: window.location.origin,
+          source: window,
         });
         messageHandler(event);
       }
@@ -240,6 +250,7 @@ describe("useMessage", () => {
             },
           },
           origin: window.location.origin,
+          source: window,
         });
         messageHandler(event);
       }
@@ -272,6 +283,7 @@ describe("useMessage", () => {
             data: batchData,
           },
           origin: window.location.origin,
+          source: window,
         });
         messageHandler(event);
       }
@@ -313,6 +325,7 @@ describe("useMessage", () => {
             data: batchData,
           },
           origin: window.location.origin,
+          source: window,
         });
         messageHandler(event);
       }

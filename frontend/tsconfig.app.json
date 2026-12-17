@@ -29,5 +29,5 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src/hooks/*.ts", "src/**/*"]
+  "include": ["src/hooks/*.ts", "src/**/*", "../shared/wire.ts"]
 }

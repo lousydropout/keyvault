@@ -1,7 +1,7 @@
 import { keyvaultAbi as abi } from "@/keyvault.abi";
 import { localKeyvaultAddress } from "@/localKeyvaultAddress.ts";
 import { CHAIN_CONFIGS, getChainConfig as getChainConfigFromMap } from "@/chainConfig";
-import { createPublicClient, Hex } from "viem";
+import { createPublicClient, Hex, http as clientHttp } from "viem";
 import { createConfig, http } from "wagmi";
 import { astar, base, hardhat } from "wagmi/chains";
 
@@ -17,7 +17,7 @@ export const NETWORK: "localhost" | "astar" | "base" =
  * @returns An object containing the chain and address.
  * @throws {Error} If the provided network is invalid.
  */
-const setChainConfig = (network: string) => {
+const setChainConfig = (network: string): { chain: typeof astar | typeof base | typeof hardhat; address: Hex; apiUrl: string } => {
   const allowedNetworks = new Set(["localhost", "astar", "base"]);
 
   if (!allowedNetworks.has(network)) throw new Error("Invalid chain");
@@ -46,10 +46,12 @@ const setChainConfig = (network: string) => {
 };
 
 export { abi };
-export const { chain, address, apiUrl } = setChainConfig(NETWORK);
+const selected = setChainConfig(NETWORK);
+export const chain: typeof selected.chain = selected.chain;
+export const { address, apiUrl } = selected;
 
 // Wagmi config with all supported chains
-export const config = createConfig({
+export const config: import("wagmi").Config = createConfig({
   chains: [hardhat, astar, base],
   transports: {
     [hardhat.id]: http(),
@@ -58,7 +60,7 @@ export const config = createConfig({
   },
 });
 
-export const client = createPublicClient({ chain, transport: http() });
+export const client = createPublicClient({ chain: getChainConfigFromMap(chain.id).chain, transport: clientHttp() });
 
 /**
  * Get contract address for a specific chain ID.
@@ -82,6 +84,6 @@ export const createClientForChain = (chainId: number) => {
   const chainConfig = getChainConfigFromMap(chainId);
   return createPublicClient({
     chain: chainConfig.chain,
-    transport: http(),
+    transport: clientHttp(),
   });
 };

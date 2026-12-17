@@ -187,7 +187,7 @@ describe("batchSubmissionMachine", () => {
     it("submitting → error on failure", async () => {
       const testMachine = batchSubmissionMachine.provide({
         actors: {
-          submitBatch: fromPromise(async () => {
+          submitBatch: fromPromise(async (): Promise<{ batchSize: number; hash: string }> => {
             throw new Error("Transaction reverted");
           }),
         },
@@ -294,7 +294,7 @@ describe("batchSubmissionMachine", () => {
     it("RESET returns to waiting from any state", async () => {
       const testMachine = batchSubmissionMachine.provide({
         actors: {
-          submitBatch: fromPromise(async () => {
+          submitBatch: fromPromise(async (): Promise<{ batchSize: number; hash: string }> => {
             throw new Error("Failed");
           }),
         },

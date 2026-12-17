@@ -1,3 +1,4 @@
+import { attachTransaction } from "@/machines/publication";
 import { useMachine } from "@xstate/react";
 import { useEffect, useCallback, useRef } from "react";
 import { useAccount, useChainId, useWalletClient, usePublicClient } from "wagmi";
@@ -29,10 +30,10 @@ export function useBatchSubmission() {
   const walletChainId = useChainId();
   const { data: walletClient } = useWalletClient();
   const publicClient = usePublicClient();
-  const { queue: messageQueue, total: messageTotal, advance } = useMessage();
+  const { queue: messageQueue, total: messageTotal, requestId, advance } = useMessage();
 
   // Track previous values to detect changes
-  const prevTotalRef = useRef(0);
+  const activeRequestRef = useRef(0);
   const prevSubmittedRef = useRef(0);
 
   const [state, send] = useMachine(batchSubmissionMachine, {
@@ -44,41 +45,17 @@ export function useBatchSubmission() {
   });
 
   const { context } = state;
-  const contractAddress = getContractAddress(
-    context.expectedChainId ?? walletChainId
-  );
 
   // Sync wallet/client changes to the machine
   useEffect(() => {
-    if (account.address && walletClient && publicClient) {
-      send({
-        type: "WALLET_CHANGED",
-        address: account.address as Address,
-        chainId: walletChainId,
-        walletClient,
-        publicClient,
-      });
-    }
+    send({
+      type: "WALLET_CHANGED",
+      address: (account.address as Address) ?? null,
+      chainId: walletChainId,
+      walletClient: walletClient ?? null,
+      publicClient: publicClient ?? null,
+    });
   }, [account.address, walletChainId, walletClient, publicClient, send]);
-
-  // Receive entries from extension (only when messageTotal changes)
-  useEffect(() => {
-    if (messageTotal > 0 && messageTotal !== prevTotalRef.current && account.address) {
-      prevTotalRef.current = messageTotal;
-
-      send({
-        type: "RECEIVE_ENTRIES",
-        entries: messageQueue as EntryContext[],
-        walletAddress: account.address as Address,
-        walletChainId,
-        contractAddress,
-      });
-
-      toast({
-        description: `Received ${messageQueue.length} ${messageQueue.length === 1 ? "entry" : "entries"}.`,
-      });
-    }
-  }, [messageTotal, messageQueue, account.address, walletChainId, contractAddress, send, toast]);
 
   // Show toast on batch success (when submitted count increases)
   useEffect(() => {
@@ -95,6 +72,23 @@ export function useBatchSubmission() {
     }
   }, [context.submitted, advance, toast]);
 
+  // Only accept the next queued request after the current one completes. Its
+  // identity is independent of size, and its destination comes from the request.
+  useEffect(() => {
+    if (!messageTotal || !account.address || requestId === activeRequestRef.current) return;
+    if (!state.matches("waiting") && !state.matches("completed")) return;
+    let contractAddress: Address | null = null;
+    try { contractAddress = getContractAddress(messageQueue[0].chainId); }
+    catch { /* Unsupported destinations remain blocked with their queue intact. */ }
+    activeRequestRef.current = requestId;
+    prevSubmittedRef.current = 0;
+    send({
+      type: "RECEIVE_ENTRIES", entries: messageQueue as EntryContext[],
+      walletAddress: account.address as Address, walletChainId, contractAddress,
+    });
+    toast({ description: `Received ${messageQueue.length} ${messageQueue.length === 1 ? "entry" : "entries"}.` });
+  }, [messageTotal, messageQueue, requestId, account.address, walletChainId, state, send, toast]);
+
   // Reset ref when total resets (new batch session)
   useEffect(() => {
     if (context.total === 0) {
@@ -109,10 +103,14 @@ export function useBatchSubmission() {
 
   // Reset handler
   const reset = useCallback(() => {
+    // A submitted transaction must settle before leaving its request.
+    if (state.matches("submitting")) return;
+    if (requestId === activeRequestRef.current && messageQueue.length) {
+      advance(messageQueue.length);
+    }
     send({ type: "RESET" });
-    prevTotalRef.current = 0;
     prevSubmittedRef.current = 0;
-  }, [send]);
+  }, [send, state, requestId, messageQueue, advance]);
 
   return {
     // State
@@ -141,6 +139,12 @@ export function useBatchSubmission() {
     blockReason: getBlockReason(context),
 
     // Actions
+    recover: async (hash: string) => {
+      if (!context.contractAddress || !state.matches("error")) throw new Error("No failed batch.");
+      if (!publicClient) throw new Error("Connect to the destination network.");
+      await attachTransaction(context.queue, context.contractAddress, hash.trim(), publicClient);
+      retry();
+    },
     retry,
     reset,
   };

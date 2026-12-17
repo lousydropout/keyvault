@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChainBanner } from "@/components/ChainBanner";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -31,14 +32,16 @@ export default function App() {
 
     // Actions
     retry,
-    reset,
+    recover,
   } = useBatchSubmission();
+
+  const [recoveryError, setRecoveryError] = useState("");
 
   return (
     <ErrorBoundary>
       <div className="flex flex-1 flex-col items-center mt-16 gap-8">
         <h1 className="text-slate-200 text-center text-4xl">
-          Let's update your on-chain data!
+          Sync with the Keyvault extension
         </h1>
 
         {/* Chain banner - shows expected chain and blocks if wrong chain */}
@@ -65,9 +68,18 @@ export default function App() {
 
         {/* Waiting for data */}
         {isWaiting && (
-          <p className="text-slate-300 text-lg text-left">
-            Waiting for data. . .
-          </p>
+          <section className="max-w-lg space-y-5 rounded-2xl border border-slate-600 bg-slate-900/40 p-6 text-slate-200">
+            <h2 className="text-xl font-semibold">Waiting for encrypted updates</h2>
+            <ol className="list-decimal space-y-3 pl-5 leading-relaxed">
+              <li>Connect the wallet you use with Keyvault.</li>
+              <li>Keep this tab active. Open the extension, choose <strong>Sync</strong> and send your updates to {isFromUrl ? expectedChainName : "your network"}.</li>
+              <li>Review the network and transaction fee in your wallet before approving.</li>
+            </ol>
+            <p className="text-sm text-slate-300">Never enter a password or upload your vault backup on this page.</p>
+            <a className="inline-block text-violet-300 underline underline-offset-4 hover:text-violet-200"
+              href="https://chromewebstore.google.com/detail/keyvault-password-manager/mgdcnfdccekpbegddnhalbibogjohfoo"
+              target="_blank" rel="noopener noreferrer">Install Keyvault for Chrome or Brave</a>
+          </section>
         )}
 
         {/* Syncing progress */}
@@ -95,9 +107,20 @@ export default function App() {
         {isError && (
           <div className="flex flex-col items-center gap-4">
             <p className="text-red-400">{error}</p>
-            <Button variant="outline" onClick={retry}>
-              Retry batch
-            </Button>
+            {error?.startsWith("Broadcast status unknown") ? (
+              <form className="flex flex-col gap-3" onSubmit={async event => {
+                event.preventDefault();
+                setRecoveryError("");
+                try { await recover(String(new FormData(event.currentTarget).get("hash"))); }
+                catch (cause) { setRecoveryError(cause instanceof Error ? cause.message : "Could not check transaction."); }
+              }}>
+                <label>Transaction hash from your wallet
+                  <input className="block w-full rounded bg-slate-800 p-2" required name="hash" placeholder="0x…" />
+                </label>
+                {recoveryError && <p role="alert">{recoveryError}</p>}
+                <Button type="submit">Verify transaction</Button>
+              </form>
+            ) : <Button variant="outline" onClick={retry}>Retry or check confirmation</Button>}
           </div>
         )}
 

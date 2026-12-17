@@ -35,15 +35,13 @@ export const usePubkeyMessage = (): Context | null => {
   useEffect(() => {
     // handler for messages from chrome extension via contentScript
     const handleMessage = (event: MessageEvent) => {
-      console.log("[usePubkeyMessage] Received event: ", event);
+      if (event.source !== window || event.origin !== window.location.origin) return;
       const { data: message }: { data: Message } = event;
 
-      if (typeof message === "object" && message.type === "FROM_EXTENSION") {
+      if (typeof message === "object" && message?.type === "FROM_EXTENSION") {
         const data = message.data;
-        console.log("Received data: ", data, isContext(data));
         if (!isContext(data)) return;
 
-        console.log("Received context: ", data);
 
         setContext(data);
       }

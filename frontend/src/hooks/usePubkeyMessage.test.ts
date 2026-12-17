@@ -67,6 +67,7 @@ describe("usePubkeyMessage", () => {
         const event = new MessageEvent("message", {
           data: message,
           origin: window.location.origin,
+          source: window,
         });
         messageHandler(event);
       }
@@ -100,6 +101,7 @@ describe("usePubkeyMessage", () => {
             data: initialContext,
           },
           origin: window.location.origin,
+          source: window,
         });
         messageHandler(event1);
       }
@@ -115,6 +117,7 @@ describe("usePubkeyMessage", () => {
             data: updateContext,
           },
           origin: window.location.origin,
+          source: window,
         });
         messageHandler(event2);
       }
@@ -135,6 +138,7 @@ describe("usePubkeyMessage", () => {
             data: {},
           },
           origin: window.location.origin,
+          source: window,
         });
         messageHandler(event);
       }
@@ -157,6 +161,7 @@ describe("usePubkeyMessage", () => {
             },
           },
           origin: window.location.origin,
+          source: window,
         });
         messageHandler(event);
       }
