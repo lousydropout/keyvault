@@ -1,4 +1,4 @@
-import { wireText, type WireEntry } from "../../../shared/wire";
+import { wireText, type WireEntry } from "../lib/wire";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type Encrypted = WireEntry;
