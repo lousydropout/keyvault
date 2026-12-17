@@ -130,11 +130,11 @@ export function GitHubReposSection({ githubRepos, addRepo, removeRepo, hasLoaded
       }
     }} />
     <details className="hint">
-      <summary className="text-violet-300">How to set up GitHub sync</summary>
+      <summary className="text-violet-300">How to set up a GitHub backup</summary>
       <ol className="list-decimal pl-5 mt-2 space-y-2">
         <li>Create a <a className="text-action underline" href="https://github.com/new" target="_blank" rel="noreferrer">private repository</a> for encrypted backups.</li>
         <li>Create a <a className="text-action underline" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">fine-grained token</a> for just that repository. Grant read and write access to Contents.</li>
-        <li>Add the URL and token below, then open Sync to push a backup.</li>
+        <li>Add the URL and token below. Open Sync and choose Push under GitHub Repositories.</li>
       </ol>
     </details>
     {showForm ? <form onSubmit={save} className="space-y-3" autoComplete="off">

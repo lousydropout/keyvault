@@ -46,9 +46,9 @@ export const Sync = ({ cryptoKey }: SyncProps) => {
   return (
     <main className="page">
       <div className="space-y-1">
-        <h1>Sync</h1>
+        <h2 className="text-lg">Manual uploads</h2>
         <p className="hint">{pendingCreds.length
-          ? pendingCreds.length + (pendingCreds.length === 1 ? " local change" : " local changes") + " pending chain confirmation"
+          ? pendingCreds.length + (pendingCreds.length === 1 ? " change" : " changes") + " awaiting blockchain confirmation"
           : "No pending local changes"}</p>
       </div>
       <PublicationRecovery cryptoKey={cryptoKey} />

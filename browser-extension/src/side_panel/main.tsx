@@ -244,11 +244,15 @@ export const Root = () => {
         <>
           <Header />
           {cacheFailure && <p role="alert">Unable to open automatic sync settings.</p>}
-          {view === "Sync" && cacheLoaded && (!connection || !blocked) && <Sync cryptoKey={cryptoKey} />}
+          {view === "Sync" && <div className="px-4 pt-5 pb-4 space-y-1">
+            <h1>Sync</h1>
+            <p className="hint">Your edits save locally first.</p>
+          </div>}
           {cacheLoaded && keys && pubkey && pendingCredsLoaded && encryptedsLoaded &&
             <AutomaticSync keys={keys} wallet={pubkey} chainId={sourceChainId} history={encrypteds}
               pending={pendingCreds} connection={connection} visible={view === "Sync"}
               refresh={discoverSourceChain} report={setBlocked} />}
+          {view === "Sync" && cacheLoaded && (!connection || !blocked) && <Sync cryptoKey={cryptoKey} />}
           {decryptionErrors.length > 0 && (
             <div className="bg-red-900/20 border border-red-500 p-2 rounded-md text-sm text-red-400 mx-4 mt-2">
               {decryptionErrors.length} credential(s) failed to decrypt.

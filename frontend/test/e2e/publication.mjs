@@ -203,9 +203,11 @@ try {
   await panel.goto(origin + "/side_panel/index.html");
   await panel.locator("input[name=password]").fill("synthetic profile passphrase");
   await panel.getByRole("button", { name: "Unlock", exact: true }).click();
-  await panel.getByLabel("Cache API URL").fill(endpoint);
+  await panel.getByRole("button", { name: "Set up automatic sync" }).click();
+  await panel.getByRole("button", { name: "Existing server" }).click();
+  await panel.getByLabel("Sync server URL").fill(endpoint);
   await panel.getByRole("button", { name: "Enable sync" }).click();
-  await panel.getByText(/Cache checked/).waitFor({ timeout: 35000 });
+  await panel.getByText(/Last successful check/).waitFor({ timeout: 35000 });
   assert.equal(await fourth.call("pendingCount"), 4);
   await panel.getByRole("button", { name: "Lock vault" }).click();
   await panel.getByRole("button", { name: "Unlock", exact: true }).waitFor();

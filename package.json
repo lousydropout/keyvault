@@ -9,8 +9,10 @@
     "test:frontend": "cd frontend && bun run test",
     "test:extension-hooks": "cd frontend && bun run test:extension-hooks",
     "test:contract": "cd contract && ./node_modules/.bin/hardhat test --network hardhat",
+    "sync:local": "bun cache/serve.ts --local-test",
     "test:cache": "bun test ./cache",
     "test:authenticators": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/authenticators.mjs",
+    "test:automatic-sync": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/automatic-sync.mjs",
     "test:publication": "node frontend/test/e2e/publication.mjs",
     "test:publication:turso": "node frontend/test/e2e/publication.mjs --turso",
     "test:all": "bun run test"

@@ -147,7 +147,7 @@ try {
   await button("Settings").click();
   await panel.getByText(repo).waitFor();
   await panel.getByText("Base", { exact: true }).waitFor();
-  await panel.getByText("How to set up GitHub sync").click();
+  await panel.getByText("How to set up a GitHub backup").click();
   await check("settings");
   await button("Add repository").click();
   await panel.getByLabel("Repository URL").fill("https://github.com/demo/vault?invalid");
@@ -159,7 +159,7 @@ try {
   await button("Sync").click();
   await panel.getByText(repo).waitFor();
   await panel.locator("[data-chain-id]").getByText("1 entry behind").waitFor();
-  await panel.locator("[data-repo-url]").getByText("1 entry behind").waitFor();
+  await panel.locator("[data-repo-url]").getByText("0 files on GitHub").waitFor();
   await check("sync");
   // Only a deliberate Push sends a backup. Verify that the pre-migration
   // token and AES key still work, without contacting a real repository.
@@ -168,6 +168,8 @@ try {
   const response = panel.waitForResponse(r => r.request().method() === "PUT");
   await panel.locator("[data-repo-url]").getByRole("button", { name: "Push" }).click();
   await response;
+  await panel.locator("[data-repo-url]").getByText("Push complete").waitFor();
+  assert(await panel.locator("[data-repo-url]").getByRole("button", { name: "Push" }).isDisabled());
   assert.equal(uploads.length, 1);
   assert.equal(uploads[0].url(), "https://api.github.com/repos/" + repo + "/contents/entries/0.enc");
   assert.equal(uploads[0].headers().authorization, "Bearer synthetic-token");

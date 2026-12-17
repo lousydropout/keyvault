@@ -14,7 +14,7 @@ For a new device, keep your [vault backup](docs/reviews/2026-12-13-vault-secret.
 
 1. Keep a current copy of your vault key and an encrypted credential export. A backup of the extension folder contains program files only.
 2. In Chrome, check **Extensions → Keyvault → Details → Loaded from**. Rebuild or copy the Chrome build into that same folder. Close other Keyvault panels, click **Reload** on the existing extension and refresh any open sign-in pages. Loading a separate worktree as a new extension can open a separate vault.
-3. Look for **Keyvault v0.3.2** in the panel. When upgrading from unprotected storage, **Protect this browser** asks for a local passphrase of at least 15 characters. Use the eye beside each field to check what you typed. Reveal or copy the recovery code, save it privately and select **Encrypt local vault**. If you close setup before submitting, save the new code shown the next time you open the panel. Older builds cannot open this encrypted storage. Avoid downgrading in place.
+3. Look for **Keyvault v0.3.3** in the panel. When upgrading from unprotected storage, **Protect this browser** asks for a local passphrase of at least 15 characters. Use the eye beside each field to check what you typed. Reveal or copy the recovery code, save it privately and select **Encrypt local vault**. If you close setup before submitting, save the new code shown the next time you open the panel. Older builds cannot open this encrypted storage. Avoid downgrading in place.
 4. Open **Vault → All** to find your logins. Search checks sites, usernames and notes. **This site** and **Fill** require an exact HTTPS origin. If you have older entries saved as hostnames, use the pencil to edit the website to its full, verified HTTPS address. The panel locks after five minutes of inactivity or when you select **Lock vault**.
 
 ## Authenticator codes and passkeys
@@ -53,16 +53,46 @@ Keyvault creates software passkeys for top-level HTTPS pages using WebAuthn ES25
 ### Sync, backup and removal
 
 - **Sync** transfers authenticator settings and passkeys with the encrypted login. Each HOTP use adds a pending edit. TOTP refreshes and passkey sign-ins do not create new revisions.
-- **Settings → GitHub repositories** configures a private repository and a fine-grained token with Contents read/write access for that repository. **Sync → GitHub Repositories → Push** appends encrypted copies. GitHub status compares entry counts only. It cannot verify matching contents or confirm a blockchain update. A repeated push of pending edits can create additional copies.
+- **Settings → GitHub repositories** configures a private repository and a fine-grained token with Contents read/write access for that repository. **Sync → GitHub Repositories → Push** appends encrypted copies. The extension only checks the file count. It cannot restore directly from GitHub, verify the contents or confirm a blockchain update. A repeated push of pending edits can create additional copies. [GitHub as primary storage](docs/plans/github-storage.md) is a proposal.
 - **Settings → Export encrypted JSON** includes the current OTP settings, HOTP counters and passkey private keys. Keep the file separate from **Download vault backup**, which supplies the keys needed to decrypt it. Use **Import CSV or encrypted JSON** to restore credentials with the same vault key. Import skips existing URL and username pairs.
 - **Export unencrypted CSV** omits OTP secrets and passkeys. It skips entries that only contain authenticators.
 - **Edit login → Remove → Update credential** removes a factor from a login. If it is the only sign-in method, add another method first or delete the login. Revoke the old factor on the website too. Removing it from Keyvault leaves earlier encrypted revisions in the append-only history.
 
 Anyone with both your vault decryption key and your encrypted records can recover the password and its stored factors. Keep independent recovery methods outside this vault.
 
-## Encrypted remote staging
+## Automatic sync
 
-The extension offers [opt-in automatic sync](docs/reviews/2026-12-13-automatic-sync.md) while the panel is unlocked. The extension and tests use [accountless signed cache access](docs/reviews/2026-12-13-vault-secret.md) to stage encrypted updates in local SQLite or a Turso staging database before publication to the user’s preferred chain. A cache upload does **not** mark an update on-chain or clear pending work. Local encrypted records remain recoverable; exact revisions are confirmed against their intended chain, contract, and wallet destination.
+**Leave it off for normal use.** Keyvault saves edits in this browser first. With automatic sync off, the extension sends no new edits to a sync server or Turso. GitHub backups and blockchain publication are separate actions under **Sync → Manual uploads**.
+
+Use this optional preview to see a pending login change in a second browser before publishing it on-chain. Each browser needs the same wallet address, the same vault keys and access to the same Keyvault sync server. Each profile can have a different local passphrase.
+
+While the panel is open and unlocked, Keyvault exchanges signed, encrypted edits on connection, after changes, when returning to the panel or network, and every minute. **Sync now** checks immediately. An upload leaves edits pending until a wallet transaction is confirmed. The server can see timing and record sizes. It can also withhold updates, so keep a separate vault backup and encrypted export.
+
+### Try it on one computer
+
+1. Use a disposable Chromium profile. Load the unpacked extension, enter a test wallet address and create a new vault. Save the **vault backup** separately for the second profile. Use fake logins only. The first transfer links this profile to the server URL and wallet.
+2. Open **Sync → Set up automatic sync → Local test → Download setup file**. Save the signed public file as `~/Downloads/keyvault-cache-policy.json`. It authorizes the test vault and extension. Never send the private vault backup to the server.
+3. From the root of this checkout with Bun and the project dependencies installed, run the following command. Leave it running.
+
+   ```sh
+   bun run sync:local
+   ```
+
+   If the download has another name, pass the path as in `bun run sync:local "/path/to/setup.json"`. The server listens on `http://127.0.0.1:8787/sync` and saves the encrypted history to a local SQLite file. It prints the file path at startup. This command never connects to Turso.
+4. When the terminal shows **Listening**, click **Enable sync**. Keyvault checks access first. If the check fails, sync stays off. Once the status reads **On**, add a fake login. Look for **Encrypted edit stored.** in the terminal.
+5. To see the login on another profile, load the same unpacked folder there, enter the same test wallet address and import the first profile’s **vault backup**. Choose **Sync → Set up automatic sync → Local test → Enable sync**. Reuse the running server. Check **Vault** for the login.
+
+Choose **Turn off** in each test profile, then press Ctrl+C in the terminal. This stops future checks and the local server. Previously sent edits and requests already in flight are unaffected. Restarting the same command reuses the SQLite file under `$XDG_STATE_HOME/keyvault/sync-tests` or `~/.local/state/keyvault/sync-tests`.
+
+### Connect to a server you already have
+
+Choose **Sync → Set up automatic sync → Existing server**. Ask the operator for the HTTPS URL ending in `/sync`. They need the signed public setup file from **Setting up the server yourself?** to authorize your extension and vault. Select **Enable sync**. A second device needs its extension origin authorized too. The bundled test launcher accepts one origin at a time.
+
+The server operator chooses the storage backend. A hosted service can use Turso. Only the operator needs database credentials. Do not paste a database token, repository URL or wallet website into the server field. **Turn off** stops future checks in this profile and leaves existing server copies in place.
+
+See the [automatic sync guide](docs/reviews/2026-12-13-automatic-sync.md) for hosted staging, conflict resolution and confirmation, and [signed cache access](docs/reviews/2026-12-13-vault-secret.md) for authentication details.
+
+### Developer notes
 
 The [sync protocol and encrypted browser journal](docs/plans/sync-protocol.md) are available for integration testing with in-memory, SQLite and Turso adapters. The [Turso staging report](docs/reviews/2026-12-13-turso.md) explains how to run the hosted database test. The [browser and cache report](docs/reviews/2026-12-13-cache.md) covers concurrent updates and recovery with the cache offline. The [publication and migration report](docs/reviews/2026-12-13-publication.md) covers frontend verification and restore tests. The hosted API and automatic migration remain disabled in the released workflow. The extension still publishes legacy bundles. See [ADR-004](memory-bank/decisions/adr-004-encrypted-remote-staging.md), the [test-first plan](docs/plans/2026-12-12-remote-staging.md), and the [security/readiness report](docs/reviews/2026-12-12-report.md).
 

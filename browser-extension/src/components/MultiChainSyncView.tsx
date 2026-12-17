@@ -154,7 +154,8 @@ export const MultiChainSyncView = ({
         <RefreshCw size={14} />Refresh status
       </button>
     </div>
-    {!enabledChainIds.length ? <p className="hint">Enable chains in Settings to sync credentials.</p> :
+    {enabledChainIds.length > 0 && <p className="hint">Open the wallet page, then choose Push and approve the transaction in your wallet.</p>}
+    {!enabledChainIds.length ? <p className="hint">To publish on-chain, enable a chain in Settings.</p> :
       isDiscovering ? <p className="hint" role="status">Checking chains…</p> :
       error ? <div className="surface space-y-2">
         <p role="alert">{error}</p>

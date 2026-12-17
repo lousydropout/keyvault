@@ -49,6 +49,7 @@ export function GitHubSync({ sourceEncrypteds, encryptedsLoaded, pendingCreds, c
     isDiscovering={state.matches("discovering")}
     isSyncing={preparing || state.matches("syncing")}
     syncTargetUrl={state.context.syncTargetUrl}
+    pushComplete={state.matches("success")}
     error={error || state.context.error}
     onPush={push} onRetry={discover} />;
 }

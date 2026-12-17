@@ -11,6 +11,7 @@ type GitHubSyncRowProps = {
   status: GitHubRepoSyncStatus | undefined;
   isSyncing: boolean;
   isCurrentSyncTarget: boolean;
+  pushComplete?: boolean;
   onPush: () => void;
 };
 
@@ -22,15 +23,13 @@ type GitHubSyncRowProps = {
  */
 const getRepoStatusText = (status: GitHubRepoSyncStatus | undefined): string => {
   if (!status) return "Unavailable";
-  if (status.status === "up-to-date") return "Up to date";
-  const entries = status.behind === 1 ? "entry" : "entries";
-  return `${status.behind} ${entries} behind`;
+  return `${status.numEntries} ${status.numEntries === 1 ? "file" : "files"} on GitHub`;
 };
 
 /**
  * Presentational component for a single GitHub repository sync row.
  *
- * Mirrors `ChainSyncRow` layout: status dot, display name, behind text,
+ * Mirrors `ChainSyncRow` layout: status dot, display name, file count,
  * and a Push button. The "Open" button is omitted because GitHub repos
  * have no associated dApp URL.
  */
@@ -40,12 +39,13 @@ export const GitHubSyncRow = ({
   status,
   isSyncing,
   isCurrentSyncTarget,
+  pushComplete,
   onPush,
 }: GitHubSyncRowProps) => {
-  const statusText = getRepoStatusText(status);
-  const colorClass = multiChainSyncHelpers.getStatusColorClass(status);
-  const textColorClass = multiChainSyncHelpers.getStatusTextColorClass(status);
-  const isPushDisabled = multiChainSyncHelpers.isSyncDisabled(status, isSyncing);
+  const statusText = pushComplete ? "Push complete" : getRepoStatusText(status);
+  const colorClass = pushComplete ? "bg-green-500" : multiChainSyncHelpers.getStatusColorClass(status);
+  const textColorClass = pushComplete ? "text-green-400" : multiChainSyncHelpers.getStatusTextColorClass(status);
+  const isPushDisabled = pushComplete || multiChainSyncHelpers.isSyncDisabled(status, isSyncing);
 
   return (
     <div
@@ -56,7 +56,7 @@ export const GitHubSyncRow = ({
         <div className={`w-2 h-2 shrink-0 rounded-full ${colorClass}`} />
         <div>
           <div className="text-white font-medium">{repoName}</div>
-          <div className={`text-[13px] ${textColorClass}`}>{statusText}</div>
+          <div role="status" className={`text-[13px] ${textColorClass}`}>{statusText}</div>
         </div>
       </div>
       <Button
@@ -81,6 +81,7 @@ export type GitHubSyncViewProps = {
   isDiscovering: boolean;
   isSyncing: boolean;
   syncTargetUrl: string | null;
+  pushComplete?: boolean;
   error: string | null;
   onPush: (repoUrl: string) => void;
   onRetry: () => void;
@@ -98,6 +99,7 @@ export const GitHubSyncView = ({
   isDiscovering,
   isSyncing,
   syncTargetUrl,
+  pushComplete,
   error,
   onPush,
   onRetry,
@@ -134,7 +136,8 @@ export const GitHubSyncView = ({
         </div>
       )}
 
-      <p className="hint mb-2">GitHub stores encrypted copies. Counts can differ from the chain. Pushing here leaves local changes pending for chain sync.</p>
+      <p className="hint mb-2">Push adds encrypted files. Keyvault counts files here. It can’t restore from GitHub or verify the contents.</p>
+      <p className="hint mb-3">Changes stay pending for the blockchain. Pushing again can create duplicate copies.</p>
       <div className="space-y-3">
         {repoUrls.map((url) => (
           <GitHubSyncRow
@@ -144,6 +147,7 @@ export const GitHubSyncView = ({
             status={repoStatuses.get(url)}
             isSyncing={isSyncing || isDiscovering}
             isCurrentSyncTarget={syncTargetUrl === url}
+            pushComplete={pushComplete && syncTargetUrl === url}
             onPush={() => onPush(url)}
           />
         ))}

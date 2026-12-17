@@ -10,15 +10,21 @@ Pending edits are saved locally first. The browser signs encrypted revisions and
 
 ## Trying it with synthetic credentials
 
+For a local SQLite test, follow [Try it on one computer](../../README.md#try-it-on-one-computer). Run `bun run sync:local` in the repository root. No hosted database is involved.
+
+### Hosted Turso staging
+
+The steps below use a loopback service backed by a **hosted Turso database**. Only use synthetic credentials.
+
 1. Use a clean browser profile, a test wallet and a newly generated test vault. Keep real data out of the staging database. Build the extension in `browser-extension` with `bun run build` and load the unpacked build in Chrome.
-2. From **Sync**, download the public service policy. This JSON contains the extension origin, public signing identity and signed private-read policy. Transfer it directly to the host. Verify its source because the file supplies the host’s trust anchor. Never substitute the vault backup or a file downloaded from the database.
+2. Open **Sync → Set up automatic sync → Existing server → Setting up the server yourself? → Download setup file**. This JSON contains the extension origin, public signing identity and signed private-read policy. Transfer it directly to the host. Verify its source because the file supplies the host’s trust anchor. Never substitute the vault backup or a file downloaded from the database.
 3. From the repository root, start the service using the existing [staging setup](2026-12-13-turso.md).
 
    ```sh
    bun cache/serve.ts ~/Downloads/keyvault-cache-policy.json --synthetic-staging
    ```
 
-4. In **Sync**, enter `http://127.0.0.1:8787/sync` and choose **Enable sync**. Add a synthetic password. On a second profile using the same extension origin, import the vault backup, select the same wallet and enable the same endpoint. Check that the new record appears before making a wallet transaction.
+4. In **Existing server**, enter `http://127.0.0.1:8787/sync` and choose **Enable sync**. Add a synthetic password. On a second profile using the same extension origin, import the vault backup, select the same wallet and enable the same endpoint. Check that the new record appears before making a wallet transaction.
 5. Each machine needs its own loopback service or access to a separately hosted HTTPS service. Only the service should hold database credentials. The launcher accepts one trusted extension origin per process. Origins can differ between installations. For a separate database, use `--configured` with host environment variables `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`. Both modes bind to loopback. No public endpoint was deployed.
 
 The first transfer pins the service URL and wallet in the encrypted journal. Reuse the same endpoint when reconnecting. There is no automated provider migration. Keep the service running when using sync. Private reads require signed requests, and clock skew can cause rejection. The preview supports a single personal vault, tenant `personal`, policy revision 1 and epoch 1.
