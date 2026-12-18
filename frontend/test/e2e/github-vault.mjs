@@ -541,6 +541,74 @@ async function runVaultScenario() {
   await a.click("Create GitHub vault");
   await a.visible("Credentials");
   await checkDisk(a);
+  if (process.argv.includes("--backups")) {
+    const { cloudFixture } = await import("./cloud-fixture.mjs");
+    const { panel, click, visible } = a;
+    const { state, objects, drive, access } = await cloudFixture(panel.context(), panel, errors);
+    const copy = name => panel.getByRole("article", { name: name + " backup" });
+    const action = (name, label) => copy(name).getByRole("button", { name: label, exact: true }).click();
+    await click("Sync");
+    for (const name of ["S3", "Google Drive"]) {
+      await click("Add " + name + " backup");
+      await access(name);
+      await click("Save and back up");
+      await copy(name).getByText("Up to date").waitFor();
+    }
+    await visible("Verified on GitHub");
+    assert.equal(writes.length, 1);
+    await click("Vault");
+    state.driveOffline = true;
+    await click("New login");
+    await panel.locator("#URL").fill("https://demo.test");
+    await panel.locator("#username").fill("demo-login");
+    await panel.locator("#password-input").fill("synthetic-password");
+    await click("Add credential");
+    await waitForWrites(2);
+    await click("Sync");
+    await copy("Google Drive").getByText("Needs attention").waitFor();
+    await copy("S3").getByText(/Revision 1/).waitFor();
+    await visible("Verified on GitHub");
+    await preview(panel, "additional-backups");
+    state.driveOffline = false;
+    await action("Google Drive", "Back up now");
+    await copy("Google Drive").getByText(/Revision 1/).waitFor();
+    await copy("Google Drive").getByText("Manage backup").click();
+    const download = panel.waitForEvent("download");
+    await action("Google Drive", "Download backup checkpoint");
+    const proof = join(temp, "drive-proof.json");
+    await (await download).saveAs(proof);
+    const remote = JSON.stringify([...objects, ...drive]);
+    for (const text of [remote, JSON.stringify(await panel.evaluate(() => chrome.storage.local.get(null)))])
+      for (const secret of ["demo-login", "synthetic-password", "synthetic-test-token", "synthetic-test-secret", repoToken])
+        assert(!text.includes(secret));
+    if (!await copy("Google Drive").getByText("Remove backup").isVisible())
+      await copy("Google Drive").getByText("Manage backup").click();
+    await action("Google Drive", "Remove backup");
+    await action("Google Drive", "Stop backing up");
+    await copy("Google Drive").waitFor({ state: "detached" });
+    await click("Settings");
+    await click("Log out");
+    await panel.getByRole("alertdialog").getByRole("checkbox").check();
+    await click("Log out and clear local vault");
+    await visible("Protect this browser");
+    await panel.getByRole("checkbox").check();
+    await panel.locator("[name=password]").fill(passphrase);
+    await panel.locator("[name=confirm]").fill(passphrase);
+    await click("Encrypt local vault");
+    await click("Use S3 or Google Drive");
+    await click("Google Drive");
+    await click("Restore");
+    await panel.getByLabel("Vault backup", { exact: true }).setInputFiles(backup);
+    await panel.getByLabel("Signed checkpoint (optional)").setInputFiles(proof);
+    await access("Google Drive");
+    await click("Restore from Google Drive");
+    await visible("demo-login");
+    assert.equal(writes.length, 2);
+    assert.equal(JSON.stringify([...objects, ...drive]), remote);
+    assert.deepEqual(errors, []);
+    console.log("PASS GitHub primary with S3 and Drive backups, isolated failure, retry, removal and independent restore");
+    return;
+  }
   if (process.argv.includes("--hardhat")) {
     const { hardhatContacts } = await import("./hardhat-contacts.mjs");
     await hardhatContacts(a);

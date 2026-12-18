@@ -30,7 +30,9 @@ Check the version in **Extensions → Manage extensions → Keyvault → Details
 | Publish with a wallet | [Astar or Base](docs/guide/keyvault-user-guide.md#publish-to-a-blockchain) | **Sync → Manual uploads → Open**, connect the same account on the [wallet page](https://dapp.blockchainkeyvault.com/), then **Push** in the extension. Check fees before approving. |
 | Share pending wallet edits | [Optional automatic sync](#automatic-sync) | A configured server receives encrypted edits. Wallet publication is still manual. |
 
-**Development build only.** Select **Use S3 or Google Drive** during setup or **Sync → Move to S3 or Google Drive** in an existing GitHub vault. One primary destination per profile. Moving leaves the old copy intact. Keep the vault backup file separately and download a new signed checkpoint after moving.
+**Development build only.** To keep GitHub as your primary and back up to both services, open **Sync → Additional backups**. Choose **Add S3 backup**, then **Add Google Drive backup**. After successful sync, this browser copies verified changes to each destination independently. [Recovery and access instructions](docs/guide/keyvault-user-guide.md#add-backups-without-changing-primary-storage).
+
+To make S3 or Drive your primary instead, select **Use S3 or Google Drive** during setup or **Sync → Move to S3 or Google Drive**. Moving leaves the old copy intact. Keep your vault key file separately and save a signed checkpoint for each destination.
 
 The [storage interface](browser-extension/src/storage/types.ts) shares signed history, conflict handling and restore checks across GitHub, S3 and Drive. Blockchain publication still needs wallet approval. For Chrome sign-in, set `KEYVAULT_GOOGLE_CLIENT_ID` to a Chrome Extension OAuth client ID matching the installed extension when building. Without it, Drive accepts a temporary app data token. Run `bun run test:cloud-storage` to test isolated provider fixtures in Chromium.
 

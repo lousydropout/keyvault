@@ -1,7 +1,9 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { local, storage } from "./vaultFixture";
 import * as githubApi from "@/github/api";
-import { changeAccess, install, primaryField, syncPrimary, type Primary } from "@/github/storage";
+import * as providers from "@/storage/provider";
+import { location } from "@/storage/objects";
+import { backUp, removeCopy, changeAccess, install, primaryField, syncPrimary, type Primary } from "@/github/storage";
 import { githubFixture } from "@/github/__tests__/githubFixture";
 import { createReceipt, initialize, restore, sealHistory, synchronize } from "@/github/history";
 import { createVaultBackup, openVaultKeys } from "@/sync/vaultKeys";
@@ -261,4 +263,51 @@ it("stops a validly signed fork at restore before automatic snapshot migration",
   await expect(install("restore", repo, token, backup, alive, JSON.stringify(receipt))).rejects.toThrow("Checkpoint mismatch");
   expect(files).toEqual(before);
   expect(local[primaryField]).toBeUndefined();
+});
+
+it("backs up only the verified prefix and keeps primary access and local edits isolated", async () => {
+  const target = { kind: "drive", account: "123" } as const;
+  const access = { kind: "drive", token: "test-drive-token" } as const;
+  const destination = await location(target);
+  const remote = githubFixture(destination);
+  await initialize(api, repo, keys, [row]);
+  await install("restore", repo, token, backup, alive);
+  const pending = [row, { ...row, id: 2, password: "not-synced" }];
+  await seed(PENDING_CREDS, pending);
+  const before = await config();
+  const adapter = vi.spyOn(providers, "provider").mockResolvedValue(remote.api);
+  await backUp(keys, { kind: "add", target, access }, alive);
+  expect((await restore(remote.api, destination, keys)).rows).toEqual([row]);
+  expect(await config()).toMatchObject(before);
+  expect(await decode(PENDING_CREDS)).toEqual(pending);
+  expect(JSON.stringify(local)).not.toContain(access.token);
+  await expect(backUp(keys, { kind: "add", target, access }, alive)).rejects.toThrow(/already connected/);
+  const id = destination.branch;
+  adapter.mockRejectedValueOnce(new Error("bad credential"));
+  await expect(backUp(keys, { kind: "renew", id, access: { ...access, token: "invalid" } }, alive)).rejects.toThrow();
+  expect((await config()).backups?.[0].access).toEqual(access);
+  await removeCopy(keys, id, alive);
+  expect((await config()).backups).toEqual([]);
+  expect(remote.writes()).toBe(1);
+});
+
+it("keeps both destinations after concurrent setup and rejects a backup to the primary itself", async () => {
+  const drive = { kind: "drive", account: "456" } as const;
+  const bucket = { kind: "s3", region: "auto", url: "https://example.test/bucket" } as const;
+  const driveRepo = await location(drive);
+  const s3Repo = await location(bucket);
+  const driveApi = githubFixture(driveRepo);
+  const s3Api = githubFixture(s3Repo);
+  const addDrive = { kind: "add", target: drive, access: { kind: "drive", token: "demo-drive" } } as const;
+  await install("create", repo, token, backup, alive);
+  vi.spyOn(providers, "provider").mockImplementation(async dest =>
+    dest.branch === s3Repo.branch ? s3Api.api : driveApi.api);
+  await Promise.all([
+    backUp(keys, addDrive, alive),
+    backUp(keys, { kind: "add", target: bucket, access: { kind: "s3", id: "demo", secret: "demo-secret" } }, alive),
+  ]);
+  expect((await config()).backups).toHaveLength(2);
+  await install("move", driveRepo, addDrive.access, backup, alive);
+  expect((await config()).backups?.map(c => c.repo)).toEqual([s3Repo]);
+  await expect(backUp(keys, addDrive, alive)).rejects.toThrow(/primary storage/);
 });

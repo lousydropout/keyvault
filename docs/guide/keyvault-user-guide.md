@@ -96,9 +96,23 @@ Keep the terminal private. Paste only the access token into **Drive access token
 
 Drive saves each revision as a new file. A [reserved file ID](https://developers.google.com/workspace/drive/api/guides/create-file#use_a_pre-generated_id_to_upload_files) prevents two writers from publishing the same next revision. Initialize on one device, then restore everywhere else. Duplicate initial revisions stop sync. Drive multipart uploads are limited here to 5 MiB per file.
 
+### Add backups without changing primary storage
+
+For example, keep GitHub as the place where devices exchange changes and store extra encrypted copies on S3 and Google Drive.
+
+1. Open **Sync**, check that the primary has finished syncing, then find **Additional backups**. **Move to S3 or Google Drive** switches the primary, so leave that button alone for this setup.
+2. Choose **Add S3 backup**. Enter a separate bucket or prefix and credentials as described above. Select **Save and back up**. Repeat with **Add Google Drive backup**. You can use either or both.
+3. Check each destination’s revision and time. **Up to date** means the copy matches the last verified primary history. Pending local edits and unresolved conflicts wait for successful primary sync. This browser sends new revisions while the panel is open and unlocked. Each copy includes encrypted history, including deletions.
+4. For each destination, open **Manage backup → Download backup checkpoint** after syncing important changes. Keep the latest checkpoint for each location and your original vault key file outside the remote storage. The key works across these copies. A checkpoint is specific to its location.
+5. Test a restore in a fresh browser profile. Choose **Use S3 or Google Drive → provider → Restore**, then supply your key file, the matching checkpoint and storage access. The restored copy becomes that profile’s primary. Pause other writers before continuing there so the histories stay together.
+
+**If a backup fails**, the primary and other destinations continue independently. Automatic retries follow successful primary sync. **Back up now** verifies the remote batches and retries from the last confirmed primary state. For expired credentials choose **Manage backup → Update access**. If the remote history went backwards or contains different or newer changes, Keyvault stops that backup. Check the remote copy separately before choosing a fresh destination.
+
+**Manage backup → Remove backup → Stop backing up** forgets the destination and access in this browser. Existing remote files remain. Backup settings are local to the profile. After logout or restore, connect the destinations again. Use a single browser for initial setup, especially for Drive. Backups add redundancy and share the same vault key. Protect that key separately.
+
 ### Switch, reconnect or restore
 
-- **Switch** from GitHub or another cloud destination via **Sync → Move to S3 or Google Drive**. From a wallet, disable automatic server sync and open **Settings → Wallet and storage**. Sync first and stop editing on other devices. Moving copies this browser’s history, including earlier revisions, into a new destination. Wallet-only contacts stay local. There is no ongoing mirror. Other browsers still use the old location until you restore them from the new one. Download a fresh checkpoint for the new destination.
+- **Switch** from GitHub or another cloud destination via **Sync → Move to S3 or Google Drive**. From a wallet, disable automatic server sync and open **Settings → Wallet and storage**. Sync first and stop editing on other devices. Moving copies this browser’s history, including earlier revisions, into a new destination. Wallet-only contacts stay local. The previous primary receives no further writes from this browser unless you explicitly configure it as a backup. Other configured backups continue. Other browsers still use the old location until you restore them from the new one. Download a fresh checkpoint for the new destination.
 - **Reconnect** via **Sync → Disconnect or update access**. Disconnect, enter fresh credentials for the original location, then choose **Reconnect**. Pending edits stay in the browser. Revoke old credentials with the provider. Disconnecting cannot revoke a Google grant.
 - **Restore** in a fresh profile via **Use S3 or Google Drive → provider → Restore**. Choose the original vault key file and the latest checkpoint from this location. If you skip the checkpoint, a valid older history can pass verification. Supply the same storage settings and authorize access. Verify your newest entries before clearing any working installation.
 

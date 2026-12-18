@@ -21,7 +21,7 @@
     "test:passkey-popup": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/passkey-popup.mjs",
     "test:credential-memory": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/credential-memory.mjs",
     "test:protection": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/protection.mjs",
-    "test:cloud-storage": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/cloud-storage.mjs",
+    "test:cloud-storage": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/cloud-storage.mjs && node frontend/test/e2e/github-vault.mjs --backups",
     "test:github-vault": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/github-vault.mjs",
     "test:contacts": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/github-vault.mjs --contacts && node frontend/test/e2e/hardhat-contacts.mjs && node frontend/test/e2e/github-vault.mjs --hardhat",
     "test:automatic-sync": "cd browser-extension && bun run local:chrome && cd .. && node frontend/test/e2e/automatic-sync.mjs",

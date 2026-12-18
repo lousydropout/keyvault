@@ -1,4 +1,4 @@
-import { CloudAccessForm, CloudSetup, providerName } from "../storage/cloudViews";
+import { Backups, CloudAccessForm, CloudSetup, providerName } from "../storage/cloudViews";
 import { Contacts } from "../side_panel/contacts";
 import { GenerateKeypair } from "../side_panel/generateKeypair";
 import { contactData, contactMethod, displayFingerprint, trustLabel } from "../utils/contacts";
@@ -16,7 +16,7 @@ import { Settings } from "../side_panel/settings";
 import type { Cred } from "../utils/credentials";
 import { failure } from "./api";
 import { Connect } from "./Connect";
-import { changeAccess, primaryField, syncPrimary, type Primary } from "./storage";
+import { backUp, changeAccess, primaryField, syncPrimary, type Primary } from "./storage";
 import { download } from "../utils/utility";
 import { sessionId, sessionExpired } from "../utils/localVault";
 import { readPending } from "../utils/loginIndex";
@@ -68,7 +68,14 @@ export function GitHubDashboard() {
     running.current = true;
     setBusy(true);
     try {
-      const result = await syncPrimary(keys, () => mounted.current, choice);
+      const result = await syncPrimary(keys, () => mounted.current, choice, ids => {
+        // Start once per successful sync. An offline destination must not
+        // block the primary or trigger retries when a sibling finishes.
+        for (const id of ids) {
+          void backUp(keys, { kind: "auto", id }, () => mounted.current)
+            .catch(() => { /* Retry on the next sync. Errors are shown per destination. */ });
+        }
+      });
       if (!mounted.current) return;
       setError("");
       setReview(result);
@@ -102,6 +109,7 @@ export function GitHubDashboard() {
     return () => window.clearTimeout(timer);
   }, [rows, sync, pending, connected, review]);
 
+  const behind = (config?.backups ?? []).filter(copy => copy.error || copy.point.digest !== config?.point.digest);
   if (failureReading || rowsError || (ready && !config))
     return <p role="alert" className="page">Cannot open the vault. Check your local backup and reopen the panel.</p>;
   if (!config || !loaded || !keys) return <p role="status" className="page">Opening vault…</p>;
@@ -140,6 +148,7 @@ export function GitHubDashboard() {
     {view !== "Sync" && <button className="flex items-center px-4 pt-3 gap-2 text-xs text-muted-foreground hover:text-violet-200"
       onClick={() => setView("Sync")}>
       <Icon size={14} /> {provider} · <span className={error || review || needsUpgrade || !connected ? "text-amber-300" : ""}>{status}</span>
+      {behind.length > 0 && <span className="text-amber-300">· {behind.some(copy => copy.error) ? "Check backups" : "Backup pending"}</span>}
     </button>}
     {view === "Sync" ? <main className="page">
       <h1>Sync</h1>
@@ -190,6 +199,7 @@ export function GitHubDashboard() {
         <Button disabled={busy || review.conflicts.some(c => !keep[c.id])}
           onClick={() => sync({version: review.version, keep})}>Resolve and sync</Button>
       </section>}
+      <Backups keys={keys} config={config} ready={connected && !busy && !review && !pending && !needsUpgrade && !error} />
       <section className="surface space-y-2">
         <h2>Restore on another device</h2>
         <p className="hint">Keep a signed checkpoint outside {provider}. On restore it detects missing or changed history through the saved revision. Save a new one after syncing important edits.</p>

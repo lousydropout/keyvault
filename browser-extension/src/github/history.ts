@@ -176,6 +176,30 @@ export async function initialize(api: VaultStorage, repo: Repository, keys: Keys
   return upload(api, repo, keys, head, empty(), rows);
 }
 
+// A backup can only follow the primary's verified history. Never merge a
+// remote edit into the source or replace a different, longer or rolled-back log.
+export async function appendBackup(api: VaultStorage, repo: Repository, keys: Keys,
+  rows: Cred[], prior?: Checkpoint, fullCheck = false): Promise<Checkpoint> {
+  validate(rows);
+  if (!repo.destination) throw new StorageError("Select a cloud backup destination.");
+  if (prior) await verifyPrefix(prior, rows);
+  await api.verify(repo);
+  const head = await api.head(repo);
+  if (!head || head.snapshot) throw missing();
+  if (!head.index) {
+    if (prior || head.files.size) throw missing();
+    return (await upload(api, repo, keys, head, empty(), rows)).point;
+  }
+  const previous = await readCatalog(api, repo, keys, head, !fullCheck && prior?.verified
+    ? { rows: rows.slice(0, prior.count), verified: prior.verified } : undefined);
+  if (prior) await verifyPrefix(prior, previous.rows);
+  const { point } = await saved(previous);
+  if (point.count > rows.length || point.digest !== await rowsDigest(rows.slice(0, point.count)))
+    throw new StorageError("This backup contains different or newer changes. Nothing was overwritten. Check the original vault.");
+  if (point.count === rows.length && !previous.repairs.size) return point;
+  return (await upload(api, repo, keys, head, previous, rows.slice(point.count))).point;
+}
+
 async function snapshot(api: VaultStorage, repo: Repository, keys: Keys, head: Head) {
   if (head.index || head.files.size || !head.snapshot) throw missing();
   const file = await api.read(repo, snapshotFile, head.sha);

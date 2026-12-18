@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { createReceipt, initialize, restore, synchronize } from "../github/history";
+import { appendBackup, createReceipt, initialize, restore, synchronize } from "../github/history";
 import { createVaultBackup, openVaultKeys } from "../sync/vaultKeys";
 import { basePasswordCred } from "../utils/credentials";
 import { location, objects } from "./objects";
@@ -14,7 +14,10 @@ async function fixture() {
   let active = true;
   const store: ObjectStore = {
     latest: async () => history.at(-1) ?? null,
-    get: async id => files.get(id)!,
+    async get(id) {
+      if (!files.has(id)) throw new Error("Missing vault object");
+      return files.get(id)!;
+    },
     async put(body) {
       const id = crypto.randomUUID();
       files.set(id, body);
@@ -96,4 +99,46 @@ it("refuses a stale publish and preserves both sides of a concurrent edit", asyn
   if (!("conflicts" in conflict)) throw Error();
   expect(conflict.conflicts[0].remote).toMatchObject(edit);
   expect(conflict.conflicts[0].local).toMatchObject({ password: "local" });
+});
+
+it("backs up new revisions only, including after an acknowledgement is lost", async () => {
+  const { open, keys, files, history, repo } = await fixture();
+  const rows = [first, { ...first, id: 42 }];
+  const point = await appendBackup(open(), repo, keys, [first]);
+  const original = [...files][0];
+  const updated = await appendBackup(open(), repo, keys, rows, point);
+  expect(files.size).toBe(2);
+  expect(files.get(original[0])).toBe(original[1]);
+  expect(await appendBackup(open(), repo, keys, rows, point)).toEqual(updated);
+  expect(history).toHaveLength(2);
+  expect((await restore(open(), repo, keys)).rows).toEqual(rows);
+});
+
+it("never merges a different or newer backup into the source or overwrites it", async () => {
+  const { open, keys, history, repo } = await fixture();
+  await appendBackup(open(), repo, keys, [first]);
+  for (const rows of [[], [{ ...first, password: "different" }]]) {
+    await expect(appendBackup(open(), repo, keys, rows)).rejects.toThrow(/different or newer/);
+  }
+  expect(history).toHaveLength(1);
+  expect((await restore(open(), repo, keys)).rows).toEqual([first]);
+});
+
+it("stops on a vanished manifest or rollback to a valid shorter backup", async () => {
+  const { open, keys, history, repo } = await fixture();
+  const base = await appendBackup(open(), repo, keys, []);
+  const point = await appendBackup(open(), repo, keys, [first], base);
+  for (let i = 0; i < 2; i++) {
+    history.pop();
+    await expect(appendBackup(open(), repo, keys, [first], point)).rejects.toThrow(/missing/);
+  }
+  expect(history).toHaveLength(0);
+});
+
+it("rechecks previously cached batches on manual backup", async () => {
+  const { open, keys, files, repo } = await fixture();
+  const point = await appendBackup(open(), repo, keys, [first]);
+  files.clear();
+  await expect(appendBackup(open(), repo, keys, [first], point, true)).rejects.toThrow(/Missing vault object/);
+  expect(files.size).toBe(0);
 });
