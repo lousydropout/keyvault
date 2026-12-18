@@ -42,7 +42,7 @@ export const session = storage.session.values;
 export const permission = vi.fn(async () => true);
 export const queryState = vi.fn((_seconds: number, reply: (state: string) => void) => reply("active"));
 
-vi.mock("webextension-polyfill", () => ({ default: { get storage() { return storage; } } }));
+vi.mock("webextension-polyfill", () => ({ default: { get storage() { return storage; }, get permissions() { return chrome.permissions; } } }));
 
 beforeEach(() => {
   listeners.clear();

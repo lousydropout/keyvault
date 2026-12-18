@@ -1,3 +1,4 @@
+import { BrowserTransfer } from "./BrowserTransfer";
 import { SiteIconSettings } from "./siteIcons";
 import { SettingsGroup } from "@/components/SettingsGroup";
 import { lazy, Suspense } from "react";
@@ -99,7 +100,7 @@ function LogoutSection({ github, pending, download }: {
       <AlertDialogContent className="w-[calc(100%-2rem)] max-w-sm max-h-[90vh] overflow-y-auto rounded-xl p-4">
         <AlertDialogTitle>Log out of this browser?</AlertDialogTitle>
         <AlertDialogDescription>
-          This clears Keyvault’s logins, authenticator keys, passkeys, contacts, message keys, vault keys, tokens and settings from this browser profile. Remote copies stay in place.
+          This clears Keyvault’s logins, authenticator keys, passkeys, contacts, message keys, vault keys, tokens, received secrets and settings from this browser profile. Remote copies stay in place.
           {!github && " Wallet contacts exist only here. Logging out permanently removes this address book."}
         </AlertDialogDescription>
         <div className="rounded-lg bg-card p-3 space-y-2">
@@ -312,6 +313,7 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
     </div>
     <ProtectionSettings />
     <PasskeySettings />
+    {import.meta.env.MODE !== "firefox" && <BrowserTransfer vaultKey={cryptoKey} />}
     {github && <SiteIconSettings />}
     {!github && <SettingsGroup title="Wallet and storage" icon={Wallet} open={walletOpen} onChange={setWalletOpen}
       detail="Check networks or change storage">

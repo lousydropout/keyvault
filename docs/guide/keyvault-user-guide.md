@@ -10,7 +10,7 @@ Chrome extension **0.5.0 preview** · [Download the ZIP](https://github.com/lous
 
 > **Check your version.** For 0.2.0, use the [wallet guide](https://www.blockchainkeyvault.com/docs). Before upgrading, [save the key and encrypted export](https://www.blockchainkeyvault.com/docs#files) separately. Keep your original installation.
 
-[Setup](#set-up-your-vault) · [GitHub](#connect-a-private-repository) · [S3 and Drive](#use-s3-or-google-drive) · [Logins](#save-and-fill-logins) · [Codes](#add-an-authenticator) · [Passkeys](#use-a-passkey) · [Backups](#back-up-your-passwords) · [Sync](#sync-between-browsers) · [Logout](#lock-or-log-out) · [Restore](#restore-access) · [Blockchain](#publish-to-a-blockchain)
+[Setup](#set-up-your-vault) · [Browser transfer](#transfer-a-secret-between-browser-profiles) · [GitHub](#connect-a-private-repository) · [S3 and Drive](#use-s3-or-google-drive) · [Logins](#save-and-fill-logins) · [Codes](#add-an-authenticator) · [Passkeys](#use-a-passkey) · [Backups](#back-up-your-passwords) · [Sync](#sync-between-browsers) · [Logout](#lock-or-log-out) · [Restore](#restore-access) · [Blockchain](#publish-to-a-blockchain)
 
 ## Set up your vault
 
@@ -379,6 +379,54 @@ If you replaced a working token, revoke it on GitHub once you’ve switched all 
 GitHub can see repository metadata, file sizes and update times. Keep an independent backup. A repository owner can remove or rewrite history.
 
 > **Already using a wallet?** The GitHub backup under **Manual uploads** is one-way. Use **Move vault to GitHub** for two-way sync. This leaves old chain records and manual backups in place.
+
+## Transfer a secret between browser profiles
+
+**Linux development build only.** Use this to send a token, an API key or a saved password to another Chrome, Chromium or Brave profile on the same computer. Both profiles need the same Keyvault vault key. Their local passphrases can differ. For a new browser, [restore the vault](#restore-access) first. Use regular sync to keep full logins up to date.
+
+### Install the local helper
+
+In each browser, load the development extension and open **Settings → Browser transfer → Set up the CLI on Linux**. Copy the install command shown there. Each browser needs its own registration. The ID can differ between store and unpacked versions.
+
+Run these commands from a trusted Keyvault checkout with Bun and Node.js 22.19 or later. Replace each example ID with the one in that browser. Use only the lines for your browsers.
+
+```sh
+bun install --frozen-lockfile
+bun run build:agent
+node agent-cli/dist/keyvault-browser.cjs install chrome CHROME_EXTENSION_ID
+node agent-cli/dist/keyvault-browser.cjs install brave BRAVE_EXTENSION_ID
+node agent-cli/dist/keyvault-browser.cjs install chromium CHROMIUM_EXTENSION_ID
+```
+
+The helper copies its executable into `~/.keyvault-browser` and registers one extension ID per browser in your user configuration. Reinstall after changing the extension ID, helper build or Node path. Use the standard desktop browser installation and default user data directory. Sandboxed packages or custom data directories may use a different host location. Keep this folder and your browser profiles outside coding-agent sandboxes.
+
+### Send one item
+
+1. Unlock both profiles. In **Settings → Browser transfer**, choose **Send** in the source and **Receive** in the destination. Allow the local helper when prompted. Keep both sections open. Each ID lasts three minutes.
+2. From the repository root, run the following commands. If just one sender and one receiver are available, the first command prints the full second command. Otherwise replace the two IDs with the temporary values on the panels. Leave the second command running.
+
+   ```sh
+   node agent-cli/dist/keyvault-browser.cjs browsers
+   node agent-cli/dist/keyvault-browser.cjs send --from SEND_ID --to RECEIVE_ID
+   ```
+
+3. Compare **Other panel** with the actual **Send ID** in the source. In the destination, choose **Accept one secret**.
+4. In the source, verify the **Receive ID**. Enter a label and token, choose a saved login to send just its password and site label, or select an earlier received item. Choose **Send secret**. Keep secrets out of terminal commands.
+5. Wait for confirmation. In the destination, open **Received secrets** in the same section. Use **Copy** only when needed. This places the value on the system clipboard. Use **Delete → Confirm delete** to remove it. Duplicate labels stay separate.
+
+Received items are encrypted locally. They are excluded from vault sync and credential backups. They do not change provider settings. **Logging out deletes them.** Keep another way to recover important tokens.
+
+If a request stalls, check for a browser permission prompt. If no profiles appear, check the extension IDs and installation. A verification failure may indicate different vault keys. Cancel, lock or collapse the section to stop. If confirmation is lost after sending, check the destination before retrying. Start a new pair of sessions for each item.
+
+### Remove the helper
+
+Close both transfer sections. Run the removal command for each installed browser, replacing `chrome` with `brave` or `chromium` as needed.
+
+```sh
+node agent-cli/dist/keyvault-browser.cjs uninstall chrome
+```
+
+Removing the helper leaves received items in the extension. Delete those separately if desired.
 
 ## Lock or log out
 

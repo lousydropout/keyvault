@@ -6,11 +6,17 @@ import type { Scope } from "./protocol";
 type MasterBackup = { format: "keyvault-master-v1"; secret: string; publicKey: string };
 export type VaultBackup = MasterBackup | JsonWebKey;
 const encoder = new TextEncoder();
+const transferKeys = new WeakMap<CryptoKey, CryptoKey>();
+export function transferKeyFor(key: CryptoKey) {
+  const transfer = transferKeys.get(key);
+  if (!transfer) throw Error("Vault key required");
+  return transfer;
+}
 const scopes = new WeakMap<CryptoKey, Scope>();
 export const scopeForKey = (key: CryptoKey) => scopes.get(key);
 
 async function derive(raw: ArrayBuffer, legacy: boolean, active: () => boolean) {
-  const root = await crypto.subtle.importKey("raw", raw, "HKDF", false, ["deriveBits"]);
+  const root = await crypto.subtle.importKey("raw", raw, "HKDF", false, ["deriveBits", "deriveKey"]);
   const expand = (purpose: string) => crypto.subtle.deriveBits({
     name: "HKDF", hash: "SHA-256", salt: encoder.encode("keyvault/v1"),
     info: encoder.encode(purpose),
@@ -27,7 +33,12 @@ async function derive(raw: ArrayBuffer, legacy: boolean, active: () => boolean) 
   const aes = legacy ? raw : await expand("master/aes-256-gcm");
   try {
     const key = await crypto.subtle.importKey("raw", aes, "AES-GCM", false, ["encrypt", "decrypt"]);
+    const transfer = await crypto.subtle.deriveKey({
+      name: "HKDF", hash: "SHA-256", salt: encoder.encode("keyvault/v1"),
+      info: encoder.encode((legacy ? "legacy-jwk" : "master") + "/browser-transfer/v1"),
+    }, root, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
     if (!active()) throw new Error("Vault session ended");
+    transferKeys.set(key, transfer);
     scopes.set(key, scope);
     return { key, signing, scope };
   } finally {

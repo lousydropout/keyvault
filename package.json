@@ -17,6 +17,7 @@
     "test:cache": "bun test ./cache",
     "test:authenticators": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/authenticators.mjs",
     "test:otp-transfer": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/otp-transfer.mjs",
+    "test:browser-transfer": "bun run build:agent && cd browser-extension && bun run build && cd .. && node frontend/test/e2e/browser-transfer.mjs",
     "test:browser-import": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/browser-import.mjs",
     "test:passkey-popup": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/passkey-popup.mjs",
     "test:credential-memory": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/credential-memory.mjs",

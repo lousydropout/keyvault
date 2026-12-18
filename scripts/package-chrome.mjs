@@ -13,7 +13,7 @@ if (process.env.KEYVAULT_GOOGLE_CLIENT_ID) {
 assert.deepEqual(manifest, expected, "Expected the Chrome release manifest");
 assert.equal(manifest.version, json("package.json").version);
 assert.deepEqual(manifest.optional_host_permissions, ["https://*/*"]);
-assert.deepEqual(manifest.optional_permissions, ["idle", "favicon"]);
+assert.deepEqual(manifest.optional_permissions, ["idle", "favicon", "nativeMessaging"]);
 assert.deepEqual(manifest.host_permissions, ["https://api.github.com/*"]);
 assert(!manifest.externally_connectable);
 for (const script of manifest.content_scripts) {

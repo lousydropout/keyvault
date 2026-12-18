@@ -1,0 +1,200 @@
+#!/usr/bin/env node
+import { createConnection, createServer, type Socket } from "node:net";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { checkPair, endpoint, hostName, lifetime, packet, shortId, type Endpoint } from "../../shared/browserTransfer.ts";
+import { frame, listenFrames, send } from "./nativeFrames.ts";
+import { privateDirectory } from "./vault.ts";
+
+const help = `Keyvault browser transfer · Linux
+  keyvault-browser install chrome|brave|chromium EXTENSION_ID
+  keyvault-browser uninstall chrome|brave|chromium
+  keyvault-browser browsers
+  keyvault-browser send --from SOURCE_ID --to DESTINATION_ID
+
+Install for each browser. In both unlocked panels open Settings → Browser transfer.
+Choose Send and Receive, then use the temporary IDs shown there. Leave this
+command running and confirm in both panels. Never enter a secret in the terminal.`;
+const browsers = { chrome: "google-chrome", brave: "BraveSoftware/Brave-Browser", chromium: "chromium" };
+const idPattern = /^[a-p]{32}$/;
+const root = () => privateDirectory(join(homedir(), ".keyvault-browser"));
+const socketPath = (e: Endpoint) => {
+  const path = join(root(), `${e.role}-${e.id}-${e.until}.sock`);
+  if (Buffer.byteLength(path) > 103) throw Error("Home path too long");
+  return path;
+};
+
+function install(browser: string, id?: string) {
+  if (!Object.hasOwn(browsers, browser)) throw Error("Unknown browser");
+  const config = process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
+  const folder = join(config, browsers[browser as keyof typeof browsers], "NativeMessagingHosts");
+  const manifest = join(folder, hostName + ".json");
+  const program = join(root(), browser + ".cjs");
+  const launcher = join(root(), browser + "-host");
+  if (id === undefined) {
+    if (JSON.parse(readFileSync(manifest, "utf8")).path !== launcher) throw Error("Unknown installation");
+    for (const file of [manifest, launcher, program]) unlinkSync(file);
+    console.log("Removed the " + browser + " host. Close open transfer panels to end any existing sessions.");
+    return;
+  }
+  if (!idPattern.test(id)) throw Error("Invalid extension ID");
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  const replace = (path: string, data: string | Buffer, mode = 0o600) => {
+    const temp = path + "." + randomUUID();
+    writeFileSync(temp, data, { mode, flag: "wx" });
+    renameSync(temp, path);
+  };
+  // Browser launches do not inherit the developer's shell PATH.
+  const quote = (s: string) => "'" + s.replaceAll("'", "'\\''") + "'";
+  replace(program, readFileSync(process.argv[1]));
+  replace(launcher, `#!/bin/sh
+exec ${quote(process.execPath)} ${quote(program)} native ${id} "$@"
+`, 0o700);
+  replace(manifest, JSON.stringify({ name: hostName, description: "Keyvault local transfer",
+    path: launcher, type: "stdio", allowed_origins: ["chrome-extension://" + id + "/"] }, null, 2));
+  console.log("Installed for " + browser + " extension " + id + ". Open Settings → Browser transfer.");
+}
+
+// One browser starts one native host per panel. No background daemon, HTTP
+// listener, credential store or connection to the separate coding-agent host.
+function native(id: string, origin: string) {
+  if (!idPattern.test(id) || origin !== "chrome-extension://" + id + "/") throw Error("Wrong origin");
+  let self: Endpoint | undefined;
+  let client: Socket | undefined;
+  let paired = false;
+  let closed = false;
+  let timer = setTimeout(stop, 5000);
+  const server = createServer(socket => {
+    if (closed || client || !self) return socket.destroy();
+    client = socket;
+    listenFrames(socket, value => {
+      if (!self || closed) throw Error();
+      if (!paired) {
+        const pair = checkPair(value, self);
+        paired = true;
+        send(process.stdout, { type: "pair", ...pair });
+      } else {
+        send(process.stdout, value);
+      }
+    }, stop);
+  });
+  function stop() {
+    if (closed) return;
+    closed = true;
+    clearTimeout(timer);
+    client?.destroy();
+    server.close();
+    process.stdin.destroy();
+  }
+  server.on("error", stop);
+  process.stdout.on("error", stop);
+  process.once("SIGTERM", stop);
+  process.once("SIGINT", stop);
+  listenFrames(process.stdin, value => {
+    if (closed) return;
+    if (!self) {
+      self = endpoint(value);
+      clearTimeout(timer);
+      timer = setTimeout(stop, self.until - Date.now());
+      server.listen(socketPath(self), () => send(process.stdout, { type: "listening" }));
+    } else if (paired && client) send(client, value);
+    else stop();
+  }, stop);
+}
+
+function sessions() {
+  const result: Endpoint[] = [];
+  for (const file of readdirSync(root())) {
+    const match = /^(send|receive)-([0-9a-f]{32})-(\d{13})\.sock$/.exec(file);
+    if (!match) continue;
+    const until = Number(match[3]);
+    const path = join(root(), file);
+    const st = lstatSync(path, { throwIfNoEntry: false });
+    if (!st?.isSocket() || st.uid !== process.getuid!() || st.mode & 0o077) continue;
+    if (until <= Date.now()) continue;
+    result.push(endpoint({ role: match[1], id: match[2], until }));
+  }
+  return result;
+}
+
+function relay(from: Endpoint, to: Endpoint) {
+  const source = createConnection(socketPath(from));
+  const destination = createConnection(socketPath(to));
+  let step = 0;
+  const deadline = setTimeout(stop, Math.min(lifetime, from.until - Date.now(), to.until - Date.now()));
+  function stop() {
+    if (step < 0) return;
+    step = -1;
+    clearTimeout(deadline);
+    source.destroy();
+    destination.destroy();
+    console.error("Transfer ended without confirmation. Check both panels before retrying.");
+    process.exitCode = 1;
+  }
+  function connected() {
+    if (source.connecting || destination.connecting || step !== 0) return;
+    step++;
+    for (const socket of [source, destination]) send(socket, { from, to });
+    console.log("Check the IDs. Approve Receive first, then choose the secret in Send.");
+  }
+  source.on("connect", connected);
+  destination.on("connect", connected);
+  listenFrames(destination, value => {
+    if (step !== 1 && step !== 3) throw Error();
+    send(source, packet(value, step === 1 ? "ready" : "receipt"));
+    step++;
+  }, stop);
+  listenFrames(source, value => {
+    if (step === 2) {
+      send(destination, packet(value, "secret"));
+      step++;
+    } else if (step === 4 && (value as { type: string }).type === "confirmed") {
+      step = -1;
+      clearTimeout(deadline);
+      for (const socket of [source, destination]) socket.end(frame({ type: "done" }));
+      console.log("Recipient confirmed encrypted storage.");
+    } else throw Error();
+  }, stop);
+}
+
+function main(args: string[]) {
+  if (!args.length || args[0] === "--help") return console.log(help);
+  if (process.platform !== "linux") throw Error("Linux required");
+  process.umask(0o077);
+  const [command, a, b, c, d] = args;
+  if (command === "native") return native(a, b);
+  if (command === "install" && args.length === 3) return install(a, b);
+  if (command === "uninstall" && args.length === 2) return install(a);
+  if (command === "browsers" && args.length === 1) {
+    const available = sessions();
+    for (const e of available) console.log(shortId(e), e.role, Math.ceil((e.until - Date.now()) / 1000) + "s left");
+    const from = available.filter(e => e.role === "send"), to = available.filter(e => e.role === "receive");
+    if (from.length === 1 && to.length === 1) {
+      console.log("Check both IDs, then run from the repository root:");
+      console.log("node agent-cli/dist/keyvault-browser.cjs send --from " + shortId(from[0]) + " --to " + shortId(to[0]));
+    }
+    if (!available.length) console.log("No sessions. Open Settings → Browser transfer in both unlocked profiles.");
+    return;
+  }
+  if (command === "send" && args.length === 5 && a === "--from" && c === "--to") {
+    const available = sessions();
+    const lookup = (id: string) => available.filter(e => shortId(e) === id);
+    const from = lookup(b), to = lookup(d);
+    if (from.length !== 1 || to.length !== 1 || from[0].role !== "send" || to[0].role !== "receive") {
+      console.error("Check the Send and Receive IDs with keyvault-browser browsers. Start new sessions if expired.");
+      process.exitCode = 1;
+      return;
+    }
+    return relay(from[0], to[0]);
+  }
+  console.error(help);
+  process.exitCode = 1;
+}
+
+try { main(process.argv.slice(2)); }
+catch {
+  if (process.argv[2] !== "native") console.error("Check the browser, extension ID and private home directory. See --help.");
+  process.exitCode = 1;
+}

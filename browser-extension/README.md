@@ -8,6 +8,10 @@ Use `bun run build` for the Chrome release. Use `bun run local:chrome` for the l
 
 **Protect this browser** and **Settings → Browser protection** let each profile use a passphrase (default) or open automatically. [Local vault and recovery](../README.md#local-vault-and-recovery) explains key storage, fixed intervals, browser restart and Chrome screen lock. The latter requests the optional `idle` permission only when selected. Run `bun run test:protection` from the repository root to build and test these choices in a disposable Chrome profile.
 
+## Local browser transfer
+
+On Linux, the development build supports [one-time transfers between unlocked panels](../docs/guide/keyvault-user-guide.md#transfer-a-secret-between-browser-profiles). Install the owner CLI host for each browser, then use **Settings → Browser transfer**. Native messaging is optional. Received secrets stay encrypted in that browser profile and are deleted on logout. The coding-agent CLI has no transfer tools.
+
 ## Import passwords
 
 Use **Settings → Import from Chrome or Brave** to [preview a browser CSV](../docs/guide/keyvault-user-guide.md#import-passwords-from-chrome-or-brave). See [matching and persistence](../docs/plans/browser-password-import.md) for implementation details. **Import encrypted JSON** handles Keyvault backups separately.
@@ -79,6 +83,7 @@ bun run test:protection
 bun run test:login-fill
 bun run test:authenticators
 bun run test:otp-transfer
+bun run test:browser-transfer  # Linux, disposable profiles and native hosts
 bun run test:passkey-popup
 bun run test:browser-import
 bun run test:automatic-sync

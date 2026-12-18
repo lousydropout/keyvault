@@ -1,5 +1,7 @@
 # Keyvault for coding agents
 
+Looking for **browser-to-browser transfers**? Follow the [owner CLI guide](../docs/guide/keyvault-user-guide.md#transfer-a-secret-between-browser-profiles). The build also produces `dist/keyvault-browser.cjs`. Keep this executable, its native host and `~/.keyvault-browser` outside agent environments. It has no MCP interface or agent grant commands.
+
 **User guide** · [Markdown](USER_GUIDE.md) · [PDF](../output/pdf/keyvault-agent-user-guide.pdf) · [CLI review and proposed improvements](docs/cli-review.md)
 
 A local owner service handles authentication for two read-only operations. The CLI and the Model Context Protocol (MCP) server use the same session. Neither can select a different account, endpoint, Git ref or project.
