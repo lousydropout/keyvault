@@ -1,6 +1,6 @@
 import { encodeFunctionData, keccak256, stringToHex, type Address, type Hex } from "viem";
 import { keyvaultAbi } from "../keyvault.abi";
-import { wireText } from "../../../shared/wire";
+import { wireText } from "../lib/wire";
 import type { EntryContext } from "./batchSubmission.machine";
 
 export type WalletClient = NonNullable<import("wagmi").UseWalletClientReturnType["data"]>;
