@@ -146,6 +146,8 @@ See the [automatic sync guide](docs/reviews/2026-12-13-automatic-sync.md) for ho
 
 ## Design papers
 
+The [OpenPGP messaging and Shamir recovery proposal](docs/plans/openpgp-and-recovery.md) describes private contact verification, optional detection of encrypted messages and recovery through independent locations or trusted people. These are proposed changes.
+
 [Compare AES-256 search times](https://www.blockchainkeyvault.com/home#key-search) for classical and hypothetical quantum machines. Sections 10–12 of the mathematics paper explain the model and its limits.
 
 [Explore the interactive examples](https://www.blockchainkeyvault.com/home#design) to follow a key derivation, resolve competing edits or step through a one-time code. The [published test vectors](browser-extension/src/github/paper.test.ts) check the signed snapshot and browser key slot in sections 7 and 8 of the mathematics paper.
