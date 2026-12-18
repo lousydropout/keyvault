@@ -1,3 +1,4 @@
+import { VerifyBackups } from "./VerifyBackups";
 import { ConnectionFiles } from "./SyncConnections";
 import { BrowserTransfer } from "./BrowserTransfer";
 import { SiteIconSettings } from "./siteIcons";
@@ -318,6 +319,7 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
     <PasskeySettings />
     {import.meta.env.MODE !== "firefox" && <BrowserTransfer vaultKey={cryptoKey} keys={github ? keys : null} />}
     {github && <SiteIconSettings />}
+    {github && keys && import.meta.env.MODE !== "firefox" && <VerifyBackups keys={keys}/>}
     {!github && <SettingsGroup title="Wallet and storage" icon={Wallet} open={walletOpen} onChange={setWalletOpen}
       detail="Check networks or change storage">
     <section className="surface space-y-3">

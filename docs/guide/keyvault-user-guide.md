@@ -45,9 +45,10 @@ bun run keyvault
 
 Use ↑ or ↓ or type a number, then press Enter. In a menu, Esc returns to the main menu and **q** quits. Small or plain terminals show numbered choices. Leave an input blank to cancel. At a confirmation, pressing Enter cancels and typing **y** approves.
 
-- **Connect a browser** installs, updates or removes the local helper. Choose this first for S3 setup or browser transfers.
+- **Connect a browser** installs, updates or removes the local helper. Choose this first for S3 setup, backup verification or browser transfers.
 - **Set up Amazon S3** lists local AWS profiles and common regions. Review the account and [connect the extension](#create-s3-storage-with-the-owner-cli).
 - **Create a private GitHub repository** checks the account signed into `gh`. You can do this without installing a browser helper.
+- **[Verify backups](#verify-backups-with-the-owner-cli)** compares the primary with every additional backup and can rehearse recovery from exported files.
 - **Review or clean up S3 setups** shows the comparison code again or helps you remove an unused setup.
 - **Transfer secrets or sync connections** lists temporary Send and Receive IDs. [Choose what to send in the source panel](#send-one-item).
 
@@ -168,6 +169,28 @@ For example, keep GitHub as the place where devices exchange changes and store e
 **If a backup fails**, the primary and other destinations continue independently. Automatic retries follow successful primary sync. **Back up now** verifies the remote batches and retries from the last confirmed primary state. For expired credentials choose **Manage backup → Update access**. If the remote history went backwards or contains different or newer changes, Keyvault stops that backup. Check the remote copy separately before choosing a fresh destination.
 
 **Manage backup → Remove backup → Stop backing up** forgets the destination and access in this browser. Existing remote files remain. Backup settings are local to the profile. After logout or restore, connect the destinations again. Use a single browser for initial setup, especially for Drive. Backups add redundancy and share the same vault key. Protect that key separately.
+
+### Verify backups with the owner CLI
+
+Use this Linux development feature for vaults with GitHub, S3-compatible storage or Google Drive as primary. The verification commands only read remote vaults. Normal background sync remains enabled. Storage reads can incur charges.
+
+1. Reload the updated extension. Run `bun run keyvault` from the repository root. Under **Connect a browser**, install the helper for the browser you use or choose **Update helper** once after upgrading.
+2. In the terminal select **Verify backups** and choose a check from the table below.
+3. Unlock Keyvault and open **Settings → Verify backups → Connect to CLI**. Allow local helper access if asked. Keep the panel open. Select the matching connection ID in the terminal. Choose **Refresh connections** if needed.
+4. Check the ID and requested mode in the extension. For recovery, select both files in the extension. Click **Run quick check**, **Run deep verification** or **Run recovery rehearsal**. The connection expires after ten minutes. Closing the section, locking the vault or canceling stops the check.
+5. Read the report in the terminal. Backup numbers follow the order in **Sync → Additional backups**. Keep the terminal private because the report includes item counts. Start a new connection for another check.
+
+| Check | What it verifies |
+| --- | --- |
+| Quick check | Reads the current indexes and checks ordered history against previously verified revisions. It reuses unchanged authenticated batches, so a missing remote object can go undetected. |
+| Deep verification | Downloads and validates the remote histories with your unlocked vault key, including numbered originals even when grouped checkpoints are available. |
+| Recovery rehearsal | Uses the original key file from **Settings → Vault backup** and the encrypted file from **Settings → Import and export → Export sync connections**. Both must cover the current vault and destinations. The extension rebuilds each remote history in memory using the supplied files, checks their checkpoints and compares with the current vault. Browser-managed Drive access still requires the authorized Google account. |
+
+**All backups match** requires at least one backup, the same ordered history on each destination and no pending local revisions. The comparison covers historical edits and deletions. The inventory counts current passwords, passkeys, authenticators, secure notes, contacts and site icons. Matching counts alone cannot establish that the histories match.
+
+**Needs attention** can mean a pending edit, an unreadable destination, an older copy, a changed history or a missing redundant file. Finish primary sync first. For a lagging copy use **Sync → Additional backups → Back up now**. For a checkpoint mismatch, a different history or a backup ahead of the primary, preserve both copies and investigate before changing either. The verifier performs no repairs.
+
+A rehearsal leaves the active vault untouched. It tests recovery of the stored data in the current browser. Test a fresh profile separately to check that you can also sign in to your storage providers after losing a device.
 
 ### Switch, reconnect or restore
 

@@ -192,12 +192,25 @@ export async function install(mode: SetupMode, repo: Repository, token: Access, 
   });
 }
 
-async function current() {
-  const data = await browser.storage.local.get([STEP, primaryField, PENDING_CREDS]);
+const localState = () => browser.storage.local.get([STEP, primaryField, PENDING_CREDS]);
+async function current(snapshot?: Record<string, unknown>) {
+  const data = snapshot ?? await localState();
   const config = await decode<Primary | null>(data, primaryField, null);
   if (stepOf(data) !== GITHUB_DASHBOARD || !config) throw changed();
   const rows = await decode<Cred[]>(data, PENDING_CREDS, []);
   return { config, rows };
+}
+
+// A concurrent edit, logout, token change or background sync invalidates the
+// report. Compare the protected fields without opening a second plaintext copy.
+export async function verificationSnapshot() {
+  const data = await localState();
+  const snapshot = await current(data);
+  return { snapshot, unchanged: async () => {
+    const latest = await localState();
+    return [STEP, primaryField, PENDING_CREDS].every(field =>
+      JSON.stringify(data[field]) === JSON.stringify(latest[field]));
+  } };
 }
 
 export async function syncPrimary(keys: Keys, alive: () => boolean, choice?: Resolution,

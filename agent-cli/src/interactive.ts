@@ -1,3 +1,4 @@
+import { checks, type Check, type HealthEndpoint } from "../../shared/backupHealth.ts";
 import { shortId, type Endpoint } from "../../shared/browserTransfer.ts";
 import { awsRegion, awsUrl } from "../../shared/s3Setup.ts";
 import { githubPlan, githubSetup, validRepo } from "./githubSetup.ts";
@@ -11,6 +12,8 @@ type Host = {
   extensionId: RegExp;
   installed: (browser: string) => string | undefined;
   install: (browser: string, id?: string) => void;
+  checks: () => HealthEndpoint[];
+  verify: (session: HealthEndpoint, mode: Check) => void;
   setups: () => string[];
   setupPath: (id: string) => string;
   sessions: () => Endpoint[];
@@ -216,6 +219,33 @@ async function transfer(host: Host) {
   }
 }
 
+async function verification(host: Host) {
+  const mode = checks[await choose("Verify backups · read only", [
+    "Quick check · compare live indexes and reuse verified batches",
+    "Deep verification · download and check every original",
+    "Recovery rehearsal · test your vault key and sync connections files",
+  ])];
+  for (;;) {
+    console.log("\nIn the unlocked extension open Settings → Verify backups → Connect to CLI.");
+    console.log("Allow the helper, keep the panel open and match the connection ID here.");
+    if (mode === "recovery") console.log("Select both files in the extension only. No credentials go to this terminal.");
+    const available = host.checks();
+    const action = await choose(available.length ? "Choose the matching ID" : "Waiting for the extension", [
+      ...available.map(e => e.id.slice(0, 12)), "Refresh connections", "Install or update the browser helper", "Return to main menu",
+    ], false, available.length ? undefined : () => host.checks().length > 0);
+    if (action < available.length) {
+      const selected = available[action];
+      const matches = host.checks().filter(e => e.id.slice(0, 12) === selected.id.slice(0, 12));
+      if (matches.length === 1 && matches[0].id === selected.id && matches[0].until === selected.until)
+        return host.verify(selected, mode);
+      console.log("Expired or ambiguous ID. Reconnect in the extension.");
+      continue;
+    }
+    if (action === available.length + 1) await browserHost(host);
+    if (action === available.length + 2) throw back;
+  }
+}
+
 export async function interactive(host: Host, cleanupOnly = false) {
   console.log("Keyvault · Owner CLI\nEnter passwords, tokens and keys only in the extension.");
   for (;;) {
@@ -223,7 +253,7 @@ export async function interactive(host: Host, cleanupOnly = false) {
     try {
       const action = cleanupOnly ? 4 : await choose("What would you like to do?", [
         "Connect a browser or manage its helper", "Set up Amazon S3", "Create a private GitHub repository",
-        "Transfer secrets or sync connections", "Review or clean up S3 setups", "Quit",
+        "Transfer secrets or sync connections", "Review or clean up S3 setups", "Verify backups", "Quit",
       ], true);
       if (action === 0) await browserHost(host);
       if (action === 1) {
@@ -242,7 +272,8 @@ export async function interactive(host: Host, cleanupOnly = false) {
         failure = "Cleanup stopped. Check AWS permissions and resources. Keyvault refuses cleanup for vault data, unexpected objects or changed IAM access.";
         await reviewSetups(host.root());
       }
-      if (action === 5) return;
+      if (action === 5) return await verification(host);
+      if (action === 6) return;
     } catch (error) {
       if (error === quit) return;
       if (error !== back) console.error(failure);

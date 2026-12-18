@@ -587,6 +587,35 @@ async function checkConnections(a, mount, state, objects, drive) {
   await (await download).saveAs(filename);
   const contents = JSON.parse(await readFile(filename));
   assert.deepEqual(Object.keys(contents).sort(), ["ciphertext", "format", "iv"]);
+  await a.click("Import and export");
+  await a.click("Verify backups");
+  async function health(mode, action, offline = false) {
+    await a.click("Connect to CLI");
+    const id = await a.panel.locator("code").filter({ hasText: /^[a-f0-9]{12}$/ }).innerText();
+    assert((await cli("browsers")).stdout.includes(id + " verify"));
+    const log = cli("verify", mode, id).catch(e => e);
+    if (mode === "recovery") {
+      await a.panel.getByLabel("Vault key file").setInputFiles(backup);
+      await a.panel.getByLabel("Encrypted sync connections", { exact: true }).setInputFiles(filename);
+    }
+    await a.click(action);
+    const output = await log;
+    assert.equal(output.code ?? 0, offline ? 2 : 0, output.stderr + output.stdout);
+    assert.match(output.stdout, offline ? /Needs attention/ : /All backups match/);
+    assert.match(output.stdout, /Backup 1 · S3 · Matches primary/);
+    assert.match(output.stdout, offline ? /Google Drive · Could not read or verify/ : /Google Drive · Matches primary/);
+    assert.match(output.stdout, /Passwords\s+1\s+1/);
+    for (const value of [repoToken, repo.full_name, "synthetic-password", "demo.test", "demo-login", contents.iv])
+      assert(!output.stdout.includes(value));
+    await a.panel.getByText(/See the terminal for counts/).waitFor();
+  }
+  await health("quick", "Run quick check");
+  state.driveOffline = true;
+  await health("deep", "Run deep verification", true);
+  state.driveOffline = false;
+  await health("recovery", "Run recovery rehearsal");
+  assert.equal(JSON.stringify([...objects, ...drive]), original);
+  console.log("PASS CLI checks, partial outage, recovery from both exported files and aggregate-only reports");
   const c = await profile(false, true);
   await mount(c.panel.context(), c.panel);
   await c.click("Restore from connections file");

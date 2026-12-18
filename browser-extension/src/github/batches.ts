@@ -72,7 +72,7 @@ async function matchesBlob(text: string, id: string) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("") === id;
 }
 
-async function readPart(api: VaultStorage, repo: Repository, head: Head, part: Part, repairs: Map<string, string>) {
+async function readPart(api: VaultStorage, repo: Repository, head: Head, part: Part, repairs: Map<string, string>, checkOriginals = false) {
   const path = pathOf(part);
   const valid = async (text: string) => text.length === part.size && await hash(text) === part.digest;
   let text: string | undefined;
@@ -86,6 +86,7 @@ async function readPart(api: VaultStorage, repo: Repository, head: Head, part: P
       if (!part.numbered || !(error instanceof InvalidVaultFile)) throw error;
     }
   }
+  const fromGroup = text !== undefined;
   if (text === undefined) {
     if (!part.numbered) throw invalid();
     const originals: string[] = [];
@@ -107,7 +108,14 @@ async function readPart(api: VaultStorage, repo: Repository, head: Head, part: P
     for (const [offset, line] of lines.entries()) {
       const name = numberedPath(part.first + offset);
       if (!part.numbered) repairs.set(name, line); // 0.6.0 kept only the group.
-      else if (!await matchesBlob(line, head.files.get(name)!)) throw invalid();
+      else {
+        if (!await matchesBlob(line, head.files.get(name)!)) throw invalid();
+        // A healthy group can mask a missing object in a remote store.
+        if (checkOriginals && fromGroup) {
+          const file = await api.read(repo, name, head.sha);
+          if (file.sha !== head.files.get(name) || file.text !== line) throw invalid();
+        }
+      }
     }
   }
   return text;
@@ -128,7 +136,7 @@ async function unpack(keys: Keys, text: string, expected: number) {
 // A Git object ID is a cache hint only. Reuse a previously authenticated part
 // only when both the signed ciphertext digest and the local rows still match.
 export async function readCatalog(api: VaultStorage, repo: Repository, keys: Keys, head: Head,
-  cached?: { rows: Cred[]; verified: Record<string, string> }, expectedIndex?: string): Promise<Catalog> {
+  cached?: { rows: Cred[]; verified: Record<string, string> }, expectedIndex?: string, originals = false): Promise<Catalog> {
   if (!head.index || head.snapshot) throw invalid();
   const index = await api.read(repo, vaultFile, head.sha);
   if (index.sha !== head.index || (expectedIndex !== undefined && index.text !== expectedIndex))
@@ -144,10 +152,10 @@ export async function readCatalog(api: VaultStorage, repo: Repository, keys: Key
       for (let i = part.first; i <= part.last; i++) ids.push(head.files.get(numberedPath(i)));
     }
     const identity = await hash(JSON.stringify([part.digest, ...ids]));
-    const reusable = (span(part) === 1 || part.numbered) && cached?.verified[path] === identity;
+    const reusable = !originals && (span(part) === 1 || part.numbered) && cached?.verified[path] === identity;
     const batch = reusable
       ? cached.rows.slice(rows.length, rows.length + part.count)
-      : await unpack(keys, await readPart(api, repo, head, part, repairs), span(part));
+      : await unpack(keys, await readPart(api, repo, head, part, repairs, originals), span(part));
     if (batch.length !== part.count || await rowsDigest(batch) !== part.rows) throw invalid();
     rows.push(...batch);
     // A failed checkpoint must be reconsidered on the next sync after restore.

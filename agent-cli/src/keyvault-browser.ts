@@ -6,6 +6,8 @@ import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync
 import { randomUUID } from "node:crypto";
 import { checkPair, endpoint, hostName, lifetime, packet, shortId, type Endpoint } from "../../shared/browserTransfer.ts";
 import { setupEndpoint, setupLifetime, type SetupEndpoint } from "../../shared/s3Setup.ts";
+import { checkMode, healthEndpoint, report, type Check, type HealthEndpoint } from "../../shared/backupHealth.ts";
+import { requestCheck } from "./backupHealth.ts";
 import { interactive } from "./interactive.ts";
 import { githubHelp, githubSetup } from "./githubSetup.ts";
 import { s3Setup, setupHelp } from "./s3Setup.ts";
@@ -17,6 +19,7 @@ const help = `Keyvault browser setup and transfer · Linux
   keyvault-browser install chrome|brave|chromium EXTENSION_ID
   keyvault-browser uninstall chrome|brave|chromium
   keyvault-browser browsers
+  keyvault-browser verify quick|deep|recovery CONNECTION_ID
   keyvault-browser send --from SOURCE_ID --to DESTINATION_ID
 
 ${githubHelp}
@@ -28,7 +31,7 @@ command running and confirm in both panels. Never enter a secret in the terminal
 const browsers = { chrome: "google-chrome", brave: "BraveSoftware/Brave-Browser", chromium: "chromium" };
 const idPattern = /^[a-p]{32}$/;
 const root = () => privateDirectory(join(homedir(), ".keyvault-browser"));
-const socketPath = (e: Endpoint) => {
+const socketPath = (e: Endpoint | HealthEndpoint) => {
   const path = join(root(), `${e.role}-${e.id}-${e.until}.sock`);
   if (Buffer.byteLength(path) > 103) throw Error("Home path too long");
   return path;
@@ -88,7 +91,8 @@ exec ${quote(process.execPath)} ${quote(program)} native ${id} "$@"
 // listener, credential store or connection to the separate coding-agent host.
 function native(id: string, origin: string) {
   if (!idPattern.test(id) || origin !== "chrome-extension://" + id + "/") throw Error("Wrong origin");
-  let self: Endpoint | SetupEndpoint | undefined;
+  let self: Endpoint | SetupEndpoint | HealthEndpoint | undefined;
+  let mode: Check | undefined;
   let client: Socket | undefined;
   let paired = false;
   let closed = false;
@@ -99,7 +103,11 @@ function native(id: string, origin: string) {
     if (self.role === "s3") send(socket, self);
     listenFrames(socket, value => {
       if (!self || closed) throw Error();
-      if (self.role === "s3") {
+      if (self.role === "verify") {
+        if (mode) throw Error();
+        mode = checkMode((value as { mode: unknown }).mode);
+        send(process.stdout, { type: "verify", mode });
+      } else if (self.role === "s3") {
         const cipher = (value as { cipher: string }).cipher;
         if (paired || typeof cipher !== "string" || !/^[A-Za-z0-9+/]{512}$/.test(cipher)) throw Error();
         paired = true;
@@ -128,10 +136,14 @@ function native(id: string, origin: string) {
   listenFrames(process.stdin, value => {
     if (closed) return;
     if (!self) {
-      self = (value as { role: string }).role === "s3" ? setupEndpoint(value) : endpoint(value);
+      const role = (value as { role: string }).role;
+      self = role === "verify" ? healthEndpoint(value) : role === "s3" ? setupEndpoint(value) : endpoint(value);
       clearTimeout(timer);
       timer = setTimeout(stop, self.until - Date.now());
       server.listen(self.role === "s3" ? setupPath(self.id) : socketPath(self), () => send(process.stdout, { type: "listening" }));
+    } else if (self.role === "verify" && mode && client) {
+      client.end(frame(report(value, mode)), () => send(process.stdout, { type: "sent" }));
+      mode = undefined;
     } else if (paired && client && self.role === "s3") {
       const proof = (value as { proof: string }).proof;
       if (typeof proof !== "string" || !/^[a-f0-9]{32}$/.test(proof)) return stop();
@@ -156,6 +168,20 @@ function setups() {
     if (stat && stat.mtimeMs + setupLifetime > Date.now()) result.push(match[1]);
   }
   return result;
+}
+
+function checks() {
+  const result: HealthEndpoint[] = [];
+  for (const file of readdirSync(root())) {
+    const m = /^verify-([a-f0-9]{32})-(\d{13})\.sock$/.exec(file);
+    if (m && privateSocket(file) && Number(m[2]) > Date.now())
+      result.push(healthEndpoint({ role: "verify", id: m[1], until: Number(m[2]) }));
+  }
+  return result;
+}
+
+function verify(session: HealthEndpoint, mode: Check) {
+  requestCheck(socketPath(session), session, mode);
 }
 
 function sessions() {
@@ -225,7 +251,7 @@ function main(args: string[]) {
       return;
     }
     return interactive({ browsers: Object.keys(browsers), extensionId: idPattern, installed, install,
-      root, setups, setupPath, sessions, relay }, cleanup);
+      root, setups, setupPath, sessions, relay, checks, verify }, cleanup);
   }
   if (command === "github" && a === "setup") {
     void githubSetup(args.slice(2)).catch(() => {
@@ -244,6 +270,15 @@ function main(args: string[]) {
   if (command === "native") return native(a, b);
   if (command === "install" && args.length === 3) return install(a, b);
   if (command === "uninstall" && args.length === 2) return install(a);
+  if (command === "verify" && args.length === 3) {
+    const matches = checks().filter(e => e.id.slice(0, 12) === b);
+    if (matches.length !== 1) {
+      console.error("Open Settings → Verify backups → Connect to CLI and use the new connection ID.");
+      process.exitCode = 1;
+      return;
+    }
+    return verify(matches[0], checkMode(a));
+  }
   if (command === "browsers" && args.length === 1) {
     const available = sessions();
     for (const e of available) console.log(shortId(e), e.role, Math.ceil((e.until - Date.now()) / 1000) + "s left");
@@ -252,7 +287,9 @@ function main(args: string[]) {
       console.log("Check both IDs, then run from the repository root:");
       console.log("node agent-cli/dist/keyvault-browser.cjs send --from " + shortId(from[0]) + " --to " + shortId(to[0]));
     }
-    if (!available.length) console.log("No sessions. Open Settings → Browser transfer in both unlocked profiles.");
+    const pending = checks();
+    for (const check of pending) console.log(check.id.slice(0, 12), "verify", Math.ceil((check.until - Date.now()) / 1000) + "s left");
+    if (!pending.length && !available.length) console.log("No sessions. Open Settings → Browser transfer in both unlocked profiles.");
     return;
   }
   if (command === "send" && args.length === 5 && a === "--from" && c === "--to") {

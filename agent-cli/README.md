@@ -2,6 +2,8 @@
 
 **Owner menu on Linux.** Run `bun run keyvault` from the repository root in a trusted terminal. This builds the CLI and opens the [guided menu](../docs/guide/keyvault-user-guide.md#open-the-owner-menu) for browser connections, Amazon S3, GitHub and browser transfers. After building, `node agent-cli/dist/keyvault-browser.cjs` also opens the menu. Use `-i` or `--interactive` to require a terminal. With no arguments and redirected input or output, the CLI prints help.
 
+**[Verify backups](../docs/guide/keyvault-user-guide.md#verify-backups-with-the-owner-cli).** Use the owner menu or run `node agent-cli/dist/keyvault-browser.cjs browsers` after connecting from **Settings → Verify backups**. Run `node agent-cli/dist/keyvault-browser.cjs verify deep CONNECTION_ID` with the displayed ID. Substitute `quick` to reuse verified batches or `recovery` to test your exported files. Approve each request in the unlocked extension. Exit 0 means all configured backups matched the primary and no local revisions were pending. Exit 2 means the report needs attention, including when no additional backup exists. Exit 1 means no report was obtained. Verification is unavailable to coding agents through MCP.
+
 **Scripted setup.** Build with `bun run build:agent`. The commands below preview changes. The CLI prints the apply command after checking the signed-in account.
 
 ```sh

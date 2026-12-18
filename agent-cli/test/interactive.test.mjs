@@ -120,3 +120,19 @@ test("a newly listening receiver refreshes the waiting menu without approving a 
   assert.match(stdout, /Click Receive in the destination browser/);
   assert(!connected);
 });
+
+test("verification explains where to connect, how to select the ID and where to open recovery files", linux, async t => {
+  const home = fixture(t);
+  const run = await runMenu(home, [[top, "6\r"], ["Verify backups · read only", "3\r"],
+    ["Waiting for the extension", "3\r"], exit]);
+  assert.match(run.stdout, /Settings → Verify backups → Connect to CLI/);
+  assert.match(run.stdout, /Select both files in the extension only/);
+});
+
+test("a stale verification ID cannot trigger cloud access", linux, t => {
+  const home = fixture(t);
+  const run = spawnSync(process.execPath, ["dist/keyvault-browser.cjs", "verify", "deep", "a".repeat(12)], {
+    env: { HOME: home }, encoding: "utf8", timeout: 3000 });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /Connect to CLI/);
+});
