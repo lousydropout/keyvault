@@ -294,6 +294,7 @@ async function profile(moving = false) {
   await click("Encrypt local vault");
   if (moving) {
     await click("Settings");
+    await click("Wallet and storage");
     await click("Move vault to GitHub");
   } else {
     await button("Use GitHub").waitFor();
@@ -333,6 +334,7 @@ async function confirmExport(scope, password) {
 }
 
 async function checkExports({ panel, click, button }, password) {
+  await click("Vault backup");
   const downloads = [];
   const record = download => downloads.push(download);
   panel.on("download", record);
@@ -358,6 +360,7 @@ async function checkExports({ panel, click, button }, password) {
   const path = join(temp, "settings-backup.json");
   await (await saved).saveAs(path);
   assert.deepEqual(JSON.parse(await readFile(path, "utf8")), JSON.parse(await readFile(backup, "utf8")));
+  await click("Import and export");
   await panel.getByText("Export unencrypted CSV", { exact: true }).click();
   await click("Download CSV");
   await button("Confirm download").waitFor();
@@ -778,6 +781,7 @@ async function runVaultScenario() {
   console.log("PASS upgraded a signed 0.5.0 vault on first sync with no edits or manual approval");
 
   await migrated.click("Settings");
+  await migrated.click("Import and export");
   const choose = async () => {
     await migrated.click("Import from Chrome or Brave");
     await migrated.panel.getByLabel("Browser password CSV").setInputFiles({

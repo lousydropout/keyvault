@@ -10,7 +10,7 @@ export const getNumEntries = async (
     const contract = createChainContract(chainId);
     const result = await contract.read.numEntries([pubkey]);
     return Number.parseInt(result?.toString() || "0");
-  } catch (error) {
-    logger.error("Error reading numEntries:", error);
+  } catch {
+    logger.error("Error reading numEntries");
   }
 };

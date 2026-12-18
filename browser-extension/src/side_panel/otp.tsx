@@ -1,3 +1,4 @@
+import { sessionExpired, sessionId } from "@/utils/localVault";
 import { QrScanner } from "@/components/QrScanner";
 import { SecretInput } from "@/components/SecretInput";
 import { useEffect, useState } from "react";
@@ -78,9 +79,15 @@ function Code({ code, copy }: { code: string; copy: () => Promise<string> }) {
     return () => clearTimeout(timer);
   }, [status]);
   return <button type="button" aria-label="Copy one-time code" title="Copy one-time code" className="flex gap-3 items-center p-1 hover:text-white"
-    onClick={async () => {
-      try { await navigator.clipboard.writeText(await copy()); setStatus("Copied"); }
-      catch { setStatus("Copy failed"); }
+    onClick={async event => {
+      const button = event.currentTarget;
+      const session = sessionId();
+      try {
+        const value = await copy();
+        if (!button.isConnected || session !== sessionId() || sessionExpired()) return;
+        await navigator.clipboard.writeText(value);
+        setStatus("Copied");
+      } catch { setStatus("Copy failed"); }
     }}>
     <span className="text-lg font-mono tracking-wider">{status || code}</span>
     <Copy size={16} />

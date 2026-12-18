@@ -37,6 +37,7 @@ try {
   await panel.locator("[name=confirm]").fill(pass);
   await click("Encrypt local vault");
   await click("Settings");
+  await click("Import and export");
   const csv = "\uFEFFurl,username,password,note\r\n" +
     'https://mail.example.test/,alex,new-test-password,"New note"\r\n' +
     'https://shop.example.test,mira,"test,password","First line\r\nSecond line"\r\n' +
@@ -80,6 +81,7 @@ try {
   await click("Lock vault");
   await panel.locator("[name=password]").fill(pass);
   await click("Unlock");
+  await click("Import and export");
   await button("Import from Chrome or Brave").waitFor();
   assert.equal(await panel.getByText("Preview logins").count(), 0);
   assert.deepEqual(await queue(), before);
@@ -92,8 +94,23 @@ try {
   assert.equal(await action.inputValue(), "123");
   await click("Review changes");
   assert.deepEqual(await queue(), before);
+  // Reserve all but 128 bytes in the temporary profile. A failed encrypted
+  // write must leave the previous queue intact and the review retryable.
+  await worker.evaluate(async () => {
+    const store = chrome.storage.local;
+    const remaining = store.QUOTA_BYTES - await store.getBytesInUse(null);
+    await store.set({ quotaProbe: "x".repeat(remaining - 128 - "quotaProbe".length - 2) });
+  });
+  try {
+    await click("Confirm import");
+    await panel.getByText(/Check available browser storage/).waitFor();
+    assert.deepEqual(await queue(), before);
+  } finally {
+    await worker.evaluate(() => chrome.storage.local.remove("quotaProbe"));
+  }
   await click("Confirm import");
   await visible("Import complete");
+  console.log("PASS actual browser quota rejection preserved the queue and retry succeeded");
   await snapshot("done");
   assert(!JSON.stringify(await queue()).includes("new-test-password"));
   await click("Done");

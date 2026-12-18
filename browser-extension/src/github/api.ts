@@ -43,6 +43,19 @@ export function sameRepository(expected: Repository, actual: Repository) {
     throw new GitHubError("The repository or default branch changed. Sync stopped to protect your history.");
 }
 
+// The Contents endpoint caps a directory response at 1,000 items. A full
+// page cannot prove completeness. Use the same limit for backup and restore.
+export const maxLegacyFiles = 999;
+export function legacyFileCount(files: unknown): number {
+  if (!Array.isArray(files) || files.length > maxLegacyFiles ||
+      !files.every(file => file?.type === "file" && typeof file.name === "string"))
+    throw new GitHubError("Expected a complete directory of at most 999 numbered backup files.");
+  const names = new Set(files.map(file => file.name));
+  for (let i = 0; i < files.length; i++)
+    if (!names.has(i + ".enc")) throw new GitHubError("A numbered backup file is missing or misplaced.");
+  return files.length;
+}
+
 export const maxFileBytes = 6 * 1024 * 1024;
 const checkSha = (value: unknown): value is string => typeof value === "string" && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value);
 export function github(token: string, active: () => boolean = () => true) {
@@ -189,13 +202,10 @@ export function github(token: string, active: () => boolean = () => true) {
       const { sha } = await request(base + "/commits/" + encodeURIComponent(repo.branch));
       if (!checkSha(sha)) throw new GitHubError("Could not identify the backup revision.");
       const files = await request(base + "/contents/entries?ref=" + sha);
-      if (!Array.isArray(files) || !files.length || files.length >= 1000 ||
-          !files.every(file => /^\d+\.enc$/.test(file.name) && file.type === "file"))
-        throw new GitHubError("Expected a complete set of numbered backup files with fewer than 1,000 entries.");
-      const names = new Set(files.map(file => file.name));
+      const count = legacyFileCount(files);
+      if (!count) throw new GitHubError("No numbered backup files found.");
       const entries = [];
-      for (let i = 0; i < files.length; i++) {
-        if (!names.has(i + ".enc")) throw new GitHubError("A numbered backup file is missing.");
+      for (let i = 0; i < count; i++) {
         entries.push((await read(repo, "entries/" + i + ".enc", sha)).text);
       }
       return entries;

@@ -1,3 +1,4 @@
+import { SettingsGroup } from "@/components/SettingsGroup";
 import { activeSite } from "../utils/activeSite";
 import { Fingerprint } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -40,13 +41,11 @@ export function PasskeySettings() {
   const { mode, save, error } = usePasskeyMode();
   const [popup, savePopup, ready, popupError] = useBrowserStoreLocal("passkeyPopup", true);
   const automatic = mode === "automatic" && import.meta.env.MODE !== "firefox";
-  return <section className="surface space-y-3">
-    <div className="row">
-      <h2 className="flex items-center gap-2"><Fingerprint size={17} className="text-violet-300" />Passkeys</h2>
-      {automatic && ready && !popupError && <span role="status" className="text-xs rounded-full bg-accent px-2 py-1 text-violet-200">
-        {popup ? "Panel + popup" : "Panel only"}
-      </span>}
-    </div>
+  const detail = error || popupError ? <span role="alert">Could not save or read this setting. Try again.</span>
+    : !mode || !ready ? "Checking settings…"
+    : automatic ? <span role="status">{popup ? "Panel + popup" : "Panel only"}</span>
+    : mode === "disabled" ? "Disabled" : "Manual";
+  return <SettingsGroup title="Passkeys" icon={Fingerprint} detail={detail}>
     <label className="field">Passkey prompts
       <select className="w-full rounded-lg border border-input bg-background p-2 h-10"
         value={mode ?? "disabled"} disabled={!mode && !error}
@@ -66,9 +65,8 @@ export function PasskeySettings() {
         ? "The unlocked panel asks for approval first. With the panel closed, click the site’s passkey button to open a Keyvault popup."
         : "Keep the panel open and unlocked for Keyvault to prompt you. With the panel closed, your browser handles passkeys."}</p>}
     </>}
-    {(error || popupError) && <p role="alert">Could not load or save your passkey setting. Try again.</p>}
     {mode && !automatic && <p className="hint">{modes[mode]} {mode !== "disabled" && "You approve each request."}</p>}
-  </section>;
+  </SettingsGroup>;
 }
 
 // Mounted only in an unlocked dashboard. The connection survives navigation

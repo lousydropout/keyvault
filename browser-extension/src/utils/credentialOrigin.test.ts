@@ -19,7 +19,7 @@ import { runInNewContext } from "node:vm";
 for (const browser of ["chrome", "firefox"]) {
   it(browser + " checks the live origin again before touching the page", () => {
     const source = readFileSync(new URL("../scripts/contentScript." + browser + ".js", import.meta.url), "utf8");
-    let receive!: (message: object, sender: { id: string }) => void;
+    let receive!: (message: object, sender: { id: string }, reply: (value: unknown) => void) => void;
     const sender = { id: "keyvault" };
     let queries = 0;
     const page = { addEventListener() {}, top: null as unknown };
@@ -27,19 +27,19 @@ for (const browser of ["chrome", "firefox"]) {
     const location = { origin: "https://other.example", protocol: "https:" };
     runInNewContext(source, {
       window: page, location,
-      document: { querySelector() { queries++; return null; } },
+      document: { querySelectorAll() { queries++; return []; } },
       chrome: { runtime: { id: sender.id, onMessage: { addListener(fn: typeof receive) { receive = fn; } } } },
     });
     const message = { type: "FROM_EXTENSION", action: "fillCredentials",
       username: "synthetic", password: "synthetic", expectedOrigin: "https://bank.example" };
-    receive(message, sender);
+    receive(message, sender, () => {});
     expect(queries).toBe(0);
     location.origin = message.expectedOrigin;
-    receive(message, { id: "other" });
+    receive(message, { id: "other" }, () => {});
     expect(queries).toBe(0);
-    receive({ ...message, expectedOrigin: undefined }, sender);
+    receive({ ...message, expectedOrigin: undefined }, sender, () => {});
     expect(queries).toBe(0);
-    receive(message, sender);
+    receive(message, sender, () => {});
     expect(queries).toBeGreaterThan(0);
   });
 }

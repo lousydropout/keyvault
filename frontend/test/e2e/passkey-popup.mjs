@@ -27,6 +27,7 @@ try {
   await panel.locator("[name=confirm]").fill(passphrase);
   await button(panel, "Encrypt local vault").click();
   await button(panel, "Settings").click();
+  await button(panel, "Passkeys").click();
   const toggle = page => page.getByRole("switch", { name: "Show passkey requests when the panel is closed" });
   await panel.getByText("Panel + popup", { exact: true }).waitFor();
   assert.equal(await toggle(panel).isChecked(), true);
@@ -168,10 +169,12 @@ try {
   const preferences = await context.newPage();
   await preferences.goto(url);
   await button(preferences, "Settings").click();
+  await button(preferences, "Passkeys").click();
   await toggle(preferences).click();
   await preferences.getByText("Panel only", { exact: true }).waitFor();
   await preferences.reload();
   await button(preferences, "Settings").click();
+  await button(preferences, "Passkeys").click();
   await preferences.getByText("Panel only", { exact: true }).waitFor();
   assert.equal(await toggle(preferences).isChecked(), false);
   await preferences.close();

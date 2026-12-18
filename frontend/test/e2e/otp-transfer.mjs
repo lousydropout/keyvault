@@ -47,6 +47,7 @@ try {
   await panel.locator("[name=confirm]").fill(pass);
   await click("Encrypt local vault");
   await click("Settings");
+  await click("Import and export");
   const before = await queue();
   await click("Transfer authenticators");
   await panel.evaluate(() => {
@@ -110,6 +111,7 @@ try {
   await click("Confirm delete");
   await card.waitFor({ state: "hidden" });
   await click("Settings");
+  await click("Import and export");
   await click("Transfer authenticators");
   await panel.getByLabel("Authenticator backup").setInputFiles({
     name: "backup.json", mimeType: "application/json", buffer: bytes,

@@ -1,3 +1,4 @@
+import { SettingsGroup } from "@/components/SettingsGroup";
 import { lazy, Suspense } from "react";
 import { BrowserImport } from "../components/BrowserImport";
 import { SensitiveExport } from "../components/SensitiveExport";
@@ -162,6 +163,8 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
     [setDevMode, removeChain]
   );
 
+  const [walletOpen, setWalletOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
   const [wizard, setWizard] = useState<"passwords" | "authenticators">();
   const [importStatus, setImportStatus] = useState<ImportStatus>({
     type: "idle",
@@ -173,27 +176,29 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
   const [chainStatuses, setChainStatuses] = useState<ChainStatus[]>([]);
   const [isDiscovering, setIsDiscovering] = useState(false);
 
-  // Discover chains when pubkey is available
+  // Only contact RPC providers when the wallet section is requested.
   useEffect(() => {
-    if (github || !pubkey) {
+    if (github || !pubkey || !walletOpen) {
       setChainStatuses([]);
       return;
     }
 
+    let active = true;
     const discover = async () => {
       setIsDiscovering(true);
       try {
         const result = await discoverAccounts(pubkey as Hex);
-        setChainStatuses(result.allChains);
+        if (active) setChainStatuses(result.allChains);
       } catch {
-        setChainStatuses([]);
+        if (active) setChainStatuses([]);
       } finally {
-        setIsDiscovering(false);
+        if (active) setIsDiscovering(false);
       }
     };
 
     discover();
-  }, [github?.repo, pubkey]);
+    return () => { active = false; };
+  }, [github?.repo, pubkey, walletOpen]);
 
   const prepareCSV = async () => {
     const csv = credentialsToCSV(await readLatest());
@@ -290,15 +295,25 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
   const downloadBackup = backup && cryptoKey
     ? () => downloadJSON(backup, "format" in backup ? "keyvault_backup.json" : "encryption_key.json")
     : undefined;
+  function closeWizard() {
+    const trigger = wizard;
+    setWizard(undefined);
+    requestAnimationFrame(() => document.getElementById("import-" + trigger)?.focus());
+  }
   if (wizard) return <ImportLogins>{logins => wizard === "authenticators" ? <Suspense fallback={<p role="status">Loading authenticators…</p>}><AuthenticatorTransfer logins={logins}
     repo={github?.repo} vaultKey={cryptoKey} download={downloadJSON}
-    close={() => { setWizard(undefined); window.scrollTo(0, 0); }} /></Suspense> :
+    close={closeWizard} /></Suspense> :
     <BrowserImport logins={logins} github={github}
-    close={() => { setWizard(undefined); window.scrollTo(0, 0); }} />}</ImportLogins>;
+    close={closeWizard} />}</ImportLogins>;
   return <main className="page">
-    <h1>Settings</h1>
+    <div>
+      <h1>Settings</h1>
+      <p className="hint mt-1">{github ? "GitHub · " + github.status : "Wallet vault"}{loaded && !!(github?.pending ?? pendingCount) && " · Changes pending"}</p>
+    </div>
+    <ProtectionSettings />
     <PasskeySettings />
-    {!github && <>
+    {!github && <SettingsGroup title="Wallet and storage" icon={Wallet} open={walletOpen} onChange={setWalletOpen}
+      detail="Check networks or move to GitHub">
     <section className="surface space-y-3">
       <h2 className="flex items-center gap-2"><Wallet size={16} className="text-violet-300" />Wallet address</h2>
       <div className="row">
@@ -317,13 +332,14 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
       {!canMove && <p className="hint text-amber-200">Check Sync and turn off automatic server sync before switching.</p>}
       <Button className="w-full" variant="secondary" disabled={!canMove} onClick={onGitHub}>Move vault to GitHub</Button>
     </section>}
-    </>}
-    <section className="surface space-y-3">
-      <h2 className="flex items-center gap-2"><Database size={16} className="text-violet-300" />Import and export</h2>
-      <Button className="w-full" disabled={!loaded || isImporting}
+    </SettingsGroup>}
+    <SettingsGroup title="Import and export" icon={Database} open={transferOpen} onChange={setTransferOpen}
+      detail={isImporting ? "Import in progress…" : "Browser logins, authenticators and JSON"}>
+      <p className="hint">Import into {github ? github.repo : "this wallet vault"}. Check your destination before saving.</p>
+      <Button className="w-full" id="import-passwords" disabled={!loaded || isImporting}
         onClick={() => { setImportStatus({type: "idle"}); setWizard("passwords"); }}>Import from Chrome or Brave</Button>
       <p className="hint">Preview a password CSV and choose which logins to save.</p>
-      <Button variant="outline" className="w-full" disabled={!loaded || isImporting}
+      <Button variant="outline" className="w-full" id="import-authenticators" disabled={!loaded || isImporting}
         onClick={() => setWizard("authenticators")}>Transfer authenticators</Button>
       <p className="hint">Scan a setup QR, move accounts from Google Authenticator or back up just your codes.</p>
       <p className="hint">Encrypted JSON includes passwords, authenticator keys and passkeys. Keep your vault backup separately to decrypt it.</p>
@@ -346,12 +362,12 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
         <p className="hint my-2">This file exposes your passwords and omits authenticator keys and passkeys.</p>
         <SensitiveExport csv disabled={!loaded} prepare={prepareCSV} />
       </details>
-    </section>
-    <section className="surface space-y-3">
-      <h2 className="flex items-center gap-2"><Download size={16} className="text-violet-300" />Vault backup</h2>
+    </SettingsGroup>
+    {!transferOpen && (exportError || importStatus.type === "error") && <p role="alert">Open Import and export to review the error.</p>}
+    <SettingsGroup title="Vault backup" icon={Download} detail="Download your key file for recovery">
       <p className="hint">Store this key file securely. Anyone with it can read encrypted vault data and sign sync updates. Export your logins separately.</p>
       <SensitiveExport download={downloadBackup} />
-    </section>
+    </SettingsGroup>
     {!github && import.meta.env.MODE !== "chrome" && <section className="surface row">
       <div>
         <label htmlFor="dev-mode" className="flex items-center gap-2 font-medium"><Globe size={16} />Developer mode</label>
@@ -359,8 +375,10 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
       </div>
       <Switch id="dev-mode" checked={devMode} onCheckedChange={handleDevModeChange} />
     </section>}
-    <ProtectionSettings />
-    <PrivacyNotice />
+    <details className="hint space-y-2">
+      <summary className="py-1 text-violet-300">Privacy and site access</summary>
+      <PrivacyNotice />
+    </details>
     <LogoutSection github={github} pending={github?.pending ?? pendingCount ?? 0} download={downloadBackup} />
   </main>;
 };

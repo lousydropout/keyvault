@@ -101,6 +101,7 @@ try {
   assert.equal(await result(), "NativeFallback");
   // Automatic handling is independent of the current panel screen.
   await button("Settings").click();
+  await button("Passkeys").click();
   await mode.waitFor();
   assert.equal(await mode.inputValue(), "automatic");
   await panel.getByText("Panel only", { exact: true }).waitFor();
@@ -241,6 +242,7 @@ try {
   await button("Fill").waitFor();
   console.log("Verified release permissions, origin-only matching and HTTPS fill after navigation.");
   await button("Settings").click();
+  await button("Passkeys").click();
   await mode.selectOption("disabled");
   await disconnected();
   await request("get", linked.id);
@@ -248,6 +250,7 @@ try {
   await panel.reload();
   await password.fill(passphrase);
   await button("Unlock").click();
+  await button("Passkeys").click();
   await mode.waitFor();
   assert.equal(await mode.inputValue(), "disabled");
   await disconnected();
@@ -263,6 +266,7 @@ try {
   await button("Stop").click();
   await disconnected();
   await button("Settings").click();
+  await button("Passkeys").click();
   await mode.selectOption("automatic");
   await connected();
   console.log("Verified automatic prompts, denial, tab switches, reload, lock and passkey settings.");

@@ -7,6 +7,7 @@ import { chromium } from "playwright-core";
 const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
 const context = await chromium.launchPersistentContext("", {
   channel: "chromium", headless: true,
+  executablePath: process.env.KEYVAULT_BROWSER || undefined,
   args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
 });
 context.setDefaultTimeout(12000);
@@ -38,12 +39,15 @@ try {
     return crypto.subtle.exportKey("jwk", key);
   }, { name, repo });
   const uploads = [];
+  let rpcRequests = 0;
   const panel = context.pages()[0];
   panel.on("pageerror", e => errors.push(e.message));
   await context.route(/^https?:/, async route => {
     const request = route.request();
     const host = new URL(request.url()).hostname;
     if (host === "api.github.com") {
+      if (request.method() === "GET" && request.url().endsWith("/repos/" + repo))
+        return route.fulfill({ json: { id: 12, private: true, visibility: "private", full_name: repo, default_branch: "main" } });
       if (request.method() === "GET") return route.fulfill({ json: [] });
       if (request.method() === "PUT") {
         uploads.push(request);
@@ -51,6 +55,7 @@ try {
       }
     }
     if (["evm.astar.network", "mainnet.base.org", "localhost"].includes(host) && request.method() === "POST") {
+      rpcRequests++;
       const rpc = request.postDataJSON();
       const result = ({ id }) => ({ jsonrpc: "2.0", id, result: "0x" + "0".repeat(64) });
       return route.fulfill({ json: Array.isArray(rpc) ? rpc.map(result) : result(rpc) });
@@ -85,7 +90,7 @@ try {
       assert.deepEqual(overflow, [], label + " overflow at " + width + "px " + overflow);
     }
     if (process.env.PANEL_SCREENSHOTS) {
-      await panel.screenshot({ path: resolve(process.env.PANEL_SCREENSHOTS, label + ".png"), fullPage: true, animations: "disabled" });
+      await panel.screenshot({ path: resolve(process.env.PANEL_SCREENSHOTS, label + ".png"), fullPage: label !== "wallet-logout", animations: "disabled" });
     }
   }
   await panel.setViewportSize({ width: 360, height: 900 });
@@ -144,13 +149,26 @@ try {
   await panel.getByLabel("Code type").selectOption("hotp");
   assert(await panel.getByLabel("Code type").evaluate(el => el.clientWidth >= 130));
   await check("generator");
+  const priorRequests = rpcRequests;
   await button("Settings").click();
+  const wallet = button("Wallet and storage");
+  await wallet.waitFor();
+  assert.equal(await wallet.getAttribute("aria-expanded"), "false");
+  await check("settings-overview");
+  assert.equal(rpcRequests, priorRequests, "Settings overview should not probe chains");
+  await wallet.press("Enter");
+  assert.equal(await wallet.getAttribute("aria-expanded"), "true");
   await panel.getByText(repo).waitFor();
   await panel.getByText("Base", { exact: true }).waitFor();
+  assert(rpcRequests > priorRequests);
   await panel.getByText("How to set up a GitHub backup").click();
   await panel.getByRole("group", { name: "Expected GitHub permissions" }).waitFor();
   await panel.getByText(/Search for Contents and check it/).waitFor();
   await check("settings");
+  await wallet.press("Space");
+  assert.equal(await wallet.getAttribute("aria-expanded"), "false");
+  assert.equal(await panel.getByText(repo).count(), 0);
+  await wallet.click();
   await button("Add repository").click();
   await panel.getByLabel("Repository URL").fill("https://github.com/demo/vault?invalid");
   const pat = panel.getByLabel("Personal access token", { exact: true });
@@ -214,9 +232,9 @@ try {
   await button("Reset passphrase").click();
   await panel.getByText(name).waitFor();
   await button("Settings").click();
-  await panel.getByText(repo).waitFor();
   await button("Log out").click();
   await panel.getByRole("alertdialog").getByText(/pending changes/).waitFor();
+  await panel.getByRole("alertdialog").waitFor();
   await check("wallet-logout");
   await panel.getByRole("alertdialog").getByRole("checkbox").check();
   await button("Log out and clear local vault").click();

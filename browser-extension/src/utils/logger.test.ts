@@ -223,3 +223,10 @@ describe("logger API structure", () => {
     expect(expectedMethods).toContain("timeEnd");
   });
 });
+
+it("redacts escaped and spaced fields, access tokens and notes", () => {
+  const record = { password: 'x"private', pat: "private", token: "private", authorization: "private",
+    note: "private", recoveryCode: "private", ciphertext: "private", userHandle: "private" };
+  expect(JSON.stringify(sanitize(record))).not.toContain("private");
+  expect(sanitize(JSON.stringify(record, null, 2))).not.toContain("private");
+});

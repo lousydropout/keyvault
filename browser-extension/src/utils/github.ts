@@ -1,6 +1,7 @@
 import { wireText } from "../../../shared/wire";
 import { Encrypted } from "@/utils/encryption";
-import { logger } from "@/utils/logger";
+import { github, legacyFileCount, maxLegacyFiles, maxFileBytes } from "../github/api";
+import { sessionId } from "./vaultSession";
 
 // ---------------------------------------------------------------------------
 // Shared types
@@ -113,7 +114,7 @@ const fetchRepoEntryCount = async (
 ): Promise<number> => {
   const url = `https://api.github.com/repos/${owner}/${repo}/contents/entries`;
   const response = await fetch(url, {
-    redirect: "error", credentials: "omit", cache: "no-store",
+    redirect: "error", credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(20000),
     headers: {
       Authorization: `Bearer ${pat}`,
       Accept: "application/vnd.github+json",
@@ -132,7 +133,7 @@ const fetchRepoEntryCount = async (
   }
 
   const items = (await response.json()) as unknown[];
-  return Array.isArray(items) ? items.length : 0;
+  return legacyFileCount(items);
 };
 
 /**
@@ -171,20 +172,9 @@ export const discoverGitHubRepos = async (
 
   const discoveries: GitHubRepoDiscovery[] = [];
 
-  results.forEach((result, index) => {
-    if (result.status === "fulfilled") {
-      discoveries.push(result.value);
-    } else {
-      const message =
-        result.reason instanceof Error
-          ? result.reason.message
-          : String(result.reason);
-      logger.debug(
-        `[discoverGitHubRepos] Failed to query repo "${repos[index].url}":`,
-        message
-      );
-    }
-  });
+  for (const result of results) {
+    if (result.status === "fulfilled") discoveries.push(result.value);
+  }
 
   // Stable ordering by URL so consumers get a deterministic list.
   discoveries.sort((a, b) => a.url.localeCompare(b.url));
@@ -247,7 +237,11 @@ export const pushEntriesToGitHub = async (
 
   const { owner, repo: repoName } = parsed;
 
-  // Always fetch a fresh count — do not rely on a cached value.
+  // Match the primary vault's privacy checks, including between files.
+  const session = sessionId();
+  const api = github(repo.pat, () => session === sessionId());
+  const target = await api.inspect(owner, repoName);
+
   const freshCount = await fetchRepoEntryCount(owner, repoName, repo.pat);
 
   // Push confirmed entries GitHub is missing, then the new entries.
@@ -260,6 +254,11 @@ export const pushEntriesToGitHub = async (
     return;
   }
 
+  if (freshCount + delta.length > maxLegacyFiles)
+    throw new Error("This backup would exceed the 999-file restore limit. Use a new private repository.");
+  if (delta.some(entry => wireText(entry).length > maxFileBytes))
+    throw new Error("This backup contains an entry too large to restore. Export encrypted JSON instead.");
+
   // Push each missing entry sequentially to preserve index integrity.
   for (let i = 0; i < delta.length; i++) {
     const fileIndex = freshCount + i;
@@ -267,13 +266,15 @@ export const pushEntriesToGitHub = async (
     const apiUrl = `https://api.github.com/repos/${owner}/${repoName}/contents/${path}`;
 
     const body = JSON.stringify({
+      branch: target.branch,
       message: `Add entry ${fileIndex}`,
       content: encodeEntryForGitHub(delta[i]),
       // `sha` deliberately omitted — new files only, never overwrite.
     });
 
+    await api.verify(target);
     const response = await fetch(apiUrl, {
-      redirect: "error", credentials: "omit", cache: "no-store",
+      redirect: "error", credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(20000),
       method: "PUT",
       headers: {
         Authorization: `Bearer ${repo.pat}`,

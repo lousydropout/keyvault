@@ -602,28 +602,9 @@ export const prunePendingCreds = (onChain: Cred[], pending: Cred[]): Cred[] => {
   return pending.filter((cred) => !confirmed.has(credentialRevisionKey(cred)));
 };
 
-/**
- * Helper function to determine if we're in development mode.
- */
-/**
- * Logs a decryption error with appropriate detail level based on environment.
- * The logger utility handles dev/prod distinction and sanitization automatically.
- *
- * @param error - The decryption error to log.
- */
-const logDecryptionError = (error: DecryptionError): void => {
-  const { entryIndex, error: err, errorType } = error;
-
-  // Logger automatically handles dev/prod distinction and sanitization
-  logger.error(
-    `[decryptAndCategorizeEntries] Decryption failed for entry ${entryIndex}:`,
-    {
-      entryIndex,
-      errorType,
-      errorMessage: err.message,
-      errorStack: err.stack,
-    }
-  );
+// Parser exceptions may quote decrypted input. Only log a category and position.
+const logDecryptionError = ({ entryIndex, errorType }: DecryptionError): void => {
+  logger.error("Could not decrypt entry", { entryIndex, errorType });
 };
 
 /**
@@ -710,7 +691,7 @@ export const decryptAndCategorizeEntries = async (
       result.contacts.push(cred);
     } else {
       logger.warn(
-        `[decryptAndCategorizeEntries] Invalid/unrecognized cred: ${cred}`
+        "Unrecognized credential"
       );
     }
   }

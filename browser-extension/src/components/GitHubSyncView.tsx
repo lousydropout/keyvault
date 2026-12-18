@@ -136,8 +136,8 @@ export const GitHubSyncView = ({
         </div>
       )}
 
-      <p className="hint mb-2">Push adds numbered, encrypted files. This list only checks file counts. To import these files, use GitHub → Restore in a new profile.</p>
-      <p className="hint mb-3">Changes stay pending for the blockchain. Pushing again can create duplicate copies.</p>
+      <p className="hint mb-2">Push requires a private, non-fork repository. File counts alone cannot verify the backup. To import these files, use GitHub → Restore in a new profile.</p>
+      <p className="hint mb-3">Changes stay pending for the blockchain. Pushing again can create duplicates. Limit of 999 files per backup.</p>
       <div className="space-y-3">
         {repoUrls.map((url) => (
           <GitHubSyncRow

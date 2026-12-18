@@ -54,10 +54,11 @@ export function CredentialCard({ cred, tab }: {
       // The panel may have locked or closed while the tab answered.
       if (!button.isConnected || session !== sessionId() || sessionExpired()) return;
       if (current.id !== tab.id || current.origin !== origin) throw new Error("Wrong site");
-      await chrome.tabs.sendMessage(tab.id, {
+      const result = await chrome.tabs.sendMessage(tab.id, {
         type: "FROM_EXTENSION", action: "fillCredentials", expectedOrigin: origin,
         username: cred.username, password: login.password,
       }, { frameId: 0 });
+      if (result?.filled !== true) setError("Could not identify a sign-in field. Check the page or copy the login manually.");
     } catch { setError("Could not fill this page. Reload the site and try again."); }
   }
 

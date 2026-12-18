@@ -14,22 +14,22 @@ const isProd = import.meta.env.PROD;
  * @param input - The value to sanitize
  * @returns Sanitized value with sensitive fields redacted
  */
+const sensitive = /^(?:password|username|encrypted|privateKey|passphrase|secret|otp|passkeys|token|pat|authorization|recoveryCode|description|ciphertext|jwk|userHandle|certificate|fingerprint|note|seed)$/i;
+
 export function sanitize(input: any): any {
   if (typeof input === "string") {
-    return input
-      .replace(/"password":".*?"/gi, '"password":"[REDACTED]"')
-      .replace(/"username":".*?"/gi, '"username":"[REDACTED]"')
-      .replace(/"encrypted":".*?"/gi, '"encrypted":"[REDACTED]"')
-      .replace(/"secret"\s*:\s*".*?"/gi, '"secret":"[REDACTED]"')
-      .replace(/"privateKey":".*?"/gi, '"privateKey":"[REDACTED]"')
-      .replace(/"passphrase":".*?"/gi, '"passphrase":"[REDACTED]"');
+    return input.replace(/"(\w+)"\s*:\s*"(?:[^"\\]|\\.)*"/g, (match, key: string) => {
+      if (!sensitive.test(key)) return match;
+      const name = key.toLowerCase() === "privatekey" ? "privateKey" : key.toLowerCase();
+      return '"' + name + '":"[REDACTED]"';
+    });
   }
   
   if (typeof input === "object" && input !== null) {
     const clone: any = Array.isArray(input) ? [] : {};
     
     for (const [key, value] of Object.entries(input)) {
-      if (/password|username|encrypted|privateKey|passphrase|^secret$|^otp$|^passkeys$/i.test(key)) {
+      if (sensitive.test(key)) {
         clone[key] = "[REDACTED]";
       } else {
         clone[key] = sanitize(value);
@@ -97,4 +97,3 @@ export const logger = {
     }
   },
 };
-

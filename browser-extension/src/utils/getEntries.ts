@@ -39,7 +39,7 @@ export const getEntries = async (
       })
     );
   } catch (error) {
-    logger.error("[getEntries] ", error);
+    logger.error("Could not retrieve entries");
     throw error;
   }
 };
@@ -86,8 +86,8 @@ export const updateEncrypteds = async (
   if (encrypteds.length + _encrypteds.length !== numOnChain) {
     logger.warn("[updateEncrypteds] Number of on-chain entries does not match");
     logger.debug("data: ", {
-      encrypteds: encrypteds,
-      newEncrypteds: _encrypteds,
+      existingCount: encrypteds.length,
+      receivedCount: _encrypteds.length,
       numOnChain,
       batchLength,
       numIterations,

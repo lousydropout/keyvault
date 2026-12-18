@@ -47,6 +47,7 @@ export const EnabledChainsSection = ({
     chainId: status.chainId,
     chainName: status.chainName,
     numEntries: status.numEntries,
+    unavailable: status.status === "error",
   }));
 
   return (

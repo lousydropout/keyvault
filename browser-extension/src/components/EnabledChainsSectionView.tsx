@@ -6,6 +6,7 @@ export type EnabledChainsSectionViewProps = {
     chainId: number;
     chainName: string;
     numEntries: number;
+    unavailable?: boolean;
   }>;
   enabledChainIds: number[];
   onToggleChain: (chainId: number, enabled: boolean) => void;
@@ -59,7 +60,7 @@ export const EnabledChainsSectionView = ({
                 {chain.chainName}
               </Label>
               <p className="text-xs text-muted-foreground mt-1">
-                {chain.numEntries === 0
+                {chain.unavailable ? "Network unavailable. Reopen to retry." : chain.numEntries === 0
                   ? "No data on this chain"
                   : `${chain.numEntries} ${chain.numEntries === 1 ? "entry" : "entries"}`}
               </p>

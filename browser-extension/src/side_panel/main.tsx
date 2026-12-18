@@ -182,7 +182,7 @@ const WalletRoot = ({ onGitHub }: { onGitHub: () => void }) => {
 
       getEntries(pubkey as Hex, encrypteds.length, limit, sourceChainId)
         .then(async (newEntries) => {
-          logger.debug("[Main] getEntries: ", JSON.stringify(newEntries));
+          logger.debug("[Main] Received entry count", newEntries.length);
           updatedEncrypteds.push(...newEntries);
           await setEncrypteds(updatedEncrypteds);
 
@@ -209,8 +209,8 @@ const WalletRoot = ({ onGitHub }: { onGitHub: () => void }) => {
 
           setDecryptionErrors(decrypted.errors);
         })
-        .catch((error) => {
-          logger.error("[Main] Error in decryption flow:", error);
+        .catch(() => {
+          logger.error("[Main] Could not process vault data");
           // Don't set errors here as decryptAndCategorizeEntries handles its own errors
         });
     } else if (encrypteds.length > 0) {
@@ -228,8 +228,8 @@ const WalletRoot = ({ onGitHub }: { onGitHub: () => void }) => {
           // Keep decryption failures visible without acknowledging invalid records.
           setDecryptionErrors(onChainResult.errors);
         })
-        .catch((error) => {
-          logger.error("[Main] Error in decryption flow:", error);
+        .catch(() => {
+          logger.error("[Main] Could not process vault data");
         });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

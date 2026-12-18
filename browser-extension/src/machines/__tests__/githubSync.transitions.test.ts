@@ -573,7 +573,7 @@ describe("githubSyncMachine transitions", () => {
       // Old formula: max(23, 22) = 23 → repo at 23 → "up-to-date" (wrong)
       // New formula: max(23, 21) + 1 = 24 → repo at 23 → "behind by 1" (correct)
       fetchSpy.mockResolvedValue(
-        makeResponse(200, Array.from({ length: 23 }, (_, i) => ({ name: `${i}.enc` })))
+        makeResponse(200, Array.from({ length: 23 }, (_, i) => ({ type: "file", name: `${i}.enc` })))
       );
 
       const actor = createActor(githubSyncMachine, {
@@ -602,7 +602,7 @@ describe("githubSyncMachine transitions", () => {
     it("marks repo as up-to-date when hasPendingCreds: false and GitHub count matches local", async () => {
       // max(21, 21) + 0 = 21 → repo at 21 → "up-to-date"
       fetchSpy.mockResolvedValue(
-        makeResponse(200, Array.from({ length: 21 }, (_, i) => ({ name: `${i}.enc` })))
+        makeResponse(200, Array.from({ length: 21 }, (_, i) => ({ type: "file", name: `${i}.enc` })))
       );
 
       const actor = createActor(githubSyncMachine, {
@@ -632,7 +632,7 @@ describe("githubSyncMachine transitions", () => {
       // GitHub has 21 entries, local confirmed = 21, 1 pending cred.
       // max(21, 21) + 1 = 22 → repo at 21 → "behind by 1"
       fetchSpy.mockResolvedValue(
-        makeResponse(200, Array.from({ length: 21 }, (_, i) => ({ name: `${i}.enc` })))
+        makeResponse(200, Array.from({ length: 21 }, (_, i) => ({ type: "file", name: `${i}.enc` })))
       );
 
       const actor = createActor(githubSyncMachine, {

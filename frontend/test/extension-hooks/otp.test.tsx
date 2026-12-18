@@ -4,7 +4,7 @@ import { local, storage } from "./vaultFixture";
 import { indexLogin } from "@/utils/loginIndex";
 import { AuthenticatorCode, useOtpEditor } from "@/side_panel/otp";
 import { basePasswordCred, type PasswordAdditionCred } from "@/utils/credentials";
-import { reveal, unlockVault } from "@/utils/localVault";
+import { closeVault, reveal, unlockVault } from "@/utils/localVault";
 import { parseOtp, type Otp } from "@/utils/otp";
 
 const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
@@ -122,4 +122,27 @@ it("removes the previous TOTP when generation fails and retries at the next inte
   fireEvent(document, new Event("visibilitychange"));
   expect(await screen.findByText("359152")).toBeVisible();
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it.each(["lock", "unmount"])("cancels a delayed code copy after %s", async action => {
+  const writeText = vi.fn();
+  Object.assign(navigator, { clipboard: { writeText } });
+  await unlockVault("create", "", "", "device");
+  const view = render(<AuthenticatorCode cred={await indexLogin({ ...login, otp: parseOtp(secret) })} />);
+  const copy = await screen.findByRole("button", { name: "Copy one-time code" });
+  let signal!: () => void;
+  let finish!: (signature: ArrayBuffer) => void;
+  const started = new Promise<void>(resolve => { signal = resolve; });
+  const signature = new Promise<ArrayBuffer>(resolve => { finish = resolve; });
+  vi.spyOn(crypto.subtle, "sign").mockImplementationOnce(() => {
+    signal();
+    return signature;
+  });
+  fireEvent.click(copy);
+  await started;
+  if (action === "lock") closeVault();
+  else view.unmount();
+  finish(new ArrayBuffer(20));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(writeText).not.toHaveBeenCalled();
 });

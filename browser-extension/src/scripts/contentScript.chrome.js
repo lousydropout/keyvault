@@ -41,95 +41,53 @@ function addVisualFeedback(field) {
   }, 800);
 }
 
-// Find username field with priority: autocomplete attributes > type selectors > name patterns
-function findUsernameField() {
-  // Priority 1: autocomplete attributes
-  let field = document.querySelector('input[autocomplete="username"]');
-  if (field) return field;
-  
-  field = document.querySelector('input[autocomplete="email"]');
-  if (field) return field;
-  
-  // Priority 2: type selectors
-  field = document.querySelector('input[type="email"]');
-  if (field) return field;
-  
-  field = document.querySelector('input[type="text"]');
-  if (field) return field;
-  
-  // Priority 3: name patterns (fallback) - case insensitive
-  const namePatterns = ["username", "user", "email", "login", "account"];
-  for (const pattern of namePatterns) {
-    // Try exact match first
-    field = document.querySelector(`input[name="${pattern}"]`);
-    if (field) return field;
-    // Try lowercase
-    field = document.querySelector(`input[name="${pattern.toLowerCase()}"]`);
-    if (field) return field;
-    // Try uppercase
-    field = document.querySelector(`input[name="${pattern.toUpperCase()}"]`);
-    if (field) return field;
-  }
-  
-  return null;
+// A trusted origin can still have several unrelated forms. Never guess a
+// password target from a field name, or fill a password creation form.
+function available(input) {
+  return input.isConnected && !input.matches(":disabled, [readonly]") &&
+    !input.closest("[inert], [hidden]") && input.getClientRects().length > 0 &&
+    input.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
 }
-
-// Find password field with priority: autocomplete attributes > type selectors > name patterns
-function findPasswordField() {
-  // Priority 1: autocomplete attributes
-  let field = document.querySelector('input[autocomplete="current-password"]');
-  if (field) return field;
-  
-  field = document.querySelector('input[autocomplete="new-password"]');
-  if (field) return field;
-  
-  // Priority 2: type selector
-  field = document.querySelector('input[type="password"]');
-  if (field) return field;
-  
-  // Priority 3: name patterns (fallback)
-  const pwSpellings = ["Passwd", "password", "Password", "passwd", "pw"];
-  for (const spelling of pwSpellings) {
-    field = document.querySelector(`input[type="text"][name="${spelling}"]`);
-    if (field) return field;
-  }
-  
-  return null;
+function hasToken(field, token) {
+  return field.autocomplete.toLowerCase().split(/\s+/).includes(token);
 }
-
-// Fill credentials into form fields
-async function fillCredentials(username, password) {
-  try {
-    // Find and fill username field
-    const usernameField = findUsernameField();
-    if (usernameField) {
-      usernameField.focus();
-      setFieldValue(usernameField, username);
-      addVisualFeedback(usernameField);
-    }
-
-    // Find and fill password field
-    const passwordField = findPasswordField();
-    if (passwordField) {
-      passwordField.focus();
-      setFieldValue(passwordField, password);
-      addVisualFeedback(passwordField);
-    }
-
-  } catch {
-    // The document may have navigated during fill.
-  }
+function safeForm(field) {
+  return !field.form || new URL(field.form.action, location.href).protocol === "https:";
 }
-
-// Handle fill credentials message
-function handlefillCredential(message) {
+function loginPassword(field) {
+  return field.type === "password" && !hasToken(field, "new-password") &&
+    !hasToken(field, "one-time-code") && available(field) && safeForm(field);
+}
+function fillCredentials(message) {
   if (window !== window.top || location.protocol !== "https:" ||
-      message.expectedOrigin !== location.origin) return;
-  if (!message.username || !message.password) {
-    return;
-  }
-  
-  fillCredentials(message.username, message.password);
+      message.expectedOrigin !== location.origin || !message.password) return false;
+  try {
+    const inputs = Array.from(document.querySelectorAll("input"));
+    const candidates = inputs.filter(loginPassword);
+    const current = candidates.filter(input => hasToken(input, "current-password"));
+    const matches = current.length ? current : candidates;
+    if (matches.length > 1) return false;
+    const password = matches[0];
+    if (!password && inputs.some(input => input.type === "password")) return false;
+    const form = password?.form;
+    const users = inputs.filter(input =>
+      ["email", "text", "tel"].includes(input.type) && available(input) && safeForm(input) &&
+      (!password || input.form === form) && !hasToken(input, "one-time-code"));
+    const explicit = users.filter(input => hasToken(input, "username"));
+    const names = explicit.length || !password ? explicit : users.filter(input =>
+      input.type === "email" || /^(user(name)?|email|login|account)$/i.test(input.name));
+    const user = names.length === 1 && message.username ? names[0] : null;
+    if (user) {
+      setFieldValue(user, message.username);
+      addVisualFeedback(user);
+    }
+    if (!password) return !!user;
+    // The username events may have replaced or changed the password input.
+    if (password.form !== form || !loginPassword(password)) return false;
+    setFieldValue(password, message.password);
+    addVisualFeedback(password);
+    return true;
+  } catch { return false; }
 }
 
 // Handle messages from background script
@@ -159,7 +117,7 @@ function handleMessage(msg, sender, sendResponse) {
     return;
   }
   if (message.action === "fillCredentials") {
-    handlefillCredential(message);
+    sendResponse({ filled: fillCredentials(message) });
   } else if ("data" in message) {
     if (window !== window.top || message.origin !== location.origin) return;
     if (message.action === "sharePublicKey") {

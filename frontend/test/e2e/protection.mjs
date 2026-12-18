@@ -125,6 +125,25 @@ async function checkCredentialBoundary() {
   await btn("Fill").evaluate(button => button.click());
   await site.waitForFunction(() => document.querySelector('[type="password"]').value !== "");
   assert.equal(await input.inputValue(), "fictional password");
+  for (const fields of [
+    '<input type="text" name="password">',
+    '<input type="password" autocomplete="new-password">',
+    '<input type="password" hidden>',
+    '<input type="password" disabled>',
+    '<input type="password"><input type="password">',
+    '<form action="http://studio.example"><input type="password"></form>',
+  ]) {
+    await site.evaluate(html => { document.body.innerHTML = html; }, fields);
+    await btn("Fill").evaluate(button => button.click());
+    await panel.getByText(/Could not identify a sign-in field/).waitFor();
+    assert(await site.locator("input").evaluateAll(inputs => inputs.every(input => !input.value)));
+  }
+  await site.evaluate(() => {
+    document.body.innerHTML = '<form><input autocomplete="username"></form><form><input type="password"></form>';
+  });
+  await btn("Fill").evaluate(button => button.click());
+  await site.waitForFunction(() => document.querySelector('[type="password"]').value !== "");
+  assert.equal(await site.locator("[autocomplete=username]").inputValue(), "");
   await site.goto("https://other.studio.example/login");
   await btn("Fill").waitFor({ state: "hidden" });
   assert.equal(await input.inputValue(), "");

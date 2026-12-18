@@ -108,7 +108,7 @@ describe("discoverGitHubRepos", () => {
 
   it("returns correct { url, name, numEntries }[] shape for successful repos", async () => {
     fetchSpy.mockResolvedValue(
-      makeResponse(200, [{ name: "0.enc" }, { name: "1.enc" }, { name: "2.enc" }])
+      makeResponse(200, [{ name: "0.enc", type: "file" }, { name: "1.enc", type: "file" }, { name: "2.enc", type: "file" }])
     );
 
     const { discoverGitHubRepos } = await import("@/utils/github");
@@ -141,10 +141,9 @@ describe("discoverGitHubRepos", () => {
   });
 
   it("isolates per-repo failures — fulfilled repos are included, rejected repos are excluded", async () => {
-    // First call succeeds; second call fails with 500.
     fetchSpy
       .mockResolvedValueOnce(
-        makeResponse(200, [{ name: "0.enc" }])
+        makeResponse(200, [{ name: "0.enc", type: "file" }])
       )
       .mockResolvedValueOnce(
         makeResponse(500, { message: "Internal Server Error" })
@@ -205,6 +204,9 @@ describe("pushEntriesToGitHub", () => {
     name: "alice/vault",
   };
 
+  const target = { id: 1, private: true, visibility: "private", full_name: "alice/vault", default_branch: "main" };
+  const metadata = () => makeResponse(200, target);
+
   // Two local encrypted entries: iv and ciphertext are both base64 strings.
   const entries = [
     { iv: "aaaaaa", ciphertext: "bbbbbb" },
@@ -212,19 +214,18 @@ describe("pushEntriesToGitHub", () => {
   ];
 
   it("pushes only delta entries when repo already has some (fresh count re-fetch)", async () => {
-    // First call: GET entries/ returns 1 existing file (fresh count = 1)
-    // Second call: PUT entries/1.enc succeeds
     fetchSpy
-      .mockResolvedValueOnce(makeResponse(200, [{ name: "0.enc" }]))
+      .mockResolvedValueOnce(metadata())
+      .mockResolvedValueOnce(makeResponse(200, [{ name: "0.enc", type: "file" }]))
+      .mockResolvedValueOnce(metadata())
       .mockResolvedValueOnce(makeResponse(201, { content: { sha: "abc" } }));
 
     const { pushEntriesToGitHub } = await import("@/utils/github");
     await pushEntriesToGitHub(repo, entries);
 
-    // Exactly 2 fetch calls: 1 GET + 1 PUT for the single missing entry
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(fetchSpy).toHaveBeenCalledTimes(4);
 
-    const putCall = fetchSpy.mock.calls[1];
+    const putCall = fetchSpy.mock.calls[3];
     const putUrl = putCall[0] as string;
     // Should write to entries/1.enc (index 1, the second entry)
     expect(putUrl).toContain("entries/1.enc");
@@ -234,7 +235,9 @@ describe("pushEntriesToGitHub", () => {
   it("throws the user-readable 409 Conflict message", async () => {
     // GET returns 0 entries; PUT returns 409 Conflict
     fetchSpy
+      .mockResolvedValueOnce(metadata())
       .mockResolvedValueOnce(makeResponse(404, { message: "Not Found" }))
+      .mockResolvedValueOnce(metadata())
       .mockResolvedValueOnce(makeResponse(409, { message: "Conflict" }));
 
     const { pushEntriesToGitHub } = await import("@/utils/github");
@@ -249,7 +252,9 @@ describe("pushEntriesToGitHub", () => {
   it("throws a descriptive error for non-409 API failures", async () => {
     // GET succeeds with 0 entries; PUT fails with 403
     fetchSpy
+      .mockResolvedValueOnce(metadata())
       .mockResolvedValueOnce(makeResponse(404, { message: "Not Found" }))
+      .mockResolvedValueOnce(metadata())
       .mockResolvedValueOnce(makeResponse(403, { message: "Forbidden" }));
 
     const { pushEntriesToGitHub } = await import("@/utils/github");
@@ -259,16 +264,48 @@ describe("pushEntriesToGitHub", () => {
     ).rejects.toThrow("GitHub API error: Forbidden");
   });
 
+  for (const [label, change] of Object.entries({
+    public: { private: false, visibility: "public" }, fork: { fork: true },
+    replaced: { id: 2 }, branch: { default_branch: "other" }, archived: { archived: true },
+  })) {
+    it("stops before the first write when the target changes to " + label, async () => {
+      fetchSpy.mockResolvedValueOnce(metadata()).mockResolvedValueOnce(makeResponse(200, []))
+        .mockResolvedValueOnce(makeResponse(200, { ...target, ...change }));
+      const { pushEntriesToGitHub } = await import("@/utils/github");
+      await expect(pushEntriesToGitHub(repo, entries)).rejects.toThrow();
+      expect(fetchSpy.mock.calls.some(([, init]: [unknown, RequestInit?]) => init?.method === "PUT")).toBe(false);
+    });
+  }
+
+  it("rechecks privacy between uploads", async () => {
+    fetchSpy.mockResolvedValueOnce(metadata()).mockResolvedValueOnce(makeResponse(200, []))
+      .mockResolvedValueOnce(metadata()).mockResolvedValueOnce(makeResponse(201, {}))
+      .mockResolvedValueOnce(makeResponse(200, { ...target, private: false }));
+    const { pushEntriesToGitHub } = await import("@/utils/github");
+    await expect(pushEntriesToGitHub(repo, entries)).rejects.toThrow("private");
+    expect(fetchSpy.mock.calls.filter(([, init]: [unknown, RequestInit?]) => init?.method === "PUT")).toHaveLength(1);
+  });
+
+  it("rejects gaps and unrestorable batch sizes before any upload", async () => {
+    const { pushEntriesToGitHub } = await import("@/utils/github");
+    for (const files of [[{ type: "file", name: "1.enc" }],
+      Array.from({ length: 999 }, (_, i) => ({ type: "file", name: i + ".enc" }))]) {
+      fetchSpy.mockResolvedValueOnce(metadata()).mockResolvedValueOnce(makeResponse(200, files));
+      await expect(pushEntriesToGitHub(repo, [], entries)).rejects.toThrow();
+    }
+    expect(fetchSpy.mock.calls.some(([, init]: [unknown, RequestInit?]) => init?.method === "PUT")).toBe(false);
+  });
+
   it("does nothing (no PUT calls) when repo is already up-to-date", async () => {
+    fetchSpy.mockResolvedValueOnce(metadata());
     // GET returns 2 files — same count as local entries
     fetchSpy.mockResolvedValueOnce(
-      makeResponse(200, [{ name: "0.enc" }, { name: "1.enc" }])
+      makeResponse(200, [{ name: "0.enc", type: "file" }, { name: "1.enc", type: "file" }])
     );
 
     const { pushEntriesToGitHub } = await import("@/utils/github");
     await pushEntriesToGitHub(repo, entries);
 
-    // Only the GET call; no PUT because delta is empty
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
 });
