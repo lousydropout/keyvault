@@ -10,7 +10,7 @@ Chrome extension **0.5.0 preview** · [Download the ZIP](https://github.com/lous
 
 > **Check your version.** For 0.2.0, use the [wallet guide](https://www.blockchainkeyvault.com/docs). Before upgrading, [save the key and encrypted export](https://www.blockchainkeyvault.com/docs#files) separately. Keep your original installation.
 
-[Setup](#set-up-your-vault) · [Browser transfer](#transfer-a-secret-between-browser-profiles) · [GitHub](#connect-a-private-repository) · [S3 and Drive](#use-s3-or-google-drive) · [Logins](#save-and-fill-logins) · [Codes](#add-an-authenticator) · [Passkeys](#use-a-passkey) · [Backups](#back-up-your-passwords) · [Sync](#sync-between-browsers) · [Logout](#lock-or-log-out) · [Restore](#restore-access) · [Blockchain](#publish-to-a-blockchain)
+[Setup](#set-up-your-vault) · [Owner menu](#open-the-owner-menu) · [Browser transfer](#transfer-a-secret-between-browser-profiles) · [GitHub](#connect-a-private-repository) · [S3 and Drive](#use-s3-or-google-drive) · [Logins](#save-and-fill-logins) · [Codes](#add-an-authenticator) · [Passkeys](#use-a-passkey) · [Backups](#back-up-your-passwords) · [Sync](#sync-between-browsers) · [Logout](#lock-or-log-out) · [Restore](#restore-access) · [Blockchain](#publish-to-a-blockchain)
 
 ## Set up your vault
 
@@ -35,6 +35,23 @@ In the development build, you can also [use a private bucket or Google Drive](#u
 
 > **Upgrading from 0.2.0?** Save the key and an encrypted export first if possible. Keep the existing installation. After protecting the browser, check **Vault → All sites** (**All** in older versions). Existing logins and GitHub settings stay in place. Avoid downgrading encrypted storage.
 
+## Open the owner menu
+
+On Linux with Bun and Node.js 22.19 or later, open a terminal at the root of a trusted Keyvault checkout. Run `bun install --frozen-lockfile` once, then start the menu with
+
+```sh
+bun run keyvault
+```
+
+Use ↑ or ↓ or type a number, then press Enter. In a menu, Esc returns to the main menu and **q** quits. Small or plain terminals show numbered choices. Leave an input blank to cancel. At a confirmation, pressing Enter cancels and typing **y** approves.
+
+- **Connect a browser** installs, updates or removes the local helper. Choose this first for S3 setup or browser transfers.
+- **Set up Amazon S3** lists local AWS profiles and common regions. Review the account and [connect the extension](#create-s3-storage-with-the-owner-cli).
+- **Create a private GitHub repository** checks the account signed into `gh`. You can do this without installing a browser helper.
+- **Transfer a secret between browsers** lists temporary Send and Receive IDs. [Choose the secret in the sending panel](#send-one-item).
+
+Keep passwords, tokens and AWS keys out of the terminal. Use **Refresh connections** if you started a browser connection after opening the list. To use the original commands, run `node agent-cli/dist/keyvault-browser.cjs --help` after building.
+
 ## Connect a private repository
 
 Create the repository before requesting a token. GitHub can only limit the token to a repository that already exists.
@@ -47,7 +64,7 @@ Create the repository before requesting a token. GitHub can only limit the token
 2. Enter a name such as **keyvault**. Spaces become hyphens. Choose **Create on GitHub**. On [GitHub](https://github.com/new), select your personal account, **Private** and **Add README**, then **Create repository**. You can also use a dedicated private repo you own.
 3. Return to Keyvault, confirm the name and choose **My private repo is ready**.
 
-**Optional GitHub CLI shortcut on Linux.** With `gh` signed into your personal GitHub.com account, run these commands from a trusted Keyvault checkout. Replace `my-vault` with the name you entered in Keyvault.
+**Optional GitHub CLI shortcut on Linux.** With `gh` signed into your personal GitHub.com account, choose **Create a private GitHub repository** in the [owner menu](#open-the-owner-menu). Enter the same name as in the extension, check the owner and confirm. For the equivalent scripted flow, run these commands from a trusted Keyvault checkout. Replace `my-vault` with the name you entered in Keyvault.
 
 ```sh
 bun run build:agent
@@ -91,14 +108,14 @@ The Linux development build can create an AWS S3 bucket and a dedicated IAM user
 2. Choose where to put the copy.
    - To keep GitHub or another provider as primary, open **Sync → Additional backups → Add S3 backup** after primary sync finishes.
    - To create an S3 primary, select **Use S3 or Google Drive → S3 compatible → Create**. To move an existing primary, use **Sync → Change primary storage → Move to S3 or Google Drive**. Download and protect your vault backup before proceeding.
-3. Select **Set up with AWS CLI**. From the repository root run the two commands shown in the panel. They build the owner program and install the native host for this extension ID. Use `chrome`, `brave` or `chromium` as appropriate. Reinstall after a helper update. See [native host installation and removal](#transfer-a-secret-between-browser-profiles).
-4. Click **Start connection** and allow native messaging. Copy the plan command into a trusted terminal in the repository root. The example below uses a named profile. Omit `--profile personal` to use normal AWS CLI credential selection. Replace `SETUP_ID` with the full value from this panel. It expires after five minutes.
+3. Select **Set up with AWS CLI**. In the [owner menu](#open-the-owner-menu), choose **Connect a browser**, select your browser and enter the extension ID shown in the panel. Update the helper if you already installed an older build.
+4. Click **Start connection** and allow native messaging. Choose **Set up Amazon S3** in the terminal, select a profile and region, and match the full setup ID shown in the panel. It expires after five minutes. For the scripted flow, copy the plan command instead. This example uses a named profile. Replace `SETUP_ID` with the full value from this panel.
 
    ```sh
    node agent-cli/dist/keyvault-browser.cjs s3 setup --region us-west-2 --profile personal --to SETUP_ID
    ```
 
-5. Check the account, region and costs. The plan reads caller identity. Only the printed `--apply --account ACCOUNT_ID` command creates resources. Run it once and keep both the terminal and panel open.
+5. Check the account, region and costs. The preview reads caller identity. To create resources, confirm in the menu or run the printed `--apply --account ACCOUNT_ID` command once. Keep the terminal and panel open.
 6. Match the account, bucket, region and eight-character code in both places. If any differ, cancel. Otherwise choose **Save and back up**, **Create S3 vault** or **Move to S3**, then allow access to that bucket. Wait for CLI confirmation and check **Sync**. If AWS permissions are still propagating, retry the same button. Save the bucket URL, region, vault key file and signed checkpoint separately.
 
 **What gets created.** A randomly named private bucket has public access blocked, ACLs disabled and versioning enabled. The dedicated IAM user has the same name. Its policy allows listing only this bucket, reading and writing `keyvault-v1/manifest.enc` and `keyvault-v1/objects/*`, and writing `keyvault-v1/checks/*`. Listing lets Keyvault distinguish an empty bucket from an access error. The policy grants no delete or administrative actions. AWS can charge for requests, stored objects and retained versions.
@@ -435,9 +452,9 @@ GitHub can see repository metadata, file sizes and update times. Keep an indepen
 
 ### Install the local helper
 
-In each browser, load the development extension and open **Settings → Browser transfer → Set up the CLI on Linux**. Copy the install command shown there. Each browser needs its own registration. The ID can differ between store and unpacked versions.
+In each browser, load the development extension and open **Settings → Browser transfer → Set up the CLI on Linux**. Choose **Connect a browser** in the [owner menu](#open-the-owner-menu), select your browser and paste the extension ID shown there. Each browser needs its own registration. The ID can differ between store and unpacked versions.
 
-Run these commands from a trusted Keyvault checkout with Bun and Node.js 22.19 or later. Replace each example ID with the one in that browser. Use only the lines for your browsers.
+For scripted installation, run these commands from a trusted Keyvault checkout with Bun and Node.js 22.19 or later. Replace each example ID with the one in that browser. Use only the lines for your browsers.
 
 ```sh
 bun install --frozen-lockfile
@@ -452,7 +469,7 @@ The helper copies its executable into `~/.keyvault-browser` and registers one ex
 ### Send one item
 
 1. Unlock both profiles. In **Settings → Browser transfer**, choose **Send** in the source and **Receive** in the destination. Allow the local helper when prompted. Keep both sections open. Each ID lasts three minutes.
-2. From the repository root, run the following commands. If just one sender and one receiver are available, the first command prints the full second command. Otherwise replace the two IDs with the temporary values on the panels. Leave the second command running.
+2. Choose **Transfer a secret between browsers** in the owner menu, match both IDs and confirm. Leave the terminal open. Alternatively, run the following commands from the repository root. If just one sender and one receiver are available, the first command prints the full second command. Otherwise replace the two IDs with the temporary values on the panels. Leave the second command running.
 
    ```sh
    node agent-cli/dist/keyvault-browser.cjs browsers
@@ -469,7 +486,7 @@ If a request stalls, check for a browser permission prompt. If no profiles appea
 
 ### Remove the helper
 
-Close both transfer sections. Run the removal command for each installed browser, replacing `chrome` with `brave` or `chromium` as needed.
+Close both transfer sections. Choose **Connect a browser**, select the browser and confirm **Remove helper**. Alternatively, run the removal command for each installed browser, replacing `chrome` with `brave` or `chromium` as needed.
 
 ```sh
 node agent-cli/dist/keyvault-browser.cjs uninstall chrome

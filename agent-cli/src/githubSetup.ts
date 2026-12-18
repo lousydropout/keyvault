@@ -11,18 +11,25 @@ async function api(args: string[]) {
   return JSON.parse(stdout);
 }
 
+export const validRepo = (name: string) => /^[A-Za-z0-9_.-]{1,100}$/.test(name) && !/^\.+$/.test(name);
+
+export async function githubPlan(name: string) {
+  if (!validRepo(name)) throw Error("Invalid repository name");
+  const { login } = await api(["user"]);
+  if (typeof login !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}$/.test(login)) throw Error("Invalid owner");
+  return { login, description: "Create a private repository with a README at github.com/" + login + "/" + name };
+}
+
 // gh handles repository creation. Its general-purpose token is never read,
 // printed, or forwarded to the extension.
 export async function githubSetup(args: string[]) {
   const [flag, name, apply, ownerFlag, owner] = args;
-  if (flag !== "--repo" || !name || !/^[A-Za-z0-9_.-]{1,100}$/.test(name) || /^\.+$/.test(name) ||
+  if (flag !== "--repo" || !name ||
       !(args.length === 2 || (args.length === 5 && apply === "--apply" && ownerFlag === "--owner")))
     throw Error("Usage");
-  const { login } = await api(["user"]);
-  if (typeof login !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}$/.test(login) || (owner && owner !== login))
-    throw Error("Wrong account");
+  const { login, description } = await githubPlan(name);
   if (!apply) {
-    console.log("Plan only. Create a private repository with a README at github.com/" + login + "/" + name +
+    console.log("Plan only. " + description +
       "\nnode agent-cli/dist/keyvault-browser.cjs github setup --repo " + name + " --apply --owner " + login);
     return;
   }

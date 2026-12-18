@@ -1,0 +1,152 @@
+import { shortId, type Endpoint } from "../../shared/browserTransfer.ts";
+import { awsRegion } from "../../shared/s3Setup.ts";
+import { githubPlan, githubSetup, validRepo } from "./githubSetup.ts";
+import { profileName, profiles, s3Plan, s3Setup } from "./s3Setup.ts";
+import { back, choose, confirm, field, quit } from "./terminal.ts";
+
+type Host = {
+  browsers: string[];
+  extensionId: RegExp;
+  installed: (browser: string) => string | undefined;
+  install: (browser: string, id?: string) => void;
+  setups: () => string[];
+  setupPath: (id: string) => string;
+  sessions: () => Endpoint[];
+  relay: (from: Endpoint, to: Endpoint) => void;
+};
+
+async function browserHost(host: Host) {
+  const names = host.browsers;
+  const ids = names.map(host.installed);
+  const i = await choose("Browser connection · Linux", names.map((name, i) =>
+    name + (ids[i] ? " · " + ids[i] : " · not linked")));
+  const browser = names[i], id = ids[i];
+  if (id) {
+    const action = await choose(browser + " · " + id, ["Update helper", "Link a different extension ID", "Remove helper"]);
+    if (action === 2) {
+      await confirm("Remove the local helper for " + browser + "?");
+      return host.install(browser);
+    }
+    if (action === 0) {
+      await confirm("Update the helper for " + browser + "?");
+      return host.install(browser, id);
+    }
+  }
+  console.log("Open " + (browser === "brave" ? "brave" : "chrome") +
+    "://extensions and turn on Developer mode. Copy the ID under Keyvault.");
+  const next = await field("Keyvault extension ID", s => host.extensionId.test(s), "Use the 32 letters a–p from the extension card.");
+  console.log("This grants local helper access to " + next + (id ? " and replaces " + id : "") + ".");
+  await confirm("Install the helper for " + browser + "?");
+  host.install(browser, next);
+}
+
+async function github() {
+  console.log("Use the same name as in the extension. GitHub CLI (gh) must be signed in.");
+  const name = await field("Repository name", validRepo, "Use 1–100 letters, digits, dots, hyphens or underscores. Dots alone are invalid.");
+  console.log("Checking your GitHub account…");
+  const { login, description } = await githubPlan(name);
+  console.log(description);
+  await confirm("Create this repository?");
+  await githubSetup(["--repo", name, "--apply", "--owner", login]);
+}
+
+const regions = [
+  "us-east-1 · N. Virginia", "us-east-2 · Ohio", "us-west-2 · Oregon", "us-west-1 · N. California",
+  "eu-west-1 · Ireland", "eu-central-1 · Frankfurt", "ap-southeast-1 · Singapore", "ap-northeast-1 · Tokyo",
+];
+
+async function s3(host: Host) {
+  console.log("Checking local AWS profiles…");
+  const names = await profiles().catch(error => {
+    if (error.code === "ENOENT") {
+      console.error("Install the AWS CLI and sign in before setting up S3.");
+      throw back;
+    }
+    console.log("Could not list AWS profiles. Choose the default or enter a profile name.");
+    return [];
+  });
+  const p = await choose("AWS credentials", ["Use AWS CLI defaults", ...names, "Enter another profile name"]);
+  const profile = p === 0 ? undefined : names[p - 1] ?? await field("Profile name", s => profileName.test(s),
+    "Use a profile name such as personal or work-admin.");
+  const r = await choose("Bucket region", [...regions, "Enter another region"]);
+  const region = regions[r]?.split(" ")[0] ?? await field("AWS region", s => awsRegion.test(s), "Use a region code such as eu-west-2.");
+  const args = ["--region", region, ...(profile ? ["--profile", profile] : [])];
+  console.log("Checking your AWS account…");
+  const plan = await s3Plan({ region, profile, apply: false });
+  console.log("Profile · " + (profile ?? "AWS CLI defaults") + "\n" + plan.description);
+  console.log("In the extension's S3 form choose Set up with AWS CLI → Start connection.\n" +
+    "Match the entire setup ID before sending the new key. IDs expire after five minutes.");
+  for (;;) {
+    const ids = host.setups();
+    const i = await choose(ids.length ? "Choose the matching setup ID" : "No S3 connection yet",
+      [...ids, "Refresh connections", "Install or update the browser helper", "Return to main menu"]);
+    if (i === ids.length) continue;
+    if (i === ids.length + 1) {
+      await browserHost(host);
+      continue;
+    }
+    if (!ids[i]) return;
+    console.log("AWS " + plan.account + " · " + region + " · setup " + ids[i]);
+    await confirm("IDs match? Create the bucket and IAM key and send it to this extension?");
+    // Use the scripted path to re-check the account, history and recipient before writing.
+    await s3Setup([...args, "--apply", "--account", plan.account, "--to", ids[i]], host.setupPath);
+    return;
+  }
+}
+
+async function transfer(host: Host) {
+  console.log("In both unlocked profiles open Settings → Browser transfer. Choose Send in one and Receive in the other.");
+  for (;;) {
+    const available = host.sessions();
+    const send = available.filter(e => e.role === "send"), receive = available.filter(e => e.role === "receive");
+    if (!send.length || !receive.length) {
+      const action = await choose("Waiting for " + (!send.length ? "Send" : "Receive") + " · " +
+        send.length + " sending, " + receive.length + " receiving",
+        ["Refresh connections", "Install or update the browser helper", "Return to main menu"]);
+      if (action === 2) throw back;
+      if (action === 1) await browserHost(host);
+      continue;
+    }
+    const from = send[await choose("Send from", send.map(shortId))];
+    const to = receive[await choose("Receive in", receive.map(shortId))];
+    await confirm("Pair " + shortId(from) + " → " + shortId(to) + "?");
+    const current = host.sessions();
+    for (const selected of [from, to]) {
+      const matches = current.filter(e => shortId(e) === shortId(selected));
+      if (matches.length !== 1 || matches[0].id !== selected.id || matches[0].role !== selected.role ||
+          matches[0].until !== selected.until) throw Error("Expired or ambiguous session");
+    }
+    host.relay(from, to);
+    return;
+  }
+}
+
+export async function interactive(host: Host) {
+  console.log("Keyvault · Owner CLI\nEnter passwords, tokens and keys only in the extension.");
+  for (;;) {
+    let failure = "Check the browser, extension ID and private home directory.";
+    try {
+      const action = await choose("What would you like to do?", [
+        "Connect a browser or manage its helper", "Set up Amazon S3", "Create a private GitHub repository",
+        "Transfer a secret between browsers", "Quit",
+      ], true);
+      if (action === 0) await browserHost(host);
+      if (action === 1) {
+        failure = "Check AWS CLI sign-in, permissions and the setup ID. Review AWS before retrying.";
+        await s3(host);
+      }
+      if (action === 2) {
+        failure = "Check that GitHub CLI is installed and run gh auth status. Check the repository name before retrying.";
+        await github();
+      }
+      if (action === 3) {
+        failure = "Check both IDs and open new sessions if they expired.";
+        return await transfer(host);
+      }
+      if (action === 4) return;
+    } catch (error) {
+      if (error === quit) return;
+      if (error !== back) console.error(failure);
+    }
+  }
+}

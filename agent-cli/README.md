@@ -1,13 +1,15 @@
 # Keyvault for coding agents
 
-**Owner-only storage setup on Linux.** Build with `bun run build:agent` at the repository root. The commands below preview changes. The CLI prints the apply command after checking the signed-in account.
+**Owner menu on Linux.** Run `bun run keyvault` from the repository root in a trusted terminal. This builds the CLI and opens the [guided menu](../docs/guide/keyvault-user-guide.md#open-the-owner-menu) for browser connections, Amazon S3, GitHub and browser transfers. After building, `node agent-cli/dist/keyvault-browser.cjs` also opens the menu. Use `-i` or `--interactive` to require a terminal. With no arguments and redirected input or output, the CLI prints help.
+
+**Scripted setup.** Build with `bun run build:agent`. The commands below preview changes. The CLI prints the apply command after checking the signed-in account.
 
 ```sh
 node agent-cli/dist/keyvault-browser.cjs s3 setup --region us-east-1
 node agent-cli/dist/keyvault-browser.cjs github setup --repo my-vault
 ```
 
-For [S3 setup](../docs/guide/keyvault-user-guide.md#create-s3-storage-with-the-owner-cli), copy the full command with the temporary setup ID from the extension. For [GitHub setup](../docs/guide/keyvault-user-guide.md#prepare-the-repository), issue a separate fine-grained token after creating the repository. Provisioning is unavailable to the coding-agent client and MCP server. Keep the provider CLIs and their profiles outside the agent sandbox.
+For [S3 setup](../docs/guide/keyvault-user-guide.md#create-s3-storage-with-the-owner-cli), match the full setup ID in the menu or copy the plan command from the extension. For [GitHub setup](../docs/guide/keyvault-user-guide.md#prepare-the-repository), issue a separate fine-grained token after creating the repository. Provisioning is unavailable to the coding-agent client and MCP server. Keep the provider CLIs and their profiles outside the agent sandbox.
 
 Looking for **browser-to-browser transfers**? Follow the [owner CLI guide](../docs/guide/keyvault-user-guide.md#transfer-a-secret-between-browser-profiles). The build also produces `dist/keyvault-browser.cjs`. Keep this executable, its native host and `~/.keyvault-browser` outside agent environments. It has no MCP interface or agent grant commands.
 

@@ -1,17 +1,19 @@
 #!/usr/bin/env node
 import { createConnection, createServer, type Socket } from "node:net";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { checkPair, endpoint, hostName, lifetime, packet, shortId, type Endpoint } from "../../shared/browserTransfer.ts";
-import { setupEndpoint, type SetupEndpoint } from "../../shared/s3Setup.ts";
+import { setupEndpoint, setupLifetime, type SetupEndpoint } from "../../shared/s3Setup.ts";
+import { interactive } from "./interactive.ts";
 import { githubHelp, githubSetup } from "./githubSetup.ts";
 import { s3Setup, setupHelp } from "./s3Setup.ts";
 import { frame, listenFrames, send } from "./nativeFrames.ts";
 import { privateDirectory } from "./vault.ts";
 
 const help = `Keyvault browser setup and transfer · Linux
+  keyvault-browser [--interactive | -i]   Guided menu (default in a terminal)
   keyvault-browser install chrome|brave|chromium EXTENSION_ID
   keyvault-browser uninstall chrome|brave|chromium
   keyvault-browser browsers
@@ -38,11 +40,24 @@ const setupPath = (id: string) => {
   return path;
 };
 
-function install(browser: string, id?: string) {
+function manifestPath(browser: string) {
   if (!Object.hasOwn(browsers, browser)) throw Error("Unknown browser");
   const config = process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
   const folder = join(config, browsers[browser as keyof typeof browsers], "NativeMessagingHosts");
-  const manifest = join(folder, hostName + ".json");
+  return join(folder, hostName + ".json");
+}
+
+function installed(browser: string) {
+  const path = manifestPath(browser);
+  if (!lstatSync(path, { throwIfNoEntry: false })) return;
+  const manifest = JSON.parse(readFileSync(path, "utf8"));
+  const match = /^chrome-extension:\/\/([a-p]{32})\/$/.exec(manifest.allowed_origins?.[0]);
+  if (!match || manifest.path !== join(root(), browser + "-host")) throw Error("Unknown installation");
+  return match[1];
+}
+
+function install(browser: string, id?: string) {
+  const manifest = manifestPath(browser);
   const program = join(root(), browser + ".cjs");
   const launcher = join(root(), browser + "-host");
   if (id === undefined) {
@@ -52,7 +67,7 @@ function install(browser: string, id?: string) {
     return;
   }
   if (!idPattern.test(id)) throw Error("Invalid extension ID");
-  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  mkdirSync(dirname(manifest), { recursive: true, mode: 0o700 });
   const replace = (path: string, data: string | Buffer, mode = 0o600) => {
     const temp = path + "." + randomUUID();
     writeFileSync(temp, data, { mode, flag: "wx" });
@@ -127,15 +142,29 @@ function native(id: string, origin: string) {
   }, stop);
 }
 
+function privateSocket(file: string) {
+  const st = lstatSync(join(root(), file), { throwIfNoEntry: false });
+  if (st?.isSocket() && st.uid === process.getuid!() && !(st.mode & 0o077)) return st;
+}
+
+// Connecting consumes a single-use session. List only public fingerprints here.
+function setups() {
+  const result: string[] = [];
+  for (const file of readdirSync(root())) {
+    const match = /^s3-([a-f0-9]{32})\.sock$/.exec(file);
+    const stat = match && privateSocket(file);
+    if (stat && stat.mtimeMs + setupLifetime > Date.now()) result.push(match[1]);
+  }
+  return result;
+}
+
 function sessions() {
   const result: Endpoint[] = [];
   for (const file of readdirSync(root())) {
     const match = /^(send|receive)-([0-9a-f]{32})-(\d{13})\.sock$/.exec(file);
     if (!match) continue;
     const until = Number(match[3]);
-    const path = join(root(), file);
-    const st = lstatSync(path, { throwIfNoEntry: false });
-    if (!st?.isSocket() || st.uid !== process.getuid!() || st.mode & 0o077) continue;
+    if (!privateSocket(file)) continue;
     if (until <= Date.now()) continue;
     result.push(endpoint({ role: match[1], id: match[2], until }));
   }
@@ -183,10 +212,20 @@ function relay(from: Endpoint, to: Endpoint) {
 }
 
 function main(args: string[]) {
-  if (!args.length || args[0] === "--help") return console.log(help);
+  const tty = process.stdin.isTTY && process.stdout.isTTY;
+  if ((!args.length && !tty) || args[0] === "--help") return console.log(help);
   if (process.platform !== "linux") throw Error("Linux required");
   process.umask(0o077);
   const [command, a, b, c, d] = args;
+  if (!args.length || (args.length === 1 && (command === "--interactive" || command === "-i"))) {
+    if (!tty) {
+      console.error("Interactive mode needs a terminal. Use --help for scripted commands.");
+      process.exitCode = 1;
+      return;
+    }
+    return interactive({ browsers: Object.keys(browsers), extensionId: idPattern, installed, install,
+      setups, setupPath, sessions, relay });
+  }
   if (command === "github" && a === "setup") {
     void githubSetup(args.slice(2)).catch(() => {
       console.error("Check gh authentication, owner and repository name. Check GitHub before retrying.\n" + githubHelp);

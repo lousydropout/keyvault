@@ -1,5 +1,6 @@
 // Native messaging requires a desktop Chromium build. Every profile, browser
 // configuration, host registration and synthetic secret lives under a temp HOME.
+import { runMenu } from "../../../agent-cli/test/menu.mjs";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -72,13 +73,15 @@ async function start(page, role) {
   return page.locator("code").filter({ hasText: /^[a-f0-9]{12}$/ }).innerText();
 }
 
-async function route(a, b) {
+async function route(a, b, guided = false) {
   const from = await start(a, "Send");
   const to = await start(b, "Receive");
   const list = (await cli("browsers")).stdout;
   assert(list.includes(from + " send") && list.includes(to + " receive"));
   assert(list.includes("send --from " + from + " --to " + to));
-  const result = cli("send", "--from", from, "--to", to).catch(e => e);
+  const result = (guided ? runMenu(home, [
+    ["What would you like to do?", "4\r"], [from, "\r"], [to, "\r"], ["Pair " + from + " → " + to, "y\r"],
+  ]) : cli("send", "--from", from, "--to", to)).catch(e => e);
   await button(b, "Accept one secret").waitFor();
   assert.equal(await button(a, "Send secret").count(), 0);
   await click(b, "Accept one secret");
@@ -88,7 +91,7 @@ async function route(a, b) {
 try {
   const { page: a, backup } = await panel(null, "sender");
   const { page: b } = await panel(backup, "recipient", process.env.KEYVAULT_TEST_BRAVE);
-  const { result } = await route(a, b);
+  const { result } = await route(a, b, true);
   await a.getByLabel("Label", { exact: true }).fill(label);
   await a.getByLabel("Token or API key", { exact: true }).fill(secret);
   await click(a, "Send secret");

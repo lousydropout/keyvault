@@ -25,7 +25,8 @@ function S3Setup(props: () => S3SetupProps) {
   const actor = createActor(s3ProvisionMachine);
   const state = createActorSnapshot(actor);
   const [error, setError] = createSignal("");
-  const [plan, setPlan] = createSignal("");
+  const [setupId, setSetupId] = createSignal("");
+  const plan = () => command + " s3 setup --region us-east-1 --to " + setupId();
   const [copied, setCopied] = createSignal(false);
   const [review, setReview] = createSignal({ account: "", url: "", region: "", code: "" });
   const session = sessionId();
@@ -89,7 +90,7 @@ function S3Setup(props: () => S3SetupProps) {
         if (message?.type === "listening" && actor.getSnapshot().matches("opening")) {
           clearTimeout(timeout);
           timeout = setTimeout(() => fail("Connection expired. Start again for a new setup ID."), deadline - Date.now());
-          setPlan(command + " s3 setup --region us-east-1 --to " + self.id);
+          setSetupId(self.id);
           actor.send({ type: "LISTENING" });
           return;
         }
@@ -137,20 +138,21 @@ function S3Setup(props: () => S3SetupProps) {
   return <section class="surface space-y-3">
     <h3 class="font-medium">Set up S3 with the AWS CLI</h3>
     <Show when={state().matches("idle")}>
-      <p class="hint">On Linux, sign in to the AWS CLI with a non-root profile. From the Keyvault repository, build and install the current browser host once. Replace chrome with brave or chromium if needed.</p>
-      <code class="block text-xs break-all">bun run build:agent<br/>{command} install chrome {chrome.runtime.id}</code>
+      <p class="hint">On Linux, sign in to the AWS CLI with a non-root profile. From the Keyvault repository run <code>bun run keyvault</code> and choose <strong>Connect a browser</strong> to install or update the helper.</p>
+      <p class="hint">Extension ID <code class="block break-all select-all">{chrome.runtime.id}</code></p>
       <p class="hint">The CLI can create a private versioned bucket and a dedicated IAM user. AWS charges may apply. The new long-lived key stays in this browser’s encrypted storage.</p>
       <button type="button" class={primary} disabled={props().disabled} onClick={start}>Start connection</button>
     </Show>
     {state().matches("opening") && <p role="status">Connecting to the local CLI…</p>}
     <Show when={state().matches("waiting") || state().matches("decrypting")}>
-      <p class="hint">Run this plan from the repository root. Change the region or add --profile NAME if needed. The setup ID expires in five minutes.</p>
+      <p class="hint">Choose <strong>Set up Amazon S3</strong> in the terminal menu. Match this setup ID within five minutes and review the account, region and costs before confirming.</p>
+      <code class="block break-all select-all">{setupId()}</code>
+      <p class="hint">Keep both windows open. If you prefer command-line flags, use this plan and review its printed --apply command.</p>
       <code class="block text-xs break-all">{plan()}</code>
       <button type="button" class="text-action" onClick={async () => {
         try { await navigator.clipboard.writeText(plan()); setCopied(true); }
         catch { setError("Select the command above and copy it manually."); }
       }}>{copied() ? "Copied" : "Copy plan command"}</button>
-      <p class="hint">Review the account and costs. Run the printed --apply command to create the resources. Keep this panel and terminal open.</p>
     </Show>
     <Show when={state().matches("review") || state().matches("saving")}>
       <p>AWS account {review().account} · {review().region}</p>

@@ -1,5 +1,6 @@
 // Real native host and browser, private temp HOME, fake aws executable and S3.
 // The owner process has no real PATH, AWS config, credentials or network setup.
+import { runMenu } from "../../../agent-cli/test/menu.mjs";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -71,7 +72,7 @@ else if (args[1] === "create-access-key") console.log(JSON.stringify({
   await click("Continue without passphrase");
   await click("Use S3 or Google Drive");
   await click("Download vault backup");
-  const run = async () => {
+  const run = async (guided = false) => {
     const before = objects.size;
     await click("Set up with AWS CLI");
     await click("Start connection");
@@ -81,7 +82,12 @@ else if (args[1] === "create-access-key") console.log(JSON.stringify({
     assert.match(preview.stdout, /Plan only/);
     assert.equal(calls().at(-1)[0], "sts");
     const apply = preview.stdout.trim().split("\n").at(-1).split(" ").slice(2);
-    const result = cli(...apply).then(value => value, error => error);
+    const setupId = args.at(-1);
+    await page.getByText(setupId, { exact: true }).waitFor();
+    const result = (guided ? runMenu(home, [
+      ["What would you like to do?", "2\r"], ["AWS credentials", "1\r"], ["Bucket region", "3\r"],
+      [setupId, "1\r"], ["IDs match?", "y\r"], ["What would you like to do?", "q"],
+    ]) : cli(...apply)).catch(error => error);
     await page.getByText("Compare with the terminal.", { exact: false }).waitFor();
     assert.equal(objects.size, before);
     assert(!((await page.textContent("body")).includes(secret)));
@@ -95,11 +101,12 @@ else if (args[1] === "create-access-key") console.log(JSON.stringify({
   assert.deepEqual(calls().slice(-3).map(args => args[1]), ["delete-access-key", "delete-user-policy", "delete-user"]);
   assert(!JSON.stringify(failure).includes(secret));
   console.log("PASS cancel removes IAM setup without writing to S3");
-  const approved = await run();
+  const approved = await run(true);
   const code = await page.locator("strong.font-mono").innerText();
   await click("Create S3 vault");
   const result = await approved.result;
   assert.deepEqual(errors, []);
+  assert.ifError(result instanceof Error ? result : null);
   assert.match(result.stdout, /confirmed S3 setup/);
   assert(result.stdout.includes(code));
   await click("Sync");

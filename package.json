@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "keyvault": "bun run build:agent && node agent-cli/dist/keyvault-browser.cjs",
     "build:agent": "cd agent-cli && bun run build",
     "test:agent": "cd agent-cli && bun run test",
     "test": "node scripts/test-all.mjs",

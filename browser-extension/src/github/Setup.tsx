@@ -129,8 +129,7 @@ export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () =>
         <GitHubLink page="repository" name={repoName} />
         <details className="hint space-y-2">
           <summary className="text-action">Create with the GitHub CLI on Linux</summary>
-          <p>With gh signed in, run these commands from the Keyvault repository. Review the account, then run the printed --apply command.</p>
-          <code className="block break-all">bun run build:agent<br/>node agent-cli/dist/keyvault-browser.cjs github setup --repo {repoName}</code>
+          <p>With gh signed in, run <code>bun run keyvault</code> from the Keyvault repository. Choose <strong>Create a private GitHub repository</strong> and enter <strong className="break-all">{repoName}</strong>. Check the owner before confirming.</p>
           <p>Return here to continue with a token limited to the new repository.</p>
         </details>
       </>}

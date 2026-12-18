@@ -86,9 +86,9 @@ function TransferPanel({ vaultKey }: Props) {
       <p className="hint">Open this section in two unlocked profiles with the same vault key. Choose Send in one and Receive in the other. Allow access to the local Keyvault helper when prompted.</p>
       <details className="hint">
         <summary className="text-violet-200 cursor-pointer">Set up the CLI on Linux</summary>
-        <p className="mt-2">From a trusted Keyvault checkout run <code>bun run build:agent</code>, then run this command for each browser. Replace chrome with brave or chromium as needed.</p>
-        <code className="block my-2 break-all select-all">node agent-cli/dist/keyvault-browser.cjs install chrome {chrome.runtime.id}</code>
-        <p>Reinstall after updating the CLI or changing extension IDs.</p>
+        <p className="mt-2">From a trusted Keyvault checkout run <code>bun run keyvault</code>. Choose <strong>Connect a browser</strong> for each browser and enter its extension ID.</p>
+        <code className="block my-2 break-all select-all">{chrome.runtime.id}</code>
+        <p>Update the helper after changing CLI versions or extension IDs.</p>
       </details>
       <div className="grid grid-cols-2 gap-2">
         <Button disabled={!vaultKey || asking} onClick={() => start("send")}><ArrowUpFromLine size={16}/>Send</Button>
@@ -125,7 +125,8 @@ function TransferPanel({ vaultKey }: Props) {
       </div>
       {phase === "opening" && <p role="status">Connecting to the CLI…</p>}
       {phase === "waiting" && <div className="hint space-y-2">
-        <p>Run this once from the repository root. Replace the missing ID with the one in the other panel.</p>
+        <p>Choose <strong>Transfer a secret between browsers</strong> in the <code>bun run keyvault</code> menu and match both IDs.</p>
+        <p>Prefer command-line flags? Run this once from the repository root. Replace the missing ID with the one in the other panel.</p>
         <code className="block select-all break-words">node agent-cli/dist/keyvault-browser.cjs send --from {progress.self.role === "send" ? shortId(progress.self) : "SEND_ID"} --to {progress.self.role === "receive" ? shortId(progress.self) : "RECEIVE_ID"}</code>
       </div>}
       {phase === "approve" && <>

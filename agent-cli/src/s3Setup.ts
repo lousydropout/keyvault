@@ -15,6 +15,16 @@ Use your own trusted AWS CLI and profile. Never paste AWS keys here.`;
 type Run = (args: string[]) => Promise<unknown>;
 type Options = { region: string; profile?: string; account?: string; to?: string; apply: boolean };
 
+export const profileName = /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$/;
+
+export async function profiles() {
+  const { stdout } = await promisify(execFile)("aws", ["configure", "list-profiles"], {
+    timeout: 10000, maxBuffer: 65536, encoding: "utf8",
+    env: { ...process.env, AWS_PAGER: "", AWS_CLI_AUTO_PROMPT: "off" },
+  });
+  return stdout.split(/\r?\n/).filter(name => profileName.test(name));
+}
+
 export function options(args: string[]): Options {
   const flags = new Map<string, string>();
   while (args.length) {
@@ -27,7 +37,7 @@ export function options(args: string[]): Options {
   const region = flags.get("--region") ?? "us-east-1";
   const profile = flags.get("--profile"), account = flags.get("--account"), to = flags.get("--to");
   const apply = flags.has("--apply");
-  if (!awsRegion.test(region) || (profile && !/^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$/.test(profile)) ||
+  if (!awsRegion.test(region) || (profile && !profileName.test(profile)) ||
       (account && !/^\d{12}$/.test(account)) || (to && !setupId.test(to)) || (apply && (!account || !to))) throw Error("Usage");
   return { region, profile, account, to, apply };
 }
@@ -172,28 +182,32 @@ async function connect(path: string, id: string, run: Run, region: string, accou
   }
 }
 
+export async function s3Plan(opts: Options) {
+  const run = aws(opts);
+  const caller = await run(["sts", "get-caller-identity"]) as { Account: string; Arn: string };
+  if (typeof caller.Account !== "string" || !/^\d{12}$/.test(caller.Account) || !caller.Arn?.startsWith("arn:aws:") || caller.Arn.endsWith(":root") ||
+      (opts.account && caller.Account !== opts.account)) {
+    console.error("Check your AWS account and profile. Use a non-root identity in a standard AWS region.");
+    throw Error("Wrong account");
+  }
+  return { run, account: caller.Account, description: `AWS account ${caller.Account} · ${opts.region}
+Create a new private, versioned bucket and dedicated IAM user with one long-lived access key.
+Allow listing this bucket, reading and writing the vault manifest and objects, and writing conditional checks.
+No delete or administrative grants. S3 requests, storage and retained versions can incur charges.` };
+}
+
 export async function s3Setup(args: string[], socket: (id: string) => string) {
   let opts: Options;
   try { opts = options(args); }
   catch { console.error(setupHelp); process.exitCode = 1; return; }
-  const run = aws(opts);
-  const caller = await run(["sts", "get-caller-identity"]) as { Account: string; Arn: string };
-  if (!/^\d{12}$/.test(caller.Account) || !caller.Arn?.startsWith("arn:aws:") || caller.Arn.endsWith(":root") ||
-      (opts.account && caller.Account !== opts.account)) {
-    console.error("Check your AWS account and profile. Use a non-root identity in a standard AWS region.");
-    process.exitCode = 1;
-    return;
-  }
-  console.log(`AWS account ${caller.Account} · ${opts.region}
-Create a new private, versioned bucket and dedicated IAM user with one long-lived access key.
-Allow listing this bucket, reading and writing the vault manifest and objects, and writing conditional checks.
-No delete or administrative grants. S3 requests, storage and retained versions can incur charges.`);
+  const { run, account, description } = await s3Plan(opts);
+  console.log(description);
   if (!opts.apply) {
     console.log("Plan only. No changes made. To proceed, run:\nnode agent-cli/dist/keyvault-browser.cjs s3 setup --region " +
-      opts.region + (opts.profile ? " --profile " + opts.profile : "") + " --apply --account " + caller.Account +
+      opts.region + (opts.profile ? " --profile " + opts.profile : "") + " --apply --account " + account +
       " --to " + (opts.to ?? "SETUP_ID"));
     return;
   }
   await checkHistory(opts.profile);
-  await connect(socket(opts.to!), opts.to!, run, opts.region, caller.Account);
+  await connect(socket(opts.to!), opts.to!, run, opts.region, account);
 }

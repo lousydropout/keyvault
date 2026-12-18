@@ -18,6 +18,8 @@ Check the version in **Extensions → Manage extensions → Keyvault → Details
 | Local browser transfer (Linux source build) | Send one token, API key or saved password between profiles using the same vault key | [Set up the owner CLI](docs/guide/keyvault-user-guide.md#transfer-a-secret-between-browser-profiles) |
 | Coding agent preview | Approve limited GitHub checks and Vercel status reads | [Agent guide](agent-cli/USER_GUIDE.md) · [PDF](output/pdf/keyvault-agent-user-guide.pdf) |
 
+**Linux owner CLI.** Run `bun run keyvault` from a trusted checkout to open the [guided menu](docs/guide/keyvault-user-guide.md#open-the-owner-menu). Connect a browser, set up S3, create a private GitHub repository or transfer a secret. Review each action before confirming.
+
 **First install from ZIP.** Extract the [release archive](https://github.com/lousydropout/keyvault/releases/tag/v0.5.0) to a permanent folder. In `chrome://extensions` or `brave://extensions`, enable **Developer mode → Load unpacked**. Select the folder containing `manifest.json`. Open Keyvault from the Extensions menu.
 
 **Returning after logout?** [Restore the original vault](#restore-on-another-device). Keep another working profile intact until you verify the result.
