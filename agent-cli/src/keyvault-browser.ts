@@ -189,7 +189,7 @@ function relay(from: Endpoint, to: Endpoint) {
     if (source.connecting || destination.connecting || step !== 0) return;
     step++;
     for (const socket of [source, destination]) send(socket, { from, to });
-    console.log("Check the IDs. Approve Receive first, then choose the secret in Send.");
+    console.log("Check the IDs. Choose Accept transfer in the receiving browser, then select what to send in the source browser.");
   }
   source.on("connect", connected);
   destination.on("connect", connected);
@@ -206,7 +206,7 @@ function relay(from: Endpoint, to: Endpoint) {
       step = -1;
       clearTimeout(deadline);
       for (const socket of [source, destination]) socket.end(frame({ type: "done" }));
-      console.log("Recipient confirmed encrypted storage.");
+      console.log("Recipient confirmed encrypted storage. For sync connections, review and choose Verify and apply in the receiving browser.");
     } else throw Error();
   }, stop);
 }

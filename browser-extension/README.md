@@ -14,7 +14,9 @@ The Linux development build supports [encrypted S3 setup](../docs/guide/keyvault
 
 ## Local browser transfer
 
-On Linux, the development build supports [one-time transfers between unlocked panels](../docs/guide/keyvault-user-guide.md#transfer-a-secret-between-browser-profiles). Install the owner CLI host for each browser, then use **Settings → Browser transfer**. Native messaging is optional. Received secrets stay encrypted in that browser profile and are deleted on logout. The coding-agent CLI has no transfer tools.
+On Linux, the development build supports [one-time transfers between unlocked panels](../docs/guide/keyvault-user-guide.md#transfer-a-secret-between-browser-profiles). Install the owner CLI host for each browser, then use **Settings → Browser transfer**. Choose one secret, one sync connection or **All sync connections**. Verify the destinations in the receiving panel before applying. Native messaging is optional. Received secrets stay encrypted in that browser profile and are deleted on logout. The coding-agent CLI has no transfer tools.
+
+For another device, [export sync connections separately](../docs/guide/keyvault-user-guide.md#move-sync-connections-to-another-device). The encrypted file includes provider credentials. Keep it separate from the vault key. A fresh profile can use **Restore from connections file** without the CLI.
 
 ## Import passwords
 

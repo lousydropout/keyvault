@@ -62,7 +62,7 @@ export async function showOnce(details: string) {
 
 // Numbered choices also work on dumb terminals and long lists. Avoid cursor
 // movement if a menu could wrap or scroll beyond the top of the terminal.
-export async function choose(title: string, items: string[], main = false) {
+export async function choose(title: string, items: string[], main = false, refreshFirst?: () => boolean) {
   console.log("\n" + accent(title));
   const rows = items.map((item, i) => "  " + (i + 1) + ". " + item);
   const exit = main ? "q quit" : "Esc main menu · q quit";
@@ -78,6 +78,7 @@ export async function choose(title: string, items: string[], main = false) {
   }
 
   let index = 0, digits = "";
+  let refresh: ReturnType<typeof setInterval> | undefined;
   function draw() {
     console.log(rows.map((row, i) => i === index ? accent("› " + row.slice(2)) : row).join("\n"));
     stdout.write("↑ ↓ or number · Enter select · " + exit);
@@ -88,6 +89,7 @@ export async function choose(title: string, items: string[], main = false) {
     return await new Promise<number>((resolve, reject) => {
       const stop = () => finish(quit);
       function finish(reason?: symbol) {
+        clearInterval(refresh);
         stdin.off("keypress", press);
         stdin.off("end", stop);
         if (reason) reject(reason);
@@ -112,10 +114,18 @@ export async function choose(title: string, items: string[], main = false) {
       }
       stdin.on("keypress", press);
       stdin.once("end", stop);
+      // Only refresh the idle first choice. Never move a highlight while the
+      // user is navigating to a different action or entering a menu number.
+      if (refreshFirst) refresh = setInterval(() => {
+        if (index !== 0 || digits) return;
+        try { if (refreshFirst()) finish(); }
+        catch { finish(back); }
+      }, 750);
       stdin.resume();
       draw();
     });
   } finally {
+    clearInterval(refresh);
     stdin.setRawMode(false);
     stdin.pause();
     console.log();

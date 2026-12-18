@@ -19,7 +19,7 @@
     "test:authenticators": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/authenticators.mjs",
     "test:otp-transfer": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/otp-transfer.mjs",
     "test:s3-setup": "bun run build:agent && cd browser-extension && bun run build && cd .. && node frontend/test/e2e/s3-setup.mjs",
-    "test:browser-transfer": "bun run build:agent && cd browser-extension && bun run build && cd .. && node frontend/test/e2e/browser-transfer.mjs",
+    "test:browser-transfer": "bun run build:agent && cd browser-extension && bun run build && cd .. && node frontend/test/e2e/browser-transfer.mjs && node frontend/test/e2e/github-vault.mjs --transfer",
     "test:browser-import": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/browser-import.mjs",
     "test:passkey-popup": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/passkey-popup.mjs",
     "test:credential-memory": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/credential-memory.mjs",

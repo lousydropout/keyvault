@@ -3,17 +3,21 @@ import { browserTransferMachine, type TransferEvent } from "../machines/browserT
 import browser from "webextension-polyfill";
 import { checkPair, expired, hostName, lifetime, packet, type Endpoint, type Pair,
   type Role, type Stage } from "../../../shared/browserTransfer";
-import { transferKeyFor } from "../sync/vaultKeys";
+import { scopeForKey, transferKeyFor } from "../sync/vaultKeys";
+import { stageConnections, validateConnections, type ConnectionTransfer } from "../storage/connectionTransfer";
 import { protectedStore } from "../sync/browserJournal";
 import { base64ToBuffer, bufferToBase64 } from "./encryption";
 import { inboxField, sessionExpired, sessionId } from "./localVault";
+import { nativeConnectionError } from "./nativeConnectionError";
 
 const encoder = new TextEncoder();
 export type Secret = { label: string; value: string };
+export type TransferItem = Secret | ConnectionTransfer;
 export type Received = Secret & { id: string; received: number };
 export const inbox = () => protectedStore<Received[]>(inboxField, []);
 
-function validate(input: unknown): Secret {
+function validate(input: unknown): TransferItem {
+  if (input && typeof input === "object" && "kind" in input) return validateConnections(input);
   const item = input as Secret;
   if (!item || typeof item.label !== "string" || !item.label.trim() || item.label.length > 100 ||
       // eslint-disable-next-line no-control-regex -- Reject control characters in user-visible transfer labels.
@@ -30,10 +34,11 @@ function parameters(pair: Pair, stage: Stage, iv: ArrayBuffer) {
   return { name: "AES-GCM", iv, additionalData: encoder.encode(JSON.stringify(context)) };
 }
 
-export async function sealTransfer(key: CryptoKey, pair: Pair, type: Stage, item?: Secret) {
+export async function sealTransfer(key: CryptoKey, pair: Pair, type: Stage, item?: TransferItem) {
   const iv = crypto.getRandomValues(new Uint8Array(12)).buffer;
   const bytes = encoder.encode(JSON.stringify(type === "secret" ? validate(item) : type));
   try {
+    if (bytes.length > 49136) throw new RangeError("Transfer too large");
     const data = await crypto.subtle.encrypt(parameters(pair, type, iv), transferKeyFor(key), bytes);
     return { type, iv: bufferToBase64(iv), data: bufferToBase64(data) };
   } finally { bytes.fill(0); }
@@ -62,6 +67,7 @@ export function connectTransfer(key: CryptoKey, role: Role, update: (state: Prog
   const port = chrome.runtime.connectNative(hostName);
   const actor = createActor(browserTransferMachine, { input: { role } }).start();
   let pair: Pair | undefined;
+  let isConnections = false;
   const timer = setTimeout(() => close("Transfer expired. Start again in both panels."), lifetime);
   function revoked(change: { permissions?: readonly string[] }) {
     if (change.permissions?.includes("nativeMessaging")) close("Browser transfer permission removed.");
@@ -75,7 +81,7 @@ export function connectTransfer(key: CryptoKey, role: Role, update: (state: Prog
     browser.permissions.onRemoved.removeListener(revoked);
     port.disconnect();
     const saved = phase === "saved", confirmed = phase === "confirmed";
-    ended(saved ? "Saved to Received secrets on this browser." : confirmed ? "Recipient confirmed delivery." :
+    ended(saved ? (isConnections ? "Sync settings received. Review the connections below." : "Saved to Received secrets on this browser.") : confirmed ? "Recipient confirmed delivery." :
       phase === "sent" ? "No receipt. Check the other panel before retrying." : reason, saved || confirmed);
   }
   function check() {
@@ -92,7 +98,7 @@ export function connectTransfer(key: CryptoKey, role: Role, update: (state: Prog
       value === "sealing" || value === "confirming" ? "busy" : value;
     update({ phase, self, peer: role === "send" ? pair?.to : pair?.from });
   }
-  async function post(type: Stage, next: "READY_SENT" | "SAVED" | "SECRET_SENT", item?: Secret) {
+  async function post(type: Stage, next: "READY_SENT" | "SAVED" | "SECRET_SENT", item?: TransferItem) {
     check();
     const encrypted = await sealTransfer(key, pair!, type, item);
     advance(next);
@@ -117,7 +123,12 @@ export function connectTransfer(key: CryptoKey, role: Role, update: (state: Prog
       const item = await openTransfer(key, pair, "secret", message);
       if (!item) throw Error();
       check();
-      await inbox().update(rows => {
+      if ("kind" in item) {
+        const vault = scopeForKey(key)?.vault;
+        if (!vault) throw Error("Missing vault");
+        await stageConnections(vault, item, "browser", check);
+        isConnections = true;
+      } else await inbox().update(rows => {
         check();
         if (rows.length >= 100) throw Error("Inbox full");
         rows.unshift({ ...item, id: crypto.randomUUID(), received: Date.now() });
@@ -135,8 +146,10 @@ export function connectTransfer(key: CryptoKey, role: Role, update: (state: Prog
     throw Error("Unexpected message");
   }
   port.onDisconnect.addListener(() => {
-    void chrome.runtime.lastError;
-    close(actor.getSnapshot().matches("opening") ? "Cannot reach the CLI. Check its installation and extension ID." :
+    const message = chrome.runtime.lastError?.message;
+    const action = role === "receive" ? "Receive" : "Send";
+    close(actor.getSnapshot().matches("opening") ? nativeConnectionError(message, "the " + action + " ID") +
+      " Then click " + action + " again here." :
       "Transfer disconnected. Start again in both panels.");
   });
   port.onMessage.addListener(message => {
@@ -151,13 +164,14 @@ export function connectTransfer(key: CryptoKey, role: Role, update: (state: Prog
       try { advance("ACCEPT"); } catch { return close("Transfer expired."); }
       void post("ready", "READY_SENT").catch(() => close("Could not approve this transfer."));
     },
-    send: async (read: () => Promise<Secret>) => {
+    send: async (read: () => Promise<TransferItem>) => {
       if (!actor.getSnapshot().can({ type: "SEND" })) return;
       try {
         advance("SEND");
         const item = await read();
         await post("secret", "SECRET_SENT", item);
-      } catch { close("Could not send. Check the selected secret and try again."); }
+      } catch (error) { close(error instanceof RangeError ? "Transfer too large. Send fewer connections or use a connections file." :
+        "Could not send. Check the selected item and try again."); }
     },
   };
 }

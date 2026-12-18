@@ -173,14 +173,31 @@ If an error appears before the ID, follow the steps in the panel. Refresh alone 
 }
 
 async function transfer(host: Host) {
-  console.log("In both unlocked profiles open Settings → Browser transfer. Choose Send in one and Receive in the other.");
+  console.log("\nOpen Settings → Browser transfer in both unlocked profiles using the same vault key.");
+  console.log("Choose Send in the source and Receive in the destination. Allow the helper in each browser.");
+  console.log("Keep both sections open until delivery. IDs expire after three minutes.");
   for (;;) {
     const available = host.sessions();
     const send = available.filter(e => e.role === "send"), receive = available.filter(e => e.role === "receive");
     if (!send.length || !receive.length) {
+      const linked = host.browsers.filter(browser => host.installed(browser));
+      console.log("\n" + (linked.length ? "Helpers installed for " + linked.join(", ") + "." :
+        "Install the helper for each browser first.") + " Installation alone does not start a transfer.");
+      for (const role of ["send", "receive"] as const) {
+        const name = role === "send" ? "Send" : "Receive";
+        const ids = available.filter(e => e.role === role);
+        console.log(ids.length ? name + " ready · " + ids.map(e =>
+          shortId(e) + " (" + Math.ceil((e.until - Date.now()) / 1000) + "s left)").join(", ") :
+          "Click " + name + " in the " + (role === "send" ? "source" : "destination") +
+          " browser. Wait for the " + name + " ID.");
+      }
+      console.log("If you installed the helper after an error, click the missing button again in Keyvault.");
+      console.log("Once both IDs are visible, choose Refresh connections if the list hasn’t updated.");
+      const ids = available.map(e => e.id).sort().join();
       const action = await choose("Waiting for " + (!send.length ? "Send" : "Receive") + " · " +
         send.length + " sending, " + receive.length + " receiving",
-        ["Refresh connections", "Install or update the browser helper", "Return to main menu"]);
+        ["Refresh connections", "Install or update the browser helper", "Return to main menu"], false,
+        () => ids !== host.sessions().map(e => e.id).sort().join());
       if (action === 2) throw back;
       if (action === 1) await browserHost(host);
       continue;
@@ -206,7 +223,7 @@ export async function interactive(host: Host, cleanupOnly = false) {
     try {
       const action = cleanupOnly ? 4 : await choose("What would you like to do?", [
         "Connect a browser or manage its helper", "Set up Amazon S3", "Create a private GitHub repository",
-        "Transfer a secret between browsers", "Review or clean up S3 setups", "Quit",
+        "Transfer secrets or sync connections", "Review or clean up S3 setups", "Quit",
       ], true);
       if (action === 0) await browserHost(host);
       if (action === 1) {

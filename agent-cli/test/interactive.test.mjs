@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { once } from "node:events";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { runMenu } from "./menu.mjs";
@@ -88,6 +90,33 @@ test("missing aws gives a setup hint and returns to the menu", linux, async t =>
 });
 
 test("missing browser sessions can be refreshed or canceled and Ctrl+C exits a field", linux, async t => {
-  await runMenu(fixture(t), [[top, "4\r"], ["Waiting for Send", "1\r"], ["Waiting for Send", "\x1b"],
+  const { stdout } = await runMenu(fixture(t), [[top, "4\r"], ["Waiting for Send", "1\r"], ["Waiting for Send", "\x1b"],
     [top, "3\r"], ["Repository name", "\x03"]]);
+  assert.match(stdout, /Click Receive in the destination browser/);
+  assert.match(stdout, /Installation alone does not start a transfer/);
+});
+
+test("a newly listening receiver refreshes the waiting menu without approving a pair", linux, async t => {
+  const home = fixture(t);
+  const root = join(home, ".keyvault-browser");
+  mkdirSync(root, { mode: 0o700 });
+  let connected = false;
+  async function listen(role, id, mode) {
+    const path = join(root, role + "-" + id.repeat(32) + "-" + (Date.now() + 120000) + ".sock");
+    const server = createServer(socket => { connected = true; socket.destroy(); });
+    server.listen(path);
+    t.after(() => server.close());
+    await once(server, "listening");
+    chmodSync(path, mode);
+    return path;
+  }
+  await listen("send", "a", 0o600);
+  const path = await listen("receive", "b", 0o660);
+  const { stdout } = await runMenu(home, [[top, "4\r"], ["Waiting for Receive", () => {
+    chmodSync(path, 0o600);
+    return "";
+  }], ["Send from", "\r"], ["Receive in", "\r"], ["Pair aaaaaaaaaaaa → bbbbbbbbbbbb", "\r"], exit]);
+  assert.match(stdout, /Send ready · aaaaaaaaaaaa/);
+  assert.match(stdout, /Click Receive in the destination browser/);
+  assert(!connected);
 });

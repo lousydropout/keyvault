@@ -1,3 +1,4 @@
+import { ConnectionFiles } from "./SyncConnections";
 import { BrowserTransfer } from "./BrowserTransfer";
 import { SiteIconSettings } from "./siteIcons";
 import { SettingsGroup } from "@/components/SettingsGroup";
@@ -145,7 +146,7 @@ function ImportLogins({ children }: { children: (logins: import("@/utils/credent
 
 export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => void; github?: GitHubStatus; onGitHub?: () => void; canMove?: boolean}) => {
   const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
-  const [backup, , cryptoKey] = useCryptoKeyManager();
+  const [backup, , cryptoKey, , , keys] = useCryptoKeyManager();
   const [pendingCount, setPendingCreds, loaded] = useStoreSelection<Cred[], number>(PENDING_CREDS, [], rowCount);
   const [, setModifiedEncrypteds] = useBrowserStoreLocal<boolean>(
     MODIFIED_ENCRYPTEDS,
@@ -315,7 +316,7 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
     </div>
     <ProtectionSettings />
     <PasskeySettings />
-    {import.meta.env.MODE !== "firefox" && <BrowserTransfer vaultKey={cryptoKey} />}
+    {import.meta.env.MODE !== "firefox" && <BrowserTransfer vaultKey={cryptoKey} keys={github ? keys : null} />}
     {github && <SiteIconSettings />}
     {!github && <SettingsGroup title="Wallet and storage" icon={Wallet} open={walletOpen} onChange={setWalletOpen}
       detail="Check networks or change storage">
@@ -340,7 +341,7 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
     </section>}
     </SettingsGroup>}
     <SettingsGroup title="Import and export" icon={Database} open={transferOpen} onChange={setTransferOpen}
-      detail={isImporting ? "Import in progress…" : "Browser logins, authenticators and JSON"}>
+      detail={isImporting ? "Import in progress…" : github ? "Logins, authenticators and sync connections" : "Browser logins, authenticators and JSON"}>
       <p className="hint">Import into {github ? github.repo : "this wallet vault"}. Check your destination before saving.</p>
       <Button className="w-full" id="import-passwords" disabled={!loaded || isImporting}
         onClick={() => { setImportStatus({type: "idle"}); setWizard("passwords"); }}>Import from Chrome or Brave</Button>
@@ -348,7 +349,7 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
       <Button variant="outline" className="w-full" id="import-authenticators" disabled={!loaded || isImporting}
         onClick={() => setWizard("authenticators")}>Transfer authenticators</Button>
       <p className="hint">Scan a setup QR, move accounts from Google Authenticator or back up just your codes.</p>
-      <p className="hint">Encrypted JSON includes passwords, additional websites, authenticator keys and passkeys. Keep your vault backup separately to decrypt it.</p>
+      <p className="hint">Encrypted JSON includes passwords, additional websites, authenticator keys and passkeys. It excludes sync connections. Keep your vault backup separately to decrypt it.</p>
       <Button variant="secondary" className="w-full" disabled={!cryptoKey || !loaded}
         onClick={() => { setExportError(false); void handleExportEncryptedJSON().catch(() => setExportError(true)); }}>
         Export encrypted JSON
@@ -368,6 +369,7 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
         <p className="hint my-2">This file exposes your passwords and omits additional websites, authenticator keys and passkeys.</p>
         <SensitiveExport csv disabled={!loaded} prepare={prepareCSV} />
       </details>
+      {github && keys && <ConnectionFiles keys={keys} download={downloadJSON}/>}
     </SettingsGroup>
     {!transferOpen && (exportError || importStatus.type === "error") && <p role="alert">Open Import and export to review the error.</p>}
     <SettingsGroup title="Vault backup" icon={Download} detail="Download your key file for recovery">

@@ -69,7 +69,7 @@ async function panel(key, name, executablePath) {
 
 async function start(page, role) {
   await click(page, role);
-  await page.getByText(/Run this once/).waitFor();
+  await page.getByText(/Once both IDs are visible/).waitFor();
   return page.locator("code").filter({ hasText: /^[a-f0-9]{12}$/ }).innerText();
 }
 
@@ -82,9 +82,9 @@ async function route(a, b, guided = false) {
   const result = (guided ? runMenu(home, [
     ["What would you like to do?", "4\r"], [from, "\r"], [to, "\r"], ["Pair " + from + " → " + to, "y\r"],
   ]) : cli("send", "--from", from, "--to", to)).catch(e => e);
-  await button(b, "Accept one secret").waitFor();
+  await button(b, "Accept transfer").waitFor();
   assert.equal(await button(a, "Send secret").count(), 0);
-  await click(b, "Accept one secret");
+  await click(b, "Accept transfer");
   return { result };
 }
 
@@ -110,7 +110,7 @@ try {
   await b.waitForFunction(value => window.testCopy === value, secret);
   console.log("PASS native CLI routes a manually entered secret to encrypted local storage");
   const second = await route(a, b);
-  await a.getByLabel("Secret to send").selectOption({ label: "Password · https://login.example · alice" });
+  await a.getByLabel("What to send").selectOption({ label: "Password · https://login.example · alice" });
   await click(a, "Send secret");
   assert.match((await second.result).stdout, /confirmed/);
   await b.getByText("Received secrets (2)").waitFor();
@@ -121,7 +121,7 @@ try {
   await b.getByText("Received secrets (1)").waitFor();
   console.log("PASS password selection and individual deletion");
   const forward = await route(b, a);
-  await b.getByLabel("Secret to send").selectOption({ label: "Received · " + label });
+  await b.getByLabel("What to send").selectOption({ label: "Received · " + label });
   await click(b, "Send secret");
   assert.match((await forward.result).stdout, /confirmed/);
   await click(a, "Copy " + label);

@@ -7,18 +7,19 @@ import { Button } from "./ui/button";
 type Props = {
   qr?: boolean;
   csv?: boolean;
+  connections?: boolean;
   disabled?: boolean;
   download?: () => void;
   prepare?: () => Promise<() => void>;
 };
 
-export function SensitiveExport({ qr, csv, disabled, download, prepare }: Props) {
+export function SensitiveExport({ qr, csv, connections, disabled, download, prepare }: Props) {
   const [session, setSession] = useState<number>();
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const attempt = useRef<symbol>();
   const id = useId();
-  const label = qr ? "Show setup QR" : csv ? "Download CSV" : "Download vault backup";
+  const label = connections ? "Export sync connections" : qr ? "Show setup QR" : csv ? "Download CSV" : "Download vault backup";
   const action = qr ? "Verification" : "Download";
   const device = vaultFrequency() === "device";
   function cancel() {
@@ -60,7 +61,7 @@ export function SensitiveExport({ qr, csv, disabled, download, prepare }: Props)
         setError(true);
       }
     }}>
-    <p className="hint text-amber-200">{qr ? "Anyone who scans this QR can generate your codes. Stop screen sharing first." : csv
+    <p className="hint text-amber-200">{connections ? "Anyone with this file and your vault key can use the saved storage credentials." : qr ? "Anyone who scans this QR can generate your codes. Stop screen sharing first." : csv
       ? "Anyone with this CSV can read your passwords."
       : "Anyone with this key file and your encrypted records can read your vault."}</p>
     {device ? <p className="hint">This browser has no vault passphrase. Confirm only on a trusted device.</p> :

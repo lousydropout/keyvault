@@ -233,7 +233,8 @@ export function GitHubDashboard() {
         })}>
         <Backups keys={keys} config={config} ready={connected && !busy && !review && !pending && !needsUpgrade && !error} />
       </SettingsGroup>
-      <SettingsGroup title="Restore on another device" icon={MonitorSmartphone} detail="Save a signed checkpoint">
+      <SettingsGroup title="Restore on another device" icon={MonitorSmartphone} detail="Sync connections and signed checkpoints">
+        <p className="hint">To bring your primary and backups to another device, choose <strong>Settings → Import and export → Export sync connections</strong>. Keep the vault key separate. On the new device, choose <strong>Restore from connections file</strong> after local setup.</p>
         <p className="hint">Keep a signed checkpoint outside {provider}. On restore it detects missing or changed history through the saved revision. Save a new one after syncing important edits.</p>
         <Button variant="secondary" className="w-full" disabled={!loaded || busy || !!review || !!error || !connected || !!pending || !config.point.count || needsUpgrade}
           onClick={saveReceipt}>Download checkpoint</Button>

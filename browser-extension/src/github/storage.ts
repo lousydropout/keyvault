@@ -1,4 +1,5 @@
 import { location } from "../storage/objects";
+import { connectionId, validateConnections, type ConnectionDraft, type ConnectionTransfer } from "../storage/connectionTransfer";
 import { StorageError, type Destination, type CloudAccess } from "../storage/types";
 import { provider, type Access } from "../storage/provider";
 import browser from "webextension-polyfill";
@@ -6,7 +7,7 @@ import { CREDS_BY_URL, ENCRYPTEDS, KEYPAIRS, PENDING_CREDS, SECRET_SHARES, STEP 
 import { DASHBOARD, GITHUB_DASHBOARD, WELCOME } from "../constants/steps";
 import { cacheField, type Keys } from "../sync/browserSync";
 import { openVaultKeys, type VaultBackup } from "../sync/vaultKeys";
-import { protect, reveal, saveVaultData, sessionId } from "../utils/localVault";
+import { incomingConnectionsField, protect, reveal, saveVaultData, sessionId } from "../utils/localVault";
 import { credentialRevisionKey, decryptEntry, isKeypairCred, isSecretShareCred, type Cred, type CredsByUrl } from "../utils/credentials";
 import type { Encrypted } from "../utils/encryption";
 import { failure, GitHubError, github, type Repository } from "./api";
@@ -77,7 +78,7 @@ async function source(moving: boolean, keys: Keys) {
 // In cloud mode the append-only local log includes the verified prefix as well
 // as unsent edits. Existing login/OTP/passkey writers append with the same lock.
 // Install the checkpoint, log and provider together, never across separate writes.
-async function commit(config: Primary, rows: Cred[], active: () => boolean, backup?: VaultBackup) {
+async function commit(config: Primary, rows: Cred[], active: () => boolean, backup?: VaultBackup, clearTransfer = false) {
   const updates: Record<string, unknown> = {
     [primaryField]: await box(primaryField, config),
     [PENDING_CREDS]: await box(PENDING_CREDS, rows),
@@ -88,8 +89,86 @@ async function commit(config: Primary, rows: Cred[], active: () => boolean, back
     updates.jwk = await box("jwk", backup);
     updates[STEP] = JSON.stringify(GITHUB_DASHBOARD);
   }
+  if (clearTransfer) updates[incomingConnectionsField] = await box(incomingConnectionsField, {});
   if (!active()) throw changed();
   await saveVaultData("local", updates);
+}
+
+// Read and authenticate every destination before changing any settings. The
+// receiver rebuilds its verified batch cache from remote data, never the sender.
+async function verifyConnections(keys: Keys, item: ConnectionTransfer, active: () => boolean,
+  local?: { config: Primary; rows: Cred[] }) {
+  const { connections } = validateConnections(item);
+  const config = local?.config;
+  let history = local?.rows;
+  let next = config && { ...config, backups: [...(config.backups ?? [])] };
+  if (local) {
+    if (local.config.point.count !== local.rows.length || !local.config.point.verified)
+      throw new StorageError("Finish syncing this vault before applying connections.");
+    await verifyPrefix(local.config.point, local.rows);
+  }
+  for (const { role, repo, access, count, digest } of connections) {
+    if (!active()) throw changed();
+    if (repo.destination && (await location(repo.destination)).branch !== repo.branch) throw changed();
+    if (typeof access === "string" && (await github(access, active).account()).toLowerCase() !== repo.owner.toLowerCase())
+      throw new StorageError("The GitHub account does not match the transferred repository.");
+    const api = await provider(repo, access, keys, active);
+    await api.verify(repo);
+    const remote = await restore(api, repo, keys);
+    if (!remote.point.verified) throw new StorageError("Sync the original vault before transferring its connections.");
+    await verifyPrefix({ count, digest, verified: {} }, remote.rows);
+    const old = config?.backups?.find(b => connectionId(b.repo) === connectionId(repo));
+    if (old) await verifyPrefix(old.point, remote.rows);
+    const backups = next?.backups.filter(b => connectionId(b.repo) !== connectionId(repo)) ?? [];
+    if (role === "primary") {
+      if (config) await verifyPrefix(config.point, remote.rows);
+      history = remote.rows;
+      next = { vault: keys.scope.vault, repo, token: access, point: remote.point, checked: Date.now(), backups };
+    } else {
+      if (!next || !history || connectionId(next.repo) === connectionId(repo) || typeof access === "string")
+        throw new StorageError("A backup needs a separate primary connection.");
+      await verifyPrefix(remote.point, history);
+      backups.push({ repo, access, point: remote.point, checked: Date.now() });
+      next.backups = backups;
+    }
+  }
+  if (!next || !history) throw changed();
+  return { next, history };
+}
+
+export async function restoreConnections(keys: Keys, backup: VaultBackup, item: ConnectionTransfer, alive: () => boolean) {
+  const active = guard(alive);
+  const before = await source(false, keys);
+  const { next, history } = await verifyConnections(keys, item, active);
+  await navigator.locks.request(lock, () => navigator.locks.request(queueLock, async () => {
+    if ((await source(false, keys)).fingerprint !== before.fingerprint) throw changed();
+    await commit(next, history, active, backup);
+  }));
+}
+
+export async function applyConnections(keys: Keys, id: string, expectedPrimary: string, alive: () => boolean) {
+  const active = guard(alive);
+  const field = incomingConnectionsField;
+  const raw = await browser.storage.local.get([field]);
+  const { pending } = await decode<ConnectionDraft>(raw, field, {});
+  if (!pending || pending.id !== id || pending.vault !== keys.scope.vault || !active()) throw changed();
+  const local = await current();
+  if (local.config.vault !== keys.scope.vault || connectionId(local.config.repo) !== expectedPrimary) throw changed();
+  const { next, history } = await verifyConnections(keys, pending.item, active, local);
+  // Serialize with in-flight backup writes so an old token cannot be saved
+  // after its replacement. Acquire destination locks before the primary lock.
+  const copies = pending.item.connections.filter(c => c.repo.destination).map(c => c.repo.branch).sort();
+  const save = async (i: number): Promise<void> => {
+    if (i < copies.length) return navigator.locks.request(copyLock(copies[i]), () => save(i + 1));
+    await navigator.locks.request(lock, () => navigator.locks.request(queueLock, async () => {
+      const latest = await current();
+      const draft = await browser.storage.local.get([field]);
+      if (!active() || JSON.stringify(draft) !== JSON.stringify(raw) ||
+          JSON.stringify(latest) !== JSON.stringify(local)) throw changed();
+      await commit(next, history, active, undefined, true);
+    }));
+  };
+  await navigator.locks.request("keyvault:storage:local:" + field, () => save(0));
 }
 
 const queueLock = "keyvault:storage:local:" + PENDING_CREDS;

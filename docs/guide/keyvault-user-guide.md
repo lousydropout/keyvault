@@ -49,7 +49,7 @@ Use ↑ or ↓ or type a number, then press Enter. In a menu, Esc returns to the
 - **Set up Amazon S3** lists local AWS profiles and common regions. Review the account and [connect the extension](#create-s3-storage-with-the-owner-cli).
 - **Create a private GitHub repository** checks the account signed into `gh`. You can do this without installing a browser helper.
 - **Review or clean up S3 setups** shows the comparison code again or helps you remove an unused setup.
-- **Transfer a secret between browsers** lists temporary Send and Receive IDs. [Choose the secret in the sending panel](#send-one-item).
+- **Transfer secrets or sync connections** lists temporary Send and Receive IDs. [Choose what to send in the source panel](#send-one-item).
 
 Never paste passwords, tokens or AWS keys into a command. Use **Refresh connections** if you started a browser connection after opening the list. To use the original commands, run `node agent-cli/dist/keyvault-browser.cjs --help` after building.
 
@@ -453,9 +453,23 @@ GitHub can see repository metadata, file sizes and update times. Keep an indepen
 
 > **Already using a wallet?** The GitHub backup under **Manual uploads** is one-way. Use **Move vault to GitHub** for two-way sync. This leaves old chain records and manual backups in place.
 
+## Move sync connections to another device
+
+Use the updated extension on both devices. The connection file carries the primary, additional backups, saved provider credentials and verified history checkpoints for GitHub, S3-compatible storage and Google Drive. It excludes the vault key, login records, browser protection settings, wallet networks and automatic server sync. **Keep the files separate.** Anyone with the connections file and the matching vault key can use the saved provider credentials.
+
+1. On the source, open **Sync**. Finish any pending edits, check the primary and backups, and reconnect expired credentials.
+2. Choose **Settings → Import and export → Sync connections → Export sync connections**. Check **Included connections** and confirm the download. Transfer `keyvault_connections.encrypted.json` privately. The login JSON, CSV and vault key downloads all omit these connections.
+3. On an **existing profile** using the same cloud vault, open **Settings → Import and export → Import sync connections**. Choose the file. Review the destinations and choose **Verify and apply**.
+4. On a **new profile**, complete local browser protection. Under **Choose your storage**, select **Restore from connections file**. Choose the original vault key file from **Settings → Vault backup** and the separate encrypted connections file. Select **Review connections**, check the destinations, then **Verify and restore**. The extension downloads the encrypted records from primary storage. You need network access.
+5. Allow the requested hosts. If Drive uses browser-managed access, sign in to the same Google account when prompted. Check **Sync** and verify recent logins.
+
+Keyvault checks every included destination before saving the group. Existing profiles keep unrelated backups. A switch to a different primary requires explicit approval. If access fails or the histories differ, the existing connections stay in place. Check access and finish syncing on both devices before retrying. To replace an outdated import, discard the pending connections and export again.
+
+Credentials copied to multiple devices expire or lose access together. Refresh this file after changing tokens or destinations. For independent revocation, set up separate provider credentials on each device.
+
 ## Transfer a secret between browser profiles
 
-**Linux development build only.** Use this to send a token, an API key or a saved password to another Chrome, Chromium or Brave profile on the same computer. Both profiles need the same Keyvault vault key. Their local passphrases can differ. For a new browser, [restore the vault](#restore-access) first. Use regular sync to keep full logins up to date.
+**Linux development build only.** Use this to send sync connections, a token, an API key or a saved password to another Chrome, Chromium or Brave profile on the same computer. Both profiles need the same Keyvault vault key. Their local passphrases can differ. For a new browser, [restore from a connections file](#move-sync-connections-to-another-device) or [restore the vault](#restore-access) first. Use regular sync to keep full logins up to date.
 
 ### Install the local helper
 
@@ -476,20 +490,25 @@ The helper copies its executable into `~/.keyvault-browser` and registers one ex
 ### Send one item
 
 1. Unlock both profiles. In **Settings → Browser transfer**, choose **Send** in the source and **Receive** in the destination. Allow the local helper when prompted. Keep both sections open. Each ID lasts three minutes.
-2. Choose **Transfer a secret between browsers** in the owner menu, match both IDs and confirm. Leave the terminal open. Alternatively, run the following commands from the repository root. If just one sender and one receiver are available, the first command prints the full second command. Otherwise replace the two IDs with the temporary values on the panels. Leave the second command running.
+2. Choose **Transfer secrets or sync connections** in the owner menu, match both IDs and confirm. Leave the terminal open. Alternatively, run the following commands from the repository root. If just one sender and one receiver are available, the first command prints the full second command. Otherwise replace the two IDs with the temporary values on the panels. Leave the second command running.
 
    ```sh
    node agent-cli/dist/keyvault-browser.cjs browsers
    node agent-cli/dist/keyvault-browser.cjs send --from SEND_ID --to RECEIVE_ID
    ```
 
-3. Compare **Other panel** with the actual **Send ID** in the source. In the destination, choose **Accept one secret**.
-4. In the source, verify the **Receive ID**. Enter a label and token, choose a saved login to send just its password and site label, or select an earlier received item. Choose **Send secret**. Keep secrets out of terminal commands.
-5. Wait for confirmation. In the destination, open **Received secrets** in the same section. Use **Copy** only when needed. This places the value on the system clipboard. Use **Delete → Confirm delete** to remove it. Duplicate labels stay separate.
+3. Compare **Other panel** with the actual **Send ID** in the source. In the destination, choose **Accept transfer**.
+4. In the source, verify the **Receive ID** and open **What to send**. Choose one of the following.
+   - **All sync connections** copies the cloud primary and all configured backups. To share only one destination, select its **Primary** or **Backup** entry. Choose **Send connections**.
+   - For a single secret, enter a label and token, choose a saved login to send just its password and site label, or select an earlier received item. Choose **Send secret**. Keep secrets out of terminal commands.
+5. For connections, wait for delivery, then review the destinations in the receiving browser. Choose **Verify and apply** and allow the requested hosts. Check **Sync** afterward. You can also **Discard connections**. Delivery alone leaves sync settings unchanged.
+6. For a secret, open **Received secrets** in the same section. Use **Copy** only when needed. This places the value on the system clipboard. Use **Delete → Confirm delete** to remove it. Duplicate labels stay separate.
 
-Received items are encrypted locally. They are excluded from vault sync and credential backups. They do not change provider settings. **Logging out deletes them.** Keep another way to recover important tokens.
+**Example for Chrome and Brave.** If GitHub is primary in both browsers, send just **Backup · S3** to add the bucket while keeping Brave’s GitHub token. Sending **All sync connections** also replaces the token for the matching GitHub repository. Neither option creates a new bucket or IAM user.
 
-If a request stalls, check for a browser permission prompt. If no profiles appear, check the extension IDs and installation. A verification failure may indicate different vault keys. Cancel, lock or collapse the section to stop. If confirmation is lost after sending, check the destination before retrying. Start a new pair of sessions for each item.
+Received secrets are encrypted locally. They are excluded from vault sync and credential backups. They do not change provider settings. **Logging out deletes them.** Keep another way to recover important tokens.
+
+If the CLI is waiting for Receive, click **Receive** in the destination browser. Installing the helper alone does not open a session. The interactive list refreshes while idle. If a request stalls, check for a browser permission prompt. If no profiles appear, check the extension IDs and installation. A verification failure may indicate different vault keys. Cancel, lock or collapse the section to stop. If confirmation is lost after sending, check the destination before retrying. Start a new pair of sessions for each item.
 
 ### Remove the helper
 

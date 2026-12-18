@@ -7,7 +7,7 @@ export async function cloudFixture(ctx, panel, errors) {
   let etag, next = 0;
   const s3 = "https://objects.example.test";
   const google = "https://www.googleapis.com";
-  await ctx.route("https://**/*", async route => {
+  const handler = async route => {
     const req = route.request(), url = new URL(req.url()), headers = req.headers();
     if (url.origin === "https://api.github.com") return route.fallback();
     if (url.origin === google && state.driveOffline) return route.fulfill({ status: 401 });
@@ -56,25 +56,32 @@ export async function cloudFixture(ctx, panel, errors) {
       }
       return route.fulfill({ body: drive.get(url.pathname.split("/").pop()).body });
     } catch (err) { errors.push(err.message); await route.abort(); }
-  });
-  await panel.evaluate(() => {
-    const allowed = new Set();
-    if (chrome.runtime.getManifest().oauth2) {
-      let approved = false;
-      chrome.identity.getAuthToken = async ({ interactive, scopes }) => {
-        if (scopes.join() !== "https://www.googleapis.com/auth/drive.appdata") throw Error("Unexpected scope");
-        if (interactive) approved = true;
-        if (!approved) throw Error("Silent grant");
-        return { token: "synthetic-test-token" };
+  };
+  async function mount(ctx, panel) {
+    await ctx.route("https://**/*", handler);
+    await panel.evaluate(() => {
+      const allowed = new Set();
+      if (chrome.runtime.getManifest().oauth2) {
+        let approved = false;
+        chrome.identity.getAuthToken = async ({ interactive, scopes }) => {
+          if (scopes.join() !== "https://www.googleapis.com/auth/drive.appdata") throw Error("Unexpected scope");
+          if (interactive) approved = true;
+          if (!approved) throw Error("Silent grant");
+          return { token: "synthetic-test-token" };
+        };
+      }
+      chrome.permissions.request = async grant => {
+        if (grant.permissions?.join() === "nativeMessaging") return true;
+        for (const origin of grant.origins) {
+          if (!["https://objects.example.test/*", "https://www.googleapis.com/*"].includes(origin)) throw Error("Wrong grant");
+          allowed.add(origin);
+        }
+        return true;
       };
-    }
-    chrome.permissions.request = async grant => {
-      if (!["https://objects.example.test/*", "https://www.googleapis.com/*"].includes(grant.origins[0])) throw Error("Wrong grant");
-      allowed.add(grant.origins[0]);
-      return true;
-    };
-    chrome.permissions.contains = async grant => allowed.has(grant.origins?.[0]);
-  });
+      chrome.permissions.contains = async grant => allowed.has(grant.origins?.[0]);
+    });
+  }
+  await mount(ctx, panel);
 
   async function access(name, reconnect = false) {
     await panel.locator("form").filter({ hasText: "Access settings are protected locally" }).waitFor();
@@ -92,5 +99,5 @@ export async function cloudFixture(ctx, panel, errors) {
   }
 
 
-  return { state, objects, drive, access };
+  return { state, objects, drive, access, mount };
 }

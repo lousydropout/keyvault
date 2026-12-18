@@ -23,7 +23,7 @@ export async function runMenu(home, steps, flag = "", term = "xterm") {
     if (found < 0) return;
     cursor = found + prompt.length;
     index++;
-    child.stdin.write(keys);
+    child.stdin.write(typeof keys === "function" ? keys() : keys);
   });
   const [code] = await once(child, "close");
   if (code !== 0 || index !== steps.length) throw Error("Terminal stopped at step " + index + " with code " + code);

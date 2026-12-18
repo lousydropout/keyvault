@@ -1,3 +1,4 @@
+import { RestoreConnections } from "./SyncConnections";
 import { Cloud, Github, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +20,7 @@ type PubkeyRequestProps = {
 
 export const PubkeyRequest = ({ setStep, onGitHub, onCloud }: PubkeyRequestProps) => {
   const [pubkey, setPubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
+  const [restore, setRestore] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>("");
 
   const handleSetPubkey = () => {
@@ -33,6 +35,7 @@ export const PubkeyRequest = ({ setStep, onGitHub, onCloud }: PubkeyRequestProps
     }
   };
 
+  if (restore) return <RestoreConnections close={() => setRestore(false)} />;
   if (pubkey) {
     return (
       <div className="page">
@@ -54,6 +57,7 @@ export const PubkeyRequest = ({ setStep, onGitHub, onCloud }: PubkeyRequestProps
   return (
     <div className="page">
       <h1>Choose your storage</h1>
+      <Button className="w-full" variant="outline" onClick={() => setRestore(true)}>Restore from connections file</Button>
       <section className="surface space-y-3">
         <h2 className="flex gap-2 items-center"><Github size={18} className="text-violet-300" />GitHub</h2>
         <p className="hint">Create or restore an encrypted vault in a private repository. No wallet required.</p>
