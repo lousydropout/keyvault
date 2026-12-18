@@ -108,10 +108,24 @@ class VaultTest {
         text("Request autofill")
     }
 
+    // The keyboard can reposition Autofill and the credential sheet can still
+    // be animating when their text first becomes visible. Retry the selection
+    // only if the original system picker is still in front. authenticate()
+    // separately requires the System UI keypad before typing the test PIN.
+    private fun chooseProvider(label: String, picker: String) {
+        val choice = By.text(label)
+        find(choice)
+        device.waitForIdle(1500)
+        find(choice).click()
+        if (!device.wait(Until.gone(choice), 2000) && device.currentPackageName == picker) {
+            device.findObject(choice)?.click()
+        }
+        authenticate()
+    }
+
     private fun requestFill() {
         tap("Request autofill")
-        tap("Unlock Keyvault")
-        authenticate()
+        chooseProvider("Unlock Keyvault", "android")
         text("Fill in $client")
     }
 
@@ -145,8 +159,7 @@ class VaultTest {
 
     private fun request(button: String) {
         tap(button)
-        tap("Continue")
-        authenticate()
+        chooseProvider("Continue", "com.android.credentialmanager")
     }
 
     @Test fun credentialManager() {
