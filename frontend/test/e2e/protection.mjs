@@ -179,7 +179,7 @@ async function checkCredentialBoundary() {
 try {
   await start();
   const manifest = await worker.evaluate(() => chrome.runtime.getManifest());
-  assert.deepEqual(manifest.optional_permissions, ["idle"]);
+  assert.deepEqual(manifest.optional_permissions, ["idle", "favicon"]);
   await worker.evaluate(() => chrome.storage.local.set({ step: "3", pendingCreds: JSON.stringify([
     { id: 1, type: 0, timestamp: 1000, url: "https://studio.example", username: "alex@studio.example",
       password: "fictional password", description: "Demo", version: 1, isDeleted: false },

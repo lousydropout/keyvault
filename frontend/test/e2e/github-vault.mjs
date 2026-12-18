@@ -650,7 +650,7 @@ async function runVaultScenario() {
     return;
   }
   if (process.argv.includes("--cloud-items")) {
-    const { createItems, checkItems, markers } = await import("./cloud-items.mjs");
+    const { createItems, checkItems, markers, testFavicons } = await import("./cloud-items.mjs");
     await a.click("New login");
     await a.panel.locator("#URL").fill("https://demo.test");
     await a.panel.locator("#username").fill("demo-login");
@@ -662,7 +662,9 @@ async function runVaultScenario() {
     const stored = JSON.stringify(await a.worker.evaluate(() => chrome.storage.local.get(null))) +
       [...writes, ...[...parts.values()].map(part => Buffer.from(part.content, "base64").toString())].join("");
     for (const marker of markers) assert(!stored.includes(marker));
-    await checkItems(await restore(backup), true);
+    const restored = await restore(backup);
+    await checkItems(restored, true);
+    await testFavicons(restored);
     assert.deepEqual(errors, []);
     return;
   }

@@ -6,7 +6,8 @@ See the [internal security, UX, storage and privacy review](../reviews/2026-12-1
 
 ## Chrome store permission disclosures
 
-- **activeTab** gives Keyvault temporary access when the user invokes the extension on a tab. It lets the vault check the current HTTPS address when a page predates an extension reload and the normal content script cannot answer. The address is processed locally.
+- **favicon** is optional. Keyvault reads a site icon from Chrome’s cache when a user chooses a favicon, or when they save a new login for the active HTTPS site after opting in. The image and site mapping sync in the encrypted cloud vault. No request goes to the site or a third-party favicon service.
+- **activeTab** gives Keyvault temporary access when the user invokes the extension on a tab. It lets the vault check the current HTTPS address when a page predates an extension reload and the normal content script cannot answer. It may also use the current page path locally to find a cached favicon for that site when the user has authorized icon capture.
 - **scripting** lets Keyvault restore its bundled fill script in the isolated top frame of that tab if the script is missing and Chrome grants access. Reconnection sends no credentials. The user chooses a login before filling.
 
 ## Product

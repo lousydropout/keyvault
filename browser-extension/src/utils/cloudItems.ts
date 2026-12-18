@@ -40,3 +40,16 @@ export function appendItem(rows: Cred[], type: CloudItem["type"], base: CloudIte
   rows.push(item);
   return item;
 }
+
+export type IconChange = {
+  group: string; id: number; base?: CloudItem; body?: string; automatic?: boolean;
+};
+
+// Automatic capture never replaces a custom icon or reverses a removal,
+// even when another device synced while the form was open.
+export function applyIconChange(rows: Cred[], change: IconChange) {
+  const { group, id, base, body, automatic } = change;
+  if (automatic && rows.some(row => row.type === 5 && row.id === id)) return;
+  if (base && (base.title !== group || base.id !== id)) throw new Error("Site mismatch");
+  appendItem(rows, 5, base, body ? { title: group, body } : undefined, id);
+}

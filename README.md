@@ -34,7 +34,7 @@ Check the version in **Extensions → Manage extensions → Keyvault → Details
 
 To make S3 or Drive your primary instead, select **Use S3 or Google Drive** during setup or **Sync → Change primary storage → Move to S3 or Google Drive**. Moving leaves the old copy intact. Keep your vault key file separately and save a signed checkpoint for each destination.
 
-In the development build, [Secure notes and site icons](docs/guide/keyvault-user-guide.md#secure-notes-and-site-icons) sync through GitHub, S3 and Drive. Both use the encrypted vault history. Update every device before adding either record type. Older clients can stop syncing when they encounter an unfamiliar record.
+In the development build, [Secure notes and site icons](docs/guide/keyvault-user-guide.md#secure-notes-and-site-icons) sync through GitHub, S3 and Drive. Both use the encrypted vault history. **Settings → Site icons** controls visibility and optional favicon capture when saving a new login. Automatic capture is off by default. Update every device before adding either record type. Older clients can stop syncing when they encounter an unfamiliar record.
 
 The [storage interface](browser-extension/src/storage/types.ts) shares signed history, conflict handling and restore checks across GitHub, S3 and Drive. Blockchain publication still needs wallet approval. For Chrome sign-in, set `KEYVAULT_GOOGLE_CLIENT_ID` to a Chrome Extension OAuth client ID matching the installed extension when building. Without it, Drive accepts a temporary app data token. Run `bun run test:cloud-storage` to test isolated provider fixtures in Chromium.
 

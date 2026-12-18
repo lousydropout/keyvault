@@ -1,4 +1,4 @@
-import { SiteIconEditor, useSiteIcon } from "./siteIcons";
+import { useSiteIcon } from "./siteIcons";
 import { activeSite, type ActiveSite } from "../utils/activeSite";
 import { openLogin, type LoginSummary } from "../utils/loginIndex";
 import { sessionExpired, sessionId } from "../utils/localVault";
@@ -207,7 +207,6 @@ function CredentialCard({ cred, tab, site, account, showName }: {
     </button>}
     {status && <p role="status" className="hint mt-2">{status}</p>}
     {expanded && <>
-      <SiteIconEditor />
       {cred.passkeys?.map(key => <div className="flex gap-2 items-center text-violet-200 text-[13px] py-1" key={key.id}>
         <Fingerprint size={16} /><span>Passkey · {key.rpId} · <bdi>{key.username}</bdi></span>
       </div>)}

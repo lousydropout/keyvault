@@ -1,3 +1,4 @@
+import { SiteIconSettings } from "./siteIcons";
 import { SettingsGroup } from "@/components/SettingsGroup";
 import { lazy, Suspense } from "react";
 import { BrowserImport } from "../components/BrowserImport";
@@ -311,6 +312,7 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
     </div>
     <ProtectionSettings />
     <PasskeySettings />
+    {github && <SiteIconSettings />}
     {!github && <SettingsGroup title="Wallet and storage" icon={Wallet} open={walletOpen} onChange={setWalletOpen}
       detail="Check networks or change storage">
     <section className="surface space-y-3">

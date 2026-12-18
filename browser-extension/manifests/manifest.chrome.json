@@ -4,7 +4,7 @@
   "version": "0.6.1",
   "description": "Manage passwords, codes and passkeys. Sync your encrypted vault with GitHub, S3-compatible storage, Google Drive or a blockchain.",
   "permissions": ["storage", "sidePanel", "activeTab", "scripting"],
-  "optional_permissions": ["idle"],
+  "optional_permissions": ["idle", "favicon"],
   "optional_host_permissions": ["https://*/*"],
   "host_permissions": ["https://api.github.com/*"],
   "action": {

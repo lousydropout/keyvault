@@ -1,5 +1,5 @@
 import { siteIcons } from "../utils/cloudItems";
-import { SiteIcons } from "../side_panel/siteIcons";
+import { SiteIcons, useIconAccess } from "../side_panel/siteIcons";
 import { Notes } from "../side_panel/notes";
 import { PageMessages } from "../side_panel/pageMessages";
 import { SettingsGroup } from "../components/SettingsGroup";
@@ -62,10 +62,14 @@ function Revision({ row }: { row: Cred }) {
   </div>;
 }
 
-const summary = (rows: Cred[]) => ({ count: rows.length, icons: siteIcons(rows) });
+const summary = (rows: Cred[]) => ({
+  count: rows.length, icons: siteIcons(rows),
+  removed: new Set(rows.flatMap(row => row.type === 5 && row.isDeleted ? [row.id] : [])),
+});
 
 export function GitHubDashboard() {
   const [config, , ready, failureReading] = useBrowserStoreLocal<Primary | null>(primaryField, null);
+  const iconMode = useIconAccess();
   const [rows, , loaded, rowsError] = useStoreSelection(PENDING_CREDS, [], summary);
   const [, , , , , keys] = useCryptoKeyManager();
   const [view, setView] = useBrowserStore<View>(VIEW, "Current Page");
@@ -244,7 +248,10 @@ export function GitHubDashboard() {
     </main> : view === "Secure notes" ? <Notes/> : view === "Page messages" ? <PageMessages github blocked={!!review?.conflicts.some(c => c.local.type === 3 || c.remote.type === 3)} /> :
       view === "Contacts" ? <Contacts github blocked={!!review?.conflicts.some(c => c.local.type === 3 || c.remote.type === 3)} /> :
       view === "Generate Keypair" ? <GenerateKeypair github /> :
-      view === "Settings" ? <Settings github={{ repo: name, pending, status, provider }} /> : view === "New Credential" ? <AddCred /> :
-      view === "Edit Credential" ? <EditCred /> : <SiteIcons.Provider value={rows?.icons}><Credentials github /></SiteIcons.Provider>}
+      view === "Settings" ? <Settings github={{ repo: name, pending, status, provider }} /> :
+      <SiteIcons.Provider value={rows && iconMode !== "hidden"
+        ? { icons: rows.icons, removed: rows.removed, auto: iconMode === "automatic" } : undefined}>
+        {view === "New Credential" ? <AddCred /> : view === "Edit Credential" ? <EditCred /> : <Credentials github />}
+      </SiteIcons.Provider>}
   </>;
 }

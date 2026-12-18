@@ -1,3 +1,5 @@
+import { useLoginIcon } from "./siteIcons";
+import { sessionId, sessionExpired } from "@/utils/localVault";
 import { SecretInput } from "@/components/SecretInput";
 import { Fingerprint, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { FormEvent, useState } from "react";
@@ -21,6 +23,7 @@ const groups = { Lowercase: "abcdefghijklmnopqrstuvwxyz", Uppercase: "ABCDEFGHIJ
 function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; defaultUrl: string }) {
   const [, setView] = useBrowserStore<View>(VIEW, "Current Page");
   const [url, setUrl] = useState(original?.url ?? defaultUrl);
+  const icon = useLoginIcon(url, !original, defaultUrl);
   const [linkedSites, setLinkedSites] = useState(original?.linkedSites ?? []);
   const [username, setUsername] = useState(original?.username ?? "");
   const [password, setPassword] = useState(() => original?.password ?? generatePassword(16, Object.values(groups)));
@@ -43,14 +46,18 @@ function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; 
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (saving || !valid) return;
+    if (saving || icon.busy || !valid) return;
+    const form = event.currentTarget;
     setSaving(true);
     setError("");
     const data = { url: url.trim(), username, password, description, otp: otp.value, passkeys,
       linkedSites: linkedSites.filter(site => site !== credentialOrigin(url.trim())) };
     try {
+      const session = sessionId();
+      const change = await icon.prepare();
+      if (!form.isConnected || sessionId() !== session || sessionExpired()) throw new Error();
       await withCurrentLogins((_, append) => append(original
-        ? updatePasswordCred(original, data) : createNewPasswordCred(data), original));
+        ? updatePasswordCred(original, data) : createNewPasswordCred(data), original, change));
     } catch {
       setSaving(false);
       setError("Could not save. Check for newer changes or storage errors.");
@@ -62,7 +69,8 @@ function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; 
     catch { setError("Saved. Open Vault to return to your logins."); }
   }
 
-  return <form onSubmit={save} className="page" autoComplete="off">
+  return <form onSubmit={save} autoComplete="off">
+    <fieldset className="page min-w-0" disabled={saving}>
     <h1>{original ? "Edit login" : "New login"}</h1>
     <label className="field">Website
       <Input id="URL" placeholder="https://example.com" spellCheck={false} value={url}
@@ -82,6 +90,7 @@ function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; 
       <button type="button" className="text-action text-left -mt-2" onClick={() => setUrl(defaultUrl)}>
         Replace website with · <bdi>{defaultUrl}</bdi>
       </button>}
+    {icon.editor}
     <label className="field">Username
       <Input id="username" placeholder="Email or username" spellCheck={false} value={username}
         required={!usernameOptional} onChange={event => setUsername(event.target.value)} />
@@ -135,10 +144,11 @@ function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; 
     {error && <p role="alert">{error}</p>}
     <div className="flex gap-2">
       <Button type="button" variant="outline" onClick={() => setView("Current Page")}>Cancel</Button>
-      <Button className="flex-1" disabled={saving || !valid} type="submit">
+      <Button className="flex-1" disabled={saving || icon.busy || !valid} type="submit">
         {saving ? "Saving…" : original ? "Update credential" : "Add credential"}
       </Button>
     </div>
+    </fieldset>
   </form>;
 }
 

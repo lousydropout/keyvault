@@ -8,7 +8,8 @@ import { generateKey, unwrapKey, wrapKey, base64ToBuffer, bufferToBase64 } from 
 export const HEADER = "localVaultV1";
 export const TIMED_ACCESS = "keyvaultTimedAccess";
 export const detectionField = "messageOriginsV1";
-const fields = [detectionField, "localContactsV1", "githubPrimaryV1", "automaticCacheV1", "syncSigningV1", "publicationV1", "syncJournalV1", "jwk", "pendingCreds", "credsByUrl", "credentials", "keypairs",
+export const iconModeField = "siteIconModeV1";
+const fields = [iconModeField, detectionField, "localContactsV1", "githubPrimaryV1", "automaticCacheV1", "syncSigningV1", "publicationV1", "syncJournalV1", "jwk", "pendingCreds", "credsByUrl", "credentials", "keypairs",
   "secretShares", "private_key", "githubRepos", "credToBeEdited"];
 export const protectedField = (key: string) => fields.includes(key);
 type PasswordHeader = { version: 1; password: string; recovery: string; id?: string; frequency?: Exclude<Frequency, "device">; proof?: Box };

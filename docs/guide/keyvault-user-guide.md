@@ -245,8 +245,14 @@ For an existing device-bound passkey, add another passkey on the site.
 **Development build with GitHub, S3 or Google Drive as primary storage.** Update every device before adding notes or icons. Earlier clients may reject these new records during sync. Wallet-only vaults do not offer these features.
 
 - **Tools → Secure notes → New note** saves a title and plain text separately from logins. Search by title and open a note to read, edit or delete it. Save before navigating away. Locking clears the form. A note can list your primary and backup destinations. Keep independent recovery instructions and keys outside this vault.
-- **Vault → expand login → Site icon** accepts a local PNG up to 1 MiB and 2048 × 2048 pixels. Expand the account too if the site has several logins. The icon appears on all logins grouped under that exact site. **Remove icon** restores the initial. The icon is cosmetic. Check the address before filling.
-- The extension re-encodes the icon locally at up to 32 × 32 pixels, preserving smaller dimensions. It never requests favicons from websites. The image and site mapping share an encrypted numeric record. Changing the icon leaves the login records alone. Remove the icon before deleting the last login if you want to clear that site's mapping.
+
+### Choose a site icon
+
+- **Settings → Site icons → Show site icons** is on by default. Turn it off to show initials and stop automatic capture in this browser. Your encrypted icons stay in the vault. Turning display back on leaves automatic capture off.
+- **Auto-save favicons for new logins** is off by default. To enable it in Chromium, allow the optional favicon permission. When you choose **New login** for the active HTTPS site, you can uncheck **Save this site’s favicon if available** before saving. Keyvault only checks the browser cache when you submit. Viewing, importing and editing logins never trigger automatic lookups. A missing icon leaves the initial in place.
+- In **New login** or **Edit login**, expand **Site icon** to use a cached favicon or choose a PNG up to 1 MiB and 2048 × 2048 pixels. If your browser asks, allow favicon access for a manual lookup. Choose **Remove icon** to return to initials. Save the form to apply your choice or cancel to discard it.
+- All logins grouped under that exact site share one icon. Automatic capture preserves an existing icon or deliberate removal. Remove the icon before deleting the last login if you want to clear the mapping. Check the address before filling, since an icon can be imitated.
+- Keyvault re-encodes the image locally as a compressed PNG up to 32 × 32 pixels, preserving smaller dimensions. The image and site mapping share an encrypted numeric record. Keyvault makes no website requests for icons.
 
 Both features use encrypted cloud history, including configured backup copies. Login CSV and login-only JSON exports omit them. Back up the vault key and wait for verified sync. A deletion hides the current entry while earlier encrypted revisions can remain at the provider.
 

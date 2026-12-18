@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { appendItem, currentItems, iconId, siteIcons } from "./cloudItems";
+import { applyIconChange, appendItem, currentItems, iconId, siteIcons } from "./cloudItems";
 import { decryptEntry, encryptEntries, isCloudItem, type Cred } from "./credentials";
 import { decrypt, generateKey } from "./encryption";
 import { validateCredential } from "../sync/protocol";
@@ -64,4 +64,29 @@ it("round trips notes and compressed binary PNGs only in cloud batches", async (
   expect(tuples[1][5]).toBeInstanceOf(Uint8Array);
   expect((await decryptEntry(key, batch, 0, undefined, true, "cloud"))).toEqual({ success: true, creds: rows });
   expect((await decryptEntry(key, batch, 0, undefined, true)).success).toBe(false);
+});
+
+it("preserves manual icons and removals when another login is created", async () => {
+  const id = await iconId(title);
+  const rows: Cred[] = [];
+  const change = { group: title, id, body: png, automatic: true };
+  applyIconChange(rows, change);
+  applyIconChange(rows, change);
+  expect(rows).toHaveLength(1);
+  const base = siteIcons(rows).get(title)!;
+  applyIconChange(rows, { group: title, id, base });
+  applyIconChange(rows, change);
+  expect(rows).toHaveLength(2);
+  expect(siteIcons(rows).size).toBe(0);
+  applyIconChange(rows, { group: title, body: png, id });
+  expect(siteIcons(rows).size).toBe(1);
+});
+
+it("rejects stale icon changes and mismatched groups", async () => {
+  const id = await iconId(title);
+  const rows: Cred[] = [];
+  const base = appendItem(rows, 5, undefined, { title, body: png }, id);
+  expect(() => applyIconChange(rows, { group: "host:other.test", id, base })).toThrow();
+  applyIconChange(rows, { group: title, id, base });
+  expect(() => applyIconChange(rows, { group: title, id, base, body: png })).toThrow();
 });
