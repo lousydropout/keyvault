@@ -1,3 +1,4 @@
+import { SiteGroup } from "./siteIcons";
 import { Detection } from "./pageMessages";
 import { KeyRound, Plus, RefreshCw, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -101,7 +102,9 @@ function VaultList({ github, index, tab, origin }: {
       thisSite && !origin && logins.length > 0 && tab.id !== undefined ? <DisconnectedTab tabId={tab.id} /> :
       matches.length ? <div className="space-y-2">
         {Array.from(groupLogins(matches), ([key, group]) =>
-          <CredentialGroup key={key} {...group} tab={tab} autoOpen={group.accounts.some(login => current.has(login))} />)}
+          <SiteGroup.Provider key={key} value={key}>
+            <CredentialGroup {...group} tab={tab} autoOpen={group.accounts.some(login => current.has(login))} />
+          </SiteGroup.Provider>)}
       </div> : <div className="text-center py-7 px-4 space-y-2">
         <KeyRound size={26} className="text-violet-300 mx-auto mb-3" />
         <h2>{query ? "No matching logins" : !logins.length ? "Your vault is empty" : "No logins for this site"}</h2>

@@ -1,4 +1,4 @@
-import { KeyRound, RefreshCw, Settings, Wrench, Users, Plus, Mail, KeySquare } from "lucide-react";
+import { FileText, KeyRound, RefreshCw, Settings, Wrench, Users, Plus, Mail, KeySquare } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useBrowserStore } from "@/hooks/useBrowserStore";
 import { VIEW } from "@/constants/hookVariables";
@@ -9,6 +9,7 @@ export type View =
   | "Current Page"
   | "New Credential"
   | "Edit Credential"
+  | "Secure notes"
   | "Contacts"
   | "Page messages"
   | "Generate Keypair"
@@ -23,6 +24,7 @@ const tabs = [
 ] as const;
 const tools = [
   ["New login", Plus, "New Credential"],
+  ["Secure notes", FileText, "Secure notes"],
   ["Contacts", Users, "Contacts"],
   ["Page messages", Mail, "Page messages"],
   ["Message keys", KeySquare, "Generate Keypair"],
@@ -32,7 +34,7 @@ const tools = [
 export const Header = ({github = false}: {github?: boolean}) => {
   const [view, setView] = useBrowserStore<View>(VIEW, "Current Page");
   const active = view === "Settings" || view === "Sync" ? view :
-    view === "Page messages" || view === "Contacts" || view === "Encrypt message" || view === "Generate Keypair" ? "Tools" : "Vault";
+    view === "Secure notes" || view === "Page messages" || view === "Contacts" || view === "Encrypt message" || view === "Generate Keypair" ? "Tools" : "Vault";
   const style = (label: string) =>
     "flex flex-col gap-1 py-2 items-center text-xs font-medium border-b-2 hover:text-violet-200 " +
     (label === active ? "border-violet-400 text-violet-300" : "border-transparent text-muted-foreground");
@@ -49,7 +51,7 @@ export const Header = ({github = false}: {github?: boolean}) => {
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="p-1.5 shadow-xl">
-        {tools.filter(([, , target]) => (!github || target !== "Encrypt message") && (import.meta.env.MODE !== "firefox" || target !== "Page messages")).map(([label, Icon, target]) => <DropdownMenuItem key={label} className="gap-2 p-2.5 cursor-pointer"
+        {tools.filter(([, , target]) => (github ? target !== "Encrypt message" : target !== "Secure notes") && (import.meta.env.MODE !== "firefox" || target !== "Page messages")).map(([label, Icon, target]) => <DropdownMenuItem key={label} className="gap-2 p-2.5 cursor-pointer"
           onSelect={() => { void setView(target); }}>
           <Icon size={16} />{label}
         </DropdownMenuItem>)}

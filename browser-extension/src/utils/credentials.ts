@@ -3,7 +3,7 @@ import { scopeForKey } from "../sync/vaultKeys";
 import { validLinkedSites } from "./credentialOrigin";
 import { isOtp, type Otp } from "./otp";
 import { isPasskeyList, type Passkey } from "./passkeys";
-import { Encrypted, decrypt, encrypt } from "@/utils/encryption";
+import { base64ToBuffer, bufferToBase64, Encrypted, decrypt, encrypt } from "@/utils/encryption";
 import { logger } from "@/utils/logger";
 import { createKeyShortener } from "@/utils/utility";
 
@@ -58,6 +58,7 @@ export const contactIndex = [
 const shortPw = createKeyShortener(passwordIndex);
 const shortKeypair = createKeyShortener(keypairIndex);
 const shortSecretShare = createKeyShortener(secretShareIndex);
+const shortCloudItem = createKeyShortener([...baseIndex, "title", "body", "isDeleted"]);
 const shortContact = createKeyShortener(contactIndex);
 
 export type CredsByUrl = Record<string, PasswordCred[][]>;
@@ -150,7 +151,38 @@ export type ContactCred = BaseCred & {
   additionalInfo: string;
 };
 
-export type Cred = PasswordCred | KeypairCred | SecretShareCred | ContactCred;
+// Stored only in a cloud history. Type 4 is a standalone note. Type 5
+// maps an exact Vault group to a locally supplied, normalized PNG.
+export type CloudItem = BaseCred & { type: 4 | 5; title: string; body: string; isDeleted: boolean };
+export type Cred = PasswordCred | KeypairCred | SecretShareCred | ContactCred | CloudItem;
+
+const pngPrefix = "data:image/png;base64,";
+function validThumbnail(url: string) {
+  if (url.length > 16384 || !url.startsWith(pngPrefix)) return false;
+  try {
+    const encoded = url.slice(pngPrefix.length);
+    const bytes = base64ToBuffer(encoded);
+    if (bytes.byteLength < 45 || bufferToBase64(bytes) !== encoded) return false;
+    const header = new DataView(bytes);
+    const width = header.getUint32(16), height = header.getUint32(20);
+    return header.getUint32(0) === 0x89504e47 && header.getUint32(4) === 0x0d0a1a0a &&
+      header.getUint32(8) === 13 && header.getUint32(12) === 0x49484452 &&
+      width > 0 && width <= 32 && height > 0 && height <= 32;
+  } catch { return false; }
+}
+
+export function isCloudItem(value: unknown): value is CloudItem {
+  if (!isBaseCred(value)) return false;
+  const item = value as CloudItem;
+  if ((item.type !== 4 && item.type !== 5) || item.version !== CURRENT_VERSION ||
+      !Number.isSafeInteger(item.id) || !Number.isSafeInteger(item.timestamp) ||
+      typeof item.title !== "string" || typeof item.body !== "string" || typeof item.isDeleted !== "boolean" ||
+      Object.keys(item).length !== 7) return false;
+  if (item.isDeleted) return item.body === "" && item.title === "";
+  if (!item.title.trim() || /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(item.title)) return false;
+  if (item.type === 4) return item.title.length <= 120 && item.body.length <= 32768 && !!item.body.trim();
+  return item.title.length <= 512 && /^(host|label):./.test(item.title) && validThumbnail(item.body);
+}
 
 export type Unencrypted = {
   passwords: PasswordCred[];
@@ -404,7 +436,8 @@ export const isCred = (obj: any): obj is Cred =>
  */
 export const encryptEntries = async (
   cryptoKey: CryptoKey,
-  creds: Cred[]
+  creds: Cred[],
+  destination: "chain" | "cloud" = "chain"
 ): Promise<Encrypted> => {
   const shortened = creds.map((u: Cred) => {
     if (u.type === PASSWORD_TYPE) {
@@ -414,6 +447,12 @@ export const encryptEntries = async (
     if (u.type === KEYPAIR_TYPE) return shortKeypair.shorten(u);
     if (u.type === SECRET_SHARE_TYPE) return shortSecretShare.shorten(u);
     if (u.type === CONTACT_TYPE) return shortContact.shorten(u);
+    if (destination === "cloud" && isCloudItem(u)) {
+      // MessagePack can store the compressed PNG directly. Base64 is only
+      // needed for the outer wire envelope and the local JSON representation.
+      const body = u.type === 5 && !u.isDeleted ? new Uint8Array(base64ToBuffer(u.body.slice(pngPrefix.length))) : u.body;
+      return shortCloudItem.shorten({ ...u, body });
+    }
     throw new Error("Unrecognized type");
   });
   return encrypt(cryptoKey, shortened as object[]);
@@ -477,7 +516,8 @@ export const decryptEntry = async (
   encrypted: Encrypted,
   entryIndex: number = 0,
   trustedScope?: Scope,
-  strict = false
+  strict = false,
+  source: "chain" | "cloud" = "chain"
 ): Promise<DecryptEntryResult> => {
   try {
     if (encrypted.wire !== undefined) {
@@ -493,9 +533,18 @@ export const decryptEntry = async (
       if (u[1] === KEYPAIR_TYPE) return shortKeypair.recover(u);
       if (u[1] === SECRET_SHARE_TYPE) return shortSecretShare.recover(u);
       if (u[1] === CONTACT_TYPE) return shortContact.recover(u);
+      if (u[1] === 4 || u[1] === 5) {
+        if (source !== "cloud") throw new Error("Cloud item in wallet history");
+        const item = shortCloudItem.recover(u) as { type: number; body: unknown };
+        if (item.type === 5 && item.body instanceof Uint8Array) {
+          if (item.body.length > 12288) throw new Error("Icon too large");
+          item.body = pngPrefix + bufferToBase64(item.body.slice().buffer);
+        }
+        return item;
+      }
     }) as Cred[];
 
-    const validCreds = decrypteds.filter((decrypted) => isValidCred(decrypted) || isContactCred(decrypted));
+    const validCreds = decrypteds.filter((decrypted) => isValidCred(decrypted) || isContactCred(decrypted) || isCloudItem(decrypted));
     if (strict && validCreds.length !== decrypteds.length) throw new Error("Invalid legacy credential");
     return { success: true, creds: validCreds };
   } catch (error) {

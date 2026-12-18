@@ -240,6 +240,16 @@ For an existing device-bound passkey, add another passkey on the site.
 
 > **Removing a sign-in method?** Register an alternative first. Revoke the old method on the website, then use **Edit login → Remove → Update credential**. Earlier encrypted revisions may remain.
 
+## Secure notes and site icons
+
+**Development build with GitHub, S3 or Google Drive as primary storage.** Update every device before adding notes or icons. Earlier clients may reject these new records during sync. Wallet-only vaults do not offer these features.
+
+- **Tools → Secure notes → New note** saves a title and plain text separately from logins. Search by title and open a note to read, edit or delete it. Save before navigating away. Locking clears the form. A note can list your primary and backup destinations. Keep independent recovery instructions and keys outside this vault.
+- **Vault → expand login → Site icon** accepts a local PNG up to 1 MiB and 2048 × 2048 pixels. Expand the account too if the site has several logins. The icon appears on all logins grouped under that exact site. **Remove icon** restores the initial. The icon is cosmetic. Check the address before filling.
+- The extension re-encodes the icon locally at up to 32 × 32 pixels, preserving smaller dimensions. It never requests favicons from websites. The image and site mapping share an encrypted numeric record. Changing the icon leaves the login records alone. Remove the icon before deleting the last login if you want to clear that site's mapping.
+
+Both features use encrypted cloud history, including configured backup copies. Login CSV and login-only JSON exports omit them. Back up the vault key and wait for verified sync. A deletion hides the current entry while earlier encrypted revisions can remain at the provider.
+
 ## Use encrypted contacts
 
 **Development build only.** Use **Tools → Message keys** to choose a public alias and generate an OpenPGP keypair. Send your public key to your contact and ask for theirs. Anyone with a public certificate can read the alias.

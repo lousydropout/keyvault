@@ -649,6 +649,23 @@ async function runVaultScenario() {
     console.log("PASS GitHub contact restore with the local chain offline");
     return;
   }
+  if (process.argv.includes("--cloud-items")) {
+    const { createItems, checkItems, markers } = await import("./cloud-items.mjs");
+    await a.click("New login");
+    await a.panel.locator("#URL").fill("https://demo.test");
+    await a.panel.locator("#username").fill("demo-login");
+    await a.panel.locator("#password-input").fill("synthetic-password");
+    await a.click("Add credential");
+    await createItems(a);
+    await a.click("Sync");
+    await a.visible("Verified on GitHub");
+    const stored = JSON.stringify(await a.worker.evaluate(() => chrome.storage.local.get(null))) +
+      [...writes, ...[...parts.values()].map(part => Buffer.from(part.content, "base64").toString())].join("");
+    for (const marker of markers) assert(!stored.includes(marker));
+    await checkItems(await restore(backup), true);
+    assert.deepEqual(errors, []);
+    return;
+  }
   if (process.argv.includes("--contacts")) {
     const { githubContacts } = await import("./contact-scenarios.mjs");
     await githubContacts({ a, restore, backup,

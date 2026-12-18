@@ -1,3 +1,6 @@
+import { siteIcons } from "../utils/cloudItems";
+import { SiteIcons } from "../side_panel/siteIcons";
+import { Notes } from "../side_panel/notes";
 import { PageMessages } from "../side_panel/pageMessages";
 import { SettingsGroup } from "../components/SettingsGroup";
 import { SyncStatus } from "../components/SyncStatus";
@@ -29,6 +32,14 @@ import { readPending } from "../utils/loginIndex";
 import { createReceipt, factorWarnings, type Resolution, type Conflict } from "./history";
 
 function Revision({ row }: { row: Cred }) {
+  if (row.type === 4 || row.type === 5) return <details className="hint">
+    <summary className="text-action">Review {row.type === 4 ? "note" : "site icon"} · {new Date(row.timestamp).toLocaleString()}</summary>
+    {row.isDeleted ? <p>Deleted</p> : <>
+      <p><bdi>{row.title}</bdi></p>
+      {row.type === 4 ? <pre className="whitespace-pre-wrap break-all">{row.body}</pre> :
+        <img alt="Site icon" width={32} height={32} src={row.body}/>}
+    </>}
+  </details>;
   if (row.type === 3 && row.method === contactMethod) {
     const contact = contactData(row);
     return <div className="space-y-1">
@@ -51,7 +62,7 @@ function Revision({ row }: { row: Cred }) {
   </div>;
 }
 
-const summary = (rows: Cred[]) => ({ count: rows.length });
+const summary = (rows: Cred[]) => ({ count: rows.length, icons: siteIcons(rows) });
 
 export function GitHubDashboard() {
   const [config, , ready, failureReading] = useBrowserStoreLocal<Primary | null>(primaryField, null);
@@ -230,10 +241,10 @@ export function GitHubDashboard() {
         <Button className="w-full" variant="secondary" disabled={busy || !!review || !!pending || needsUpgrade}
           onClick={() => setMoving(true)}>Move to S3 or Google Drive</Button>
       </SettingsGroup>
-    </main> : view === "Page messages" ? <PageMessages github blocked={!!review?.conflicts.some(c => c.local.type === 3 || c.remote.type === 3)} /> :
+    </main> : view === "Secure notes" ? <Notes/> : view === "Page messages" ? <PageMessages github blocked={!!review?.conflicts.some(c => c.local.type === 3 || c.remote.type === 3)} /> :
       view === "Contacts" ? <Contacts github blocked={!!review?.conflicts.some(c => c.local.type === 3 || c.remote.type === 3)} /> :
       view === "Generate Keypair" ? <GenerateKeypair github /> :
       view === "Settings" ? <Settings github={{ repo: name, pending, status, provider }} /> : view === "New Credential" ? <AddCred /> :
-      view === "Edit Credential" ? <EditCred /> : <Credentials github />}
+      view === "Edit Credential" ? <EditCred /> : <SiteIcons.Provider value={rows?.icons}><Credentials github /></SiteIcons.Provider>}
   </>;
 }

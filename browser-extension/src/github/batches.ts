@@ -1,9 +1,13 @@
 import { verify } from "../../../shared/signing";
 import type { Keys } from "../sync/browserSync";
 import { validateCredential } from "../sync/protocol";
-import { credentialRevisionKey, decryptEntry, encryptEntries, type Cred } from "../utils/credentials";
+import { isCloudItem, credentialRevisionKey, decryptEntry, encryptEntries, type Cred } from "../utils/credentials";
 import { decrypt, encrypt, hash, parseEncryptedText } from "../utils/encryption";
 import { directory, StorageError, InvalidVaultFile, maxFileBytes, vaultFile, type VaultStorage, type Head, type Repository } from "../storage/types";
+
+export function validateCloudRow(value: unknown): asserts value is Cred {
+  if (!isCloudItem(value)) validateCredential(value);
+}
 
 const format = "keyvault-github-v2";
 const fanout = 5;
@@ -114,9 +118,9 @@ async function unpack(keys: Keys, text: string, expected: number) {
   if (lines.length !== expected) throw invalid();
   const rows: Cred[] = [];
   for (const line of lines) {
-    const result = await decryptEntry(keys.key, parseEncryptedText(line), 0, keys.scope, true);
+    const result = await decryptEntry(keys.key, parseEncryptedText(line), 0, keys.scope, true, "cloud");
     if (!result.success || !result.creds.length || result.creds.length > batchLimit) throw invalid();
-    for (const row of result.creds) { validateCredential(row); rows.push(row); }
+    for (const row of result.creds) { validateCloudRow(row); rows.push(row); }
   }
   return rows;
 }
@@ -162,8 +166,8 @@ export async function planAppend(api: VaultStorage, repo: Repository, keys: Keys
   const rows = previous.rows.slice();
   let next = (parts.at(-1)?.last ?? 0) + 1;
   async function append(batch: Cred[]) {
-    for (const row of batch) validateCredential(row);
-    const entry = await encryptEntries(keys.key, batch);
+    for (const row of batch) validateCloudRow(row);
+    const entry = await encryptEntries(keys.key, batch, "cloud");
     const text = entry.iv + entry.ciphertext;
     if (text.length > maxGroupBytes && batch.length > 1) {
       const mid = Math.floor(batch.length / 2);

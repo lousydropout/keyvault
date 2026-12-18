@@ -8,7 +8,7 @@ import { credentialRevisionKey, decryptEntry, type Cred } from "../utils/credent
 import { decrypt, encrypt, hash } from "../utils/encryption";
 import type { Api } from "./api";
 import { StorageError, type VaultStorage, snapshotFile, vaultFile, type Head, type Repository } from "../storage/types";
-import { planAppend, readCatalog, rowsDigest, type Catalog } from "./batches";
+import { validateCloudRow, planAppend, readCatalog, rowsDigest, type Catalog } from "./batches";
 
 const format = "keyvault-github-v1";
 export type Checkpoint = { count: number; digest: string; verified?: Record<string, string> };
@@ -19,7 +19,7 @@ export type SyncResult = { rows: Cred[]; point: Checkpoint } | { conflicts: Conf
 
 function validate(rows: unknown): asserts rows is Cred[] {
   if (!Array.isArray(rows)) throw new StorageError("Invalid vault history.");
-  for (const row of rows) validateCredential(row);
+  for (const row of rows) validateCloudRow(row);
 }
 const signingText = (repo: Repository, keys: Keys, iv: string, ciphertext: string) =>
   JSON.stringify([format, repo.id, keys.scope.vault, iv, ciphertext]);

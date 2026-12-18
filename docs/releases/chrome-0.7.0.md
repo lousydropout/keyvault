@@ -13,6 +13,7 @@ See the [internal security, UX, storage and privacy review](../reviews/2026-12-1
 
 - [ ] Complete the [encrypted phonebook and OpenPGP messaging](../plans/openpgp-and-recovery.md), including key changes, withdrawal of trust, interoperable backups and optional discovery.
 - [ ] Verify the opt-in Page messages workflow in Chrome and Brave, including lock, navigation, edited ciphertext and resource limits. Keep plaintext and key availability out of the page.
+- [ ] Test standalone notes and custom icons across all cloud providers, including stale edits, deletion, backups, rollback and older-client behavior. Confirm wallet-only profiles exclude these record types.
 - [ ] Complete Shamir recovery, including independent offline restoration, loss-of-device rehearsals and recovery guidance.
 
 ## Settings and usability

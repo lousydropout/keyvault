@@ -34,6 +34,8 @@ Check the version in **Extensions → Manage extensions → Keyvault → Details
 
 To make S3 or Drive your primary instead, select **Use S3 or Google Drive** during setup or **Sync → Change primary storage → Move to S3 or Google Drive**. Moving leaves the old copy intact. Keep your vault key file separately and save a signed checkpoint for each destination.
 
+In the development build, [Secure notes and site icons](docs/guide/keyvault-user-guide.md#secure-notes-and-site-icons) sync through GitHub, S3 and Drive. Both use the encrypted vault history. Update every device before adding either record type. Older clients can stop syncing when they encounter an unfamiliar record.
+
 The [storage interface](browser-extension/src/storage/types.ts) shares signed history, conflict handling and restore checks across GitHub, S3 and Drive. Blockchain publication still needs wallet approval. For Chrome sign-in, set `KEYVAULT_GOOGLE_CLIENT_ID` to a Chrome Extension OAuth client ID matching the installed extension when building. Without it, Drive accepts a temporary app data token. Run `bun run test:cloud-storage` to test isolated provider fixtures in Chromium.
 
 A manual GitHub upload from wallet mode is a one-way backup. Use **Settings → Move vault to GitHub** for two-way GitHub sync. Earlier public transactions and remote copies remain.
@@ -169,7 +171,7 @@ In the development build, the idle credential list retains display information a
 
 The [2024 design](docs/papers/white-paper.md#the-idea-behind-the-first-vault) explains why encrypted revisions fit a chain or a private repository. The technical paper shows [how numbered files and group checkpoints work](docs/papers/technical-paper.md#numbered-batches-and-checkpoints) and [what the browser reveals during fill](docs/papers/technical-paper.md#from-the-side-panel-to-a-sign-in-form).
 
-**Development build only.** [Tools → Contacts](docs/guide/keyvault-user-guide.md#use-encrypted-contacts) supports manual OpenPGP exchange, full fingerprint verification and removal of trust. GitHub vaults sync contacts encrypted. Wallet contacts stay in this browser. Automatic message detection and Shamir recovery remain [planned](docs/plans/openpgp-and-recovery.md). See the [0.7.0 checklist](docs/releases/chrome-0.7.0.md).
+**Development build only.** [Tools → Contacts](docs/guide/keyvault-user-guide.md#use-encrypted-contacts) supports manual OpenPGP exchange, full fingerprint verification and removal of trust. GitHub, S3 and Drive vaults sync encrypted contacts. Wallet contacts stay in this browser. [Tools → Page messages](docs/guide/keyvault-user-guide.md#read-an-encrypted-message-on-a-website) offers per-site detection in Chrome. Shamir recovery remains [planned](docs/plans/openpgp-and-recovery.md). See the [0.7.0 checklist](docs/releases/chrome-0.7.0.md).
 
 [Compare AES-256 search times](https://www.blockchainkeyvault.com/home#key-search) for classical and hypothetical quantum machines. Sections 10–12 of the mathematics paper explain the model and its limits.
 

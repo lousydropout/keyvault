@@ -1,3 +1,4 @@
+import { SiteIconEditor, useSiteIcon } from "./siteIcons";
 import { activeSite, type ActiveSite } from "../utils/activeSite";
 import { openLogin, type LoginSummary } from "../utils/loginIndex";
 import { sessionExpired, sessionId } from "../utils/localVault";
@@ -20,6 +21,8 @@ const colors = ["bg-violet-400/15 text-violet-300", "bg-sky-400/15 text-sky-300"
   "bg-teal-400/15 text-teal-300", "bg-orange-400/15 text-orange-300"];
 
 function SiteIcon({ site }: { site: string }) {
+  const icon = useSiteIcon();
+  if (icon) return <img alt="" src={icon.body} className="shrink-0 rounded-lg w-8 h-8" />;
   return <span aria-hidden="true" className={"shrink-0 grid place-items-center rounded-lg w-8 h-8 font-semibold " +
     colors[site.charCodeAt(0) % colors.length]}>{site[0].toUpperCase()}</span>;
 }
@@ -204,6 +207,7 @@ function CredentialCard({ cred, tab, site, account, showName }: {
     </button>}
     {status && <p role="status" className="hint mt-2">{status}</p>}
     {expanded && <>
+      <SiteIconEditor />
       {cred.passkeys?.map(key => <div className="flex gap-2 items-center text-violet-200 text-[13px] py-1" key={key.id}>
         <Fingerprint size={16} /><span>Passkey · {key.rpId} · <bdi>{key.username}</bdi></span>
       </div>)}

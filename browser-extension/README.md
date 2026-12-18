@@ -114,3 +114,10 @@ The active tab supplies its origin through an isolated top-frame script. The pan
 The Chrome service worker routes a single popup request between the original top-level document and a dedicated extension window. It checks the sender, document, active tab in the original window and approval window identity. The panel and popup share request validation, verification, signing and save logic. A fresh popup unlock counts for the current request. With remembered access, requests that require verification still prompt for a passphrase. The wallet bridge checks the configured origin and correlates replies with the pending publication ID. The extension checks chain confirmation separately.
 
 The Chrome service worker enables the side panel and restricts local storage access to trusted extension contexts. Content scripts cannot read the vault directly. See [Chrome release verification](../docs/releases/chrome-0.5.0.md) for the permission inventory and review steps.
+
+
+### Cloud records and encrypted messages
+
+With a GitHub, S3 or Drive primary, choose **Tools → Secure notes** to store standalone private text. Expand a login and open **Site icon** to assign a local PNG to its group. Upgrade every device before using either feature. The signed cloud batches accept two additional encrypted tuple types, 4 for notes and 5 for site icons. The icon row stores the exact group key and compressed PNG bytes together. The browser constructs a data URL for display. These records are excluded from the wallet codec and login exports.
+
+**Tools → Page messages** enables visible OpenPGP block detection for one HTTPS origin at a time. Review and verify signed ciphertext inside the panel. See the [guide](../docs/guide/keyvault-user-guide.md#read-an-encrypted-message-on-a-website). From the project root, run `bun run test:contacts` and `bun run test:cloud-storage` for local provider fixtures and messaging tests.
