@@ -1,0 +1,11 @@
+pluginManagement { includeBuild("../node_modules/@react-native/gradle-plugin") }
+plugins { id("com.facebook.react.settings") }
+extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autolinkLibrariesFromCommand() }
+rootProject.name = 'Keyvault'
+include ':app'
+includeBuild('../node_modules/@react-native/gradle-plugin')
+
+// Only the disposable emulator runner needs the separate login app.
+if (providers.gradleProperty("keyvaultE2e").isPresent()) {
+    include ':e2e'
+}

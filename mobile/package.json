@@ -1,0 +1,50 @@
+{
+  "name": "keyvault-mobile",
+  "version": "0.0.1",
+  "private": true,
+  "scripts": {
+    "android": "react-native run-android",
+    "ios": "react-native run-ios",
+    "start": "react-native start",
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "node test/e2e/android.mjs"
+  },
+  "dependencies": {
+    "@msgpack/msgpack": "^3.1.2",
+    "@noble/ciphers": "2.5.0",
+    "@noble/curves": "2.5.0",
+    "@noble/hashes": "2.5.0",
+    "@scure/base": "2.5.1",
+    "fast-text-encoding": "1.0.6",
+    "lucide-react-native": "1.94.0",
+    "papaparse": "^5.5.3",
+    "react": "19.2.3",
+    "react-native": "0.85.3",
+    "react-native-safe-area-context": "^5.5.2",
+    "react-native-svg": "15.16.2"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.25.2",
+    "@babel/preset-env": "^7.25.3",
+    "@babel/runtime": "^7.25.0",
+    "@react-native-community/cli": "20.2.0",
+    "@react-native-community/cli-platform-android": "20.2.0",
+    "@react-native-community/cli-platform-ios": "20.2.0",
+    "@react-native/babel-preset": "0.85.3",
+    "@react-native/metro-config": "0.85.3",
+    "@react-native/typescript-config": "0.85.3",
+    "@types/node": "^24",
+    "@types/papaparse": "^5.3.16",
+    "@types/react": "^19.2.0",
+    "prettier": "3.10.3",
+    "tsx": "^4.21.0",
+    "typescript": "^5.8.3"
+  },
+  "engines": {
+    "node": ">= 22.11.0"
+  },
+  "overrides": {
+    "css-what": "8.1.0"
+  }
+}

@@ -12,6 +12,44 @@ The v0.5.0 build uses `storage` for local and session data, `sidePanel` for the 
 
 The host permission list is not a list of all network destinations. Blockchain mode contacts network providers and can use an HTTPS sync server you choose. See the [privacy policy](PRIVACY.md) for what is sent, retained and deleted. The Chrome release excludes developer-only localhost access and optional GitHub OAuth device sign-in.
 
+## Mobile app and password autofill
+
+**[Mobile user guide](mobile/docs/user-guide.md)** · [Download the PDF](output/pdf/keyvault-mobile-user-guide.pdf)
+
+[Keyvault Mobile](mobile/README.md) is a React Native app for Android and iPhone. You can generate, save, search, edit, favorite and delete logins offline. Unlock with device authentication and use Keyvault as a password provider in other apps. You can start with an empty vault without a wallet.
+
+**This is a development preview. Use test logins.** Android has been exercised on an emulator. The iOS app and AutoFill extension still need a signed build and device testing. Mobile changes stay on the phone until you export them. There is no automatic sync, wallet signing or blockchain publication on mobile.
+
+| Platform | Password provider | How to try it |
+| --- | --- | --- |
+| Android 11+ | Autofill for supported login forms. Android 14+ also supports password retrieval and saving through Credential Manager. | In Keyvault, open **Settings → Open autofill settings** and select Keyvault. Edit a login and choose **Link an Android app** for native apps. |
+| iOS 15.1+ | Password AutoFill extension for matching domains. Add and edit passwords in Keyvault. | Build both targets in Xcode, then enable Keyvault in the system password AutoFill settings. |
+
+For Chrome on Android, also select **Chrome → Settings → Autofill services → Autofill using another service** and restart Chrome. Save the exact HTTPS sign-in domain in Keyvault.
+
+### Run the Android preview
+
+Install Node.js 22.11+ and the [Android build prerequisites](mobile/README.md#android). Connect a test device with a screen lock or start an emulator with a PIN. The mobile app has its own npm lockfile.
+
+```bash
+cd mobile
+npm ci
+cd android
+./gradlew :app:installPreview
+```
+
+Open **Keyvault → Create vault**. The preview includes its JavaScript bundle and runs without a development server. See the [iOS build instructions](mobile/README.md#ios) for signing, App Groups and extension setup.
+
+### Move passwords between devices
+
+The mobile app reads the password data in an extension export. Authenticator secrets and passkeys stay in the extension vault.
+
+1. In the updated extension's **Settings**, choose **Export encrypted JSON** and **Download vault backup**. The first file holds encrypted logins. The second is an unencrypted key that also authorizes sync updates. Keep them separate and protect the key.
+2. In the mobile app, open **Settings → Backups & transfers → Import from extension**. Select the encrypted JSON first, then the matching `keyvault_backup.json` or legacy `encryption_key.json`. Unlock, review and import. Matching saved logins are skipped.
+3. For phone recovery, choose **Create encrypted backup** and store its new recovery code separately from the file. Make a new backup after changes. The browser's key file alone cannot restore phone-only passwords.
+
+See [backups and transfers](mobile/README.md#backups-and-transfers) for the reverse transfer, limitations and restore steps.
+
 ## Local vault and recovery
 
 On first setup, Keyvault encrypts saved logins, pending changes, vault keys and GitHub settings (including the access token) in this browser. Choosing how to unlock the local copy leaves your storage provider, sync keys and existing backups in place. Nothing is uploaded by this step.
@@ -198,6 +236,8 @@ The [sync protocol and encrypted browser journal](docs/plans/sync-protocol.md) a
 
 ## System Architecture
 
+The mobile app uses a local encrypted vault and native password providers. It exchanges encrypted password files with the browser extension.
+
 GitHub mode connects the browser extension directly to the GitHub REST API. The diagram below covers blockchain mode.
 
 ```
@@ -288,6 +328,7 @@ Build Chrome with `bun run build` in `browser-extension`. Choose [GitHub](#githu
 
 ## Project Structure
 
+- **`/mobile`** - React Native vault, Android Autofill and Credential Manager services, iOS AutoFill extension
 - **`/contract`** - Hardhat project containing the Keyvault smart contract
 - **`/frontend`** - React application for Web3 interactions and UI
 - **`/browser-extension`** - Browser extension for credential management and encryption
@@ -298,7 +339,7 @@ Build Chrome with `bun run build` in `browser-extension`. Choose [GitHub](#githu
 Keyvault encrypts revisions locally and syncs them through the storage provider chosen by the user.
 
 ### Security Approach
-- **Client-Side Encryption**: All encryption/decryption occurs in the browser extension using AES-GCM
+- **Client-side encryption** protects saved logins in the extension and mobile app using AES-GCM.
 - **Revision history** retains earlier encrypted changes. GitHub mode checks for concurrent edits and rollback against the local checkpoint.
 - **OpenPGP** supports signed, encrypted messages between wallet addresses in blockchain mode.
 - **Blockchain publication** requires wallet approval. GitHub mode uses repository authorization instead.
@@ -447,7 +488,9 @@ bun run test:github-vault    # Private repo, logout and restore using a mock API
 bun run test:automatic-sync  # Two profiles and a local SQLite service
 ```
 
-The root runner executes every suite even when one fails. The [repair results](docs/reviews/2026-12-12-regression-report.md#repair-results) cover the December 12 regressions and remaining verification gaps.
+The root runner executes the cache, extension, frontend, mounted hooks and contract suites even when one fails. Run the [mobile checks](mobile/README.md#verification) separately with `cd mobile && npm ci && npm run typecheck && npm test`. The [repair results](docs/reviews/2026-12-12-regression-report.md#repair-results) cover the December 12 regressions and remaining verification gaps.
+
+For **end-to-end tests**, run `bun run test:publication` at the root for browser publication and recovery. After the [Android emulator setup](mobile/README.md#android-end-to-end-tests), run `cd mobile && npm run test:e2e` to exercise the React Native app, both Android password provider APIs, encrypted backup recovery and transfers with the extension. The mobile runner creates its own temporary emulator and synthetic logins.
 
 ## Troubleshooting
 
