@@ -1,0 +1,22 @@
+{
+  "name": "@keyvault/agent-cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.19" },
+  "scripts": {
+    "build": "bun build src/keyvault.ts src/keyvault-host.ts --target=node --format=cjs --outdir=dist --entry-naming='[name].cjs' && chmod +x dist/keyvault*.cjs && cp src/panel.py dist/",
+    "test:isolation": "bun run build && node --test test/isolation.mjs",
+    "test:desktop": "python3 test/panel.py",
+    "check": "tsc --noEmit",
+    "test": "bun run check && bun run build && node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.5.1",
+    "typescript": "^5.3.3"
+  }
+}

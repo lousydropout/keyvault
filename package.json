@@ -4,13 +4,15 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "build:agent": "cd agent-cli && bun run build",
+    "test:agent": "cd agent-cli && bun run test",
     "test": "node scripts/test-all.mjs",
     "test:browser-extension": "cd browser-extension && bun test",
     "test:coverage:extension": "bun run test:browser-extension --coverage --coverage-reporter=text --coverage-reporter=lcov --coverage-dir=coverage/unit && bun run test:extension-hooks --coverage",
     "typecheck:extension": "bun run --cwd browser-extension tsc -p tsconfig.json && bun run --cwd frontend tsc -p tsconfig.extension-tests.json",
     "test:frontend": "cd frontend && bun run test",
     "test:extension-hooks": "cd frontend && bun run test:extension-hooks",
-    "test:contract": "cd contract && ./node_modules/.bin/hardhat test --network hardhat",
+    "test:contract": "cd contract && bun run hardhat test --network hardhat",
     "sync:local": "bun cache/serve.ts --local-test",
     "test:cache": "bun test ./cache",
     "test:authenticators": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/authenticators.mjs",
@@ -24,7 +26,8 @@
   "workspaces": [
     "browser-extension",
     "frontend",
-    "contract"
+    "contract",
+    "agent-cli"
   ],
   "devDependencies": {
     "@eslint/js": "^10.0.0",
@@ -42,6 +45,6 @@
     "ws": "^8.23.3"
   },
   "engines": {
-    "node": "^22.14.0 || >=24.0.0"
+    "node": "^22.19.0 || >=24.0.0"
   }
 }

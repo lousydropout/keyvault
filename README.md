@@ -234,6 +234,26 @@ See the [automatic sync guide](docs/reviews/2026-12-13-automatic-sync.md) for ho
 
 The [sync protocol and encrypted browser journal](docs/plans/sync-protocol.md) are available for integration testing with in-memory, SQLite and Turso adapters. The [Turso staging report](docs/reviews/2026-12-13-turso.md) explains how to run the hosted database test. The [browser and cache report](docs/reviews/2026-12-13-cache.md) covers concurrent updates and recovery with the cache offline. The [publication and migration report](docs/reviews/2026-12-13-publication.md) covers frontend verification and restore tests. The hosted API and automatic migration remain disabled in the released workflow. The extension still publishes legacy bundles. See [ADR-004](memory-bank/decisions/adr-004-encrypted-remote-staging.md), the [test-first plan](docs/plans/2026-12-12-remote-staging.md), and the [security/readiness report](docs/reviews/2026-12-12-report.md).
 
+## Agent CLI and desktop approvals (preview)
+
+**User guide** · [Markdown](agent-cli/USER_GUIDE.md) · [PDF](output/pdf/keyvault-agent-user-guide.pdf)
+
+The [agent-cli workspace](agent-cli/README.md) lets a coding agent check GitHub CI results or Vercel deployment states through a CLI or a local MCP server. You choose one repository and Git ref, one Vercel project, or both. A trusted host makes the requests and returns counts and states. Agents cannot request passwords, run arbitrary HTTP calls, deploy, or sign transactions.
+
+**Try the offline desktop demo** from the repository root on Linux or macOS with Bun, Node.js 22.19+ and Python 3 with Tk. No account, token, wallet or backup is required.
+
+```sh
+bun install --frozen-lockfile
+bun run build:agent
+node agent-cli/dist/keyvault-host.cjs demo codex --desktop
+```
+
+Select **GitHub checks** or **Vercel deployments** and click **Simulate agent request**. Choose **Approve once** or **Deny** within 30 seconds. The result and session activity appear in the same window. Click **Revoke access** to end the demo.
+
+For a terminal-only walkthrough, see [Try the CLI manually](agent-cli/README.md#try-the-cli-manually).
+
+**Before using real tokens**, follow the [owner setup, sandbox and MCP guide](agent-cli/README.md#using-real-tokens). The host uses a separate encrypted local token store. Anyone who can reach a session socket can exercise its grant. Give an isolated agent only its own socket directory and the client bundle. An agent with unrestricted access to your user account can bypass this separation.
+
 ## System Architecture
 
 The mobile app uses a local encrypted vault and native password providers. It exchanges encrypted password files with the browser extension.
@@ -328,6 +348,7 @@ Build Chrome with `bun run build` in `browser-extension`. Choose [GitHub](#githu
 
 ## Project Structure
 
+- [**`/agent-cli`**](agent-cli/README.md) · Owner service, desktop approvals, read-only CLI and MCP server
 - **`/mobile`** - React Native vault, Android Autofill and Credential Manager services, iOS AutoFill extension
 - **`/contract`** - Hardhat project containing the Keyvault smart contract
 - **`/frontend`** - React application for Web3 interactions and UI
@@ -473,7 +494,8 @@ Run these commands from the repository root. Use `bun run test` so each suite ru
 
 ```bash
 bun install --frozen-lockfile
-bun run test                     # Cache, extension, frontend, mounted extension tests and contracts
+bun run test                     # Agent CLI, cache, extension, frontend, mounted extension tests and contracts
+bun run test:agent              # Offline broker, CLI and MCP client tests
 bun run typecheck:extension      # Includes Bun and Vitest test files
 bun run test:coverage:extension  # Separate Bun and Vitest coverage reports
 ```
@@ -488,7 +510,7 @@ bun run test:github-vault    # Private repo, logout and restore using a mock API
 bun run test:automatic-sync  # Two profiles and a local SQLite service
 ```
 
-The root runner executes the cache, extension, frontend, mounted hooks and contract suites even when one fails. Run the [mobile checks](mobile/README.md#verification) separately with `cd mobile && npm ci && npm run typecheck && npm test && npm run test:transfer`. The [repair results](docs/reviews/2026-12-12-regression-report.md#repair-results) cover the December 12 regressions and remaining verification gaps.
+The root runner executes the agent CLI, cache, extension, frontend, mounted hooks and contract suites even when one fails. Run the [mobile checks](mobile/README.md#verification) separately with `cd mobile && npm ci && npm run typecheck && npm test && npm run test:transfer`. The [repair results](docs/reviews/2026-12-12-regression-report.md#repair-results) cover the December 12 regressions and remaining verification gaps.
 
 For **end-to-end tests**, run `bun run test:publication` at the root for browser publication and recovery. After the [Android emulator setup](mobile/README.md#android-end-to-end-tests), run `cd mobile && npm run test:e2e` to exercise the React Native app, both Android password provider APIs, encrypted backup recovery and transfers with the extension. The mobile runner creates its own temporary emulator and synthetic logins.
 
