@@ -72,6 +72,7 @@ function unpack(json: string, key: Uint8Array, aad?: Uint8Array) {
 
 function pack(data: Uint8Array, key: Uint8Array, iv: Uint8Array, aad?: Uint8Array) {
   try {
+    if (iv.length !== 12) throw new Error('Invalid IV')
     const ciphertext = gcm(key, iv, aad).encrypt(data)
     return { iv: base64.encode(iv), ciphertext: base64.encode(ciphertext) }
   } finally {
@@ -157,7 +158,14 @@ export function exportExtension(items: Login[], backup: string, iv: Uint8Array) 
   // The current extension reader splits lines before handling quoted fields.
   // Refuse lossy transfers instead of corrupting a multiline password.
   const rows = items.map((i) => [i.description, i.url, i.username, i.password, i.description])
-  if (rows.some((row) => !row[1] || row.some((value) => /[\r\n]/.test(value))))
+  if (
+    rows.some(
+      (row, index) =>
+        (!row[3] && !items[index].otp && !items[index].passkeys?.length) ||
+        !row[1] ||
+        row.some((value) => /[\r\n]/.test(value)),
+    )
+  )
     throw new Error('Unsupported login')
   const csv = Papa.unparse([header, ...rows.filter((row) => row[3])], { newline: '\n' })
   if (items.some((i) => i.otp || i.passkeys?.length)) {

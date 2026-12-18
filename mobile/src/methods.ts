@@ -104,3 +104,34 @@ export function methodsLabel(item: Methods) {
     .filter(Boolean)
     .join(' · ')
 }
+
+// Property and passkey order can change between JSON and MessagePack writers.
+export function sameMethods(left: Methods, right: Methods) {
+  const a = left.otp,
+    b = right.otp
+  if (
+    a?.type !== b?.type ||
+    a?.algorithm !== b?.algorithm ||
+    a?.digits !== b?.digits ||
+    a?.secret !== b?.secret ||
+    (a?.type === 'hotp' && b?.type === 'hotp' && a.counter !== b.counter) ||
+    (a?.type === 'totp' && b?.type === 'totp' && a.period !== b.period)
+  )
+    return false
+  const l = left.passkeys ?? [],
+    r = right.passkeys ?? []
+  if (l.length !== r.length) return false
+  if (!l.length) return true
+  const byId = new Map(r.map((k) => [k.id, k]))
+  return l.every((k) => {
+    const other = byId.get(k.id)
+    return (
+      !!other &&
+      k.privateKey === other.privateKey &&
+      k.username === other.username &&
+      k.userHandle === other.userHandle &&
+      k.rpId === other.rpId &&
+      k.createdAt === other.createdAt
+    )
+  })
+}

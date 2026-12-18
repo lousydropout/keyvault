@@ -89,12 +89,16 @@ After installing root and mobile dependencies, run `npm run test:transfer` from 
 ```bash
 npm run typecheck
 npm test
+npm run test:coverage
+npm run test:transfer
 npm audit
 cd android
 ./gradlew :app:testDebugUnitTest
 ```
 
-The TypeScript tests cover encrypted transfers with independent Web Crypto fixtures, recovery, corruption, import conflicts and password generation. Android tests verify origin and app matching. Run `bun run test` at the repository root for the existing suites, including encrypted browser export.
+The 84 TypeScript tests cover password generation, login validation, import conflicts, OTP and passkey formats, encrypted transfers with independent Web Crypto fixtures, recovery and corruption. Use Node.js 24 to reproduce the coverage report for [model](src/model.ts), [methods](src/methods.ts) and [transfer](src/transfer.ts). The percentages cover those modules only. The UI, device bridge, Android and iOS code require separate checks.
+
+The nine Android unit tests cover origin matching, app signing identities and session key erasure. Run `bun run test` at the repository root for the existing suites, including encrypted browser export.
 
 ### Android end-to-end tests
 
@@ -116,7 +120,7 @@ The [five scenarios](android/e2e/src/androidTest/java/app/keyvault/fixture/Vault
 2. Restore an encrypted backup into a fresh vault, first rejecting a wrong code, then checking the password and favorite.
 3. Use a [separate app](android/e2e/src/main/java/app/keyvault/fixture/LoginActivity.kt) to save, cancel an update, retrieve, update and retrieve again through Credential Manager.
 4. Check that Autofill withholds credentials until the app is linked and then fills both fields.
-5. Import an encrypted extension export, reject an incorrect key, skip conflicting entries and export an edit. The [extension code](test/e2e/extension.mjs) decrypts the result and checks the original password, edited notes and absence of deleted records.
+5. Import an encrypted extension export, reject an incorrect key, skip conflicting entries and export an edit. The [extension code](test/e2e/extension.mjs) decrypts the result and checks the original password, HOTP counter, edited notes and absence of deleted records.
 
 The extension transfer test uses the browser extension's file format and code. For the separate Chromium publication and recovery tests run `bun run test:publication` from the repository root.
 
@@ -124,6 +128,6 @@ The extension transfer test uses the browser extension's file format and code. F
 
 The five Android scenarios passed together on an API 37 x86-64 emulator. In a separate check with Chrome 145 on the emulator, Keyvault filled both fields on a local HTTPS form at `demo.example`. On the same form at `wrong.example`, Keyvault offered no matching passwords and both fields stayed empty. Chrome used a temporary test certificate for these local sites.
 
-The December 17 preview passed eight TypeScript tests, two Android tests and all five repository suites. On a disposable Android API 37 emulator, a separate test app received a login through Autofill and retrieved and saved passwords through Credential Manager. The phone imported five synthetic logins from the extension. Seven saved logins survived a restart, and all seven were restored from a mobile archive into a fresh vault. The screenshots above use synthetic data from a separate layout build with screen capture enabled.
+During the initial December 17 preview checks on a disposable Android API 37 emulator, a separate test app received a login through Autofill and retrieved and saved passwords through Credential Manager. The phone imported five synthetic logins from the extension. Seven saved logins survived a restart, and all seven were restored from a mobile archive into a fresh vault. The screenshots above use synthetic data from a separate layout build with screen capture enabled.
 
 Before release, test a fresh restore on another device, canceled authentication, background locking, screen lock changes, a wrong key, mismatched domains, multiple accounts and revoked provider access. Exercise Safari, Chrome and supported native apps on real devices. Test release signing and upgrades without uninstalling. For future sync, use the [existing protocol](../docs/plans/sync-protocol.md) with durable pending revisions and explicit conflict handling. Keep wallet approval and chain confirmation separate.

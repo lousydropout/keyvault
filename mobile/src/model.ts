@@ -1,4 +1,4 @@
-import { checkMethods, type Methods } from './methods'
+import { checkMethods, sameMethods, type Methods } from './methods'
 
 export interface Login extends Methods {
   id: string
@@ -70,8 +70,7 @@ export function merge(items: Login[], incoming: Login[]) {
       previous.url === row.url &&
       previous.app === row.app &&
       previous.description === row.description &&
-      JSON.stringify(previous.otp) === JSON.stringify(row.otp) &&
-      JSON.stringify(previous.passkeys) === JSON.stringify(row.passkeys)
+      sameMethods(previous, row)
     )
       duplicates++
     else conflicts++

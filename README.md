@@ -510,7 +510,7 @@ bun run test:github-vault    # Private repo, logout and restore using a mock API
 bun run test:automatic-sync  # Two profiles and a local SQLite service
 ```
 
-The root runner executes the agent CLI, cache, extension, frontend, mounted hooks and contract suites even when one fails. Run the [mobile checks](mobile/README.md#verification) separately with `cd mobile && npm ci && npm run typecheck && npm test && npm run test:transfer`. The [repair results](docs/reviews/2026-12-12-regression-report.md#repair-results) cover the December 12 regressions and remaining verification gaps.
+The root runner executes the agent CLI, cache, extension, frontend, mounted hooks and contract suites even when one fails. Run the [mobile checks](mobile/README.md#verification) separately with `cd mobile && npm ci && npm run typecheck && npm test && npm run test:transfer`. Run `npm run test:coverage` in `mobile/` for the vault model, sign-in methods and encrypted transfer modules. The [repair results](docs/reviews/2026-12-12-regression-report.md#repair-results) cover the December 12 regressions and remaining verification gaps.
 
 For **end-to-end tests**, run `bun run test:publication` at the root for browser publication and recovery. After the [Android emulator setup](mobile/README.md#android-end-to-end-tests), run `cd mobile && npm run test:e2e` to exercise the React Native app, both Android password provider APIs, encrypted backup recovery and transfers with the extension. The mobile runner creates its own temporary emulator and synthetic logins.
 
