@@ -13,7 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Button } from "@/components/ui/button";
 import { CRED_TO_BE_EDITED, VIEW } from "@/constants/hookVariables";
 import { useBrowserStore, useStoreWriter } from "@/hooks/useBrowserStore";
-import { credentialOrigin, loginMatch, mappingOrigin } from "@/utils/credentialOrigin";
+import { credentialOrigin, mappingOrigin, vaultMatch } from "@/utils/credentialOrigin";
 import { basePasswordCred, deletePasswordCred, updatePasswordCred, type PasswordAdditionCred } from "@/utils/credentials";
 import { withCurrentLogins } from "@/utils/loginStore";
 import { AuthenticatorQr } from "@/components/AuthenticatorQr";
@@ -68,16 +68,11 @@ function CredentialCard({ cred, tab, site, account, showName }: {
   const [expanded, setExpanded] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const target = credentialOrigin(tab?.origin);
-  const match = tab?.id !== undefined ? loginMatch(cred.url, target, cred.linkedSites) : "none";
-  const current = match === "exact" || (match === "host" && cred.hasPassword);
-  const passkeySite = !!target && tab?.id !== undefined && credentialOrigin(cred.url) === target &&
-    !!cred.passkeys?.some(key => {
-      const host = new URL(target).hostname;
-      return host === key.rpId || host.endsWith("." + key.rpId);
-    });
+  const target = tab?.id !== undefined ? credentialOrigin(tab.origin) : null;
+  const { rank, passwordMatch: match, passkeySite, linked, canAdd } = vaultMatch(cred, target);
+  const current = rank !== "none";
   const canFillUsername = passkeySite && !!cred.username;
-  const linked = cred.hasPassword && !!target && !!cred.linkedSites?.includes(target);
+  const passkeyOnly = !cred.hasPassword && !!cred.passkeys?.length;
   const menuButton = useRef<HTMLButtonElement>(null);
   const actionKey = `${cred.timestamp}:${tab?.id}:${target}`;
   const [busy, setBusy] = useState(false);
@@ -105,9 +100,8 @@ function CredentialCard({ cred, tab, site, account, showName }: {
   async function runSiteAction(action: "fill" | "once" | "link" | "username", button: HTMLButtonElement | null) {
     const usernameOnly = action === "username";
     if (busy || !button || !target || tab?.id === undefined) return;
-    if (usernameOnly ? !canFillUsername : !cred.hasPassword) return;
+    if (action === "link" ? !canAdd : usernameOnly ? !canFillUsername : !cred.hasPassword) return;
     if (action === "fill" && match === "none") return;
-    if (action === "link" && match !== "none") return;
     const session = sessionId();
     setBusy(true);
     setError("");
@@ -186,22 +180,23 @@ function CredentialCard({ cred, tab, site, account, showName }: {
         </button>
       </Heading>
       {account && expanded && cred.username && <CopyButton value={cred.username} label="Copy username" />}
-      {cred.hasPassword && <DropdownMenu key={actionKey}>
-        <DropdownMenuTrigger ref={menuButton} className="icon-button" title="Use on another site"
+      {(cred.hasPassword || passkeyOnly) && <DropdownMenu key={actionKey}>
+        <DropdownMenuTrigger ref={menuButton} className="icon-button" title="Login actions"
           aria-label="Login actions" disabled={busy || deleting}><Ellipsis size={18} /></DropdownMenuTrigger>
         <DropdownMenuContent align="end" collisionPadding={10} className="w-64 max-w-[calc(100vw-2rem)] max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto p-1.5">
           <DropdownMenuLabel className="text-xs text-muted-foreground font-normal">
-            {target ? <bdi dir="ltr" className="text-foreground font-medium">{target}</bdi> : "Open an HTTPS page to use this login."}
+            {target ? <bdi dir="ltr" className="text-foreground font-medium">{target}</bdi> : "Open the HTTPS site and refresh the page to connect Keyvault."}
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem disabled={!target} className="gap-2 py-2 cursor-pointer"
+          {cred.hasPassword && <DropdownMenuItem disabled={!target} className="gap-2 py-2 cursor-pointer"
             onSelect={() => void runSiteAction("once", menuButton.current)}>
             <ChevronLeft size={17} />
             <span>Fill on this site<span className="block text-xs text-muted-foreground">Just this time</span></span>
-          </DropdownMenuItem>
-          <DropdownMenuItem disabled={!target || match !== "none"} className="gap-2 py-2 cursor-pointer"
+          </DropdownMenuItem>}
+          <DropdownMenuItem disabled={!canAdd} className="gap-2 py-2 cursor-pointer"
             onSelect={() => void runSiteAction("link", menuButton.current)}>
-            {match === "none" ? <><Link2 size={17} /><span>Add this site<span className="block text-xs text-muted-foreground">Remember this address</span></span></> :
+            {canAdd || !target ? <><Link2 size={17} /><span>Add this site<span className="block text-xs text-muted-foreground">{passkeyOnly ? "Suggest this account here" : "Remember this address"}</span></span></> :
+              passkeyOnly && !passkeySite ? "Outside this passkey’s domain" :
               <><Check size={17} />{linked ? "Site already added" : "Already matches this site"}</>}
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -219,7 +214,7 @@ function CredentialCard({ cred, tab, site, account, showName }: {
         <CopyButton value={async () => (await openLogin(cred)).password} label="Copy password" />
       </div>}
     </div>}
-    {current && target && cred.hasPassword && <button type="button" key={actionKey} disabled={busy} onClick={fill}
+    {match !== "none" && target && <button type="button" key={actionKey} disabled={busy} onClick={fill}
       title={"Fill on " + target}
       className="flex items-center justify-center w-full mt-2 py-1 min-h-9 rounded-lg bg-violet-400/20 text-violet-100 hover:bg-violet-400/30 text-[13px] font-semibold">
       <ChevronLeft aria-hidden="true" size={18} />
@@ -237,6 +232,14 @@ function CredentialCard({ cred, tab, site, account, showName }: {
       {cred.passkeys?.map(key => <div className="flex gap-2 items-center text-violet-200 text-[13px] py-1" key={key.id}>
         <Fingerprint size={16} /><span>Passkey · {key.rpId} · <bdi>{key.username}</bdi></span>
       </div>)}
+      {passkeyOnly && !passkeySite && <div className="mt-1 space-y-1">
+        {canAdd && target ? <>
+          <p className="hint">Suggest this account on <bdi className="break-all">{target}</bdi>. The site must request the registered passkey domain.</p>
+          <button type="button" key={"link:" + actionKey} className="text-action py-1" disabled={busy || deleting}
+            onClick={event => runSiteAction("link", event.currentTarget)}>Add this site</button>
+        </> : <p className="hint">{target ? "This site is outside the passkey’s domain. Register a separate passkey here." :
+          "Keyvault can’t identify this tab. Open the HTTPS sign-in page, allow site access and refresh the page."}</p>}
+      </div>}
       {cred.otp && <div className="mt-2 pt-2 border-t text-[13px] text-violet-200">
         <AuthenticatorCode cred={cred} />
         <AuthenticatorQr key={cred.id + ":" + cred.timestamp} login={cred} />

@@ -46,6 +46,44 @@ export function loginSite(url: string) {
   return { key: host ? "host:" + host : "label:" + url, site: host || url || "Login", host };
 }
 
+type VaultLogin = {
+  url: string;
+  hasPassword: boolean;
+  linkedSites?: readonly string[];
+  passkeys?: readonly { rpId: string }[];
+};
+
+// Suggestions only. A passkey's RP can identify its own site even if a
+// login was renamed. It must never grant password fill on another origin.
+export function vaultMatch(login: VaultLogin, origin: string | null) {
+  const match = loginMatch(login.url, origin, login.linkedSites);
+  const passwordMatch = login.hasPassword ? match : "none";
+  const linked = !!origin && !!login.linkedSites?.includes(origin);
+  let eligible = false, passkeySite = false;
+  if (origin && login.passkeys?.length && credentialOrigin(origin) === origin) {
+    const target = new URL(origin);
+    const saved = mappingOrigin(login.url);
+    const explicit = saved === origin || linked;
+    for (const { rpId } of login.passkeys) {
+      const domain = parse(rpId, { allowPrivateDomains: true });
+      if (!domain.domain || domain.isIp) continue;
+      const exact = target.hostname === rpId;
+      if (!exact && (!target.hostname.endsWith("." + rpId) ||
+          parse(target.hostname, { allowPrivateDomains: true }).domain !== domain.domain)) continue;
+      eligible = true;
+      if (explicit || (exact && !target.port && !(saved && new URL(saved).port))) {
+        passkeySite = true;
+        break;
+      }
+    }
+  }
+  const ordinary = !login.passkeys?.length && match === "exact";
+  const rank = passkeySite || ordinary ? "exact" : passwordMatch;
+  const canAdd = !!origin && credentialOrigin(origin) === origin &&
+    ((login.hasPassword && passwordMatch === "none") || (eligible && !passkeySite));
+  return { rank, passwordMatch, passkeySite, linked, canAdd };
+}
+
 // Display only. Group after filtering and ranking so the first matching login
 // determines the position of the group. Never use a group to authorize a fill.
 export function groupLogins<T extends { url: string }>(logins: T[]) {

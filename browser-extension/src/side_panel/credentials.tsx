@@ -10,7 +10,7 @@ import { NUM_ENTRIES, PUBKEY, VIEW } from "@/constants/hookVariables";
 import { useBrowserStore, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import { useCurrentTab } from "@/hooks/useCurrentTab";
 import { refreshableOrigin, type ActiveSite } from "@/utils/activeSite";
-import { groupLogins, loginMatch, loginSite } from "@/utils/credentialOrigin";
+import { groupLogins, loginSite, vaultMatch } from "@/utils/credentialOrigin";
 import { useLoginIndex, useNoteMatches } from "@/hooks/useLoginIndex";
 import { getNumEntries } from "@/utils/getNumEntries";
 import { useChainInfo } from "./chain";
@@ -44,9 +44,9 @@ function VaultList({ github, index, tab, origin }: {
     const exact: typeof logins = [], other: typeof logins = [];
     const related: { login: typeof logins[number]; depth: number }[] = [];
     for (const login of entries ?? []) {
-      const match = loginMatch(login.url, origin, login.linkedSites);
+      const match = vaultMatch(login, origin).rank;
       if (match === "exact") exact.push(login);
-      else if (match === "host" && login.hasPassword)
+      else if (match === "host")
         related.push({ login, depth: loginSite(login.url).site.split(".").length });
       else other.push(login);
     }
@@ -62,7 +62,7 @@ function VaultList({ github, index, tab, origin }: {
   const query = search.trim().toLowerCase();
   const notes = useNoteMatches(entries, query);
   const matches = (thisSite ? site : all).filter(login =>
-    notes?.has(login.id) || [login.url, login.username, ...(login.linkedSites ?? [])].some(text => text?.toLowerCase().includes(query)));
+    notes?.has(login.id) || [login.url, login.username, ...(login.linkedSites ?? []), ...(login.passkeys ?? []).map(key => key.rpId)].some(text => text?.toLowerCase().includes(query)));
 
   async function refreshVault() {
     setRefresh("Checking chain…");
@@ -102,6 +102,8 @@ function VaultList({ github, index, tab, origin }: {
     </p>}
     {refresh && <p role="status" className="hint">{refresh}</p>}
     {thisSite && origin && tab?.id !== undefined && <ManualPasskeys key={tab.id + origin} tabId={tab.id} origin={origin} />}
+    {!thisSite && !origin && tab?.id !== undefined && tab.refreshOrigin &&
+      <DisconnectedTab tabId={tab.id} refreshOrigin={tab.refreshOrigin} />}
     {loadError ? <p role="alert">Could not read saved logins. Reopen the vault to retry.</p> :
       !entries || !tab ? <p role="status">Loading logins…</p> :
       thisSite && !origin && logins.length > 0 ? (

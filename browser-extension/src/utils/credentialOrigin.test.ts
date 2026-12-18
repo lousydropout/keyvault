@@ -1,6 +1,6 @@
 import { contentScriptSource } from "../scripts/contentScriptFixture";
 import { expect, it } from "bun:test";
-import { credentialOrigin, groupLogins, loginMatch, validLinkedSites } from "./credentialOrigin";
+import { credentialOrigin, groupLogins, loginMatch, validLinkedSites, vaultMatch } from "./credentialOrigin";
 
 it("keeps the full origin across shared domains, ports and IP addresses", () => {
   expect(credentialOrigin("https://Bank.co.uk/login")).toBe("https://bank.co.uk");
@@ -135,4 +135,36 @@ it("groups by saved site even when an additional site matches only one account",
   const groups = groupLogins([linked, second, { url: "https://other.example" }]);
   expect([...groups.values()].map(group => group.accounts.length)).toEqual([2, 1]);
   expect(loginMatch(second.url, linked.linkedSites[0])).toBe("none");
+});
+
+const passkeyLogin = { url: "webauthn.io", hasPassword: false, passkeys: [{ rpId: "webauthn.io" }] };
+
+it.each(["webauthn.io", "https://webauthn.io/login", "Label", "https://login.webauthn.io"])(
+  "recognizes the exact passkey domain for %s", url => {
+    expect(vaultMatch({ ...passkeyLogin, url }, "https://webauthn.io")).toMatchObject({
+      rank: "exact", passkeySite: true, passwordMatch: "none", canAdd: false,
+    });
+  });
+
+it("requires a saved or linked address for subdomains and nonstandard ports", () => {
+  for (const origin of ["https://signin.webauthn.io", "https://webauthn.io:8443"]) {
+    expect(vaultMatch(passkeyLogin, origin)).toMatchObject({ rank: "none", canAdd: true });
+    const linked = { ...passkeyLogin, linkedSites: [origin] };
+    expect(vaultMatch(linked, origin)).toMatchObject({ rank: "exact", passkeySite: true, canAdd: false });
+    expect(vaultMatch(linked, "https://child.signin.webauthn.io").rank).toBe("none");
+  }
+  expect(vaultMatch({ ...passkeyLogin, url: "https://webauthn.io:8443" }, "https://webauthn.io").rank).toBe("none");
+});
+
+it.each([null, "http://webauthn.io", "https://evilwebauthn.io", "https://webauthn.io.example.com"])(
+  "rejects unrelated or unverified passkey targets including existing links on %s", origin => {
+    const login = { ...passkeyLogin, linkedSites: origin ? [origin] : [] };
+    expect(vaultMatch(login, origin)).toMatchObject({ rank: "none", passkeySite: false, canAdd: false });
+  });
+
+it("never uses a passkey domain to authorize a password fill", () => {
+  const mixed = { ...passkeyLogin, url: "https://other.test", hasPassword: true };
+  expect(vaultMatch(mixed, "https://webauthn.io")).toMatchObject({ rank: "exact", passwordMatch: "none" });
+  const tenant = { ...passkeyLogin, passkeys: [{ rpId: "github.io" }] };
+  expect(vaultMatch(tenant, "https://tenant.github.io").canAdd).toBe(false);
 });

@@ -243,3 +243,31 @@ it("reports chain failure and allows a successful retry", async () => {
   await screen.findByText("Chain checked");
   expect(local[NUM_ENTRIES]).toBe("9");
 });
+
+it.each(["webauthn.io", "Passkey label"])("recognizes a WebAuthn.io login saved as %s", async url => {
+  const active = "https://webauthn.io";
+  tab.mockReturnValue([{ id: 7, origin: active }, active]);
+  await mount([{ ...alice, url, password: "", passkeys: [{ ...passkey, rpId: "webauthn.io" }] }]);
+  expect(button("This site (1)")).toHaveAttribute("aria-pressed", "true");
+  change("Search credentials", "webauth");
+  expect(button("Fill username")).toBeEnabled();
+  expect(screen.queryByText("Fill login")).toBeNull();
+  expect(fills()).toHaveLength(0);
+});
+
+it("offers no password action for a passkey-only match on a mixed login", async () => {
+  await mount([{ ...bob, passkeys: [passkey] }]);
+  expect(button("Fill username")).toBeEnabled();
+  expect(screen.queryByText("Fill login")).toBeNull();
+  expect(screen.queryByText("Fill")).toBeNull();
+});
+
+it("keeps a disconnected HTTPS tab visible in All sites and blocks passkey linking", async () => {
+  tab.mockReturnValue([{ id: 7, refreshOrigin: origin }, null]);
+  await mount([{ ...alice, password: "", passkeys: [passkey] }]);
+  click("All sites (1)");
+  click(/^example\.test/);
+  expect(button("Refresh page")).toBeEnabled();
+  expect(screen.queryByText("Add this site")).toBeNull();
+  expect(screen.queryByText("Fill username")).toBeNull();
+});

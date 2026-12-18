@@ -267,7 +267,7 @@ In the development build, open the sign-in page, choose **Vault → All sites**,
 
 You can also choose **Edit login → Add this site → Update credential** to keep the original website and save the current address. **Replace website with this site** changes the primary website instead. If the primary website already covers this address, Keyvault indicates that it matches.
 
-To remove an added address, choose **Edit login → Additional websites → Remove → Update credential**. Additional websites apply to password filling only. Passkeys retain their original site restrictions. Encrypted sync and encrypted JSON exports preserve these addresses. A plain CSV includes only the primary website.
+To remove an added address, choose **Edit login → Additional websites → Remove → Update credential**. For a passkey-only login, Keyvault offers **Add this site** on eligible HTTPS sign-in addresses within the passkey’s registered domain. Linking makes the account available for username fill on that exact address. The passkey stays bound to its original domain. If you add a password to the same login, review its additional websites because password fill will apply there too. Encrypted sync and encrypted JSON exports preserve these addresses. A plain CSV includes only the primary website.
 
 ## Add an authenticator
 
@@ -334,7 +334,11 @@ Keyvault can create and use software passkeys on compatible HTTPS pages. You can
 
 ### If the site asks for your username first
 
-In the updated source build, open **Vault → This site** and choose **Fill username** on the passkey card. This enters the saved login name on its original HTTPS site and leaves the password field alone. **Fill login** is the separate password option when the same login has both.
+In the updated source build, open **Vault → This site** and choose **Fill username** on the passkey card. This enters the saved login name and leaves the password field alone. **Fill login** is available separately when the saved password also matches the site.
+
+Keyvault recognizes the registered passkey domain even if the saved website is a bare hostname or a label. On a different sign-in subdomain, choose **All sites**, expand the account and select **Add this site**. Check the full HTTPS address first. You can also use **⋯ → Add this site** or **Edit → Add this site → Update credential**. The site still needs to request the original passkey domain. An unrelated site needs its own passkey.
+
+If the tab is unavailable after an extension update, open Keyvault from the toolbar on the sign-in tab, allow site access and refresh the page. Check **This site** again before editing your login.
 
 Choose the website’s passkey button next (for example, **Authenticate** on WebAuthn.io). Check the site and account in Keyvault before approving. If the site lets you start without a username, skip the fill step. If Keyvault cannot identify a single username field, type the name yourself.
 

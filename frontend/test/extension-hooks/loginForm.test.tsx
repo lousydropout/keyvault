@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { alice, bob, button, change, click, origin, startVault } from "./panelFixture";
+import { alice, bob, button, change, click, origin, passkey, startVault } from "./panelFixture";
 import { local, session, storage } from "./vaultFixture";
 import { AddCred, EditCred } from "@/side_panel/loginForm";
 import { useCurrentTab } from "@/hooks/useCurrentTab";
@@ -214,4 +214,20 @@ it("saves copy-only values without a target and removes unused mappings", async 
   expect((await readPending()).at(-1)).toMatchObject({
     formFields: [{ label: "Reference", value: "copy me", fill: false, target: {} }],
   });
+});
+
+it("links a passkey account to a sign-in subdomain without changing the saved site or RP", async () => {
+  const child = "https://signin.example.test";
+  vi.mocked(useCurrentTab).mockReturnValue([{ id: 7, origin: child }, child]);
+  await edit({ ...alice, password: "", passkeys: [passkey] });
+  click("Add this site");
+  click("Update credential");
+  await saved();
+  expect((await readPending())[1]).toMatchObject({ url: origin, linkedSites: [child], passkeys: [passkey] });
+});
+
+it("explains why an unrelated site cannot be added for a passkey", async () => {
+  await edit({ ...bob, password: "", passkeys: [{ ...passkey, rpId: "work.test" }] });
+  expect(screen.queryByText("Add this site")).toBeNull();
+  expect(screen.getByText(/outside the passkey’s domain/)).toBeVisible();
 });

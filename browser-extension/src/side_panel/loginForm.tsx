@@ -12,7 +12,7 @@ import { View } from "@/components/header";
 import { CRED_TO_BE_EDITED, VIEW } from "@/constants/hookVariables";
 import { useBrowserStore } from "@/hooks/useBrowserStore";
 import { useCurrentTab } from "@/hooks/useCurrentTab";
-import { credentialOrigin, loginMatch, mappingOrigin } from "@/utils/credentialOrigin";
+import { credentialOrigin, mappingOrigin, vaultMatch } from "@/utils/credentialOrigin";
 import { basePasswordCred, createNewPasswordCred, updatePasswordCred, type PasswordAdditionCred } from "@/utils/credentials";
 import { withCurrentLogins } from "@/utils/loginStore";
 import { useOtpEditor } from "./otp";
@@ -41,6 +41,7 @@ function LoginForm({ original, defaultUrl, tabId }: { tabId?: number; original?:
   const [error, setError] = useState("");
   const otp = useOtpEditor(original?.otp);
   const passkeys = original?.passkeys?.filter(key => !removed.includes(key.id));
+  const siteMatch = vaultMatch({ url: url.trim(), hasPassword: !!password, passkeys, linkedSites }, currentSite);
   // Some browser exports contain password-only accounts.
   const usernameOptional = original?.username === "";
   const valid = mappings.valid && url.trim() && (username.trim() || (usernameOptional && !username)) && otp.valid && !!(password || otp.value || passkeys?.length);
@@ -79,14 +80,16 @@ function LoginForm({ original, defaultUrl, tabId }: { tabId?: number; original?:
     <label className="field">Website
       <Input id="URL" placeholder="https://example.com" spellCheck={false} value={url}
         required onChange={event => setUrl(event.target.value)} />
-      {url && <span className="hint font-normal">Fill includes HTTPS subdomains of this website. A nonstandard port requires an exact match.</span>}
+      {url && password && <span className="hint font-normal">Fill includes HTTPS subdomains of this website. A nonstandard port requires an exact match.</span>}
+      {!!passkeys?.length && <span className="hint font-normal">Editing the website leaves each passkey tied to its registered domain.</span>}
     </label>
     {currentSite && <div key={currentSite} className="space-y-1 text-sm">
       <p className="hint">Current site · <bdi className="break-all">{currentSite}</bdi></p>
-      {password && (loginMatch(url.trim(), currentSite) === "none" ?
+      {(password || !!passkeys?.length) && (siteMatch.canAdd ?
         <button type="button" className="text-action block py-1" onClick={() => setLinkedSites(list => [...list, currentSite])}>
           Add this site
-        </button> : <p className="hint">This login already matches the current site.</p>)}
+        </button> : siteMatch.rank !== "none" ? <p className="hint">This login already matches the current site.</p> :
+        <p className="hint">This site is outside the passkey’s domain. Register a separate passkey here.</p>)}
       <button type="button" className="text-action block py-1" onClick={() => setUrl(currentSite)}>
         Replace website with this site
       </button>
