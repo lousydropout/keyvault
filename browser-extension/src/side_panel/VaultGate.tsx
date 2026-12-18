@@ -10,7 +10,8 @@ import { SecretInput } from "@/components/SecretInput";
 
 export const LogoutContext = createContext<(() => void) | null>(null);
 
-export function VaultGate({ children }: { children: ReactNode }) {
+type Approval = { origin: string; unlock: () => void; cancel: (native: boolean) => void };
+export function VaultGate({ children, approval }: { children: ReactNode; approval?: Approval }) {
   const [mode, setMode] = useState<"loading" | "create" | "unlock" | "recover" | "open" | "clearing">("loading");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -21,6 +22,7 @@ export function VaultGate({ children }: { children: ReactNode }) {
   const [updated, setUpdated] = useState(false);
   const [frequency, setFrequency] = useState<Frequency>("idle");
   function startSetup() {
+    if (approval) return approval.cancel(false);
     closeVault();
     setCode(newRecoveryCode());
     setFrequency("idle");
@@ -36,6 +38,7 @@ export function VaultGate({ children }: { children: ReactNode }) {
     function close() {
       clearTimeout(timer);
       closeVault();
+      if (approval) return approval.cancel(false);
       setMode(previous => previous === "open" ? "unlock" : previous);
     }
     function lock(expired = false) {
@@ -43,6 +46,7 @@ export function VaultGate({ children }: { children: ReactNode }) {
       void lockVault(expired).catch(() => setError("Could not clear remembered access. Reopen Settings to check protection."));
       setMode(previous => previous === "open" ? "unlock" : previous);
       if (!expired) channel.postMessage("lock");
+      approval?.cancel(false);
     }
     function schedule() {
       clearTimeout(timer);
@@ -172,6 +176,7 @@ export function VaultGate({ children }: { children: ReactNode }) {
     try {
       if (creating && !await requestLockAccess(frequency)) return setError("Allow computer lock detection or choose a different interval.");
       await unlockVault(mode, password, creating ? code : String(data.get("code")).trim(), frequency, mode === "recover" ? code : "");
+      approval?.unlock();
       setCode("");
       setMode("open");
       window.dispatchEvent(new Event("keyvault-open"));
@@ -187,6 +192,7 @@ export function VaultGate({ children }: { children: ReactNode }) {
   return <>{brand}<form key={mode} onSubmit={submit} className="page mx-auto max-w-sm mt-4">
     <div className="bg-accent text-violet-300 p-3 rounded-xl w-fit"><ShieldCheck size={26} /></div>
     <div className="space-y-2">
+      {approval && <p className="hint break-all">Passkey request from <strong>{approval.origin}</strong></p>}
       <h1>{creating ? "Protect this browser" : changing ? "Recover local vault" : "Unlock Keyvault"}</h1>
       <p className="hint">{creating && loggedOut ? "Local vault cleared. Choose how to open it here, then select Use GitHub → Restore." :
         creating ? "Choose how to open Keyvault in this profile. Your existing logins and GitHub settings stay in place." :
@@ -206,7 +212,11 @@ export function VaultGate({ children }: { children: ReactNode }) {
     {error && <p role="alert">{error}</p>}
     {creating && <PrivacyNotice />}
     <Button disabled={busy} type="submit">{device ? <LockOpen size={16} /> : <Lock size={16} />}{busy ? "Working…" : device ? "Continue without passphrase" : creating ? "Encrypt local vault" : changing ? "Reset passphrase" : "Unlock"}</Button>
-    {!creating && <Button type="button" variant="outline" disabled={busy} onClick={() => {
+    {approval && <div className="row">
+      <Button type="button" variant="ghost" onClick={() => approval.cancel(true)}>Use browser instead</Button>
+      <Button type="button" variant="outline" onClick={() => approval.cancel(false)}>Deny</Button>
+    </div>}
+    {!approval && !creating && <Button type="button" variant="outline" disabled={busy} onClick={() => {
       setError(""); setCode(changing ? "" : newRecoveryCode()); setMode(changing ? "unlock" : "recover");
     }}>{changing ? "Back to unlock" : "Use recovery code"}</Button>}
 

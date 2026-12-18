@@ -3,6 +3,7 @@ import { GitHubDashboard } from "../github/Dashboard";
 import { GITHUB_DASHBOARD } from "../constants/steps";
 import { AutomaticSync } from "../components/AutomaticSync";
 import { cacheField, type Connection } from "../sync/browserSync";
+import { PasskeyPopup } from "./PasskeyPopup";
 import { VaultGate } from "./VaultGate";
 import { Header, View } from "@/components/header";
 import {
@@ -292,4 +293,5 @@ const WalletRoot = ({ onGitHub }: { onGitHub: () => void }) => {
   );
 };
 
-ReactDOM.render(<VaultGate><Root /></VaultGate>, document.getElementById("root"));
+ReactDOM.render(location.hash === "#passkey-approval" ? <PasskeyPopup /> : <VaultGate><Root /></VaultGate>,
+  document.getElementById("root"));

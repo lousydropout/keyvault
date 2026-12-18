@@ -1,0 +1,184 @@
+// Test only synthetic accounts in a disposable profile. No live RP or user vault.
+import assert from "node:assert/strict";
+import { createPublicKey, createHash, verify } from "node:crypto";
+import { resolve } from "node:path";
+import { chromium } from "playwright-core";
+
+const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
+const context = await chromium.launchPersistentContext("", {
+  channel: "chromium", headless: true, executablePath: process.env.KEYVAULT_BROWSER,
+  args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
+});
+context.setDefaultTimeout(9000);
+const passphrase = "synthetic local passphrase";
+const origin = "https://signin.example.test";
+const button = (page, name) => page.getByRole("button", { name, exact: true });
+const bytes = value => Buffer.from(value, "base64url");
+const errors = [];
+context.on("weberror", error => errors.push(error.error().message));
+try {
+  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+  const url = "chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html";
+  await worker.evaluate(() => chrome.storage.local.set({step:"3"}));
+  const panel = context.pages()[0];
+  await panel.goto(url);
+  await panel.getByRole("checkbox").check();
+  await panel.locator("[name=password]").fill(passphrase);
+  await panel.locator("[name=confirm]").fill(passphrase);
+  await button(panel, "Encrypt local vault").click();
+  await button(panel, "Settings").click();
+  const toggle = page => page.getByRole("switch", { name: "Show passkey requests when the panel is closed" });
+  await panel.getByText("Panel + popup", { exact: true }).waitFor();
+  assert.equal(await toggle(panel).isChecked(), true);
+  assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get("passkeyPopup")), {});
+  const site = await context.newPage();
+  await site.route("**/*", route => route.fulfill({contentType:"text/html",body:'<button>Continue</button>'}));
+  await site.addInitScript(() => {
+    window.before = navigator.credentials.get = async () => { throw new DOMException("Browser", "NativeFallback"); };
+  });
+  const connected = () => site.waitForFunction(() => navigator.credentials.get !== window.before);
+  await site.goto(origin);
+  await site.bringToFront();
+  await connected();
+  const trigger = async (kind = "get", click = true) => {
+    if (click) await button(site, "Continue").click();
+    await site.evaluate(kind => {
+      window.abort = new AbortController();
+      const challenge = new Uint8Array(32).fill(7);
+      const publicKey = kind === "create" ? {
+        challenge, rp: { name:"Example", id:"example.test" }, pubKeyCredParams:[{type:"public-key",alg:-7}],
+        user:{ id:new Uint8Array([1,2]), name:"alice", displayName:"Alice" },
+      } : { challenge, rpId:"example.test", userVerification:"required" };
+      window.result = navigator.credentials[kind]({ publicKey, signal:window.abort.signal })
+        .then(credential => credential.toJSON(), error => error.name);
+    }, kind);
+  };
+  const result = () => site.evaluate(() => Promise.race([
+    window.result, new Promise((_, reject) => setTimeout(() => reject(new Error("No response")), 9000)),
+  ]));
+  await trigger();
+  await panel.getByRole("alertdialog").waitFor();
+  assert.equal(context.pages().length, 2);
+  await button(panel,"Deny").click();
+  assert.equal(await result(), "NotAllowedError");
+  await site.evaluate(() => { window.panelHandler = navigator.credentials.get; });
+  await panel.close();
+  await site.waitForFunction(() => navigator.credentials.get !== window.panelHandler);
+  await connected();
+  await trigger("get", false);
+  assert.equal(await result(), "NativeFallback");
+  console.log("PASS panel takes priority and no interaction uses browser fallback");
+
+  async function prompt(kind = "get", remembered = false) {
+    await site.bringToFront();
+    // Respect the extension's prompt throttle.
+    await site.waitForTimeout(850);
+    const opened = context.waitForEvent("page");
+    await trigger(kind);
+    const win = await opened;
+    await win.waitForURL(url + "#passkey-approval");
+    if (remembered) await win.getByRole("alertdialog").waitFor();
+    else await win.getByText(/Passkey request from/).waitFor();
+    return win;
+  }
+  async function unlock(win) {
+    await win.locator("[name=password]").fill(passphrase);
+    await button(win, "Unlock").click();
+    await win.getByRole("alertdialog").waitFor();
+    assert.equal(await win.locator("#passkey-passphrase").count(), 0);
+  }
+  const creation = await prompt("create");
+  await creation.locator("[name=password]").fill("wrong");
+  await button(creation,"Unlock").click();
+  await creation.getByRole("alert").waitFor();
+  await unlock(creation);
+  await button(creation,"Save passkey").click();
+  const created = await result();
+  assert.equal(created.type,"public-key");
+  const sign = await prompt();
+  await unlock(sign);
+  await button(sign,"Sign in").click();
+  const assertion = await result();
+  assert.equal(assertion.id, created.id);
+  const {clientDataJSON, authenticatorData, signature} = assertion.response;
+  assert.equal(JSON.parse(bytes(clientDataJSON)).origin, origin);
+  assert.equal(bytes(authenticatorData)[32] & 5, 5);
+  assert(verify("sha256", Buffer.concat([bytes(authenticatorData), createHash("sha256").update(bytes(clientDataJSON)).digest()]),
+    createPublicKey({key:bytes(created.response.publicKey),format:"der",type:"spki"}), bytes(signature)));
+  console.log("PASS registered and signed with fresh verification while the panel stayed closed");
+  const denied = await prompt();
+  await button(denied,"Deny").click();
+  assert.equal(await result(),"NotAllowedError");
+  const fallback = await prompt();
+  await button(fallback,"Use browser instead").click();
+  assert.equal(await result(),"NativeFallback");
+  const closed = await prompt();
+  await closed.close();
+  assert.equal(await result(),"NotAllowedError");
+  const aborted = await prompt();
+  const gone = aborted.waitForEvent("close");
+  await site.evaluate(() => window.abort.abort());
+  assert.equal(await result(),"AbortError");
+  await gone;
+  const navigated = await prompt();
+  await Promise.all([navigated.waitForEvent("close"), site.reload()]);
+  await connected();
+  console.log("PASS denial, native fallback, close, abort and same-origin navigation");
+  const switched = await prompt();
+  const switchedClosed = switched.waitForEvent("close");
+  await worker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, windowType: "normal" });
+    await chrome.tabs.create({ windowId: tab.windowId, active: true, url: "about:blank" });
+  });
+  await switchedClosed;
+  assert.equal(await result(), "NotAllowedError");
+  const locked = await prompt();
+  await unlock(locked);
+  await Promise.all([locked.waitForEvent("close"), locked.evaluate(() => {
+    window.dispatchEvent(new Event("keyvault-lock"));
+  })]);
+  assert.equal(await result(), "NotAllowedError");
+  const disabled = await prompt();
+  await Promise.all([disabled.waitForEvent("close"),
+    worker.evaluate(() => chrome.storage.local.set({ passkeyMode: JSON.stringify("disabled") }))]);
+  assert.equal(await result(), "NotAllowedError");
+  await site.waitForFunction(() => navigator.credentials.get === window.before);
+  await site.bringToFront();
+  await trigger();
+  assert.equal(await result(), "NativeFallback");
+  console.log("PASS original tab change, manual lock, disabled mode and browser handoff");
+  const settings = await context.newPage();
+  await settings.goto(url);
+  await settings.locator("[name=password]").fill(passphrase);
+  await button(settings, "Unlock").click();
+  await button(settings, "Settings").click();
+  await button(settings, "Change protection").click();
+  await settings.getByLabel("Ask for passphrase").selectOption("hour");
+  await settings.locator("[name=password]").fill(passphrase);
+  await button(settings, "Save protection").click();
+  await button(settings, "Change protection").waitFor();
+  await settings.close();
+  await worker.evaluate(() => chrome.storage.local.set({ passkeyMode: JSON.stringify("automatic") }));
+  await connected();
+  const remembered = await prompt("get", true);
+  await remembered.locator("#passkey-passphrase").fill(passphrase);
+  await button(remembered, "Sign in").click();
+  assert.equal((await result()).id, created.id);
+  console.log("PASS remembered access still requires fresh verification for required requests");
+  const preferences = await context.newPage();
+  await preferences.goto(url);
+  await button(preferences, "Settings").click();
+  await toggle(preferences).click();
+  await preferences.getByText("Panel only", { exact: true }).waitFor();
+  await preferences.reload();
+  await button(preferences, "Settings").click();
+  await preferences.getByText("Panel only", { exact: true }).waitFor();
+  assert.equal(await toggle(preferences).isChecked(), false);
+  await preferences.close();
+  await site.bringToFront();
+  await site.reload();
+  await trigger();
+  assert.equal(await result(), "NativeFallback");
+  console.log("PASS explicit opt-out persists after reopening and leaves passkeys to the browser");
+  assert.deepEqual(errors, []);
+} finally { await context.close(); }

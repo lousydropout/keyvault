@@ -26,7 +26,8 @@ try {
     assert.deepEqual(script.matches, ["https://*/*"]);
     assert(!script.all_frames);
   }
-  await worker.evaluate(() => chrome.storage.local.set({ step: "3" }));
+  // Exercise panel-only connections. passkey-popup.mjs covers the default.
+  await worker.evaluate(() => chrome.storage.local.set({ step: "3", passkeyPopup: "false" }));
   const panel = context.pages()[0];
   panel.on("pageerror", e => console.error("Panel", e.message));
   await panel.setViewportSize({ width: 390, height: 800 });
@@ -102,6 +103,7 @@ try {
   await button("Settings").click();
   await mode.waitFor();
   assert.equal(await mode.inputValue(), "automatic");
+  await panel.getByText("Panel only", { exact: true }).waitFor();
   await request("create");
   await dialog.getByText(origin, { exact: true }).waitFor();
   await button("Save passkey").waitFor();

@@ -2,6 +2,7 @@ import { activeSite } from "../utils/activeSite";
 import { Fingerprint } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -22,7 +23,7 @@ type Props = { tabId: number; origin: string };
 type Prompt = { id: string; request: PasskeyRequest };
 
 const modes = {
-  automatic: "Keep Keyvault open and unlocked. Requests from the active HTTPS tab appear here, even while you’re in another part of Keyvault.",
+  automatic: "When the panel is open and unlocked, requests from the active HTTPS tab appear here.",
   manual: "Choose Vault → This site → Use passkeys on this tab before starting a request. Switching tabs or leaving This site disconnects it.",
   disabled: "Your browser handles passkeys. Saved passkeys stay in your vault.",
 };
@@ -37,8 +38,15 @@ function usePasskeyMode() {
 
 export function PasskeySettings() {
   const { mode, save, error } = usePasskeyMode();
+  const [popup, savePopup, ready, popupError] = useBrowserStoreLocal("passkeyPopup", true);
+  const automatic = mode === "automatic" && import.meta.env.MODE !== "firefox";
   return <section className="surface space-y-3">
-    <h2 className="flex items-center gap-2"><Fingerprint size={17} className="text-violet-300" />Passkeys</h2>
+    <div className="row">
+      <h2 className="flex items-center gap-2"><Fingerprint size={17} className="text-violet-300" />Passkeys</h2>
+      {automatic && ready && !popupError && <span role="status" className="text-xs rounded-full bg-accent px-2 py-1 text-violet-200">
+        {popup ? "Panel + popup" : "Panel only"}
+      </span>}
+    </div>
     <label className="field">Passkey prompts
       <select className="w-full rounded-lg border border-input bg-background p-2 h-10"
         value={mode ?? "disabled"} disabled={!mode && !error}
@@ -48,8 +56,18 @@ export function PasskeySettings() {
         <option value="disabled">Disabled</option>
       </select>
     </label>
-    {error && <p role="alert">Could not load or save your passkey setting. Try again.</p>}
-    {mode && <p className="hint">{modes[mode]} {mode !== "disabled" && "You approve each request."}</p>}
+    {automatic && <>
+      <div className="row">
+        <label htmlFor="passkey-popup" className="cursor-pointer">Show passkey requests when the panel is closed</label>
+        <Switch id="passkey-popup" checked={ready && popup} disabled={!ready}
+          onCheckedChange={value => void savePopup(value)} />
+      </div>
+      {ready && !popupError && <p className="hint">{popup
+        ? "The unlocked panel asks for approval first. With the panel closed, click the site’s passkey button to open a Keyvault popup."
+        : "Keep the panel open and unlocked for Keyvault to prompt you. With the panel closed, your browser handles passkeys."}</p>}
+    </>}
+    {(error || popupError) && <p role="alert">Could not load or save your passkey setting. Try again.</p>}
+    {mode && !automatic && <p className="hint">{modes[mode]} {mode !== "disabled" && "You approve each request."}</p>}
   </section>;
 }
 
@@ -140,48 +158,15 @@ function PasskeyControl({ tabId, origin, automatic }: Props & { automatic: boole
     setPrompt(undefined);
   }
 
-  async function approve(target: Prompt, password: string, selection: string, base?: PasswordAdditionCred) {
-    const { request } = target;
-    const session = sessionId();
-    function check() {
-      if (sessionExpired() || session !== sessionId() || current.current !== target) throw new Error("Cancelled");
-    }
-    async function checkTab() {
-      const active = await activeSite();
-      if (active?.id !== tabId || credentialOrigin(active.origin) !== origin) throw new Error("Wrong site");
-      check();
-    }
-    const verified = vaultFrequency() === "idle" || request.requireVerification === true;
-    if (verified) await verifyPassphrase(password);
-    await checkTab();
-    if (request.kind === "create") {
-      const { passkey, response } = await createPasskey(request, verified);
-      await withCurrentLogins((logins, append) => {
-        check();
-        if (matchingKeys(logins, request).length) throw new Error("Excluded passkey");
-        if (base) {
-          append(updatePasswordCred(base, { passkeys: [...(base.passkeys ?? []), passkey] }), base);
-        } else {
-          append(createNewPasswordCred({
-            url: origin, username: request.username, password: "", description: "", passkeys: [passkey],
-          }));
-        }
-      });
-      await checkTab();
-      finish(target, { response });
-    } else {
-      const key = await withCurrentLogins(logins =>
-        matchingKeys(logins, request).find(key => key.id === selection));
-      check();
-      if (!key) throw new Error("Passkey removed");
-      const response = await signPasskey(request, key, verified);
-      await checkTab();
-      finish(target, { response });
-    }
-  }
-
   if (prompt) return <PasskeyDialog key={prompt.id} request={prompt.request}
-    approve={(password, selection, base) => approve(prompt, password, selection, base)}
+    approve={async (password, selection, base) => {
+      const response = await approvePasskey(prompt.request, password, selection, base,
+        () => current.current === prompt, async () => {
+          const active = await activeSite();
+          if (active?.id !== tabId || credentialOrigin(active.origin) !== origin) throw new Error("Wrong site");
+        });
+      finish(prompt, { response });
+    }}
     cancel={native => finish(prompt, { native })} />;
   if (automatic) return error ? <p className="px-4 pt-3" role="alert">{error}</p> : null;
   return <section className="text-sm space-y-2">
@@ -196,13 +181,56 @@ function PasskeyControl({ tabId, origin, automatic }: Props & { automatic: boole
   </section>;
 }
 
+export async function approvePasskey(request: PasskeyRequest, password: string, selection: string,
+  base: PasswordAdditionCred | undefined, current: () => boolean, checkDocument: () => Promise<void>,
+  freshUnlock = false) {
+  const session = sessionId();
+  function check() {
+    if (sessionExpired() || session !== sessionId() || !current()) throw new Error("Cancelled");
+  }
+  async function checkTab() {
+    check();
+    await checkDocument();
+    check();
+  }
+  const verified = vaultFrequency() === "idle" || request.requireVerification === true;
+  if (verified && !freshUnlock) await verifyPassphrase(password);
+  await checkTab();
+  if (request.kind === "create") {
+    const { passkey, response } = await createPasskey(request, verified);
+    await checkTab();
+    await withCurrentLogins((logins, append) => {
+      check();
+      if (matchingKeys(logins, request).length) throw new Error("Excluded passkey");
+      if (base) {
+        append(updatePasswordCred(base, { passkeys: [...(base.passkeys ?? []), passkey] }), base);
+      } else {
+        append(createNewPasswordCred({
+          url: request.origin, username: request.username, password: "", description: "", passkeys: [passkey],
+        }));
+      }
+    });
+    await checkTab();
+    return response;
+  } else {
+    const key = await withCurrentLogins(logins =>
+      matchingKeys(logins, request).find(key => key.id === selection));
+    check();
+    if (!key) throw new Error("Passkey removed");
+    const response = await signPasskey(request, key, verified);
+    await checkTab();
+    return response;
+  }
+}
+
 type PromptProps = {
+  freshUnlock?: boolean;
   request: PasskeyRequest;
   approve: (password: string, selection: string, base?: PasswordAdditionCred) => Promise<void>;
   cancel: (native: boolean) => void;
 };
 
-function PasskeyDialog(props: PromptProps) {
+export function PasskeyDialog(props: PromptProps) {
   const { request, cancel } = props;
   const [confirmed, , loaded, loadError] = useBrowserStoreLocal<CredsByUrl>(CREDS_BY_URL, {});
   const [pending, , pendingLoaded, pendingError] = useBrowserStoreLocal<Cred[]>(PENDING_CREDS, []);
@@ -232,7 +260,7 @@ function PasskeyDialog(props: PromptProps) {
   </AlertDialog>;
 }
 
-function PasskeyPrompt({ request, logins, approve, busy, setBusy }: PromptProps & {
+function PasskeyPrompt({ request, logins, approve, freshUnlock, busy, setBusy }: PromptProps & {
   logins: PasswordAdditionCred[]; busy: boolean; setBusy: (value: boolean) => void;
 }) {
   const [error, setError] = useState(false);
@@ -244,7 +272,7 @@ function PasskeyPrompt({ request, logins, approve, busy, setBusy }: PromptProps 
     : keys[0]?.id ?? "");
   const base = candidates.find(login => String(login.id) === selection);
   const blocked = request.requireVerification && vaultFrequency() === "device";
-  const verify = vaultFrequency() === "idle" || request.requireVerification;
+  const verify = !freshUnlock && (vaultFrequency() === "idle" || request.requireVerification);
   const unavailable = create ? keys.length > 0 : !keys.length;
   const valid = create ? selection === "new" || !!base : keys.some(key => key.id === selection);
 

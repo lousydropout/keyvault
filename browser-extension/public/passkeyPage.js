@@ -1,5 +1,5 @@
-// Main world. Leave navigator.credentials untouched until the unlocked panel connects
-// to this document. The page sees only WebAuthn inputs and public responses.
+// Main world. Attach only on the isolated bridge signal. The page sees only
+// WebAuthn inputs and public responses.
 (() => {
   if (window !== top || !isSecureContext || !navigator.credentials || !window.PublicKeyCredential) return;
 
