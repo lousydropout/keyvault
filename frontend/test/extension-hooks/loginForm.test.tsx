@@ -101,6 +101,28 @@ it("prevents a second submission if returning to Vault fails after saving", asyn
   expect(await readPending()).toHaveLength(1);
 });
 
+it("adds the current HTTPS site from Edit without replacing the primary or saving before Update", async () => {
+  await edit(bob);
+  click("Add this site");
+  expect(screen.getByLabelText(/^Website/)).toHaveValue(bob.url);
+  expect(screen.queryByRole("button", { name: "Add this site" })).toBeNull();
+  expect(await readPending()).toHaveLength(1);
+  click("Remove " + origin);
+  click("Add this site");
+  click("Update credential");
+  await saved();
+  expect((await readPending())[1]).toMatchObject({ url: bob.url, linkedSites: [origin] });
+});
+
+it("shows that the current AWS console is covered without adding a redundant address", async () => {
+  const consoleSite = "https://us-east-1.console.aws.amazon.com";
+  vi.mocked(useCurrentTab).mockReturnValue([{ id: 7, origin: consoleSite }, consoleSite]);
+  await edit({ ...bob, url: "aws.amazon.com" });
+  expect(screen.getByText(/already matches the current site/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Add this site" })).toBeNull();
+  expect(screen.getByLabelText(/^Website/)).toHaveValue("aws.amazon.com");
+});
+
 it("keeps HOTP state and a password-only account while changing the primary and linked sites", async () => {
   const otp = parseOtp(seed, "hotp", "18");
   const linked = "https://linked.test";

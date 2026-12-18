@@ -22,9 +22,8 @@ export function validLinkedSites(value: unknown): value is string[] {
     value.every(site => typeof site === "string" && credentialOrigin(site) === site);
 }
 
-// Only a registrable base (including private suffix rules) can suggest
-// another host. Label the actual target on that button, including for
-// historical bare hostnames where the original scheme and port were lost.
+// A primary login can descend through DNS labels within its registrable
+// domain. Check both ends because a child can itself be a hosting boundary.
 export function loginMatch(url: string, origin: string | null, linkedSites?: readonly string[]) {
   if (!url || !origin || credentialOrigin(origin) !== origin) return "none";
   const saved = credentialOrigin(url);
@@ -35,9 +34,9 @@ export function loginMatch(url: string, origin: string | null, linkedSites?: rea
   if (host === site.hostname) return "host";
   if (!site.hostname.endsWith("." + host)) return "none";
   const options = { allowPrivateDomains: true };
-  const base = parse(host, options);
-  return (base.isIcann || base.isPrivate) && base.domain === host &&
-    parse(site.hostname, options).domain === host ? "host" : "none";
+  const parent = parse(host, options);
+  return parent.domain && (parent.isIcann || parent.isPrivate) &&
+    parse(site.hostname, options).domain === parent.domain ? "host" : "none";
 }
 
 export function loginSite(url: string) {

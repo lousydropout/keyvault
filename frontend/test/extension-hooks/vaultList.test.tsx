@@ -55,6 +55,38 @@ it("opens on this site with other accounts and copy controls hidden", async () =
   expect(screen.queryByText("bob")).toBeNull();
 });
 
+it("orders the AWS console, its closest parents, then unrelated sites in both views and search", async () => {
+  const host = "us-east-1.console.aws.amazon.com";
+  const aws = "https://" + host;
+  tab.mockReturnValue([{ id: 7, origin: aws }, aws]);
+  const urls = ["amazon.com", "signin.aws.amazon.com", "aws.amazon.com",
+    "https://console.aws.amazon.com/login", aws, "https://aws.amazon.com/other"];
+  await mount(urls.map((url, id) => ({ ...alice, id: id + 1, username: "account" + id, url })));
+  const sites = () => Array.from(document.querySelectorAll("h2 button bdi"), node => node.textContent);
+  const ordered = [host, "console.aws.amazon.com", "aws.amazon.com", "amazon.com"];
+  expect(button("This site (5)")).toHaveAttribute("aria-pressed", "true");
+  expect(sites()).toEqual(ordered);
+  expect(button(/aws\.amazon\.com\s*2 logins/)).toHaveAttribute("aria-expanded", "true");
+  click("All sites (6)");
+  expect(sites()).toEqual([...ordered, "signin.aws.amazon.com"]);
+  change("Search credentials", "ama");
+  expect(sites()).toEqual([...ordered, "signin.aws.amazon.com"]);
+  click("This site (5)");
+  expect(sites()).toEqual(ordered);
+  expect(fills()).toHaveLength(0);
+});
+
+it("keeps passkey-only entries scoped to the saved origin on child hosts", async () => {
+  const child = "https://child.login.example.com";
+  tab.mockReturnValue([{ id: 7, origin: child }, child]);
+  const row = { ...alice, url: "https://login.example.com", passkeys: [{ ...passkey, rpId: "login.example.com" }] };
+  await mount([row, { ...row, id: bob.id, username: "other", password: "" }]);
+  expect(button("This site (1)")).toHaveAttribute("aria-pressed", "true");
+  expect(button("Fill on child.login.example.com")).toBeEnabled();
+  expect(screen.queryByText("Fill username")).toBeNull();
+  expect(screen.queryByText("other")).toBeNull();
+});
+
 it("groups multiple accounts and requires explicit expansion away from their site", async () => {
   await mount([bob, { ...bob, id: 23, username: "other" }]);
   click("Search all sites");

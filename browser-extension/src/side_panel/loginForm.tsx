@@ -12,7 +12,7 @@ import { View } from "@/components/header";
 import { CRED_TO_BE_EDITED, VIEW } from "@/constants/hookVariables";
 import { useBrowserStore } from "@/hooks/useBrowserStore";
 import { useCurrentTab } from "@/hooks/useCurrentTab";
-import { credentialOrigin } from "@/utils/credentialOrigin";
+import { credentialOrigin, loginMatch, mappingOrigin } from "@/utils/credentialOrigin";
 import { basePasswordCred, createNewPasswordCred, updatePasswordCred, type PasswordAdditionCred } from "@/utils/credentials";
 import { withCurrentLogins } from "@/utils/loginStore";
 import { useOtpEditor } from "./otp";
@@ -27,6 +27,8 @@ function LoginForm({ original, defaultUrl, tabId }: { tabId?: number; original?:
   const mappings = useFormFields(url, tabId, defaultUrl, original?.formFields, !original);
   const icon = useLoginIcon(url, !original, defaultUrl);
   const [linkedSites, setLinkedSites] = useState(original?.linkedSites ?? []);
+  const currentSite = original && defaultUrl && !linkedSites.includes(defaultUrl) &&
+    mappingOrigin(url.trim()) !== defaultUrl ? defaultUrl : null;
   const [username, setUsername] = useState(original?.username ?? "");
   const [password, setPassword] = useState(() => original?.password ?? generatePassword(16, Object.values(groups)));
   const [description, setDescription] = useState(original?.description ?? "");
@@ -77,21 +79,27 @@ function LoginForm({ original, defaultUrl, tabId }: { tabId?: number; original?:
     <label className="field">Website
       <Input id="URL" placeholder="https://example.com" spellCheck={false} value={url}
         required onChange={event => setUrl(event.target.value)} />
-      {url && <span className="hint font-normal">A base domain includes its HTTPS subdomains. Enter a specific sign-in host to limit Fill to that host.</span>}
+      {url && <span className="hint font-normal">Fill includes HTTPS subdomains of this website. A nonstandard port requires an exact match.</span>}
     </label>
+    {currentSite && <div key={currentSite} className="space-y-1 text-sm">
+      <p className="hint">Current site · <bdi className="break-all">{currentSite}</bdi></p>
+      {password && (loginMatch(url.trim(), currentSite) === "none" ?
+        <button type="button" className="text-action block py-1" onClick={() => setLinkedSites(list => [...list, currentSite])}>
+          Add this site
+        </button> : <p className="hint">This login already matches the current site.</p>)}
+      <button type="button" className="text-action block py-1" onClick={() => setUrl(currentSite)}>
+        Replace website with this site
+      </button>
+    </div>}
     {linkedSites.length > 0 && <section className="surface space-y-1">
       <h2>Additional websites</h2>
-      <p className="hint">Keyvault suggests this same login at each address below. Remove an address and save to stop suggesting it there.</p>
+      <p className="hint">Each added address matches only its exact host and port. Choose Update credential to save changes.</p>
       {linkedSites.map(site => <div key={site} className="row">
-        <bdi dir="ltr">{site}</bdi>
+        <bdi dir="ltr" className="break-all">{site}</bdi>
         <button type="button" aria-label={"Remove " + site} className="text-action shrink-0 py-2"
           onClick={() => setLinkedSites(list => list.filter(url => url !== site))}>Remove</button>
       </div>)}
     </section>}
-    {original && defaultUrl && !linkedSites.includes(defaultUrl) && credentialOrigin(url) !== defaultUrl &&
-      <button type="button" className="text-action text-left -mt-2" onClick={() => setUrl(defaultUrl)}>
-        Replace website with · <bdi>{defaultUrl}</bdi>
-      </button>}
     {icon.editor}
     <label className="field">Username
       <Input id="username" placeholder="Email or username" spellCheck={false} value={username}

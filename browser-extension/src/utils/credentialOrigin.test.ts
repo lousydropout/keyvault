@@ -45,10 +45,28 @@ it("accepts only nonempty lists of distinct canonical HTTPS origins", () => {
     expect(validLinkedSites(value)).toBe(false);
 });
 
-it("keeps a saved subdomain narrow and rejects lookalikes, tenants and insecure sites", () => {
+it("matches every parent of the AWS console within the same registrable domain", () => {
+  const origin = "https://us-east-1.console.aws.amazon.com";
+  for (const url of ["amazon.com", "aws.amazon.com", "https://AWS.amazon.com/login", "console.aws.amazon.com"])
+    expect(loginMatch(url, origin)).toBe("host");
+  expect(loginMatch("signin.aws.amazon.com", origin)).toBe("none");
+  expect(loginMatch("aws.amazon.com", "https://us-east-1.signin.aws.amazon.com")).toBe("host");
+  expect(loginMatch("account.apple.com", "https://child.account.apple.com")).toBe("host");
+  expect(loginMatch("login.tenant.github.io", "https://eu.login.tenant.github.io")).toBe("host");
+});
+
+it("rejects parents, siblings, lookalikes, tenant boundaries and insecure sites", () => {
   for (const [url, origin] of [
     ["https://id.apple.com", "https://account.apple.com"],
-    ["account.apple.com", "https://child.account.apple.com"],
+    ["aws.amazon.com", "https://notaws.amazon.com"],
+    ["aws.amazon.com", "https://aws.amazon.com.evil.com"],
+    ["aws.amazon.com", "https://us-east-1.console.aws.amazon.com:8443"],
+    ["https://aws.amazon.com:8443", "https://console.aws.amazon.com:8443"],
+    ["amazonaws.com", "https://bucket.s3.amazonaws.com"],
+    ["s3.amazonaws.com", "https://bucket.s3.amazonaws.com"],
+    ["login.tenant.github.io", "https://login.other.github.io"],
+    ["localhost", "https://sub.localhost"],
+    ["unknown.test", "https://sub.unknown.test"],
     ["https://account.apple.com", "https://apple.com"],
     ["apple.com", "https://notapple.com"],
     ["apple.com", "https://apple.com.fake.test"],

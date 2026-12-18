@@ -120,6 +120,17 @@ try {
   assert.deepEqual(await panel.evaluate(() => window.passwordSent), [false, true, false, true]);
   console.log("PASS ranked logins, email-first fill, password isolation, one-click domain fill and navigation");
 
+  // A saved subdomain beats the base domain on deeper descendants.
+  await site.goto("https://child.other.apple.com/sign-in");
+  await button("This site (2)").waitFor();
+  assert.deepEqual(await panel.locator("article h2 bdi").allTextContents(), ["other.apple.com", "apple.com"]);
+  assert.equal(await input.inputValue(), "");
+  await first.getByRole("button", { name: "Fill on child.other.apple.com" }).click();
+  await first.getByText(/Username filled/).waitFor();
+  assert.equal(await input.inputValue(), "alex3@example.org");
+  assert(!await site.evaluate(() => window.didSubmit));
+  console.log("PASS closest parent ranks first and fills only the selected account on a nested host");
+
   // The menu permits a single explicit fill on another HTTPS site. Saving
   // that site is separate and must never release a login by itself.
   await site.goto("https://secondary.example.org/sign-in?ignored=1");

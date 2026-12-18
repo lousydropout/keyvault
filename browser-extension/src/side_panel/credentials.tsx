@@ -10,7 +10,7 @@ import { NUM_ENTRIES, PUBKEY, VIEW } from "@/constants/hookVariables";
 import { useBrowserStore, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import { useCurrentTab } from "@/hooks/useCurrentTab";
 import { refreshableOrigin, type ActiveSite } from "@/utils/activeSite";
-import { groupLogins, loginMatch } from "@/utils/credentialOrigin";
+import { groupLogins, loginMatch, loginSite } from "@/utils/credentialOrigin";
 import { useLoginIndex, useNoteMatches } from "@/hooks/useLoginIndex";
 import { getNumEntries } from "@/utils/getNumEntries";
 import { useChainInfo } from "./chain";
@@ -41,14 +41,19 @@ function VaultList({ github, index, tab, origin }: {
   const [refresh, setRefresh] = useState("");
   const [thisSite, setThisSite] = useState(true);
   const { site, all, current } = useMemo(() => {
-    const exact: typeof logins = [], related: typeof logins = [], other: typeof logins = [];
+    const exact: typeof logins = [], other: typeof logins = [];
+    const related: { login: typeof logins[number]; depth: number }[] = [];
     for (const login of entries ?? []) {
       const match = loginMatch(login.url, origin, login.linkedSites);
       if (match === "exact") exact.push(login);
-      else if (match === "host" && login.hasPassword) related.push(login);
+      else if (match === "host" && login.hasPassword)
+        related.push({ login, depth: loginSite(login.url).site.split(".").length });
       else other.push(login);
     }
-    const site = [...exact, ...related];
+    // All eligible hosts are suffixes of this tab's hostname. Rank the
+    // closest ancestor first and preserve account order within each host.
+    related.sort((a, b) => b.depth - a.depth);
+    const site = [...exact, ...related.map(row => row.login)];
     return { site, current: new Set(site), all: [...site, ...other] };
   }, [entries, origin]);
   useEffect(() => {
