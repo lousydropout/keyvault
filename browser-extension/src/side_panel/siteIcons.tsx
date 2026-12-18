@@ -1,12 +1,12 @@
 import browser from "webextension-polyfill";
 import { createContext, useContext, useEffect, useState } from "react";
-import { Image } from "lucide-react";
+import { ChevronDown, Image } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { SettingsGroup } from "@/components/SettingsGroup";
 import { useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import { iconId, type IconChange } from "@/utils/cloudItems";
-import { credentialOrigin, loginSite } from "@/utils/credentialOrigin";
+import { credentialOrigin, loginMatch, loginSite } from "@/utils/credentialOrigin";
 import type { CloudItem } from "@/utils/credentials";
 import { iconModeField } from "@/utils/localVault";
 
@@ -138,11 +138,15 @@ export function useLoginIcon(url: string, creating: boolean, activeOrigin: strin
   const saved = options?.icons.get(group);
   const [change, setChange] = useState<IconChange>();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const [feedback, setFeedback] = useState<{ group: string; error?: string }>();
+  const message = feedback?.group === group ? feedback : undefined;
   const [skip, setSkip] = useState(false);
   const draft = change?.group === group ? change : undefined;
   const preview = draft ? draft.body : saved?.body;
   const capture = supported && options?.auto && creating && !saved && !draft && host && activeOrigin === "https://" + host;
+  const subdomain = supported && !creating && host && activeOrigin !== "https://" + host &&
+    loginMatch(url.trim(), activeOrigin) === "host" ? new URL(activeOrigin).host : null;
 
   async function prepare(): Promise<IconChange | undefined> {
     if (!options) return;
@@ -156,40 +160,51 @@ export function useLoginIcon(url: string, creating: boolean, activeOrigin: strin
     } catch { /* A cache miss must never prevent saving a login. */ }
   }
 
-  async function choose(source: File | "browser" | "remove") {
+  async function choose(source: File | "browser" | "remove", from = host) {
     setBusy(true);
-    setError("");
+    setFeedback(undefined);
     try {
       let body: string | undefined;
       if (source === "browser") {
-        if (!host || !await chrome.permissions.request(permission)) {
-          setError("Favicon access was denied. Choose a PNG instead.");
+        if (!from || !await chrome.permissions.request(permission)) {
+          setFeedback({ group, error: "Favicon access was denied. Expand Site icon to choose a PNG." });
           return;
         }
-        try { body = await cachedIcon(host); }
+        try { body = await cachedIcon(from); }
         finally { if (!options?.auto) await chrome.permissions.remove(permission); }
       } else if (source !== "remove") body = await thumbnail(source);
       setChange(body === saved?.body ? undefined : { group, id: await iconId(group), base: saved, body });
+      if (body === saved?.body) setFeedback({ group });
     } catch {
-      setError(source === "browser" ? "No cached favicon available. Visit this site first or choose a PNG." :
-        "Couldn’t update the icon. Choose a PNG up to 1 MiB and 2048 × 2048 pixels.");
+      setFeedback({ group, error: source === "browser" ? `No cached favicon for ${from}. Visit the site and retry or choose a PNG under Site icon.` :
+        "Couldn’t update the icon. Choose a PNG up to 1 MiB and 2048 × 2048 pixels." });
     } finally { setBusy(false); }
   }
 
+  const cacheButton = supported && host && <Button type="button" size="sm" variant="secondary"
+    className="h-8 px-2 text-[13px]" disabled={busy} onClick={() => choose("browser")}>
+    {creating ? "Use cached favicon" : preview ? "Refresh favicon" : "Cache favicon"}
+  </Button>;
   const editor = options && url.trim() && group.length <= 512 && <div className="space-y-2">
     {capture && <label className="flex gap-2 items-center text-sm">
       <input type="checkbox" checked={!skip} onChange={e => setSkip(!e.target.checked)} />
       Save this site’s favicon if available
     </label>}
-    <details className="surface">
-      <summary className="text-action cursor-pointer">
-        {preview && <img src={preview} alt="" width="20" height="20" className="inline mr-2" />}
-        Site icon{draft && (preview ? " · New" : " · Remove")}
-      </summary>
-      <div className="mt-3 space-y-2">
+    <div className="surface space-y-2">
+      <div className="row flex-wrap">
+        <button type="button" className="text-action flex items-center gap-1.5" aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}>
+          {preview && <img src={preview} alt="" width="20" height="20" />}
+          Site icon
+          <ChevronDown size={14} aria-hidden className={expanded ? "rotate-180" : ""} />
+        </button>
+        {!creating && cacheButton}
+      </div>
+      {expanded && <div className="space-y-2">
         <p className="hint">Saving changes the icon for all logins under <bdi>{site}</bdi>. Choose a PNG up to 1 MiB and 2048 × 2048 pixels.</p>
-        {supported && host && <Button type="button" size="sm" variant="secondary" disabled={busy}
-          onClick={() => choose("browser")}>Use cached favicon</Button>}
+        {creating && cacheButton}
+        {subdomain && <button type="button" className="text-action break-all text-left" disabled={busy}
+          onClick={() => choose("browser", subdomain)}>Use favicon from <bdi>{subdomain}</bdi></button>}
         <input type="file" aria-label="Choose site icon" accept="image/png" disabled={busy} className="w-full min-w-0 text-xs"
           onChange={e => {
             const file = e.target.files?.[0];
@@ -198,11 +213,16 @@ export function useLoginIcon(url: string, creating: boolean, activeOrigin: strin
           }} />
         {saved && preview && <Button type="button" variant="outline" size="sm" disabled={busy}
           onClick={() => choose("remove")}>Remove icon</Button>}
-        {draft && <Button type="button" variant="ghost" size="sm" disabled={busy}
-          onClick={() => { setChange(undefined); setError(""); }}>Undo</Button>}
-        {error && <p role="alert">{error}</p>}
-      </div>
-    </details>
+      </div>}
+      {busy ? <p role="status" className="hint">Reading icon…</p> : message && (message.error
+        ? <p role="alert" className="break-words">{message.error}</p>
+        : <p role="status" className="hint">This icon is already saved.</p>)}
+      {draft && <div className="row">
+        <p role="status" className="hint">Choose {creating ? "Add credential" : "Update credential"} to {preview ? "save" : "remove"} this icon for all logins under <bdi className="break-all">{site}</bdi>.</p>
+        <button type="button" className="text-action" disabled={busy}
+          onClick={() => { setChange(undefined); setFeedback(undefined); }}>Undo</button>
+      </div>}
+    </div>
   </div>;
   return { editor, busy, prepare };
 }

@@ -28,6 +28,50 @@ function browserAccess() {
 afterEach(() => vi.unstubAllGlobals());
 
 const site = "https://example.test";
+function EditIcon({ active = site, url = site }: { active?: string; url?: string }) {
+  return useLoginIcon(url, false, active).editor;
+}
+
+function editIcon(active = site, url = site) {
+  return render(<SiteIcons.Provider value={{ icons: new Map(), auto: false, removed: new Set() }}>
+    <EditIcon active={active} url={url} />
+  </SiteIcons.Provider>);
+}
+
+it("offers a manual cache action without expanding Site icon or requesting permission on open", async () => {
+  const { request, fetch, remove } = browserAccess();
+  request.mockResolvedValue(false);
+  editIcon();
+  expect(request).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Site icon" })).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(screen.getByRole("button", { name: "Cache favicon" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("denied");
+  expect(fetch).not.toHaveBeenCalled();
+  expect(remove).not.toHaveBeenCalled();
+});
+
+it("uses the saved host unless the matching subdomain is explicitly chosen and releases manual access", async () => {
+  const { fetch, remove } = browserAccess();
+  editIcon("https://us-east-1.console.aws.amazon.com", "aws.amazon.com");
+  fireEvent.click(screen.getByRole("button", { name: "Cache favicon" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("No cached favicon for aws.amazon.com");
+  fireEvent.click(screen.getByRole("button", { name: "Site icon" }));
+  fireEvent.click(screen.getByRole("button", { name: "Use favicon from us-east-1.console.aws.amazon.com" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("No cached favicon for us-east-1.console.aws.amazon.com");
+  expect(remove).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(globalThis.fetch).mock.calls.map(([url]) => (url as URL).searchParams.get("pageUrl")))
+    .toEqual(["https://aws.amazon.com/", "https://no-icon.invalid/",
+      "https://us-east-1.console.aws.amazon.com/", "https://no-icon.invalid/"]);
+  expect(fetch).toHaveBeenCalledTimes(4);
+});
+
+it.each(["https://aws.amazon.com", "https://evilaws.amazon.com", "https://aws.amazon.com.evil.test", "http://console.aws.amazon.com"])(
+  "does not offer a second icon source for %s", active => {
+    editIcon(active, "aws.amazon.com");
+    fireEvent.click(screen.getByRole("button", { name: "Site icon" }));
+    expect(screen.queryByRole("button", { name: /Use favicon from/ })).toBeNull();
+  });
+
 function editor(creating: boolean, active = site, removed = new Set<number>()) {
   const value = { icons: new Map(), auto: true, removed };
   return renderHook(() => useLoginIcon(site, creating, active), {
