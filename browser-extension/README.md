@@ -100,6 +100,18 @@ From `browser-extension/`, run `bun run build-firefox` for `packages/keyvault-fi
 
 For Chromium, follow the [installation steps](../README.md#start-here) using `dist/`. For an existing installation, follow [upgrading an unpacked extension](../README.md#upgrading-an-unpacked-extension). Test Firefox builds as temporary add-ons in an isolated development profile. The Chrome guide describes the Chromium build.
 
+### Workflow tests
+
+The extension uses XState 5 for multi-step workflows. The [machines](src/machines) describe which events are allowed. UI components and browser adapters handle permissions, storage, and cryptography.
+
+- Vault access handles setup, unlock, recovery, session expiry, and logout. A lock interrupts pending setup.
+- Passkey connections track the active request. The panel and popup share the approval flow. Canceling a request invalidates its pending result, even if a site reuses the request ID.
+- S3 and Drive setup require a key download for create or move. Restore requires a validated backup and a checkpoint choice for the selected provider.
+- Browser password imports require a preview and confirmation. A changed vault requires a fresh review.
+- Browser transfers enforce separate send and receive sequences. Closing either end stops that session.
+
+Keep passphrases, recovery codes, private keys, storage tokens, and imported passwords out of machine events and context. Run `bun test src/machines/__tests__` from `browser-extension/` for transition tests. These include a simulated clock for timeouts and tests for duplicate, canceled, and out-of-order events. Run `bun run test:extension-hooks` at the repository root for UI integration tests.
+
 ## Credential storage
 
 Read the [technical paper](../docs/papers/technical-paper.md) for local field protection, GitHub replication and wallet publication. The [mathematics](../docs/papers/mathematics.md) covers key derivation and authentication.

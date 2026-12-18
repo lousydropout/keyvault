@@ -1,3 +1,5 @@
+import { useMachine } from "@xstate/react";
+import { cloudSetupMachine } from "../machines/cloudSetup.machine";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Cloud, Download } from "lucide-react";
 import { SecretInput } from "../components/SecretInput";
@@ -89,81 +91,91 @@ export function CloudAccessForm({ kind, target, label, disabled, onConnect }: {
 
 export function CloudSetup({ moving, cancel }: { moving: boolean; cancel: () => void }) {
   const [stored] = useCryptoKeyManager();
-  const [kind, setKind] = useState<Destination["kind"]>("s3");
-  const [restore, setRestore] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [state, send, actor] = useMachine(cloudSetupMachine, { input: { moving } });
+  const { kind, mode, checkpoint, keyReady, error } = state.context;
+  const restore = mode === "restore";
+  const busy = !state.matches("editing");
   const [candidate, setCandidate] = useState<VaultBackup>();
   const [receipt, setReceipt] = useState<File>();
-  const [skip, setSkip] = useState(false);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
   const name = kind === "s3" ? "S3" : "Google Drive";
   const backup = moving ? stored : candidate;
   function save(key: VaultBackup) {
     download(key, "keyvault_backup.json");
-    setSaved(true);
+    send({ type: "DOWNLOADED" });
   }
   return <main className="page mx-auto max-w-md">
     <button className="text-action flex gap-1 items-center" disabled={busy} onClick={cancel}><ArrowLeft size={15}/>Back</button>
     <h1 className="flex gap-2 items-center"><Cloud size={22}/>{moving ? "Move vault" : "Cloud storage"}</h1>
     <div className="grid grid-cols-2 gap-2">{(["s3","drive"] as const).map(option =>
       <Button key={option} disabled={busy} aria-pressed={option === kind} variant={option === kind ? "default" : "secondary"}
-        onClick={() => { setKind(option); setReceipt(undefined); setSkip(false); }}>{option === "s3" ? "S3 compatible" : "Google Drive"}</Button>)}</div>
+        onClick={() => { if (kind !== option) { setReceipt(undefined); send({ type: "PROVIDER", kind: option }); } }}>{option === "s3" ? "S3 compatible" : "Google Drive"}</Button>)}</div>
     <section className="surface space-y-3">
       {moving ? <p className="hint">Copy this browser’s history to a new location. Sync here will switch to {name}. Other devices and old copies stay in place. Wallet-only contacts stay local.</p> :
         <div className="grid grid-cols-2 gap-2">{[false,true].map(value =>
           <Button key={String(value)} disabled={busy} aria-pressed={value === restore} variant={value === restore ? "default" : "ghost"}
             onClick={() => {
               if (restore === value) return;
-              setRestore(value); setCandidate(undefined); setSaved(false); setSkip(false); setReceipt(undefined); setError("");
+              setCandidate(undefined); setReceipt(undefined);
+              send({ type: "MODE", mode: value ? "restore" : "create" });
             }}>{value ? "Restore" : "Create"}</Button>)}</div>}
       <h2>{restore ? "1. Open your vault backup" : "1. Save your vault key"}</h2>
       {restore ? <>
         <label className="field">Vault backup
           <Input type="file" disabled={busy} onChange={async e => {
             const file = e.target.files?.[0];
-            setCandidate(undefined); setError("");
-            if (!file) return;
-            setBusy(true);
+            if (!actor.getSnapshot().can({ type: "READ" })) return;
+            setCandidate(undefined);
+            if (!file) return send({ type: "CLEAR" });
+            send({ type: "READ" });
             try {
               if (file.size > 16384) throw new Error();
               const selected = JSON.parse(await file.text());
               await openVaultKeys(selected);
               setCandidate(selected);
-            } catch { setError("Choose your original Keyvault backup JSON file."); }
-            finally { setBusy(false); }
+              send({ type: "VALIDATED" });
+            } catch { send({ type: "INVALID" }); }
           }}/>
         </label>
         <label className="field">Signed checkpoint (optional)
-          <Input type="file" disabled={busy} onChange={e => setReceipt(e.target.files?.[0])}/>
+          <Input type="file" disabled={!state.can({ type: "CHECKPOINT", choice: "selected" })} key={kind} onChange={e => {
+            const file = e.target.files?.[0];
+            setReceipt(file);
+            send({ type: "CHECKPOINT", choice: file ? "selected" : "missing" });
+          }}/>
         </label>
-        {!receipt && <label className="hint flex gap-2 items-start"><input type="checkbox" disabled={busy} checked={skip}
-          onChange={e => setSkip(e.target.checked)}/>Restore without a checkpoint. An older copy could be missing recent changes.</label>}
+        {!receipt && <label className="hint flex gap-2 items-start"><input type="checkbox" disabled={!state.can({ type: "CHECKPOINT", choice: "skipped" })} checked={checkpoint === "skipped"}
+          onChange={e => send({ type: "CHECKPOINT", choice: e.target.checked ? "skipped" : "missing" })}/>Restore without a checkpoint. An older copy could be missing recent changes.</label>}
       </> : <>
         <p className="hint">Keep this private key separate from storage. You need it to restore, even if you remember your passphrase.</p>
         {moving ? <SensitiveExport disabled={!backup || busy} download={() => backup && save(backup)}/> :
           <Button className="w-full" variant="secondary" disabled={busy} onClick={async () => {
-            setBusy(true);
+            if (!actor.getSnapshot().can({ type: "PREPARE" })) return;
+            send({ type: "PREPARE" });
             try { const key = backup ?? await createVaultBackup(); setCandidate(key); save(key); }
-            catch { setError("Could not prepare the vault key."); }
-            finally { setBusy(false); }
+            catch { send({ type: "INVALID" }); }
           }}><Download size={15}/>Download vault backup</Button>}
-        {saved && <p className="hint" role="status">Download requested. Check that you have the file before continuing.</p>}
+        {keyReady && <p className="hint" role="status">Download requested. Check that you have the file before continuing.</p>}
       </>}
       {error && <p role="alert">{error}</p>}
     </section>
     <section className="surface space-y-3">
       <h2>2. Connect {name}</h2>
-      <CloudAccessForm key={kind + restore} kind={kind} disabled={busy || !backup || (restore ? !receipt && !skip : !saved)}
+      <CloudAccessForm key={kind + restore} kind={kind} disabled={!backup || !state.can({ type: "CONNECT" })}
         label={moving ? "Move to " + name : restore ? "Restore from " + name : "Create " + name + " vault"}
         onConnect={async (target, access, active) => {
           if (!backup || !active()) return;
+          if (actor.getSnapshot() !== state || !state.can({ type: "CONNECT" }))
+            throw new StorageError("Setup changed. Review your choices and connect again.");
           if (receipt && receipt.size > 16384) throw new StorageError("Choose a Keyvault checkpoint file.");
-          setBusy(true);
+          send({ type: "CONNECT" });
           try {
-            await install(moving ? "move" : restore ? "restore" : "create", await location(target), access, backup, active, await receipt?.text());
+            await install(mode, await location(target), access, backup, active, await receipt?.text());
+            send({ type: "INSTALLED" });
             cancel();
-          } finally { setBusy(false); }
+          } catch (reason) {
+            send({ type: "FAILED" });
+            throw reason;
+          }
         }}/>
     </section>
   </main>;

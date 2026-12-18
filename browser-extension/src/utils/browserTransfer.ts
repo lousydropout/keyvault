@@ -1,3 +1,5 @@
+import { createActor } from "xstate";
+import { browserTransferMachine, type TransferEvent } from "../machines/browserTransfer.machine";
 import browser from "webextension-polyfill";
 import { checkPair, expired, hostName, lifetime, packet, type Endpoint, type Pair,
   type Role, type Stage } from "../../../shared/browserTransfer";
@@ -57,17 +59,17 @@ export function connectTransfer(key: CryptoKey, role: Role, update: (state: Prog
   const session = sessionId();
   const self: Endpoint = { role, until: Date.now() + lifetime, id: crypto.randomUUID().replaceAll("-", "") };
   const port = chrome.runtime.connectNative(hostName);
-  let phase: Phase = "opening";
+  const actor = createActor(browserTransferMachine, { input: { role } }).start();
   let pair: Pair | undefined;
-  let closed = false;
   const timer = setTimeout(() => close("Transfer expired. Start again in both panels."), lifetime);
   function revoked(change: { permissions?: readonly string[] }) {
     if (change.permissions?.includes("nativeMessaging")) close("Browser transfer permission removed.");
   }
   browser.permissions.onRemoved.addListener(revoked);
   function close(reason = "Transfer cancelled.") {
-    if (closed) return;
-    closed = true;
+    const { value: phase } = actor.getSnapshot();
+    if (phase === "closed") return;
+    actor.send({ type: "CLOSE" });
     clearTimeout(timer);
     browser.permissions.onRemoved.removeListener(revoked);
     port.disconnect();
@@ -76,35 +78,41 @@ export function connectTransfer(key: CryptoKey, role: Role, update: (state: Prog
       phase === "sent" ? "No receipt. Check the other panel before retrying." : reason, saved || confirmed);
   }
   function check() {
-    if (closed || session !== sessionId() || sessionExpired() || Date.now() >= self.until ||
+    if (actor.getSnapshot().matches("closed") || session !== sessionId() || sessionExpired() || Date.now() >= self.until ||
         (pair && expired(pair))) throw Error("Transfer closed");
   }
-  function show(next: Phase) {
+  function advance(type: Exclude<TransferEvent, "CLOSE">) {
     check();
-    phase = next;
+    if (!actor.getSnapshot().can({ type })) throw Error("Unexpected transfer event");
+    actor.send({ type });
+    const { value } = actor.getSnapshot();
+    if (value === "closed") return;
+    const phase = value === "authorizing" || value === "verifying" || value === "storing" ||
+      value === "sealing" || value === "confirming" ? "busy" : value;
     update({ phase, self, peer: role === "send" ? pair?.to : pair?.from });
   }
-  async function post(type: Stage, next: Phase, item?: Secret) {
+  async function post(type: Stage, next: "READY_SENT" | "SAVED" | "SECRET_SENT", item?: Secret) {
     check();
     const encrypted = await sealTransfer(key, pair!, type, item);
-    show(next);
+    advance(next);
     port.postMessage(encrypted);
   }
   async function receive(message: { type: string }) {
     check();
-    if (phase === "opening" && message.type === "listening") return show("waiting");
+    const phase = actor.getSnapshot().value;
+    if (message.type === "listening") return advance("LISTENING");
     if (phase === "waiting" && message.type === "pair") {
       pair = checkPair(message, self);
-      return show(role === "receive" ? "approve" : "pending");
+      return advance("PAIRED");
     }
     if (!pair) throw Error();
     if (phase === "pending") {
-      show("busy");
+      advance("CHECK_READY");
       await openTransfer(key, pair, "ready", message);
-      return show("choose");
+      return advance("READY_VERIFIED");
     }
     if (phase === "receiving") {
-      show("busy");
+      advance("CHECK_SECRET");
       const item = await openTransfer(key, pair, "secret", message);
       if (!item) throw Error();
       check();
@@ -113,12 +121,12 @@ export function connectTransfer(key: CryptoKey, role: Role, update: (state: Prog
         if (rows.length >= 100) throw Error("Inbox full");
         rows.unshift({ ...item, id: crypto.randomUUID(), received: Date.now() });
       });
-      return post("receipt", "saved");
+      return post("receipt", "SAVED");
     }
     if (phase === "sent") {
-      show("busy");
+      advance("CHECK_RECEIPT");
       await openTransfer(key, pair, "receipt", message);
-      show("confirmed");
+      advance("CONFIRMED");
       port.postMessage({ type: "confirmed" });
       return;
     }
@@ -127,27 +135,27 @@ export function connectTransfer(key: CryptoKey, role: Role, update: (state: Prog
   }
   port.onDisconnect.addListener(() => {
     void chrome.runtime.lastError;
-    close(phase === "opening" ? "Cannot reach the CLI. Check its installation and extension ID." :
+    close(actor.getSnapshot().matches("opening") ? "Cannot reach the CLI. Check its installation and extension ID." :
       "Transfer disconnected. Start again in both panels.");
   });
   port.onMessage.addListener(message => {
     void receive(message).catch(() => close("Cannot verify or save this transfer. Check the vault keys and try again."));
   });
-  show("opening");
+  update({ phase: "opening", self });
   port.postMessage(self);
   return {
     cancel: () => close(),
     accept: () => {
-      if (phase !== "approve" || closed) return;
-      try { show("busy"); } catch { return close("Transfer expired."); }
-      void post("ready", "receiving").catch(() => close("Could not approve this transfer."));
+      if (!actor.getSnapshot().can({ type: "ACCEPT" })) return;
+      try { advance("ACCEPT"); } catch { return close("Transfer expired."); }
+      void post("ready", "READY_SENT").catch(() => close("Could not approve this transfer."));
     },
     send: async (read: () => Promise<Secret>) => {
-      if (phase !== "choose" || closed) return;
+      if (!actor.getSnapshot().can({ type: "SEND" })) return;
       try {
-        show("busy");
+        advance("SEND");
         const item = await read();
-        await post("secret", "sent", item);
+        await post("secret", "SECRET_SENT", item);
       } catch { close("Could not send. Check the selected secret and try again."); }
     },
   };

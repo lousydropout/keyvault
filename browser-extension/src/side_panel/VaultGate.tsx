@@ -1,9 +1,11 @@
-import { createContext, FormEvent, ReactNode, useEffect, useRef, useState } from "react";
+import { useMachine } from "@xstate/react";
+import { vaultAccessMachine } from "@/machines/vaultAccess.machine";
+import { createContext, FormEvent, ReactNode, useEffect, useState } from "react";
 import browser from "webextension-polyfill";
-import { closeVault, HEADER, TIMED_ACCESS, lockVault, logoutVault, newRecoveryCode, remainingTime, resumeVault, sameVault, sessionExpired, unlockVault, vaultFrequency } from "@/utils/localVault";
+import { closeVault, HEADER, TIMED_ACCESS, lockVault, logoutVault, newRecoveryCode, remainingTime, resumeVault, sameVault, sessionExpired, sessionId, unlockVault, vaultFrequency } from "@/utils/localVault";
 import { Lock, LockOpen, ShieldCheck } from "lucide-react";
 import { NewProtection, RecoveryCode, ProtectionChoice, releaseLockAccess, requestLockAccess } from "@/components/Protection";
-import { duration, idleTimeout, sessionField, type Frequency } from "@/utils/unlockPolicy";
+import { duration, idleTimeout, sessionField } from "@/utils/unlockPolicy";
 import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { Button } from "@/components/ui/button";
 import { SecretInput } from "@/components/SecretInput";
@@ -12,44 +14,40 @@ export const LogoutContext = createContext<(() => void) | null>(null);
 
 type Approval = { origin: string; unlock: () => void; cancel: (native: boolean) => void };
 export function VaultGate({ children, approval }: { children: ReactNode; approval?: Approval }) {
-  const [mode, setMode] = useState<"loading" | "create" | "unlock" | "recover" | "open" | "clearing">("loading");
+  const [state, send, actor] = useMachine(vaultAccessMachine);
+  const { form: mode, error, frequency, loggedOut, generation } = state.context;
+  const busy = state.matches("submitting");
+  const open = state.matches("open");
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [loggedOut, setLoggedOut] = useState(false);
-  const creatingHere = useRef(false);
-  const [generation, setGeneration] = useState(0);
-  const [updated, setUpdated] = useState(false);
-  const [frequency, setFrequency] = useState<Frequency>("idle");
-  function startSetup() {
-    if (approval) return approval.cancel(false);
+  function startSetup(loggedOut = false) {
     closeVault();
+    if (approval) return approval.cancel(false);
     setCode(newRecoveryCode());
-    setFrequency("idle");
-    setError("");
-    setBusy(false);
-    setMode("create");
+    send({ type: "SETUP", loggedOut });
   }
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
-    let notice: ReturnType<typeof setTimeout>;
+
     const channel = new BroadcastChannel("keyvault-lock");
     function close() {
       clearTimeout(timer);
       closeVault();
-      if (approval) return approval.cancel(false);
-      setMode(previous => previous === "open" ? "unlock" : previous);
+      send({ type: "LOCK" });
+      approval?.cancel(false);
+      if (actor.getSnapshot().context.form !== "create") setCode("");
     }
     function lock(expired = false) {
       clearTimeout(timer);
-      void lockVault(expired).catch(() => setError("Could not clear remembered access. Reopen Settings to check protection."));
-      setMode(previous => previous === "open" ? "unlock" : previous);
+      void lockVault(expired).catch(() => send({ type: "REVOKE_FAILED" }));
+      send({ type: "LOCK" });
+      if (actor.getSnapshot().context.form !== "create") setCode("");
       if (!expired) channel.postMessage("lock");
       approval?.cancel(false);
     }
     function schedule() {
       clearTimeout(timer);
+      if (!actor.getSnapshot().matches("open")) return;
       const policy = vaultFrequency();
       if (policy === "idle") timer = setTimeout(() => lock(true), idleTimeout);
       else if (duration(policy)) {
@@ -63,12 +61,9 @@ export function VaultGate({ children, approval }: { children: ReactNode; approva
     }
     function wake() { if (sessionExpired()) schedule(); }
     function lockAll() { lock(); }
-    function opened() { setGeneration(n => n + 1); schedule(); }
     function protectionChanged() {
-      opened();
-      setUpdated(true);
-      clearTimeout(notice);
-      notice = setTimeout(() => setUpdated(false), 4000);
+      send({ type: "PROTECTION_CHANGED" });
+      schedule();
     }
     function headerChanged(changes: Record<string, browser.Storage.StorageChange>, area: string) {
       const field = sessionField(vaultFrequency());
@@ -78,9 +73,8 @@ export function VaultGate({ children, approval }: { children: ReactNode; approva
       const next = changes[HEADER].newValue;
       if (next === undefined) {
         clearTimeout(timer);
-        setLoggedOut(true);
-        startSetup();
-      } else if (!creatingHere.current) {
+        startSetup(true);
+      } else {
         // Wait for the writer to finish installing its header before comparing
         // identities. Invalidate panels holding a previous local data key.
         void navigator.locks.request("keyvault:local-vault", () => {
@@ -88,21 +82,23 @@ export function VaultGate({ children, approval }: { children: ReactNode; approva
           close();
           setCode("");
           if ((next as { version: number }).version === 2) initialize();
-          else setMode("unlock");
+          else send({ type: "REPLACED" });
         });
       }
     }
     function initialize() {
-      setMode("loading");
+      send({ type: "RELOAD" });
+      const attempt = actor.getSnapshot();
       void resumeVault().then(result => {
-        if (!live) return;
+        if (!live || actor.getSnapshot() !== attempt) return;
         if (result === "create") startSetup();
+        else if (result === "unlock") send({ type: "LOCK" });
         else {
-          setMode(result);
-          if (result === "open") schedule();
+          send({ type: "RESUMED" });
+          schedule();
         }
       }).catch(() => {
-        if (live) setError("Unable to open the local vault. Check this profile’s storage and keep your backup files.");
+        if (live && actor.getSnapshot() === attempt) send({ type: "LOAD_FAILED" });
       });
     }
     browser.storage.onChanged.addListener(headerChanged);
@@ -114,7 +110,7 @@ export function VaultGate({ children, approval }: { children: ReactNode; approva
     window.addEventListener("keydown", activity);
     window.addEventListener("focus", wake);
     document.addEventListener("visibilitychange", wake);
-    window.addEventListener("keyvault-open", opened);
+    window.addEventListener("keyvault-open", schedule);
     window.addEventListener("keyvault-protection-changed", protectionChanged);
     return () => {
       live = false;
@@ -128,22 +124,21 @@ export function VaultGate({ children, approval }: { children: ReactNode; approva
       window.removeEventListener("keydown", activity);
       window.removeEventListener("focus", wake);
       document.removeEventListener("visibilitychange", wake);
-      clearTimeout(notice);
       window.removeEventListener("keyvault-protection-changed", protectionChanged);
-      window.removeEventListener("keyvault-open", opened);
+      window.removeEventListener("keyvault-open", schedule);
     };
   }, []);
   async function logout() {
     // Unmount the dashboard before clearing its persisted navigation and data.
     // The header removal event returns every panel to setup on success.
-    setMode("clearing");
+    if (!actor.getSnapshot().matches("open")) return;
+    send({ type: "LOGOUT" });
     try {
       await logoutVault();
       void releaseLockAccess();
     } catch {
       closeVault();
-      setMode("unlock");
-      setError("Could not clear this browser’s vault. Unlock to retry or reopen the panel.");
+      send({ type: "CLEAR_FAILED" });
     }
   }
   const brand = <header className="row px-4 pt-3 pb-2">
@@ -152,41 +147,44 @@ export function VaultGate({ children, approval }: { children: ReactNode; approva
       <strong className="text-base tracking-tight">Keyvault</strong>
       <span className="text-xs text-muted-foreground">v{globalThis.chrome?.runtime?.getManifest?.().version}</span>
     </div>
-    {mode === "open" && vaultFrequency() !== "device" && <button className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground p-2 -mr-2"
+    {open && vaultFrequency() !== "device" && <button className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground p-2 -mr-2"
       onClick={() => window.dispatchEvent(new Event("keyvault-lock"))}><Lock size={14} />Lock vault</button>}
   </header>;
-  if (mode === "open") return <LogoutContext.Provider key={generation} value={logout}>
+  if (open) return <LogoutContext.Provider key={generation} value={logout}>
     {brand}{children}
-    {updated && <p role="status" className="fixed bottom-4 inset-x-4 z-50 pointer-events-none text-center bg-accent text-sm rounded-lg shadow-lg p-3">Browser protection updated.</p>}
+    {state.matches({ open: "updated" }) && <p role="status" className="fixed bottom-4 inset-x-4 z-50 pointer-events-none text-center bg-accent text-sm rounded-lg shadow-lg p-3">Browser protection updated.</p>}
   </LogoutContext.Provider>;
-  if (mode === "clearing") return <p role="status" className="p-6">Clearing this browser’s vault…</p>;
-  if (mode === "loading") return <p className="p-6">{error || "Opening local storage…"}</p>;
+  if (state.matches("clearing")) return <p role="status" className="p-6">Clearing this browser’s vault…</p>;
+  if (state.matches("loading") || state.matches("failed")) return <p className="p-6">{error || "Opening local storage…"}</p>;
   const creating = mode === "create";
   const changing = mode !== "unlock";
   const device = creating && frequency === "device";
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || mode === "loading" || mode === "open" || mode === "clearing") return;
-    const data = new FormData(event.currentTarget);
+    if (actor.getSnapshot() !== state || !state.matches("editing")) return;
+    const eventForm = event.currentTarget;
+    const data = new FormData(eventForm);
     const password = String(data.get("password") ?? "");
-    if (!device && changing && password !== data.get("confirm")) return setError("Passphrases do not match.");
-    creatingHere.current = true;
-    setBusy(true);
-    setError("");
+    if (!device && changing && password !== data.get("confirm")) return send({ type: "MISMATCH" });
+    send({ type: "SUBMIT" });
+    const attempt = actor.getSnapshot();
     try {
-      if (creating && !await requestLockAccess(frequency)) return setError("Allow computer lock detection or choose a different interval.");
+      if (creating) {
+        const before = sessionId();
+        const granted = await requestLockAccess(frequency);
+        if (actor.getSnapshot() !== attempt || sessionId() !== before) return;
+        if (!granted) return send({ type: "DENIED" });
+      }
       await unlockVault(mode, password, creating ? code : String(data.get("code")).trim(), frequency, mode === "recover" ? code : "");
+      if (actor.getSnapshot() !== attempt || !eventForm.isConnected) return;
       approval?.unlock();
       setCode("");
-      setMode("open");
+      send({ type: "OPENED" });
       window.dispatchEvent(new Event("keyvault-open"));
     } catch {
-      setError(creating ? "Setup failed. Reopen the panel and check available browser storage." :
-        "Could not open this vault. Check your passphrase or recovery code and the stored data.");
+      if (actor.getSnapshot() === attempt) send({ type: "OPEN_FAILED" });
     } finally {
       if (mode !== "unlock") void releaseLockAccess();
-      creatingHere.current = false;
-      setBusy(false);
     }
   }
   return <>{brand}<form key={mode} onSubmit={submit} className="page mx-auto max-w-sm mt-4">
@@ -199,7 +197,7 @@ export function VaultGate({ children, approval }: { children: ReactNode; approva
         changing ? "Enter your current recovery code and save the replacement below. Resetting restores the five-minute lock." : "Enter your local passphrase to access your vault."}</p>
     </div>
     {creating ? <>
-      <ProtectionChoice value={frequency} change={v => { setFrequency(v); setError(""); }} disabled={busy} />
+      <ProtectionChoice value={frequency} change={frequency => send({ type: "CHOOSE", frequency })} disabled={busy} />
       {!device && <NewProtection code={code} busy={busy} />}
     </> : <>
       {mode === "recover" && <SecretInput id="recovery-code" label="Local recovery code" name="code" required disabled={busy} />}
@@ -217,7 +215,7 @@ export function VaultGate({ children, approval }: { children: ReactNode; approva
       <Button type="button" variant="outline" onClick={() => approval.cancel(false)}>Deny</Button>
     </div>}
     {!approval && !creating && <Button type="button" variant="outline" disabled={busy} onClick={() => {
-      setError(""); setCode(changing ? "" : newRecoveryCode()); setMode(changing ? "unlock" : "recover");
+      setCode(changing ? "" : newRecoveryCode()); send({ type: changing ? "BACK" : "RECOVER" });
     }}>{changing ? "Back to unlock" : "Use recovery code"}</Button>}
 
   </form></>;

@@ -1,3 +1,5 @@
+import { useMachine } from "@xstate/react";
+import { browserImportMachine } from "@/machines/browserImport.machine";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, CheckCircle2, FileUp, ShieldAlert } from "lucide-react";
 import {
@@ -19,7 +21,6 @@ type Props = {
   close: () => void;
 };
 type Counts = ReturnType<typeof totals>;
-type Step = "choose" | "preview" | "confirm" | "done";
 const titles = { choose: "Import passwords", preview: "Preview logins", confirm: "Confirm import", done: "Import complete" };
 const filters = { new: "New", conflict: "Conflicts", duplicate: "Duplicates", skipped: "Skipped" };
 const kinds = Object.keys(filters) as PreviewRow["kind"][];
@@ -179,16 +180,16 @@ function Summary({ counts }: { counts: Counts }) {
 }
 
 export function BrowserImport({ logins, github, close }: Props) {
-  const [step, setStep] = useState<Step>("choose");
+  const [state, send, actor] = useMachine(browserImportMachine);
+  const { counts: result, error } = state.context;
+  const busy = state.matches("reading") || state.matches("saving");
+  const step = state.value === "reading" ? "choose" : state.value === "saving" ? "confirm" : state.value;
   const [rows, setRows] = useState<PreviewRow[]>([]);
   const [choices, setChoices] = useState<Decisions>(new Map());
-  const [result, setResult] = useState<Counts>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const [session] = useState(sessionId);
   const live = useRef(true);
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => () => { live.current = false; }, []);
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
     heading.current?.focus({ preventScroll: true });
@@ -196,42 +197,40 @@ export function BrowserImport({ logins, github, close }: Props) {
   const active = () => live.current && sessionId() === session && !sessionExpired();
 
   async function load(file: File) {
-    setBusy(true);
-    setError("");
+    if (!active() || !actor.getSnapshot().matches("choose")) return;
+    send({ type: "LOAD" });
     try {
       const input = await readBrowserCsv(file);
       if (!active()) return;
       setRows(previewBrowserImport(input, logins));
-      setStep("preview");
+      send({ type: "PARSED" });
     } catch (cause) {
-      setError(cause instanceof CsvError ? cause.message : "Could not read this file. Select a browser password CSV.");
-    } finally { setBusy(false); }
+      if (active()) send({ type: "INVALID", message: cause instanceof CsvError ? cause.message :
+        "Could not read this file. Select a browser password CSV." });
+    }
   }
 
   async function save() {
-    if (busy || !active()) return;
-    setBusy(true);
-    setError("");
+    if (!active() || !actor.getSnapshot().matches("confirm")) return;
+    send({ type: "SAVE" });
     try {
-      const counts = await withCurrentLogins((current, append) => {
+      await withCurrentLogins((current, append) => {
         if (!active()) throw new ImportChanged();
         const changes = planBrowserImport(rows, choices, current);
         for (const change of changes) append(change.next, change.base);
-        return totals(rows, choices);
       });
       if (!active()) return;
-      setResult(counts);
-      setStep("done");
+      send({ type: "SAVED" });
       setRows([]);
       setChoices(new Map());
     } catch (cause) {
+      if (!active()) return;
       if (cause instanceof ImportChanged) {
         setRows([]);
         setChoices(new Map());
-        setStep("choose");
-        setError("Your vault changed. Select the CSV again to review the latest logins.");
-      } else setError("Could not save the import. Check available browser storage and try again.");
-    } finally { setBusy(false); }
+        send({ type: "STALE" });
+      } else send({ type: "FAILED" });
+    }
   }
 
   return <main className="page">
@@ -245,12 +244,12 @@ export function BrowserImport({ logins, github, close }: Props) {
       <Destination github={github} />
       <Choose load={load} busy={busy} />
     </>}
-    {step === "preview" && <Preview rows={rows} choices={choices} change={setChoices} next={() => setStep("confirm")} />}
-    {step === "confirm" && <>
-      <Summary counts={totals(rows, choices)} />
+    {step === "preview" && <Preview rows={rows} choices={choices} change={setChoices} next={() => send({ type: "REVIEW", counts: totals(rows, choices) })} />}
+    {step === "confirm" && result && <>
+      <Summary counts={result} />
       <Destination github={github} />
       <Button disabled={busy} onClick={save}>{busy ? "Saving…" : "Confirm import"}</Button>
-      <Button variant="outline" disabled={busy} onClick={() => { setError(""); setStep("preview"); }}>
+      <Button variant="outline" disabled={busy} onClick={() => send({ type: "BACK" })}>
         <ArrowLeft size={16} />Back to preview
       </Button>
     </>}

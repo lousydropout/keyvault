@@ -187,6 +187,25 @@ it("dismisses only the cancelled request and never sends a cancelled approval", 
   expect(port.postMessage).not.toHaveBeenCalled();
 });
 
+it("discards a late tab check when a canceled request ID has been reused", async () => {
+  await startVault();
+  let finish!: (site: string) => void;
+  const active = vi.fn().mockImplementationOnce(() => new Promise<string>(resolve => { finish = resolve; }))
+    .mockResolvedValue(origin);
+  const port = await connectPanel(active);
+  port.send(registration);
+  await screen.findByText("Save passkey");
+  click("Save passkey");
+  await waitFor(() => expect(active).toHaveBeenCalledOnce());
+  port.send({ type: "cancel", id });
+  port.send(registration);
+  await act(async () => finish(origin));
+  expect(await screen.findByRole("button", { name: "Save passkey" })).toBeEnabled();
+  expect(port.postMessage).not.toHaveBeenCalled();
+  click("Deny");
+  expect(port.postMessage).toHaveBeenCalledWith({ id, native: false });
+});
+
 it("rechecks the tab after key generation and before saving", async () => {
   await startVault();
   const active = vi.fn().mockResolvedValueOnce(origin).mockResolvedValue(bob.url);

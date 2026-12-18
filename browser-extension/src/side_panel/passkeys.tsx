@@ -1,3 +1,5 @@
+import { useMachine } from "@xstate/react";
+import { passkeyApprovalMachine, passkeyPanelMachine } from "@/machines/passkey.machine";
 import { SettingsGroup } from "@/components/SettingsGroup";
 import { activeSite } from "../utils/activeSite";
 import { Fingerprint } from "lucide-react";
@@ -92,74 +94,68 @@ function matchingKeys(logins: PasswordAdditionCred[], request: PasskeyRequest) {
 }
 
 function PasskeyControl({ tabId, origin, automatic }: Props & { automatic: boolean }) {
-  const [enabled, setEnabled] = useState(automatic);
-  const [ready, setReady] = useState(false);
-  const [prompt, setPrompt] = useState<Prompt>();
-  const [error, setError] = useState("");
+  const [state, send, actor] = useMachine(passkeyPanelMachine, { input: { automatic } });
+  const { prompt, error, serial } = state.context;
+  const enabled = state.matches("active");
+  const ready = state.matches({ active: "ready" });
   const port = useRef<chrome.runtime.Port>();
-  const current = useRef<Prompt>();
 
   useEffect(() => {
     if (!enabled) return;
-    const connection = chrome.tabs.connect(tabId, { name: "keyvault-passkeys", frameId: 0 });
+    let connection: chrome.runtime.Port;
+    try {
+      connection = chrome.tabs.connect(tabId, { name: "keyvault-passkeys", frameId: 0 });
+    } catch {
+      send({ type: "DISCONNECTED" });
+      return;
+    }
     port.current = connection;
-    let connected = false;
     function disconnect() {
       if (port.current !== connection) return;
-      current.current = undefined;
       port.current = undefined;
-      setPrompt(undefined);
-      setError("Passkeys disconnected. Reload the site and try again.");
-      setEnabled(false);
+      send({ type: "DISCONNECTED" });
     }
-    const timer = setTimeout(disconnect, 3000);
     connection.onDisconnect.addListener(disconnect);
     connection.onMessage.addListener(message => {
       if (port.current !== connection) return;
       if (message.type === "ready" && message.origin === origin) {
-        clearTimeout(timer);
-        connected = true;
-        setReady(true);
+        send({ type: "READY" });
         return;
       }
       const id = message.id;
-      if (!connected || typeof id !== "string" || id.length !== 36) return;
-      if (message.type === "cancel" && current.current?.id === id) {
-        current.current = undefined;
-        setPrompt(undefined);
-      }
-      if (message.type !== "request" || current.current) return;
+      if (typeof id !== "string" || id.length !== 36) return;
+      if (message.type === "cancel") return send({ type: "CANCEL", id });
+      if (message.type !== "request" || !actor.getSnapshot().matches({ active: "ready" })) return;
       try {
         const request = parsePasskeyRequest(message.options, origin);
-        current.current = { id, request };
-        setPrompt(current.current);
-        setError("");
+        send({ type: "REQUEST", prompt: { id, request } });
       } catch {
-        connection.postMessage({ id });
-        setError("Keyvault could not verify this site or request.");
+        send({ type: "INVALID" });
+        try { connection.postMessage({ id }); } catch { disconnect(); }
       }
     });
     return () => {
-      clearTimeout(timer);
-      current.current = undefined;
       port.current = undefined;
       connection.disconnect();
-      setReady(false);
-      setPrompt(undefined);
     };
-  }, [enabled, origin, tabId]);
+  }, [enabled, origin, tabId, actor, send]);
 
-  function finish(target: Prompt, result: { response?: object; native?: boolean }) {
-    if (!port.current || current.current !== target) return;
-    port.current.postMessage({ id: target.id, ...result });
-    current.current = undefined;
-    setPrompt(undefined);
+  function isCurrent(target: Prompt) {
+    return !!port.current && actor.getSnapshot().context.prompt === target;
   }
 
-  if (prompt) return <PasskeyDialog key={prompt.id} request={prompt.request}
+  function finish(target: Prompt, result: { response?: object; native?: boolean }) {
+    if (!port.current || !isCurrent(target)) return;
+    try {
+      port.current.postMessage({ id: target.id, ...result });
+      send({ type: "FINISHED", prompt: target });
+    } catch { send({ type: "DISCONNECTED" }); }
+  }
+
+  if (prompt) return <PasskeyDialog key={serial} request={prompt.request}
     approve={async (password, selection, base) => {
       const response = await approvePasskey(prompt.request, password, selection, base,
-        () => current.current === prompt, async () => {
+        () => isCurrent(prompt), async () => {
           const active = await activeSite();
           if (active?.id !== tabId || credentialOrigin(active.origin) !== origin) throw new Error("Wrong site");
         });
@@ -169,11 +165,11 @@ function PasskeyControl({ tabId, origin, automatic }: Props & { automatic: boole
   if (automatic) return error ? <p className="px-4 pt-3" role="alert">{error}</p> : null;
   return <section className="text-sm space-y-2">
     <p className="hint">{origin}</p>
-    {!enabled ? <Button variant="outline" size="sm" className="bg-accent text-violet-200 border-violet-400/20 w-full" onClick={() => { setError(""); setEnabled(true); }}>
+    {!enabled ? <Button variant="outline" size="sm" className="bg-accent text-violet-200 border-violet-400/20 w-full" onClick={() => send({ type: "CONNECT" })}>
       <Fingerprint size={17} />Use passkeys on this tab
     </Button> : <div className="flex items-center justify-between gap-2">
       <p>{ready ? "Ready. Create a passkey or sign in on the site." : "Connecting…"}</p>
-      <Button variant="outline" size="sm" className="border-purple-300/60 bg-transparent text-purple-200" onClick={() => setEnabled(false)}>Stop</Button>
+      <Button variant="outline" size="sm" className="border-purple-300/60 bg-transparent text-purple-200" onClick={() => send({ type: "STOP" })}>Stop</Button>
     </div>}
     {error && <p role="alert" className="text-red-300">{error}</p>}
   </section>;
@@ -232,8 +228,22 @@ type PromptProps = {
 export function PasskeyDialog(props: PromptProps) {
   const { request, cancel } = props;
   const { logins, error: loadError } = useLoginIndex();
-  const [busy, setBusy] = useState(false);
-  return <AlertDialog open onOpenChange={open => { if (!open && !busy) cancel(false); }}>
+  const [state, send, actor] = useMachine(passkeyApprovalMachine);
+  const busy = !state.matches("review");
+  function decline(native: boolean) {
+    if (!actor.getSnapshot().matches("review")) return;
+    send({ type: native ? "BROWSER" : "DENY" });
+    cancel(native);
+  }
+  const approve: PromptProps["approve"] = async (password, selection, base) => {
+    if (!actor.getSnapshot().matches("review")) return;
+    send({ type: "APPROVE" });
+    try {
+      await props.approve(password, selection, base);
+      send({ type: "SUCCEEDED" });
+    } catch { send({ type: "FAILED" }); }
+  };
+  return <AlertDialog open onOpenChange={open => { if (!open) decline(false); }}>
     <AlertDialogContent className="w-[calc(100%-2rem)] max-w-sm max-h-[90vh] overflow-y-auto rounded-xl p-4">
       <AlertDialogTitle className="flex gap-2 items-center">
         <Fingerprint size={21} className="text-violet-300" />
@@ -248,20 +258,19 @@ export function PasskeyDialog(props: PromptProps) {
       </AlertDialogDescription>
       {loadError ? <p role="alert">Could not read saved logins.</p> :
         !logins ? <p role="status">Checking logins…</p> :
-        <PasskeyPrompt {...props} busy={busy} setBusy={setBusy}
+        <PasskeyPrompt {...props} approve={approve} busy={busy} error={state.matches({ review: "retry" })}
           logins={logins} />}
       <div className="flex justify-between gap-2">
-        <button type="button" className="text-action" onClick={() => cancel(true)} disabled={busy}>Use browser instead</button>
+        <button type="button" className="text-action" onClick={() => decline(true)} disabled={busy}>Use browser instead</button>
         <AlertDialogCancel className="mt-0" disabled={busy}>Deny</AlertDialogCancel>
       </div>
     </AlertDialogContent>
   </AlertDialog>;
 }
 
-function PasskeyPrompt({ request, logins, approve, freshUnlock, busy, setBusy }: PromptProps & {
-  logins: LoginSummary[]; busy: boolean; setBusy: (value: boolean) => void;
+function PasskeyPrompt({ request, logins, approve, freshUnlock, busy, error }: PromptProps & {
+  logins: LoginSummary[]; busy: boolean; error: boolean;
 }) {
-  const [error, setError] = useState(false);
   const create = request.kind === "create";
   const keys = logins.flatMap(login => login.passkeys ?? []).filter(key => matchesRequest(request, key));
   const candidates = logins.filter(login => credentialOrigin(login.url) === request.origin);
@@ -280,10 +289,7 @@ function PasskeyPrompt({ request, logins, approve, freshUnlock, busy, setBusy }:
     const input = event.currentTarget.elements.namedItem("passphrase") as HTMLInputElement;
     const password = input?.value ?? "";
     if (input) input.value = "";
-    setBusy(true);
-    setError(false);
-    try { await approve(password, selection, base); }
-    catch { setBusy(false); setError(true); }
+    await approve(password, selection, base);
   }
   return <form className="space-y-3" onSubmit={submit}>
     {blocked ? <p role="alert">This site requires verification. Add a passphrase in Settings or use the browser instead.</p> :
