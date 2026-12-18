@@ -2,6 +2,8 @@
 
 Chrome extension **0.5.0 preview** · [Download the ZIP](https://github.com/lousydropout/keyvault/releases/download/v0.5.0/keyvault-chrome-0.5.0.zip) · [PDF](../../output/pdf/keyvault-user-guide.pdf)
 
+> **Using the 0.6.1 source build?** This guide also covers automatic passkey prompts and the [GitHub storage upgrade](#upgrade-github-storage). The 0.5.0 ZIP uses the earlier storage format.
+
 > **Check your version.** For 0.2.0, use the [wallet guide](https://www.blockchainkeyvault.com/docs). Before upgrading, [save the key and encrypted export](https://www.blockchainkeyvault.com/docs#files) separately. Keep your original installation.
 
 [Setup](#set-up-your-vault) · [GitHub](#connect-a-private-repository) · [Logins](#save-and-fill-logins) · [Codes](#add-an-authenticator) · [Passkeys](#use-a-passkey) · [Backups](#back-up-your-passwords) · [Sync](#sync-between-browsers) · [Logout](#lock-or-log-out) · [Restore](#restore-access) · [Blockchain](#publish-to-a-blockchain)
@@ -83,6 +85,12 @@ A login can store one authenticator setup key. Keep the website’s recovery cod
 3. Check the type and settings. For a code-only entry, clear the generated password. Choose **Update credential** or **Add credential**.
 4. Copy the code from the login card and enter it on the website to finish enrollment.
 
+### Move from Google Authenticator or Authy
+
+The password CSV from Chrome or Brave does not include authenticator setup keys. [Google Authenticator](https://support.google.com/accounts/answer/1066447) can generate transfer QR codes. This Keyvault build cannot read those codes. [Authy](https://help.twilio.com/articles/19753420684059) does not support exporting tokens.
+
+If you have the original TOTP setup key or standard `otpauth://` link, use it in **Edit login → Authenticator** and check a fresh code. Otherwise, sign in with your current authenticator and save the site's recovery codes somewhere independent. Add another authenticator in the site's security settings if possible, or follow its replacement instructions. Use the manual key as described above. Verify a Keyvault code before removing the old entry. Keep QR codes and setup keys private.
+
 ### Use the right kind of code
 
 **Time (TOTP)** refreshes automatically. Click the digits to copy. If the countdown is nearly over, wait for a fresh code. Check the device clock if codes fail.
@@ -95,20 +103,30 @@ A login can store one authenticator setup key. Keep the website’s recovery cod
 
 Keyvault can create and use software passkeys on compatible HTTPS pages. You can attach several to a login. The website must support WebAuthn ES256.
 
-![Keyvault requests confirmation for a sample passkey](images/passkey.png)
+![Keyvault asks for approval before creating a passkey](images/passkey-automatic.png)
 
 ### Register or sign in
 
-1. Open the site’s security or sign-in page. Unlock Keyvault and choose **Vault → This site → Use passkeys on this tab**. Wait for **Ready**.
-2. On the website, choose the option to add a passkey or sign in with one. Verify the site, passkey domain and account shown in the panel.
+1. Open the site’s security or sign-in page. In the 0.6.1 Chrome source build, you can leave the panel closed with **Panel + popup**. Otherwise keep it open and unlocked. In **0.5.0** or **Manual** mode, choose **Vault → This site → Use passkeys on this tab** and wait for **Ready**. In **Automatic** mode you can stay on any dashboard screen.
+2. On the website, choose the option to add a passkey or sign in with one. Verify the site, passkey domain and account shown by Keyvault.
 3. To register, select a matching login or **New login**. To sign in, select the saved account.
-4. Enter your passphrase only in the panel if asked. Choose **Save passkey** or **Sign in**. Wait for site confirmation. If verification is required and you have no passphrase, add one in Settings or choose **Use browser instead**.
+4. Enter your local passphrase only in the Keyvault panel or its approval window if asked. Choose **Save passkey** or **Sign in**. Wait for site confirmation. If verification is required and you have no passphrase, add one in Settings or choose **Use browser instead**.
+
+### Use a passkey with the panel closed
+
+In the **0.6.1 Chrome source build**, **Settings → Passkeys** defaults to **Automatic** with **Panel + popup**. If you see **Panel only**, turn on **Show passkey requests when the panel is closed** to allow the popup again. Keyvault remembers your choice. After reloading the extension, refresh any sign-in tab you already had open.
+
+Close the panel and click the website’s passkey button. A small Keyvault window opens for supported requests made within five seconds of your interaction. Check the site before unlocking. A fresh unlock counts as verification for this request. If Keyvault remembered your session, a site that requires verification still needs your passphrase. You always confirm the action separately.
+
+Choose **Deny** or close the window to cancel. Switching tabs in the original window, navigating away or locking also cancels. **Use browser instead** hands the request to your browser. Passive prompts stay with the browser when the panel is closed. Open the panel again to sync a newly saved passkey with your other devices.
 
 ### If the browser prompt appears
 
-Cancel a prompt that started too early, enable Keyvault for this tab and retry. **Use browser instead** lets another provider handle a request. Some requests, including those for external security keys, stay with the browser.
+Cancel a prompt that started too early, open and unlock Keyvault, then retry once the page has loaded. For 0.5.0 or Manual mode, enable Keyvault for this tab first. **Use browser instead** lets another provider handle a request. Some requests, including those for external security keys, stay with the browser.
 
-**Stop**, changing tabs, leaving **This site**, navigation or locking ends the connection. For an existing device-bound passkey, add another passkey on the site.
+Use **Settings → Passkeys** to change modes in the source build. **Automatic** shows supported requests from the active HTTPS tab in the unlocked panel when available. In **Manual**, leaving **This site** or choosing **Stop** disconnects. **Disabled** leaves requests to the browser and keeps saved passkeys.
+
+For an existing device-bound passkey, add another passkey on the site.
 
 > **Removing a sign-in method?** Register an alternative first. Revoke the old method on the website, then use **Edit login → Remove → Update credential**. Earlier encrypted revisions may remain.
 
@@ -122,17 +140,46 @@ Keep the key and the records separately. A new browser needs the original key fi
 
 Select **Settings → Download vault backup**. Save **keyvault_backup.json** or the older **encryption_key.json** in protected storage outside the vault repository. This file contains unencrypted key material. Anyone with it and the encrypted records can read the vault.
 
+**Updated 0.6.1 source build.** Enter this browser’s local passphrase and select **Confirm download** each time you download an existing key. This includes the logout dialog, moving to GitHub and resuming wallet setup. The first download during new key creation stays available immediately. **Cancel export** stops the request.
+
+If you chose **No passphrase**, read the warning and select **Confirm download** on a trusted device. Anyone who can open your profile can do this. The same rules apply to **Export unencrypted CSV → Download CSV**.
+
 ### Save the records
 
-Select **Settings → Export encrypted JSON**. The dated file contains current logins, authenticator settings, HOTP counters and passkey private keys. Refresh it after important changes. GitHub sync uses a separate signed file called **keyvault-v1.json**.
+Select **Settings → Export encrypted JSON**. The dated file contains current logins, authenticator settings, HOTP counters and passkey private keys. Refresh it after important changes. GitHub sync manages its own encrypted files in the repository.
+
+### What happens to my authenticator?
+
+The encrypted export and synced login store the secret, algorithm, digit count and either the TOTP period or the HOTP next counter. Keyvault stores these settings separately from the login website. The original `otpauth://` link, its label and the QR image are not preserved. The plaintext password CSV omits authenticator fields. The vault key file by itself contains no login records.
+
+A file export captures the counter at the time you export. After generating more HOTP codes, sync before switching devices. An old export can be behind the service’s counter. Use the site's recovery procedure if necessary.
 
 ### Import records
 
-1. Open the vault with its matching key and choose **Settings → Import CSV or encrypted JSON**.
-2. Select a dated encrypted export or a password CSV. Review the imported and skipped counts. Existing website and username pairs are skipped.
-3. Verify recent logins in **Vault → All**. Test recovery in a separate profile before retiring the original browser.
+To recover an encrypted Keyvault export, open the vault with its matching key. Choose **Settings → Import encrypted JSON** and select the dated export. Check the imported and skipped counts. Existing website and username pairs are skipped. Use **Vault → All** to verify your records.
 
-> **CSV exposes your passwords.** It omits passkeys and authenticator secrets. Keep temporary CSV files private and remove them when finished. Keep independent access to your GitHub account outside this vault.
+### Import passwords from Chrome or Brave
+
+The **updated 0.6.1 source build** includes a three-step wizard for GitHub and wallet vaults. Older versions with **Import CSV or encrypted JSON** can save records immediately when you choose a file. Back up the vault before importing.
+
+1. Open **Settings → Import and export → Import from Chrome or Brave**. Check the destination. Select the browser and copy its settings address into a new tab. Use [Chrome](https://support.google.com/chrome/answer/13068232?hl=en) at `chrome://password-manager/settings` or [Brave](https://support.brave.app/hc/en-us/articles/360018185951-How-do-I-use-the-built-in-password-manager) at `brave://password-manager/settings`. Under **Export passwords**, select **Download file**. Keep the file outside cloud sync.
+2. Return to Keyvault and select **Choose CSV**. Review the four groups below. Search by site or username. Use the eye icon to compare masked details privately. **Cancel import** discards the preview.
+3. Choose **Review changes**. Check the counts and destination. **Back to preview** lets you change your choices. **Confirm import** saves the batch locally. Connected GitHub vaults then sync encrypted edits. Wallet publication requires your approval.
+
+![The import preview shows a password conflict with both passwords hidden](images/browser-import-preview.png)
+
+| Group | How to review |
+| --- | --- |
+| New | Selected by default. Uncheck any login you want to leave out. |
+| Conflicts | Skipped by default. Keep the saved login, update a matching login, or save a separate one. If two different rows share an account, choose which to import. |
+| Duplicates | Already saved or repeated within the file. Keyvault skips them. |
+| Skipped | Check the line number and reason, such as an invalid website or a missing password. |
+
+An update requires a matching full URL and username. Different paths on the same site are flagged for review and can be added separately. Updating uses the file password, keeps saved notes, passkeys and authenticators, and appends any new note. If another edit changes a selected account, choose the file again to review it.
+
+Use a UTF-8 CSV up to 4 MiB and 10,000 records with `url`, `username` and `password` columns. The username may be empty. The `name` and `note` columns are optional. HTTP logins are available for manual use. Automatic filling requires the matching HTTPS origin.
+
+**Delete the plaintext CSV and empty the trash** after checking your logins in **Vault → All**. Keep the original browser logins until you have verified the transfer. The CSV does not transfer [passkeys](#use-a-passkey) or [authenticators](#move-from-google-authenticator-or-authy). Keep independent access to your GitHub account outside the vault.
 
 ## Sync between browsers
 
@@ -140,15 +187,44 @@ GitHub vaults save locally first. Keyvault syncs after edits and checks for chan
 
 ![Sync shows the private repository and last verification](images/sync.png)
 
+### Upgrade GitHub storage
+
+**The first sync in 0.6.1 automatically upgrades an existing GitHub vault.** This happens when the panel opens with the vault unlocked and GitHub connected, including after a restore. No new edit or manual approval is needed. New vaults already use numbered files. Wallet publication and manual GitHub backups stay unchanged.
+
+1. Before switching versions, let every browser finish syncing. Save **Settings → Download vault backup** and **Export encrypted JSON** separately. Keep any browser with unsent edits intact.
+2. Update every browser that uses the repository. Older versions cannot sync or restore the upgraded vault. If another browser already upgraded it, update this browser in place to preserve local edits.
+3. Open the unlocked panel and check **Sync**. Review conflicting changes if prompted. Wait for **Verified on GitHub**. If the connection drops, leave the panel open for the next check or select **Sync now** after reconnecting.
+4. Let the other updated browsers sync and verify your latest logins before logging out anywhere. Your existing vault key and any valid repository token still work.
+
+The upgrade replaces `keyvault-v1.json` on the default branch with a signed, encrypted index called `keyvault.json` and numbered files such as `keyvault-entries/1.enc`. Each sync adds the latest edits, including deletions. After five small batches, you’ll see `1.enc` through `5.enc` alongside `1-5.group.enc`. The group is a checkpoint that speeds up restore. If it disappears or fails verification, Keyvault checks the original files and rebuilds the checkpoint on sync. If an original is missing or has changed, sync stops to protect the history. Earlier encrypted versions remain in Git history. Leave the names and contents intact. For a new browser use **Use GitHub → Restore** with your original vault key.
+
+**Coming from 0.6.0?** Update all browsers to 0.6.1. If an earlier group replaced its numbered files, the next sync restores them from the verified group. A vault that only contains numbered files needs no conversion. Version 0.6.0 cannot read a group alongside its originals.
+
+**Using a wallet too?** GitHub sync and wallet publication are separate modes. A GitHub vault uses the same encrypted batch encoding as the wallet, but syncing it does not publish records to a blockchain. The GitHub dashboard currently has no wallet publish action.
+
 ### Check the latest copy
 
 1. Open **Sync** and check the repository name. Choose **Sync now** and wait for **Verified on GitHub**. If you were offline, keep the panel open until pending changes finish.
 2. On the second browser, follow [Restore access](#restore-access) once. On later visits, unlock the panel and select **Sync now**.
 3. Check the newest login in **Vault → All**. When **Needs review** appears, compare the two versions. Choose **Keep this device** or **Keep GitHub version** for each conflict, then **Resolve and sync**.
 
+**Before you resolve a conflict in the updated 0.6.1 source build**, check the warnings under each version. Choosing a login can remove a passkey or replace an authenticator. Check that you can still sign in before continuing.
+
+For the same login, HOTP key, algorithm and digit count, either choice keeps the highest next counter in the histories Keyvault verified. Choosing an older edit cannot reset that counter. If the site resets your authenticator, follow its setup instructions and register a fresh key. Two offline browsers can still issue the same code. Generate HOTP codes on one device and sync before switching.
+
+### Save a GitHub checkpoint
+
+In the updated 0.6.1 source build, open **Sync** and let pending changes finish. After syncing at least one revision, select **Download checkpoint**. Keep the newest `keyvault-checkpoint-….json` somewhere you trust outside the repo. Save another after important edits and before logout. This file helps detect a rollback. You still need your vault key and repository access.
+
 ### Replace a token
 
-In **Sync → Disconnect or replace token**, choose **Disconnect GitHub**. Connect a valid token for the same account and repository. Disconnecting keeps the local vault. Revoke the old token separately on GitHub.
+If a token expires or GitHub revokes it, sync pauses. Your local vault still works. Keep this profile intact until it syncs, especially if it has pending changes.
+
+1. [Create a fine-grained token](https://github.com/settings/personal-access-tokens/new) under the original GitHub account. Choose **Only select repositories**, select the same vault repository and grant **Contents → Read and write**.
+2. In Keyvault, select **Sync → Disconnect or replace token → Disconnect GitHub**. This removes the token from this profile and keeps the local vault and pending edits.
+3. Paste the new **Repository token** and choose **Connect GitHub**. Check for **Verified on GitHub** and resolve any conflicts. Repeat for each browser profile that used the expired token.
+
+If you replaced a working token, revoke it on GitHub once you’ve switched all profiles.
 
 GitHub can see repository metadata, file sizes and update times. Keep an independent backup. A repository owner can remove or rewrite history.
 
@@ -159,6 +235,12 @@ GitHub can see repository metadata, file sizes and update times. Keep an indepen
 **Lock vault** ends remembered access and keeps your data. It’s available with a passphrase. **Log out** erases this profile’s copy and returns to setup.
 
 ![Logout confirmation with a reminder to save the vault backup](images/logout.png)
+
+### Replace a recovery code
+
+In the updated 0.6.1 source build, open **Settings → Browser protection → Rotate recovery code**. Save the new code separately, check **I saved my recovery code**, enter your current local passphrase and select **Save new recovery code**. Wait for confirmation before discarding the old code. Other open panels lock. Your unlock schedule stays the same.
+
+The old code stops working with the updated local data. Rotation cannot revoke previously copied data, exported vault keys or GitHub tokens.
 
 ### Choose when to unlock
 
@@ -179,7 +261,7 @@ The default locks after five minutes of inactivity or when you close the panel. 
 
 ## Restore access
 
-If you see [Unlock Keyvault](https://github.com/lousydropout/keyvault/blob/main/docs/guide/images/unlock.png), use your local passphrase. If you forgot it, choose **Use recovery code**, enter this browser’s code, type a new passphrase twice and select **Reset passphrase**. This restores the five-minute lock. A cleared profile needs a restore instead.
+If you see [Unlock Keyvault](https://github.com/lousydropout/keyvault/blob/main/docs/guide/images/unlock.png), use your local passphrase. If you forgot it, choose **Use recovery code**, enter this browser’s code, and type a new passphrase twice. In the updated 0.6.1 build, save the replacement code and confirm you saved it. Select **Reset passphrase** to restore the five-minute lock. A cleared profile needs a restore instead.
 
 ![Restore from GitHub asks for the original private vault key file](images/restore.png)
 
@@ -189,11 +271,12 @@ If you see [Unlock Keyvault](https://github.com/lousydropout/keyvault/blob/main/
 2. Choose **Use GitHub → Restore**. Paste a valid repository token or [create a replacement](#connect-a-private-repository). Choose **Connect GitHub**.
 3. Check the account, enter the repository name alone and select **Check repository**. For a legacy backup with numbered .enc files only, select the older backup option before checking.
 4. Select the original **keyvault_backup.json** or **encryption_key.json**. If another browser still opens the vault, use **Settings → Download vault backup** there.
-5. Choose **Restore from GitHub**. For numbered files use **Import and start sync**. Check recent logins under **Vault → All** and verify the status in **Sync**.
+5. In the updated 0.6.1 build, choose your latest **Checkpoint receipt**. If it fails, stop and check the repository, branch and other browser before proceeding. If you never saved one, acknowledge **Restore without a checkpoint**. A valid signature alone cannot establish that you received the latest records.
+6. Choose **Restore from GitHub**. For the older numbered-file import use **Import and start sync**. The receipt check is available for signed GitHub vaults. Check recent logins under **Vault → All** and verify the status in **Sync**.
 
 ### If the file does not work
 
-Keyvault reads **keyvault-v1.json** from GitHub itself. The dated encrypted export is for importing records after you have the right key. Neither file replaces your key.
+Keyvault reads the repository files directly. Select the original vault key backup in the file picker. The dated encrypted export is for importing records after you have the right key.
 
 > **Keep the original browser.** If no working profile or matching key file remains, GitHub access alone cannot decrypt the vault. The old recovery code stops working when local storage is cleared.
 
@@ -212,6 +295,8 @@ Choose this route for wallet-approved publication of encrypted records. You can 
 ### Publish pending edits
 
 In **Sync → Manual uploads**, choose **Open** for the target network. Connect the same account on the [wallet site](https://dapp.blockchainkeyvault.com). When you see **Ready for updates**, keep that tab active and choose **Push** in the panel. Review the account, network and fees before approving. Base uses ETH and Astar uses ASTR. Check confirmation before retrying an interrupted transaction.
+
+**Updated 0.6.1 source build.** Chain counts are estimates of what remains to upload. Before requesting approval, Keyvault compares the ordered encrypted entries at the finalized block and the current head. If the network has not finalized recent changes, wait and refresh. If histories disagree or a reset is detected, keep your backup and compare the original wallet and network before continuing. Matching passwords alone cannot establish identical encrypted histories.
 
 ### Share pending edits
 

@@ -50,6 +50,10 @@ On **Protect this browser**, choose a passphrase of at least 15 characters and s
 
 **Save two files** in Settings. **Download vault backup** creates an unencrypted key file. **Export encrypted JSON** saves a dated copy of your logins. Protect them separately. Refresh the export after changes.
 
+In the **updated 0.6.1 source build**, downloading an existing key or exporting plaintext CSV requires your local passphrase each time, even while unlocked. Passphrase-free profiles show a warning and ask you to confirm. Anyone with access to that profile can confirm.
+
+**Recovery in the updated 0.6.1 build.** Save a signed receipt from **Sync → Download checkpoint** outside the GitHub repository. Refresh it after important changes. Restoring with this file checks that the repository contains the history you saved. **Settings → Browser protection → Rotate recovery code** replaces a local code you no longer trust. A passphrase reset also replaces that code.
+
 ### Upgrading an unpacked extension
 
 Save both files first. Back up the current extension folder, then replace its build files at the same path and click **Reload** on the existing extension. Keep the original profile and installation. A separate installation may have a different ID and empty storage. Check **Vault → All** and **Sync** before retiring the old copy. Avoid downgrading encrypted profile data.
@@ -69,7 +73,11 @@ Use **Copy link** and paste it into a new tab. On GitHub, the token form lives u
 
 ### How GitHub sync works
 
-The unlocked panel checks after edits and every minute. **Sync now** runs a check immediately. Look for **Verified on GitHub**. Review conflicting edits before resolving them. Keyvault verifies the signed `keyvault-v1.json` history and a saved checkpoint. The client limits the file to 6 MiB. A repository owner can remove or rewrite history. A fresh install cannot detect every rollback. See [GitHub replication](docs/papers/technical-paper.md#github-replication).
+The unlocked panel checks after edits and every minute. **Sync now** runs a check immediately. Look for **Verified on GitHub**. Review conflicting edits before resolving them. The updated 0.6.1 source build warns about lost sign-in methods and keeps the highest known HOTP counter for the same login and authenticator, whichever edit wins. Keyvault checks the signed history against a local checkpoint. A repository owner can remove or rewrite history. A fresh install cannot detect every rollback.
+
+The **0.6.1 source build** saves changes in numbered encrypted batches under `keyvault-entries/`. Each update includes a signed, encrypted index in `keyvault.json`. Keyvault retains every numbered file. Group checkpoints such as `1-5.group.enc` let a new browser download several batches in one request. Update all devices to 0.6.1 before syncing grouped vaults. [See the storage design](docs/plans/github-storage.md#encrypted-history-and-concurrency).
+
+**Upgrading from 0.5.0?** Before opening 0.6.1, sync each device and save your vault key and a fresh encrypted export separately. **The first sync automatically upgrades the repository**, even without new edits. It replaces `keyvault-v1.json` on the default branch. Update every browser that uses the vault. The 0.5.0 ZIP cannot sync or restore the upgraded repository. [Upgrade steps](docs/guide/keyvault-user-guide.md#upgrade-github-storage).
 
 ### Log out and test a GitHub restore
 
@@ -79,15 +87,19 @@ Prefer a second profile for testing. **Lock vault** keeps local data. **Settings
 
 Complete local setup, choose **Use GitHub → Restore**, connect a valid token and check the same repository. Select the original `keyvault_backup.json` or `encryption_key.json`. Choose **Restore from GitHub**. Verify recent logins and sync status. For older numbered files, follow [Restore access](docs/guide/keyvault-user-guide.md#restore-access).
 
+## Import passwords from Chrome or Brave
+
+In the updated 0.6.1 source build, open **Settings → Import from Chrome or Brave**. Follow the [import guide](docs/guide/keyvault-user-guide.md#import-passwords-from-chrome-or-brave) to export a password CSV, preview it locally and resolve conflicts. Keyvault skips duplicates and leaves conflicting accounts unchanged unless you choose otherwise. **Confirm import** queues your selections for encrypted storage. Verify the result, then delete the plaintext file. Passkeys and authenticator keys require separate setup.
+
 ## Authenticator codes and passkeys
 
 - [TOTP and HOTP](docs/guide/keyvault-user-guide.md#add-an-authenticator) accept a manual key or `otpauth://` link in **Authenticator**. Use HOTP on one device at a time. Sync before switching to avoid reusing counters.
-- [Passkeys](docs/guide/keyvault-user-guide.md#use-a-passkey) work on compatible HTTPS sites. Choose **Vault → This site → Use passkeys on this tab** before starting registration or sign-in. Requests requiring user verification need a fresh passphrase check.
+- [Passkeys](docs/guide/keyvault-user-guide.md#use-a-passkey) work on compatible HTTPS sites. The 0.6.1 Chrome source build defaults to **Panel + popup** in Automatic mode. Approve in the unlocked panel or in a separate Keyvault window after clicking a site’s passkey button. For panel-only prompts, turn off **Show passkey requests when the panel is closed** in **Settings → Passkeys**. In 0.5.0 or Manual mode, choose **Vault → This site → Use passkeys on this tab** first. Requests requiring user verification need a fresh passphrase check.
 - Encrypted exports include OTP secrets, counters and passkey private keys. Plaintext CSV omits those factors and exposes passwords. Keep independent account recovery methods.
 
 ## What Chrome can access
 
-The v0.5.0 build uses `storage` for local and session data, `sidePanel` for the vault and `https://api.github.com/*` for repository operations. Only the screen-lock option requests Chrome’s optional `idle` permission. It has no `tabs`, `activeTab`, externally connectable pages or HTTP matches. Chrome may still warn that Keyvault can read and change data on websites. Its packaged scripts run on top-level HTTPS pages so the unlocked panel can match the active origin, fill a login you select and handle passkeys when enabled for that tab. The extension does not save a browsing history.
+The v0.5.0 build uses `storage` for local and session data, `sidePanel` for the vault and `https://api.github.com/*` for repository operations. Only the screen-lock option requests Chrome’s optional `idle` permission. It has no `tabs`, `activeTab`, externally connectable pages or HTTP matches. Chrome may still warn that Keyvault can read and change data on websites. Its packaged scripts run on top-level HTTPS pages so the unlocked panel can match the active origin, fill a login you select and prompt for supported passkey requests according to your settings. The extension does not save a browsing history.
 
 The host permission list is not a list of all network destinations. Blockchain mode contacts network providers and can use an HTTPS sync server you choose. See the [privacy policy](PRIVACY.md) for what is sent, retained and deleted. The Chrome release excludes developer-only localhost access and optional GitHub OAuth device sign-in.
 
@@ -169,6 +181,8 @@ Mobile has its own npm lockfile. Run `npm ci`, `npm run typecheck`, `npm test` a
 ### Dependency checks
 
 Install from the root `bun.lock` with `bun install --frozen-lockfile`. When updating packages, also refresh the root `package-lock.json` in a separate clean checkout with `npm install --package-lock-only --ignore-scripts`. Running `npm ci` in a Bun checkout replaces its installed dependencies.
+
+Hardhat still requires Zod 3. The [Bun patch](patches/zod@3.25.76.patch) rejects oversized constrained arrays and sets before parsing their elements. The [contract checks](contract/test/Validation.ts) exercise the actual module resolutions. npm installs do not apply this patch. See the [audit follow-up](docs/reviews/2026-12-18-remediation.md) for remaining limitations.
 
 Use `bun audit --production` to check runtime packages and `bun audit` to include development tools. Run `npm audit --omit=dev` to check the production tree in the npm lockfile.
 

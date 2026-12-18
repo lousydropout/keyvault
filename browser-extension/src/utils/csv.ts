@@ -8,16 +8,13 @@ import {
   PasswordAdditionCred,
   CURRENT_VERSION,
 } from "@/utils/credentials";
+import { CsvError, passwordRecords } from "./csvRecords";
+export { parseCSVRow, validateCSVHeader } from "./csvRecords";
 
 /**
  * CSV header row for Chrome password manager compatible format.
  */
 const CSV_HEADER = "name,url,username,password,note";
-
-/**
- * Expected CSV columns in order.
- */
-const CSV_COLUMNS = ["name", "url", "username", "password", "note"] as const;
 
 /**
  * Result of CSV import operation.
@@ -78,143 +75,22 @@ export const unescapeCSVField = (value: string): string => {
   return result;
 };
 
-/**
- * Parses a CSV row handling quoted fields and escaped characters.
- * Properly handles:
- * - Fields with commas inside quotes
- * - Fields with newlines inside quotes
- * - Escaped double quotes (doubled)
- *
- * @param row - A single CSV row string
- * @returns Array of field values
- */
-export const parseCSVRow = (row: string): string[] => {
-  const fields: string[] = [];
-  let current = "";
-  let inQuotes = false;
-  let i = 0;
-
-  while (i < row.length) {
-    const char = row[i];
-
-    if (inQuotes) {
-      if (char === '"') {
-        if (i + 1 < row.length && row[i + 1] === '"') {
-          current += '"';
-          i += 2;
-        } else {
-          inQuotes = false;
-          i++;
-        }
-      } else {
-        current += char;
-        i++;
-      }
-    } else {
-      if (char === '"') {
-        inQuotes = true;
-        i++;
-      } else if (char === ",") {
-        fields.push(current);
-        current = "";
-        i++;
-      } else {
-        current += char;
-        i++;
-      }
-    }
-  }
-
-  fields.push(current);
-
-  return fields;
-};
-
-/**
- * Validates that required CSV columns are present in the header.
- *
- * @param header - The header row string
- * @returns Object with validation result and column indices
- */
-export const validateCSVHeader = (
-  header: string
-): { valid: boolean; error?: string; indices?: Record<string, number> } => {
-  const fields = parseCSVRow(header.toLowerCase());
-
-  const indices: Record<string, number> = {};
-  const missingColumns: string[] = [];
-
-  for (const col of CSV_COLUMNS) {
-    const index = fields.indexOf(col);
-    if (index === -1) {
-      missingColumns.push(col);
-    } else {
-      indices[col] = index;
-    }
-  }
-
-  if (missingColumns.length > 0) {
-    return {
-      valid: false,
-      error: `Missing required columns: ${missingColumns.join(", ")}`,
-    };
-  }
-
-  return { valid: true, indices };
-};
-
-/**
- * Parses CSV content into an array of credentials.
- * Expects Chrome password manager compatible format: name,url,username,password,note
- *
- * @param content - The CSV content string
- * @returns CSVImportResult with credentials or error message
- */
-export const parseCSV = (content: string): CSVImportResult => {
-  if (!content || content.trim() === "") {
-    return { success: false, error: "CSV content is empty" };
-  }
-
-  const lines = content.split(/\r?\n/).filter((line) => line.trim() !== "");
-
-  if (lines.length < 1) {
-    return { success: false, error: "CSV file has no content" };
-  }
-
-  const headerValidation = validateCSVHeader(lines[0]);
-  if (!headerValidation.valid) {
-    return { success: false, error: headerValidation.error! };
-  }
-
-  const indices = headerValidation.indices!;
+// Encrypted password-only backups share the browser CSV reader, but may
+// contain legacy hostnames and logins with empty fields.
+export function parseCSV(content: string): CSVImportResult {
   const credentials: PasswordAdditionCred[] = [];
-
-  for (let i = 1; i < lines.length; i++) {
-    const fields = parseCSVRow(lines[i]);
-
-    const url = fields[indices.url] || "";
-    const username = fields[indices.username] || "";
-    const password = fields[indices.password] || "";
-    const name = fields[indices.name] || "";
-    const note = fields[indices.note] || "";
-
-    if (!url && !username && !password) {
-      continue;
+  try {
+    for (const row of passwordRecords(content)) {
+      if (row.error) throw new CsvError("Line " + row.line + ". " + row.error);
+      const { url, username, password, note, name } = row;
+      if (url || username || password)
+        credentials.push(createNewPasswordCred({ url, username, password, description: note || name }));
     }
-
-    // createNewPasswordCred always creates non-deleted credentials
-    const cred = createNewPasswordCred({
-      url,
-      username,
-      password,
-      description: note || name,
-    }) as PasswordAdditionCred;
-
-    credentials.push(cred);
+    return { success: true, credentials };
+  } catch (error) {
+    return { success: false, error: error instanceof CsvError ? error.message : "Invalid CSV." };
   }
-
-  return { success: true, credentials };
-};
+}
 
 /**
  * Checks if content appears to be encrypted (JSON with iv and ciphertext).
@@ -370,13 +246,13 @@ export const mergeImportedCredentials = (
 
   for (const cred of existing) {
     if (isPasswordAdditionCred(cred) && !cred.isDeleted) {
-      const key = `${cred.url}|${cred.username}`;
+      const key = JSON.stringify([cred.url, cred.username]);
       existingKeys.add(key);
     }
   }
 
   return imported.filter((cred) => {
-    const key = `${cred.url}|${cred.username}`;
+    const key = JSON.stringify([cred.url, cred.username]);
     return !existingKeys.has(key);
   });
 };

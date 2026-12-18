@@ -34,7 +34,9 @@ function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; 
   const [error, setError] = useState("");
   const otp = useOtpEditor(original?.otp);
   const passkeys = original?.passkeys?.filter(key => !removed.includes(key.id));
-  const valid = url.trim() && username.trim() && otp.valid && !!(password || otp.value || passkeys?.length);
+  // Some browser exports contain password-only accounts.
+  const usernameOptional = original?.username === "";
+  const valid = url.trim() && (username.trim() || (usernameOptional && !username)) && otp.valid && !!(password || otp.value || passkeys?.length);
   const sets = Object.entries({ ...groups, Symbols: symbols })
     .filter(([name]) => enabled.includes(name)).map(([, set]) => set);
   const canGenerate = sets.length > 0 && sets.every(Boolean);
@@ -69,7 +71,7 @@ function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; 
     </label>
     <label className="field">Username
       <Input id="username" placeholder="Email or username" spellCheck={false} value={username}
-        required onChange={event => setUsername(event.target.value)} />
+        required={!usernameOptional} onChange={event => setUsername(event.target.value)} />
     </label>
     <div className="space-y-2">
       <div className="row">

@@ -68,8 +68,8 @@ export function CredentialCard({ cred, tab }: {
     </div>
     <div className="row -mr-1">
       <UserRound size={15} className="text-muted-foreground" />
-      <bdi className="flex-1 min-w-0">{cred.username}</bdi>
-      <CopyButton value={cred.username} label="Copy username" />
+      <bdi className="flex-1 min-w-0">{cred.username || "No username"}</bdi>
+      {cred.username && <CopyButton value={cred.username} label="Copy username" />}
     </div>
     {cred.password && <div className="row -mr-1">
       <LockKeyhole size={15} className="text-muted-foreground" />

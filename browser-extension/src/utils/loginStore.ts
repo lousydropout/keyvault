@@ -19,10 +19,12 @@ export function withCurrentLogins<T>(action: (
     const confirmed: CredsByUrl = typeof value === "string" ? JSON.parse(value) : (value ?? {}) as CredsByUrl;
     return queue.update(pending => {
       const latest = flattenCredsByUrl(getCredsByUrl([...Object.values(confirmed).flat(2), ...pending]));
+      const byId = new Map(latest.map(row => [row.id, row]));
       return action(latest.filter(isPasswordAdditionCred), (next, base) => {
-        const current = latest.find(row => row.id === next.id);
+        const current = byId.get(next.id);
         if (base) assertLoginRevision(current, base, next);
         else if (current) throw new Error("Login already exists");
+        byId.set(next.id, next);
         pending.push(next);
       });
     });

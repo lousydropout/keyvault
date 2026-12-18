@@ -8,11 +8,14 @@ import {
   parseCSVRow,
   isEncryptedCSV,
   decryptAndParseCSV,
+  encryptLoginBackup,
   mergeImportedCredentials,
   validateCSVHeader,
 } from "@/utils/csv";
 import { CURRENT_VERSION, PASSWORD_TYPE, PasswordAdditionCred } from "@/utils/credentials";
 import { generateKey, decrypt } from "@/utils/encryption";
+import { createVaultBackup, openVaultKeys } from "@/sync/vaultKeys";
+import { otpCode, parseOtp } from "./otp";
 
 const createPasswordCred = (
   overrides: Partial<PasswordAdditionCred> = {}
@@ -28,6 +31,28 @@ const createPasswordCred = (
   description: "Test Site",
   ...overrides,
 });
+
+for (const spec of ["totp/Example?period=60", "hotp/Example?counter=9007199254740993"]) {
+  it("restores " + spec.slice(0, 4) + " settings and the same code using a separately saved vault key", async () => {
+    const link = "otpauth://" + spec + "&secret=JBSWY3DPEHPK3PXP&algorithm=SHA256&digits=8";
+    const otp = parseOtp(link);
+    const login = createPasswordCred({ otp });
+    const backup = await createVaultBackup();
+    const { key } = await openVaultKeys(backup);
+    const file = JSON.stringify(await encryptLoginBackup(key, [login]));
+    expect(JSON.stringify(backup)).not.toContain(otp.secret);
+    expect(credentialsToCSV([login])).not.toContain(otp.secret);
+    expect(file).not.toContain(otp.secret);
+    const reopened = await openVaultKeys(JSON.parse(JSON.stringify(backup)));
+    const result = await decryptAndParseCSV(reopened.key, file);
+    if (!result.success) throw new Error(result.error);
+    const restored = result.credentials[0];
+    expect(restored.otp).toEqual(otp);
+    expect(restored.url).toBe(login.url);
+    expect(JSON.stringify(restored)).not.toContain("otpauth://");
+    expect(await otpCode(restored.otp!, 1234567890000)).toBe(await otpCode(otp, 1234567890000));
+  });
+}
 
 describe("CSV Export", () => {
   describe("CSV format matches expected header", () => {
@@ -518,7 +543,7 @@ Site,https://site.com`;
         expect(result.error).toContain("Missing required columns");
         expect(result.error).toContain("username");
         expect(result.error).toContain("password");
-        expect(result.error).toContain("note");
+        expect(result.error).not.toContain("note");
       }
     });
 

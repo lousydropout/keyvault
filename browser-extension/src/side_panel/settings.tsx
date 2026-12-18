@@ -1,3 +1,4 @@
+import { BrowserImport } from "../components/BrowserImport";
 import { SensitiveExport } from "../components/SensitiveExport";
 import { PasskeySettings } from "./passkeys";
 import { ProtectionSettings } from "@/components/Protection";
@@ -27,11 +28,11 @@ import { useCryptoKeyManager } from "@/hooks/useCryptoKey";
 import { useEnabledChains } from "@/hooks/useEnabledChains";
 import {
   Cred,
+  isPasswordAdditionCred,
   CredsByUrl,
   flattenCredsByUrl,
   getCredsByUrl,
   mergeCredsByUrl,
-  PasswordAdditionCred,
 } from "@/utils/credentials";
 import {
   credentialsToCSV,
@@ -39,7 +40,6 @@ import {
   decryptAndParseCSV,
   isEncryptedCSV,
   mergeImportedCredentials,
-  parseCSV,
 } from "@/utils/csv";
 import { discoverAccounts, ChainStatus } from "@/utils/discoverAccounts";
 import { Hex } from "viem";
@@ -152,6 +152,7 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
     [setDevMode, removeChain]
   );
 
+  const [wizard, setWizard] = useState(false);
   const [importStatus, setImportStatus] = useState<ImportStatus>({
     type: "idle",
   });
@@ -211,34 +212,20 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
     try {
       const content = await file.text();
 
-      let importedCreds: PasswordAdditionCred[];
-
-      if (isEncryptedCSV(content)) {
-        if (!cryptoKey) {
-          setImportStatus({
-            type: "error",
-            message: "Encryption key not available. Cannot decrypt file.",
-          });
-          setIsImporting(false);
-          return;
-        }
-
-        const result = await decryptAndParseCSV(cryptoKey, content);
-        if (!result.success) {
-          setImportStatus({ type: "error", message: result.error });
-          setIsImporting(false);
-          return;
-        }
-        importedCreds = result.credentials;
-      } else {
-        const result = parseCSV(content);
-        if (!result.success) {
-          setImportStatus({ type: "error", message: result.error });
-          setIsImporting(false);
-          return;
-        }
-        importedCreds = result.credentials;
+      if (!isEncryptedCSV(content)) {
+        setImportStatus({ type: "error", message: "Choose an encrypted Keyvault JSON export. For CSV files, use Import from Chrome or Brave." });
+        return;
       }
+      if (!cryptoKey) {
+        setImportStatus({ type: "error", message: "Encryption key unavailable. Reopen the vault and retry." });
+        return;
+      }
+      const result = await decryptAndParseCSV(cryptoKey, content);
+      if (!result.success) {
+        setImportStatus({ type: "error", message: result.error });
+        return;
+      }
+      const importedCreds = result.credentials;
 
       if (importedCreds.length === 0) {
         setImportStatus({
@@ -291,8 +278,11 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
   const downloadBackup = backup && cryptoKey
     ? () => downloadJSON(backup, "format" in backup ? "keyvault_backup.json" : "encryption_key.json")
     : undefined;
+  if (wizard) return <BrowserImport logins={allCreds.filter(isPasswordAdditionCred)} github={github}
+    close={() => { setWizard(false); window.scrollTo(0, 0); }} />;
   return <main className="page">
     <h1>Settings</h1>
+    <PasskeySettings />
     {!github && <>
     <section className="surface space-y-3">
       <h2 className="flex items-center gap-2"><Wallet size={16} className="text-violet-300" />Wallet address</h2>
@@ -315,16 +305,19 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
     </>}
     <section className="surface space-y-3">
       <h2 className="flex items-center gap-2"><Database size={16} className="text-violet-300" />Import and export</h2>
+      <Button className="w-full" disabled={!loaded || isImporting}
+        onClick={() => { setImportStatus({type: "idle"}); setWizard(true); }}>Import from Chrome or Brave</Button>
+      <p className="hint">Preview a password CSV and choose which logins to save.</p>
       <p className="hint">Encrypted JSON includes passwords, authenticator keys and passkeys. Keep your vault backup separately to decrypt it.</p>
       <Button variant="secondary" className="w-full" disabled={!cryptoKey || !loaded}
         onClick={() => { setExportError(false); void handleExportEncryptedJSON().catch(() => setExportError(true)); }}>
         Export encrypted JSON
       </Button>
       {exportError && <p role="alert">Could not export logins.</p>}
-      <Input ref={fileInputRef} type="file" accept=".csv,.json" onChange={handleFileSelect}
-        className="hidden" aria-label="Select file to import" />
+      <Input ref={fileInputRef} type="file" accept=".json" onChange={handleFileSelect}
+        className="hidden" aria-label="Select encrypted JSON" />
       <Button variant="outline" className="w-full" onClick={handleImportClick} disabled={isImporting || !loaded}>
-        {isImporting ? "Importing…" : "Import CSV or encrypted JSON"}
+        {isImporting ? "Importing…" : "Import encrypted JSON"}
       </Button>
       {importStatus.type === "success" && <p role="status" className="text-emerald-300">
         Imported {importStatus.count}. Skipped {importStatus.skipped} duplicates.
@@ -349,7 +342,6 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
       <Switch id="dev-mode" checked={devMode} onCheckedChange={handleDevModeChange} />
     </section>}
     <ProtectionSettings />
-    <PasskeySettings />
     <PrivacyNotice />
     <LogoutSection github={github} pending={github?.pending ?? pendingCreds.length} download={downloadBackup} />
   </main>;

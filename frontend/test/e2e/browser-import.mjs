@@ -1,0 +1,126 @@
+// Synthetic CSV and local vault only. Block external requests.
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { resolve, join } from "node:path";
+
+const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
+const ctx = await chromium.launchPersistentContext("", {
+  channel: "chromium", headless: true, executablePath: process.env.KEYVAULT_BROWSER,
+  args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
+});
+ctx.setDefaultTimeout(12000);
+const errors = [];
+ctx.on("weberror", error => errors.push(error.error().message));
+try {
+  const worker = ctx.serviceWorkers()[0] ?? await ctx.waitForEvent("serviceworker");
+  const panel = ctx.pages()[0];
+  const button = name => panel.getByRole("button", { name, exact: true });
+  const click = name => button(name).click();
+  const visible = text => panel.getByText(text, { exact: true }).first().waitFor();
+  const queue = () => worker.evaluate(() => chrome.storage.local.get("pendingCreds"));
+  async function snapshot(name) {
+    assert(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (process.env.PANEL_SCREENSHOTS) await panel.screenshot({
+      path: join(process.env.PANEL_SCREENSHOTS, name + ".png"), fullPage: true, animations: "disabled",
+    });
+  }
+  await worker.evaluate(() => chrome.storage.local.set({ step: "3", pendingCreds: JSON.stringify([{
+    type: 0, version: 1, isDeleted: false, timestamp: 1234, id: 123,
+    url: "https://mail.example.test", username: "alex", password: "old-test-password", description: "Existing note",
+    otp: { type: "totp", digits: 6, algorithm: "SHA1", period: 30, secret: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" },
+  }]) }));
+  await panel.setViewportSize({ width: 320, height: 760 });
+  await panel.goto("chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html");
+  const pass = "synthetic vault test passphrase";
+  await panel.getByRole("checkbox").check();
+  await panel.locator("[name=password]").fill(pass);
+  await panel.locator("[name=confirm]").fill(pass);
+  await click("Encrypt local vault");
+  await click("Settings");
+  const csv = "\uFEFFurl,username,password,note\r\n" +
+    'https://mail.example.test/,alex,new-test-password,"New note"\r\n' +
+    'https://shop.example.test,mira,"test,password","First line\r\nSecond line"\r\n' +
+    'https://shop.example.test,mira,"test,password","First line\r\nSecond line"\r\n' +
+    'javascript:invalid,invalid,ignored,\r\n';
+  const choose = data => panel.getByLabel("Browser password CSV").setInputFiles({
+    name: "browser.csv", mimeType: "text/csv", buffer: Buffer.from(data),
+  });
+  const start = () => click("Import from Chrome or Brave");
+  const before = await queue();
+  await start();
+  await visible("chrome://password-manager/settings");
+  await click("Brave");
+  await visible("brave://password-manager/settings");
+  await snapshot("choose");
+  await choose('url,username,password\nhttps://invalid.test,alex,"never-echo');
+  await panel.getByRole("alert").waitFor();
+  assert(!(await panel.textContent("body")).includes("never-echo"));
+  await choose(csv);
+  await visible("Preview logins");
+  for (const name of ["New", "Conflicts", "Duplicates", "Skipped"]) await button(name + " 1").waitFor();
+  const action = panel.getByLabel("Action for line 2");
+  assert.equal(await action.inputValue(), "skip");
+  await snapshot("conflict");
+  assert(!(await panel.textContent("body")).includes("test-password"));
+  await click("Show from file details");
+  await visible("new-test-password");
+  await click("Hide from file details");
+  await click("New 1");
+  await panel.getByLabel("Import line 3").uncheck();
+  assert(await button("Review changes").isDisabled());
+  await click("Conflicts 1");
+  await action.selectOption({label: "Update saved login"});
+  await click("Review changes");
+  await snapshot("confirm");
+  await click("Cancel import");
+  assert.deepEqual(await queue(), before);
+  await start();
+  await choose(csv);
+  await visible("Preview logins");
+  await click("Lock vault");
+  await panel.locator("[name=password]").fill(pass);
+  await click("Unlock");
+  await button("Import from Chrome or Brave").waitFor();
+  assert.equal(await panel.getByText("Preview logins").count(), 0);
+  assert.deepEqual(await queue(), before);
+  console.log("PASS preview, masking, malformed CSV, opt-out, cancel and lock without changes");
+  await start();
+  await choose(csv);
+  await action.selectOption({label: "Update saved login"});
+  await click("Review changes");
+  await click("Back to preview");
+  assert.equal(await action.inputValue(), "123");
+  await click("Review changes");
+  assert.deepEqual(await queue(), before);
+  await click("Confirm import");
+  await visible("Import complete");
+  await snapshot("done");
+  assert(!JSON.stringify(await queue()).includes("new-test-password"));
+  await click("Done");
+  await start();
+  await choose(csv);
+  await button("Duplicates 3").waitFor();
+  assert(await button("Review changes").isDisabled());
+  await click("Cancel import");
+  const after = await queue();
+  await start();
+  await choose("url,username,password\nhttps://shop.example.test,mira,other\nhttps://new.example.test,sam,new");
+  await action.selectOption({label: "Update saved login"});
+  await click("Review changes");
+  // Simulate a concurrent removal after reviewing one update and one new login.
+  await worker.evaluate(data => chrome.storage.local.set(data), before);
+  await click("Confirm import");
+  await panel.getByText(/Your vault changed/).waitFor();
+  assert.deepEqual(await queue(), before);
+  await worker.evaluate(data => chrome.storage.local.set(data), after);
+  await click("Cancel import");
+  console.log("PASS stale conflict stopped the entire batch");
+  await click("Vault");
+  await visible("mira");
+  await panel.locator("article").filter({hasText: "mail.example.test"}).getByLabel("Edit login").click();
+  assert.equal(await panel.locator("#password-input").inputValue(), "new-test-password");
+  assert.equal(await panel.locator("textarea").inputValue(), "Existing note\n\nNew note");
+  await visible("Setup key saved");
+  assert.deepEqual(errors, []);
+  console.log("PASS confirmed updates preserve authenticator and notes, re-import skips duplicates");
+} finally { await ctx.close(); }

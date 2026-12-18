@@ -8,18 +8,24 @@ Use `bun run build` for the Chrome release. Use `bun run local:chrome` for the l
 
 **Protect this browser** and **Settings → Browser protection** let each profile use a passphrase (default) or open automatically. [Local vault and recovery](../README.md#local-vault-and-recovery) explains key storage, fixed intervals, browser restart and Chrome screen lock. The latter requests the optional `idle` permission only when selected. Run `bun run test:protection` from the repository root to build and test these choices in a disposable Chrome profile.
 
+## Import passwords
+
+Use **Settings → Import from Chrome or Brave** to [preview a browser CSV](../docs/guide/keyvault-user-guide.md#import-passwords-from-chrome-or-brave). See [matching and persistence](../docs/plans/browser-password-import.md) for implementation details. **Import encrypted JSON** handles Keyvault backups separately.
+
 ## Authenticator codes and passkeys
 
 See the [setup, sign-in and backup guide](../README.md#authenticator-codes-and-passkeys) for step-by-step instructions.
 
 - To attach [TOTP](https://www.rfc-editor.org/rfc/rfc6238) or [HOTP](https://www.rfc-editor.org/rfc/rfc4226) to a login, paste a manual key or an `otpauth://` link into **Authenticator** under **Vault → New login** or **Edit login** (the pencil).
-- For [WebAuthn](https://www.w3.org/TR/webauthn-3/) registration and sign-in, select **Use passkeys on this tab** in **Vault → This site** before starting the request on the website. This needs browser support for main-world content scripts.
+- For [WebAuthn](https://www.w3.org/TR/webauthn-3/) registration and sign-in, **Settings → Passkeys** defaults to Automatic in the source build. The unlocked panel handles requests first. In the Chrome build, **Show passkey requests when the panel is closed** is on by default. Turning it off keeps Automatic prompts in the unlocked panel only. A recent interaction on the active HTTPS page is required for the popup. Manual keeps the 0.5.0 workflow under **Vault → This site → Use passkeys on this tab**. Disabled leaves requests to the browser. This needs browser support for main-world content scripts.
 
 The panel binds each request to the active top-level HTTPS origin, checks the relying party domain against public and private suffixes and asks for approval. Only a fresh passphrase check sets the WebAuthn user verification flag. With no passphrase, requests that require verification are blocked and offer browser fallback. Registration saves the encrypted login before returning the public key. The content scripts relay public WebAuthn inputs and responses. Signing happens in the unlocked extension panel.
 
 ## GitHub primary storage
 
 Choose **Use GitHub** for a new vault or restore. Follow the [repository and permission guide](../docs/guide/keyvault-user-guide.md#connect-a-private-repository). Create the private repository before requesting a token. See [manual navigation](../README.md#if-a-github-tab-does-not-open) if a tab fails to open.
+
+The 0.6.1 build writes encrypted numbered batches and a signed index in a single Git commit per update. Each batch uses the same compact credential encoding as the blockchain path. Read the [format and concurrency notes](../docs/plans/github-storage.md#encrypted-history-and-concurrency) before changing the codec. The [one-time upgrade](../docs/guide/keyvault-user-guide.md#upgrade-github-storage) runs automatically on first sync, including after a restore. All browsers that use the repository need 0.6.1 or later to continue syncing.
 
 For optional [GitHub OAuth device sign-in](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow), register an OAuth app with device flow enabled. Build with `VITE_GITHUB_CLIENT_ID=YOUR_PUBLIC_CLIENT_ID bun run local:chrome` from this directory. Never put a client secret in an extension. The device flow requests the broad `repo` scope. For single-repository access, use a fine-grained token. Reconnect when access expires.
 
@@ -68,12 +74,14 @@ Run these commands from the repository root. The browser test builds the Chrome 
 bunx playwright-core install chromium
 bun run test:protection
 bun run test:authenticators
+bun run test:passkey-popup
+bun run test:browser-import
 bun run test:automatic-sync
 bun run test:github-vault
 node frontend/test/e2e/panel.mjs
 ```
 
-The panel test seeds synthetic legacy storage, checks in-place encryption and verifies the login editor, search, GitHub settings, sync and message tools at 320, 360 and 480 pixels. Set `PANEL_SCREENSHOTS` to a local directory to save sample previews. The automatic sync test uses two disposable profiles and a temporary SQLite database on loopback port 8787. Stop any local test server before running it. The GitHub test uses a mock API and disposable profiles. The protection test exercises optional passphrases, timed unlock and recovery. All five browser tests accept `KEYVAULT_DIST` to test a specific unpacked Chrome build in a temporary profile.
+The panel test seeds synthetic legacy storage, checks in-place encryption and verifies the login editor, search, GitHub settings, sync and message tools at 320, 360 and 480 pixels. Set `PANEL_SCREENSHOTS` to a local directory to save sample previews. The automatic sync test uses two disposable profiles and a temporary SQLite database on loopback port 8787. Stop any local test server before running it. The GitHub test uses a mock API and disposable profiles. The protection test exercises optional passphrases, timed unlock and recovery. The popup test verifies a new key and signature with the panel closed, checks the browser fallback and exercises cancellation. The import test checks preview, masking, cancellation, lock, stale conflicts and preservation of factors. All seven browser tests accept `KEYVAULT_DIST` to test a specific unpacked Chrome build in a temporary profile.
 
 ## Development
 
@@ -89,6 +97,6 @@ Read the [technical paper](../docs/papers/technical-paper.md) for local field pr
 
 The active tab supplies its origin through an isolated top-frame script. The panel uses the tab ID and origin to decide whether a login matches. **Fill** checks the active site again and the receiving script checks the expected HTTPS origin before writing to fields. Site matching does not require the full tab URL, title or a list of visited pages.
 
-Passkey messages use a port opened for the selected top frame. The panel verifies the origin and request. The default policy requires a fresh passphrase. With remembered access, requests that require verification still prompt for it. The wallet bridge checks the configured origin and correlates replies with the pending publication ID. The extension checks chain confirmation separately.
+The Chrome service worker routes a single popup request between the original top-level document and a dedicated extension window. It checks the sender, document, active tab in the original window and approval window identity. The panel and popup share request validation, verification, signing and save logic. A fresh popup unlock counts for the current request. With remembered access, requests that require verification still prompt for a passphrase. The wallet bridge checks the configured origin and correlates replies with the pending publication ID. The extension checks chain confirmation separately.
 
 The Chrome service worker enables the side panel and restricts local storage access to trusted extension contexts. Content scripts cannot read the vault directly. See [Chrome release verification](../docs/releases/chrome-0.5.0.md) for the permission inventory and review steps.
