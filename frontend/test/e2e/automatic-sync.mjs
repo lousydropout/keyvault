@@ -111,6 +111,7 @@ async function setup(first) {
   await click("Sync");
   await panel.getByText("Off", { exact: true }).waitFor();
   if (first) await preview(panel, "sync-off");
+  await click("Automatic sync");
   await click("Set up automatic sync");
   await b("Local test").waitFor();
   if (first) {
@@ -153,6 +154,7 @@ try {
   console.log("PASS two profiles with a fresh test vault and encrypted edit");
   for (const profile of [a, b]) {
     await profile.click("Sync");
+    await profile.click("Automatic sync");
     await profile.click("Turn off");
     await profile.panel.getByText("Off", { exact: true }).waitFor();
     await profile.click("Set up automatic sync");

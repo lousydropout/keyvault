@@ -1,9 +1,11 @@
+import { SettingsGroup } from "../components/SettingsGroup";
+import { SyncStatus } from "../components/SyncStatus";
 import { Backups, CloudAccessForm, CloudSetup, providerName } from "../storage/cloudViews";
 import { Contacts } from "../side_panel/contacts";
 import { GenerateKeypair } from "../side_panel/generateKeypair";
 import { contactData, contactMethod, displayFingerprint, trustLabel } from "../utils/contacts";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, Cloud, Github, RefreshCw } from "lucide-react";
+import { ArrowRightLeft, CheckCircle2, Cloud, DatabaseBackup, Github, MonitorSmartphone, RefreshCw } from "lucide-react";
 import { Header, type View } from "../components/header";
 import { Button } from "../components/ui/button";
 import { PENDING_CREDS, VIEW } from "../constants/hookVariables";
@@ -123,6 +125,8 @@ export function GitHubDashboard() {
     review ? "Needs review" : error ? "Sync paused" : needsUpgrade ? "Waiting to sync" :
     pending ? "Saved locally" : "Verified on " + provider;
 
+  const tone = !connected ? "off" : busy ? "working" : review || error || needsUpgrade || pending ? "warning" : "active";
+
   async function saveReceipt() {
     if (!keys || !config || running.current) return;
     const started = sessionId();
@@ -152,15 +156,11 @@ export function GitHubDashboard() {
     </button>}
     {view === "Sync" ? <main className="page">
       <h1>Sync</h1>
-      <section className="surface space-y-3">
-        <div className="row">
-          <h2 className="flex items-center gap-2"><Icon size={18} className="text-violet-300"/>{provider} vault</h2>
-          <span className="hint">Primary storage</span>
-        </div>
+      <SettingsGroup title={provider + " vault"} icon={Icon} defaultOpen
+        detail={<SyncStatus tone={tone}>Primary · <span role="status">{status}</span></SyncStatus>}>
         <div className="rounded-lg bg-background p-3 space-y-1">
           <p className="font-medium break-all">{name}</p>
           <p className="hint">{target ? target.kind === "s3" ? "Signing region · " + target.region : "Hidden app data" : "Private repository · " + repo.branch}</p>
-          <p className={error || review || needsUpgrade || !connected ? "text-amber-300" : "text-emerald-300"} role="status">{status}</p>
           <p className="hint">{pending > 0 ? pending + (pending === 1 ? " local change waiting" : " local changes waiting") :
             "Last verified " + new Date(checked || config.checked).toLocaleString()}</p>
         </div>
@@ -181,7 +181,7 @@ export function GitHubDashboard() {
             onConnect={async (_, access, active) => { await changeAccess(access, active, keys); setError(""); }} /> :
           <Connect name={repo.name} onConnect={async ({token}) => { await changeAccess(token, () => mounted.current); setError(""); }} />}
         </>}
-      </section>
+      </SettingsGroup>
       {review && <section className="surface space-y-3">
         <h2>Changes on two devices</h2>
         <p className="hint">Choose which version to use. Both versions stay in encrypted history.</p>
@@ -199,21 +199,32 @@ export function GitHubDashboard() {
         <Button disabled={busy || review.conflicts.some(c => !keep[c.id])}
           onClick={() => sync({version: review.version, keep})}>Resolve and sync</Button>
       </section>}
-      <Backups keys={keys} config={config} ready={connected && !busy && !review && !pending && !needsUpgrade && !error} />
-      <section className="surface space-y-2">
-        <h2>Restore on another device</h2>
+      <SettingsGroup title="Additional backups" icon={DatabaseBackup} detail={
+        (["s3", "drive"] as const).map(kind => {
+          const copies = config.backups?.filter(copy => copy.repo.destination?.kind === kind) ?? [];
+          if (!copies.length && target?.kind === kind) return null;
+          const name = kind === "s3" ? "S3" : "Google Drive";
+          const problems = copies.filter(copy => copy.error).length;
+          const pendingCopy = copies.some(copy => copy.point.digest !== config.point.digest);
+          const state = !copies.length ? "Off" : problems ? "Needs attention" : !connected ? "Paused" : pendingCopy ? "Pending" : "Up to date";
+          return <SyncStatus key={kind} tone={!copies.length ? "off" : problems || !connected || pendingCopy ? "warning" : "active"}>
+            {name}{copies.length > 1 && " (" + copies.length + ")"} · {state}
+          </SyncStatus>;
+        })}>
+        <Backups keys={keys} config={config} ready={connected && !busy && !review && !pending && !needsUpgrade && !error} />
+      </SettingsGroup>
+      <SettingsGroup title="Restore on another device" icon={MonitorSmartphone} detail="Save a signed checkpoint">
         <p className="hint">Keep a signed checkpoint outside {provider}. On restore it detects missing or changed history through the saved revision. Save a new one after syncing important edits.</p>
         <Button variant="secondary" className="w-full" disabled={!loaded || busy || !!review || !!error || !connected || !!pending || !config.point.count || needsUpgrade}
           onClick={saveReceipt}>Download checkpoint</Button>
         {target ? <p className="hint">Keep your vault backup separately. Choose Use S3 or Google Drive → Restore with the original {target.kind === "s3" ? "bucket URL and region" : "Google account and app"}.</p> :
         <p className="hint">Download your private vault backup in Settings and keep it outside GitHub. In a new browser profile, choose Use GitHub → Restore and select this repository and the backup file.</p>}
-      </section>
-      <section className="surface space-y-2">
-        <h2>Change primary storage</h2>
+      </SettingsGroup>
+      <SettingsGroup title="Change primary storage" icon={ArrowRightLeft} detail="Move to S3 or Google Drive">
         <p className="hint">Sync first. Moving copies local history to a new destination. Other devices will keep using the old one.</p>
         <Button className="w-full" variant="secondary" disabled={busy || !!review || !!pending || needsUpgrade}
           onClick={() => setMoving(true)}>Move to S3 or Google Drive</Button>
-      </section>
+      </SettingsGroup>
     </main> : view === "Contacts" ? <Contacts github blocked={!!review?.conflicts.some(c => c.local.type === 3 || c.remote.type === 3)} /> :
       view === "Generate Keypair" ? <GenerateKeypair github /> :
       view === "Settings" ? <Settings github={{ repo: name, pending, status, provider }} /> : view === "New Credential" ? <AddCred /> :

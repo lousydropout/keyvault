@@ -1,3 +1,5 @@
+import { SettingsGroup } from "./SettingsGroup";
+import { SyncStatus } from "./SyncStatus";
 import { useEffect, useRef, useState } from "react";
 import { Cloud, RefreshCw, ArrowRight } from "lucide-react";
 import { useBrowserStoreLocal } from "../hooks/useBrowserStore";
@@ -14,6 +16,7 @@ type Props = {
 
 export function AutomaticSync({ keys, wallet, chainId, history, pending, connection, visible, refresh, report }: Props) {
   const [, save] = useBrowserStoreLocal<Connection | null>(cacheField, null);
+  const [expanded, setExpanded] = useState(false);
   const [setup, setSetup] = useState(false);
   const [lastCheck, setLastCheck] = useState("");
   const [saveError, setSaveError] = useState("");
@@ -83,6 +86,7 @@ export function AutomaticSync({ keys, wallet, chainId, history, pending, connect
   }, [pending, connection]);
 
   useEffect(() => {
+    if (!visible) setExpanded(false);
     if (!visible || !connection) setShown("");
     if (!visible || connection) setSetup(false);
   }, [visible, connection]);
@@ -99,15 +103,13 @@ export function AutomaticSync({ keys, wallet, chainId, history, pending, connect
 
   if (!visible) return connection && attention
     ? <p role="status" className="mx-4 text-amber-200">Check Sync for {conflict ? "conflicting edits" : "a server issue"}.</p> : null;
-  return <section className="surface mx-4 space-y-3" aria-labelledby="automatic-title">
-    <div className="row">
-      <h2 id="automatic-title" className="flex gap-2 items-center">
-        <Cloud size={18} className="text-violet-300" />Automatic sync
-      </h2>
-      <span role="status" className={"text-xs rounded-full px-2.5 py-1 font-medium " +
-        (!connection ? "bg-secondary text-muted-foreground" : attention ? "bg-amber-400/10 text-amber-200" :
-          "bg-emerald-400/10 text-emerald-300")}>{status}</span>
-    </div>
+  return <div className="mx-4">
+    <SettingsGroup title="Automatic sync" icon={Cloud} open={expanded} onChange={next => {
+      setExpanded(next);
+      if (!next) { setSetup(false); setShown(""); }
+    }} detail={<SyncStatus tone={!connection ? "off" : attention ? "warning" : busy || !result ? "working" : "active"}>
+      <span role="status">{status}</span>{connection && " · Sync server"}
+    </SyncStatus>}>
     {!connection ? setup ? <SyncSetup keys={keys} wallet={wallet} save={save} cancel={() => setSetup(false)} /> : <>
       <p className="hint">See pending edits in another browser before you publish them. Both browsers need the same vault and a sync server.</p>
       <p className="hint">Leave this off to keep using local storage and manual uploads. No new edits go to a sync server or Turso.</p>
@@ -149,5 +151,6 @@ export function AutomaticSync({ keys, wallet, chainId, history, pending, connect
       <summary className="text-action">How do I connect a second browser?</summary>
       <p>Load the same extension folder in a second profile. Use the same wallet address, import the first vault’s backup and connect to the same server URL. For a local test, use two profiles on this computer and keep the server running.</p>
     </details>
-  </section>;
+    </SettingsGroup>
+  </div>;
 }

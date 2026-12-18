@@ -54,6 +54,7 @@ try {
     await click("Add credential");
     await click("Sync");
     await visible(status);
+    await click("Restore on another device");
     await download("Download checkpoint", checkpoint);
     await panel.getByText("Disconnect or update access").click();
     await click("Disconnect " + name);
@@ -81,6 +82,7 @@ try {
     if (name === "S3") {
       const before = JSON.stringify([...objects]);
       await click("Sync");
+      await click("Change primary storage");
       await click("Move to S3 or Google Drive");
       await click("Google Drive");
       await click("Download vault backup");

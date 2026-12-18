@@ -63,7 +63,7 @@ These options are in the development extension. The 0.5.0 ZIP does not include t
 1. Protect this browser, then select **Use S3 or Google Drive**. Pick the provider and **Create**. To recover an existing vault, use **Restore** instead.
 2. Select **Download vault backup**. Check that you have the file and store it separately from the remote data. This file contains the private vault key. It cannot recreate missing records.
 3. Follow the provider steps below. Allow the storage host when the browser asks. Once connected, open **Sync** and check for **Verified on S3** or **Verified on Google Drive**.
-4. Add a test login, let it sync and choose **Download checkpoint**. Save that small file independently. Test restore in a fresh browser profile before relying on the new location.
+4. Add a test login, let it sync and choose **Sync → Restore on another device → Download checkpoint**. Save that small file independently. Test restore in a fresh browser profile before relying on the new location.
 
 ### S3-compatible storage
 
@@ -98,9 +98,11 @@ Drive saves each revision as a new file. A [reserved file ID](https://developers
 
 ### Add backups without changing primary storage
 
+**Sync** opens with your primary storage expanded. You can see backup status even while the other sections are collapsed. Green means up to date, gray means off, blue indicates a check in progress and amber flags pending changes or a problem. Read the status text for details.
+
 For example, keep GitHub as the place where devices exchange changes and store extra encrypted copies on S3 and Google Drive.
 
-1. Open **Sync**, check that the primary has finished syncing, then find **Additional backups**. **Move to S3 or Google Drive** switches the primary, so leave that button alone for this setup.
+1. Open **Sync**, check that the primary has finished syncing, then expand **Additional backups**. **Move to S3 or Google Drive** switches the primary, so leave that button alone for this setup.
 2. Choose **Add S3 backup**. Enter a separate bucket or prefix and credentials as described above. Select **Save and back up**. Repeat with **Add Google Drive backup**. You can use either or both.
 3. Check each destination’s revision and time. **Up to date** means the copy matches the last verified primary history. Pending local edits and unresolved conflicts wait for successful primary sync. This browser sends new revisions while the panel is open and unlocked. Each copy includes encrypted history, including deletions.
 4. For each destination, open **Manage backup → Download backup checkpoint** after syncing important changes. Keep the latest checkpoint for each location and your original vault key file outside the remote storage. The key works across these copies. A checkpoint is specific to its location.
@@ -112,7 +114,7 @@ For example, keep GitHub as the place where devices exchange changes and store e
 
 ### Switch, reconnect or restore
 
-- **Switch** from GitHub or another cloud destination via **Sync → Move to S3 or Google Drive**. From a wallet, disable automatic server sync and open **Settings → Wallet and storage**. Sync first and stop editing on other devices. Moving copies this browser’s history, including earlier revisions, into a new destination. Wallet-only contacts stay local. The previous primary receives no further writes from this browser unless you explicitly configure it as a backup. Other configured backups continue. Other browsers still use the old location until you restore them from the new one. Download a fresh checkpoint for the new destination.
+- **Switch** from GitHub or another cloud destination via **Sync → Change primary storage → Move to S3 or Google Drive**. From a wallet, disable automatic server sync and open **Settings → Wallet and storage**. Sync first and stop editing on other devices. Moving copies this browser’s history, including earlier revisions, into a new destination. Wallet-only contacts stay local. The previous primary receives no further writes from this browser unless you explicitly configure it as a backup. Other configured backups continue. Other browsers still use the old location until you restore them from the new one. Download a fresh checkpoint for the new destination.
 - **Reconnect** via **Sync → Disconnect or update access**. Disconnect, enter fresh credentials for the original location, then choose **Reconnect**. Pending edits stay in the browser. Revoke old credentials with the provider. Disconnecting cannot revoke a Google grant.
 - **Restore** in a fresh profile via **Use S3 or Google Drive → provider → Restore**. Choose the original vault key file and the latest checkpoint from this location. If you skip the checkpoint, a valid older history can pass verification. Supply the same storage settings and authorize access. Verify your newest entries before clearing any working installation.
 
@@ -314,7 +316,7 @@ For the same login, HOTP key, algorithm and digit count, either choice keeps the
 
 ### Save a GitHub checkpoint
 
-In the updated 0.6.1 source build, open **Sync** and let pending changes finish. After syncing at least one revision, select **Download checkpoint**. Keep the newest `keyvault-checkpoint-….json` somewhere you trust outside the repo. Save another after important edits and before logout. This file helps detect a rollback. You still need your vault key and repository access.
+In the updated 0.6.1 source build, open **Sync** and let pending changes finish. After syncing at least one revision, expand **Restore on another device** and select **Download checkpoint**. Keep the newest `keyvault-checkpoint-….json` somewhere you trust outside the repo. Save another after important edits and before logout. This file helps detect a rollback. You still need your vault key and repository access.
 
 ### Replace a token
 
@@ -400,6 +402,6 @@ In **Sync → Manual uploads**, choose **Open** for the target network. Connect 
 
 ### Share pending edits
 
-Optional **Sync → Set up automatic sync** needs a trusted HTTPS server ending in **/sync**. Use the same vault and server on both browsers and choose **Enable sync**. Leave it off to avoid sending edits to a sync server or Turso. Never paste a database token.
+Optional **Sync → Automatic sync → Set up automatic sync** needs a trusted HTTPS server ending in **/sync**. Use the same vault and server on both browsers and choose **Enable sync**. Leave it off to avoid sending edits to a sync server or Turso. Never paste a database token.
 
 > **Public records can be permanent.** Others can see encrypted records, wallet addresses and transaction timing. Server sync does not publish to a blockchain. See the [privacy policy](https://github.com/lousydropout/keyvault/blob/main/PRIVACY.md).

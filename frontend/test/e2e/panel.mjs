@@ -177,6 +177,11 @@ try {
   assert(await button("Save repository").isDisabled());
   await check("repository");
   await button("Sync").click();
+  await button("GitHub backups").waitFor();
+  assert.equal(await button("GitHub backups").getAttribute("aria-expanded"), "false");
+  assert.equal(await button("Blockchain").getAttribute("aria-expanded"), "true");
+  await check("sync-overview");
+  await button("GitHub backups").click();
   await panel.getByText(repo).waitFor();
   await panel.locator("[data-chain-id]").getByText("1 entry behind").waitFor();
   await panel.locator("[data-repo-url]").getByText("0 files on GitHub").waitFor();

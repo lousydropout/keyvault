@@ -207,6 +207,7 @@ try {
   await panel.goto(origin + "/side_panel/index.html");
   await panel.locator("input[name=password]").fill("synthetic profile passphrase");
   await panel.getByRole("button", { name: "Unlock", exact: true }).click();
+  await panel.getByRole("button", { name: "Automatic sync", exact: true }).click();
   await panel.getByRole("button", { name: "Set up automatic sync" }).click();
   await panel.getByRole("button", { name: "Existing server" }).click();
   await panel.getByLabel("Sync server URL").fill(endpoint);

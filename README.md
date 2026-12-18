@@ -32,7 +32,7 @@ Check the version in **Extensions → Manage extensions → Keyvault → Details
 
 **Development build only.** To keep GitHub as your primary and back up to both services, open **Sync → Additional backups**. Choose **Add S3 backup**, then **Add Google Drive backup**. After successful sync, this browser copies verified changes to each destination independently. [Recovery and access instructions](docs/guide/keyvault-user-guide.md#add-backups-without-changing-primary-storage).
 
-To make S3 or Drive your primary instead, select **Use S3 or Google Drive** during setup or **Sync → Move to S3 or Google Drive**. Moving leaves the old copy intact. Keep your vault key file separately and save a signed checkpoint for each destination.
+To make S3 or Drive your primary instead, select **Use S3 or Google Drive** during setup or **Sync → Change primary storage → Move to S3 or Google Drive**. Moving leaves the old copy intact. Keep your vault key file separately and save a signed checkpoint for each destination.
 
 The [storage interface](browser-extension/src/storage/types.ts) shares signed history, conflict handling and restore checks across GitHub, S3 and Drive. Blockchain publication still needs wallet approval. For Chrome sign-in, set `KEYVAULT_GOOGLE_CLIENT_ID` to a Chrome Extension OAuth client ID matching the installed extension when building. Without it, Drive accepts a temporary app data token. Run `bun run test:cloud-storage` to test isolated provider fixtures in Chromium.
 
@@ -65,7 +65,7 @@ On **Protect this browser**, choose a passphrase of at least 15 characters and s
 
 In the **updated 0.6.1 source build**, downloading an existing key or exporting plaintext CSV requires your local passphrase each time, even while unlocked. Passphrase-free profiles show a warning and ask you to confirm. Anyone with access to that profile can confirm.
 
-**Recovery in the updated 0.6.1 build.** Save a signed receipt from **Sync → Download checkpoint** outside the GitHub repository. Refresh it after important changes. Restoring with this file checks that the repository contains the history you saved. **Settings → Browser protection → Rotate recovery code** replaces a local code you no longer trust. A passphrase reset also replaces that code.
+**Recovery in the updated 0.6.1 build.** Save a signed receipt from **Sync → Restore on another device → Download checkpoint** outside the GitHub repository. Refresh it after important changes. Restoring with this file checks that the repository contains the history you saved. **Settings → Browser protection → Rotate recovery code** replaces a local code you no longer trust. A passphrase reset also replaces that code.
 
 ### Upgrading an unpacked extension
 
@@ -136,7 +136,7 @@ While the panel is open and unlocked, Keyvault exchanges signed, encrypted edits
 ### Try it on one computer
 
 1. Run `bun run local:chrome` in `browser-extension` for the developer build. In a disposable Chromium profile, load the unpacked extension, enter a test wallet address and create a new vault. Save the **vault backup** separately for the second profile. Use fake logins only. The first transfer links this profile to the server URL and wallet.
-2. Open **Sync → Set up automatic sync → Local test → Download setup file**. Save the signed public file as `~/Downloads/keyvault-cache-policy.json`. It authorizes the test vault and extension. Never send the private vault backup to the server.
+2. Open **Sync → Automatic sync → Set up automatic sync → Local test → Download setup file**. Save the signed public file as `~/Downloads/keyvault-cache-policy.json`. It authorizes the test vault and extension. Never send the private vault backup to the server.
 3. From the root of this checkout with Bun and the project dependencies installed, run the following command. Leave it running.
 
    ```sh
@@ -145,13 +145,13 @@ While the panel is open and unlocked, Keyvault exchanges signed, encrypted edits
 
    If the download has another name, pass the path as in `bun run sync:local "/path/to/setup.json"`. The server listens on `http://127.0.0.1:8787/sync` and saves the encrypted history to a local SQLite file. It prints the file path at startup. This command never connects to Turso.
 4. When the terminal shows **Listening**, click **Enable sync**. Keyvault checks access first. If the check fails, sync stays off. Once the status reads **On**, add a fake login. Look for **Encrypted edit stored.** in the terminal.
-5. To see the login on another profile, load the same unpacked folder there, enter the same test wallet address and import the first profile’s **vault backup**. Choose **Sync → Set up automatic sync → Local test → Enable sync**. Reuse the running server. Check **Vault** for the login.
+5. To see the login on another profile, load the same unpacked folder there, enter the same test wallet address and import the first profile’s **vault backup**. Choose **Sync → Automatic sync → Set up automatic sync → Local test → Enable sync**. Reuse the running server. Check **Vault** for the login.
 
 Choose **Turn off** in each test profile, then press Ctrl+C in the terminal. This stops future checks and the local server. Previously sent edits and requests already in flight are unaffected. Restarting the same command reuses the SQLite file under `$XDG_STATE_HOME/keyvault/sync-tests` or `~/.local/state/keyvault/sync-tests`.
 
 ### Connect to a server you already have
 
-Choose **Sync → Set up automatic sync**. In the developer build, select **Existing server**. Ask the operator for the HTTPS URL ending in `/sync`. They need the signed public setup file from **Setting up the server yourself?** to authorize your extension and vault. Select **Enable sync**. A second device needs its extension origin authorized too. The bundled test launcher accepts one origin at a time.
+Choose **Sync → Automatic sync → Set up automatic sync**. In the developer build, select **Existing server**. Ask the operator for the HTTPS URL ending in `/sync`. They need the signed public setup file from **Setting up the server yourself?** to authorize your extension and vault. Select **Enable sync**. A second device needs its extension origin authorized too. The bundled test launcher accepts one origin at a time.
 
 The server operator chooses the storage backend. A hosted service can use Turso. Only the operator needs database credentials. Do not paste a database token, repository URL or wallet website into the server field. **Turn off** stops future checks in this profile and leaves existing server copies in place.
 

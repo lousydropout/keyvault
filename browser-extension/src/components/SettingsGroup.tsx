@@ -6,13 +6,14 @@ type Props = {
   icon: LucideIcon;
   detail: ReactNode;
   children: ReactNode;
+  defaultOpen?: boolean;
   open?: boolean;
   onChange?: (next: boolean) => void;
 };
 
 // Unmount closed controls so a hidden form cannot retain a token or passphrase.
-export function SettingsGroup({ title, icon: Icon, detail, children, open, onChange }: Props) {
-  const [expanded, setExpanded] = useState(false);
+export function SettingsGroup({ title, icon: Icon, detail, children, defaultOpen = false, open, onChange }: Props) {
+  const [expanded, setExpanded] = useState(defaultOpen);
   const visible = open ?? expanded;
   const id = useId();
   return <section className="rounded-xl border bg-card">

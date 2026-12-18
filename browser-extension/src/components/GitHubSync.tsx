@@ -1,3 +1,6 @@
+import { SettingsGroup } from "./SettingsGroup";
+import { SyncStatus } from "./SyncStatus";
+import { Github } from "lucide-react";
 import { useMachine } from "@xstate/react";
 import { useCallback, useEffect, useState } from "react";
 import { useGitHubRepos } from "@/hooks/useGitHubRepos";
@@ -42,7 +45,15 @@ export function GitHubSync({ sourceEncrypteds, encryptedsLoaded, pendingCount, c
     finally { setPreparing(false); }
   }
 
-  return <GitHubSyncView
+  if (!hasLoaded || !githubRepos.length) return null;
+  const busy = preparing || state.matches("discovering") || state.matches("syncing");
+  const unavailable = error || state.context.error || githubRepos.some(repo => !state.context.repoStatuses.has(repo.url));
+  const behind = [...state.context.repoStatuses.values()].some(item => item.status === "behind");
+  return <SettingsGroup title="GitHub backups" icon={Github} detail={
+    <SyncStatus tone={busy ? "working" : unavailable || behind ? "warning" : "active"}>
+      {busy ? "Checking…" : unavailable ? "Needs attention" : behind ? "Upload pending" : "Manual uploads"}
+    </SyncStatus>}>
+    <GitHubSyncView hideTitle
     repoNames={new Map(githubRepos.map(repo => [repo.url, repo.name]))}
     repoStatuses={state.context.repoStatuses}
     isDiscovering={state.matches("discovering")}
@@ -50,5 +61,6 @@ export function GitHubSync({ sourceEncrypteds, encryptedsLoaded, pendingCount, c
     syncTargetUrl={state.context.syncTargetUrl}
     pushComplete={state.matches("success")}
     error={error || state.context.error}
-    onPush={push} onRetry={discover} />;
+    onPush={push} onRetry={discover} />
+  </SettingsGroup>;
 }

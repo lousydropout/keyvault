@@ -76,6 +76,7 @@ export const GitHubSyncRow = ({
  * Props for GitHubSyncView presentational component.
  */
 export type GitHubSyncViewProps = {
+  hideTitle?: boolean;
   repoNames: Map<string, string>;
   repoStatuses: Map<string, GitHubRepoSyncStatus>;
   isDiscovering: boolean;
@@ -94,6 +95,7 @@ export type GitHubSyncViewProps = {
  * configured repo. Returns null when there are no repos to display.
  */
 export const GitHubSyncView = ({
+  hideTitle,
   repoNames,
   repoStatuses,
   isDiscovering,
@@ -112,9 +114,7 @@ export const GitHubSyncView = ({
 
   return (
     <div className="w-full">
-      <h2 className="mb-3">
-        GitHub Repositories
-      </h2>
+      {!hideTitle && <h2 className="mb-3">GitHub Repositories</h2>}
 
       {isDiscovering && (
         <p className="text-slate-400 text-sm mb-3">

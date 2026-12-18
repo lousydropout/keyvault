@@ -65,8 +65,7 @@ function Copy({ copy, keys, current }: { copy: BackupCopy; keys: Keys; current: 
 
 export default function Backups({ config, keys, ready }: { config: Primary; keys: Keys; ready: boolean }) {
   const [kind, setKind] = useState<Destination["kind"]>();
-  return <section className="surface space-y-3">
-    <h2>Additional backups</h2>
+  return <>
     <p className="hint">{providerName(config.repo.destination)} stays primary. This browser automatically copies verified changes to each backup after sync. Backups never change your primary vault.</p>
     {config.backups?.map(copy => <Copy key={copy.repo.branch} copy={copy} keys={keys}
       current={copy.point.digest === config.point.digest}/>)}
@@ -85,5 +84,5 @@ export default function Backups({ config, keys, ready }: { config: Primary; keys
       <Button className="w-full" variant="secondary" disabled={!ready} onClick={() => setKind("drive")}>Add Google Drive backup</Button>
     </>}
     {!ready && <p className="hint">Finish syncing the primary vault before adding a backup.</p>}
-  </section>;
+  </>;
 }

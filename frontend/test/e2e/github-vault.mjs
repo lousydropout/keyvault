@@ -388,6 +388,7 @@ async function logoutAndRestore(p, backupFile = backup) {
   const original = structuredClone(file);
   const checkpoint = join(temp, "checkpoint.json");
   await click("Sync");
+  await click("Restore on another device");
   const savedReceipt = panel.waitForEvent("download");
   await click("Download checkpoint");
   await (await savedReceipt).saveAs(checkpoint);
@@ -549,6 +550,16 @@ async function runVaultScenario() {
     const copy = name => panel.getByRole("article", { name: name + " backup" });
     const action = (name, label) => copy(name).getByRole("button", { name: label, exact: true }).click();
     await click("Sync");
+    assert.equal(await a.button("GitHub vault").getAttribute("aria-expanded"), "true");
+    for (const label of ["Additional backups", "Restore on another device", "Change primary storage"])
+      assert.equal(await a.button(label).getAttribute("aria-expanded"), "false");
+    await visible("S3 · Off");
+    await visible("Google Drive · Off");
+    await preview(panel, "sync-primary");
+    await click("GitHub vault");
+    assert.equal(await a.button("Sync now").count(), 0);
+    await click("GitHub vault");
+    await click("Additional backups");
     for (const name of ["S3", "Google Drive"]) {
       await click("Add " + name + " backup");
       await access(name);
@@ -566,6 +577,11 @@ async function runVaultScenario() {
     await click("Add credential");
     await waitForWrites(2);
     await click("Sync");
+    await visible("Google Drive · Needs attention");
+    await visible("S3 · Up to date");
+    assert.equal(await a.button("Additional backups").getAttribute("aria-expanded"), "false");
+    await preview(panel, "sync-backup-status");
+    await click("Additional backups");
     await copy("Google Drive").getByText("Needs attention").waitFor();
     await copy("S3").getByText(/Revision 1/).waitFor();
     await visible("Verified on GitHub");

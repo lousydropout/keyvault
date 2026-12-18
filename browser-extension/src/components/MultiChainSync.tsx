@@ -1,3 +1,6 @@
+import { SettingsGroup } from "./SettingsGroup";
+import { SyncStatus } from "./SyncStatus";
+import { Layers } from "lucide-react";
 import { useMachine } from "@xstate/react";
 import { useEffect, useMemo, useState } from "react";
 import { useEnabledChains } from "@/hooks/useEnabledChains";
@@ -128,7 +131,16 @@ export const MultiChainSync = ({
   const isDiscovering = state.matches("discovering");
   const isSyncing = state.matches("syncing");
 
+  const checking = isDiscovering || isSyncing || preparing;
+  const unavailable = prepareError || state.context.error || filteredChainIds.some(id => !state.context.chainStatuses.has(id));
+  const behind = [...state.context.chainStatuses.values()].some(item => item.status === "behind");
+  const off = filteredChainIds.length === 0;
   return (
+    <SettingsGroup title="Blockchain" icon={Layers} defaultOpen detail={
+      <SyncStatus tone={off ? "off" : checking ? "working" : unavailable || behind || pendingCount ? "warning" : "active"}>
+        Primary · {off ? "No enabled chains" : checking ? "Checking…" : unavailable ? "Check networks" :
+          behind || pendingCount ? "Upload pending" : "Manual uploads"}
+      </SyncStatus>}>
     <MultiChainSyncView
       enabledChainIds={filteredChainIds}
       chainStatuses={state.context.chainStatuses}
@@ -141,5 +153,6 @@ export const MultiChainSync = ({
       onRetry={handleRetry}
       onDiscover={handleDiscover}
     />
+    </SettingsGroup>
   );
 };
