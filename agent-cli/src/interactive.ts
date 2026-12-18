@@ -74,10 +74,19 @@ async function s3(host: Host) {
   console.log("Checking your AWS account…");
   const plan = await s3Plan({ region, profile, apply: false });
   console.log("Profile · " + (profile ?? "AWS CLI defaults") + "\n" + plan.description);
-  console.log("In the extension's S3 form choose Set up with AWS CLI → Start connection.\n" +
-    "Match the entire setup ID before sending the new key. IDs expire after five minutes.");
   for (;;) {
     const ids = host.setups();
+    if (!ids.length) {
+      console.log(`
+Start a session in the unlocked Keyvault extension. Installing the helper only enables the connection.
+  Extra backup  · Sync → Additional backups → Add S3 backup
+  New vault     · Use S3 or Google Drive → S3 compatible → Create
+  Move primary  · Sync → Change primary storage → Move to S3 or Google Drive
+Choose Set up with AWS CLI → Start connection and allow the browser prompt.
+Keep the panel showing the setup ID open, then choose Refresh connections here.`);
+    } else {
+      console.log("Match the entire setup ID shown in the extension. IDs expire after five minutes.");
+    }
     const i = await choose(ids.length ? "Choose the matching setup ID" : "No S3 connection yet",
       [...ids, "Refresh connections", "Install or update the browser helper", "Return to main menu"]);
     if (i === ids.length) continue;

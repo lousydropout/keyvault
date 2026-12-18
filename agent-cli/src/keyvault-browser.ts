@@ -81,7 +81,7 @@ exec ${quote(process.execPath)} ${quote(program)} native ${id} "$@"
 `, 0o700);
   replace(manifest, JSON.stringify({ name: hostName, description: "Keyvault local transfer",
     path: launcher, type: "stdio", allowed_origins: ["chrome-extension://" + id + "/"] }, null, 2));
-  console.log("Installed for " + browser + " extension " + id + ". Open Settings → Browser transfer.");
+  console.log("Installed for " + browser + " extension " + id + ". Start a connection from the extension when ready.");
 }
 
 // One browser starts one native host per panel. No background daemon, HTTP

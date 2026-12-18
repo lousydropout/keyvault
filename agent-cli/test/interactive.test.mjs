@@ -34,7 +34,8 @@ test("arrow navigation, validation, default cancel, install and remove", linux, 
   const canceled = await runMenu(home, [...install, ["Install the helper for brave?", "\r"], exit]);
   assert.match(canceled.stdout, /Canceled/);
   assert(!existsSync(host));
-  await runMenu(home, [...install, ["Install the helper for brave?", "y\r"], exit], "-i");
+  const installed = await runMenu(home, [...install, ["Install the helper for brave?", "y\r"], exit], "-i");
+  assert.doesNotMatch(installed.stdout, /Open Settings → Browser transfer/);
   assert(existsSync(host));
   await runMenu(home, [...brave, ["Update helper", "3\r"], ["Remove the local helper", "y\r"], exit]);
   assert(!existsSync(host));
@@ -72,6 +73,9 @@ test("plain terminal shows only safe profiles, supports another region and waits
   const { stdout } = await runMenu(home, [[top, "2\r"], ["2. work", "2\r"], ["Enter another region", "9\r"],
     ["AWS region", "eu-west-2\r"], ["No S3 connection yet", "1\r"], ["No S3 connection yet", "3\r"], [top, "q\r"]], "", "dumb");
   assert.match(stdout, /AWS account 123456789012 · eu-west-2/);
+  assert.match(stdout, /Sync → Additional backups → Add S3 backup/);
+  assert.equal(stdout.match(/Set up with AWS CLI → Start connection/g)?.length, 2);
+  assert.match(stdout, /panel showing the setup ID open, then choose Refresh connections/);
   assert.doesNotMatch(stdout, /invalid name/);
   assert.deepEqual(readFileSync(join(home, "calls"), "utf8").trim().split("\n"),
     ["configure list-profiles", "sts get-caller-identity --region eu-west-2 --output json --profile work"]);
