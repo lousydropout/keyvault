@@ -22,7 +22,7 @@ Keyvault helps you store, fill, sync and recover sign-in credentials. You choose
 
 Chrome gives Keyvault its own [extension storage area](https://developer.chrome.com/docs/extensions/reference/api/storage). Keyvault restricts local storage access to trusted Chrome extension contexts and encrypts saved credentials separately. While unlocked, the panel can read decrypted records. Access to the browser profile can grant access to the vault, especially with remembered unlock or no passphrase. [Read how a login moves through the extension](docs/papers/technical-paper.md#from-the-side-panel-to-a-sign-in-form).
 
-**OpenPGP contacts in the development build.** Keyvault encrypts contact labels, public certificates, fingerprints and trust decisions locally. GitHub vaults sync these records encrypted. Wallet contacts stay local. Your own message keypair is part of vault sync. Publishing your public key on a chain reveals the certificate and its alias. Contact searches and message processing run locally. The extension does not save a chat history. Copying text places it on the system clipboard. The service you paste it into receives what you paste.
+**OpenPGP contacts in the development build.** Keyvault encrypts contact labels, public certificates, fingerprints and trust decisions locally. GitHub, S3 and Drive vaults sync these records encrypted. Wallet contacts stay local. Your own message keypair is part of vault sync. Publishing your public key on a chain reveals the certificate and its alias. Contact searches and message processing run locally. The extension does not save a chat history. Copying text places it on the system clipboard. The service you paste it into receives what you paste.
 
 - **Browser password import (0.6.1 source build).** Keyvault reads the CSV you select locally. The preview stays in memory. Confirming adds your selections to the encrypted vault and normal sync. Cancel, lock or leave the wizard to discard the preview. The original CSV remains in plaintext on disk until you delete it.
 - **Authenticator transfer (updated source build).** You can choose a QR image or allow a camera or screen capture. Keyvault decodes images and video frames in memory without audio. It does not upload or save the images. Live capture stops after one QR, cancellation, leaving the scanner or 45 seconds. Saved account labels and authenticator secrets follow normal encrypted storage and sync. The authenticator-only export is encrypted with your vault key. A displayed setup QR exposes the reusable secret to anyone who can see it.
@@ -45,6 +45,17 @@ Chrome gives Keyvault its own [extension storage area](https://developer.chrome.
 ## Where data goes when you connect storage
 
 Network services receive connection information such as your IP address, request times and transfer sizes. Their operators may keep access logs under their own retention policies. Opening external links also connects your browser to the linked site.
+
+### S3 and Google Drive in the development build
+
+When you connect one of these providers, Keyvault requests access to its HTTPS host. The extension declares optional HTTPS host access because users can supply their own S3 endpoint. It requests the selected host during setup or reconnection. The browser may retain granted permissions after logout.
+
+The extension protects connection details in the local vault. It uploads encrypted history and an encrypted file list directly to the chosen provider. It checks for updates after edits and every minute while the panel is open and unlocked. Providers can see storage identifiers, object names, sizes, access patterns and timing. Earlier revisions, unused uploads and deleted records can remain in storage. Moving changes this profile’s destination and leaves the previous copy in place.
+
+- **S3-compatible service.** The endpoint receives a signed request with the access key ID, bucket path, time, signature and temporary session token when applicable. The secret access key is used locally for signing. Setup writes a small compatibility test object. Use a trusted host and private bucket.
+- **Google Drive.** The extension uses the Drive app data scope. It sends an OAuth bearer token to Google, reads the account permission ID to check the connected account, and lists, reads and creates files in hidden app storage. A stable vault-derived name and revision numbers identify manifests. Chrome manages authorization when built with Google sign-in. A manually supplied token is protected with the local vault. See [Google’s privacy policy](https://policies.google.com/privacy).
+
+Disconnecting removes the saved connection credentials from Keyvault. Revoke access separately with the provider. Log out to clear local vault data. To remove remote copies, manage bucket versions or Drive’s hidden app data with the provider after verifying an independent backup.
 
 ### Private GitHub repository
 

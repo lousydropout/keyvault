@@ -15,7 +15,7 @@ import { Input } from "./ui/input";
 
 type Props = {
   logins: Login[];
-  github?: { repo: string; status: string };
+  github?: { provider?: string; repo: string; status: string };
   close: () => void;
 };
 type Counts = ReturnType<typeof totals>;
@@ -27,7 +27,7 @@ const perPage = 10;
 
 function Destination({ github }: Pick<Props, "github">) {
   return <div className="surface space-y-1">
-    <h2>{github ? "GitHub · " + github.repo : "Wallet vault"}</h2>
+    <h2>{github ? (github.provider ?? "GitHub") + " · " + github.repo : "Wallet vault"}</h2>
     <p className="hint">{github
       ? "After confirmation, Keyvault saves locally and syncs encrypted changes when connected."
       : "After confirmation, changes enter your local queue. Publishing to a blockchain requires your wallet."}</p>

@@ -10,7 +10,7 @@ Chrome extension **0.5.0 preview** · [Download the ZIP](https://github.com/lous
 
 > **Check your version.** For 0.2.0, use the [wallet guide](https://www.blockchainkeyvault.com/docs). Before upgrading, [save the key and encrypted export](https://www.blockchainkeyvault.com/docs#files) separately. Keep your original installation.
 
-[Setup](#set-up-your-vault) · [GitHub](#connect-a-private-repository) · [Logins](#save-and-fill-logins) · [Codes](#add-an-authenticator) · [Passkeys](#use-a-passkey) · [Backups](#back-up-your-passwords) · [Sync](#sync-between-browsers) · [Logout](#lock-or-log-out) · [Restore](#restore-access) · [Blockchain](#publish-to-a-blockchain)
+[Setup](#set-up-your-vault) · [GitHub](#connect-a-private-repository) · [S3 and Drive](#use-s3-or-google-drive) · [Logins](#save-and-fill-logins) · [Codes](#add-an-authenticator) · [Passkeys](#use-a-passkey) · [Backups](#back-up-your-passwords) · [Sync](#sync-between-browsers) · [Logout](#lock-or-log-out) · [Restore](#restore-access) · [Blockchain](#publish-to-a-blockchain)
 
 ## Set up your vault
 
@@ -31,7 +31,7 @@ Open **Extensions → Keyvault Password Manager**. Check for **0.5.0** beside th
 
 ### Choose your next step
 
-For a fresh vault, choose **Use GitHub → New vault**. If your vault is already on GitHub, choose **Use GitHub → Restore** and follow [Restore access](#restore-access). For a wallet, see [Publish to a blockchain](#publish-to-a-blockchain).
+In the development build, you can also [use a private bucket or Google Drive](#use-s3-or-google-drive). For a fresh GitHub vault, choose **Use GitHub → New vault**. If your vault is already on GitHub, choose **Use GitHub → Restore** and follow [Restore access](#restore-access). For a wallet, see [Publish to a blockchain](#publish-to-a-blockchain).
 
 > **Upgrading from 0.2.0?** Save the key and an encrypted export first if possible. Keep the existing installation. After protecting the browser, check **Vault → All**. Existing logins and GitHub settings stay in place. Avoid downgrading encrypted storage.
 
@@ -55,6 +55,54 @@ Create the repository before requesting a token. GitHub can only limit the token
 4. Choose **Download vault backup**. Save the file outside GitHub, then choose **Create GitHub vault** or **Switch to GitHub**.
 
 > **No new tab?** Choose **Copy link**, open a new tab and paste the address. Or go to GitHub **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
+
+## Use S3 or Google Drive
+
+These options are in the development extension. The 0.5.0 ZIP does not include them. They need no wallet or Keyvault account.
+
+1. Protect this browser, then select **Use S3 or Google Drive**. Pick the provider and **Create**. To recover an existing vault, use **Restore** instead.
+2. Select **Download vault backup**. Check that you have the file and store it separately from the remote data. This file contains the private vault key. It cannot recreate missing records.
+3. Follow the provider steps below. Allow the storage host when the browser asks. Once connected, open **Sync** and check for **Verified on S3** or **Verified on Google Drive**.
+4. Add a test login, let it sync and choose **Download checkpoint**. Save that small file independently. Test restore in a fresh browser profile before relying on the new location.
+
+### S3-compatible storage
+
+1. Create a private bucket, block public access and choose a dedicated path. Enable versioning if available. Keyvault cannot check the bucket policy.
+2. Use dedicated credentials with `s3:GetObject` and `s3:PutObject` under `<prefix>/keyvault-v1/*`. No delete permission is needed. On AWS a missing manifest can return 403 unless the caller has [ListBucket](https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html). A dedicated bucket limits the impact of allowing listing. Keyvault stops on 403.
+3. Enter the HTTPS bucket URL, including the prefix. For example, use `https://my-bucket.s3.us-east-1.amazonaws.com/personal` and signing region `us-east-1`, or `https://objects.example.com/my-bucket/personal` and your provider’s region. Use the final endpoint without query parameters, redirects, spaces or encoded paths. Save the exact URL and region for restore.
+4. Check the host. Enter the access key ID and secret. For temporary credentials also supply the session token. Select **Create S3 vault**.
+
+The service must support Signature V4, strong ETags and [conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html). Setup writes a small test object under `checks/` and expects HTTP 412 on conflicting writes. If this check fails, use another location. Keep `manifest.enc` and the entire `objects/` directory together. Deleting older batches can break restore.
+
+### Google Drive
+
+Keyvault uses [Drive app data](https://developers.google.com/workspace/drive/api/guides/appdata). These files do not appear in My Drive. Keep access to the same Google account and OAuth project. A different app may see an empty folder even under the same account.
+
+**With Chrome sign-in**, choose **Create Google Drive vault** and approve access to app data. Chrome handles renewal while authorized. A maintainer can enable this path by enabling the Drive API in Google Cloud, configuring the consent screen and creating a [Chrome Extension OAuth client](https://developer.chrome.com/docs/extensions/how-to/integrate/oauth) for the installed extension ID. From `browser-extension/`, run `KEYVAULT_GOOGLE_CLIENT_ID=<client-id> bun run build` with the placeholder replaced by the public ID. Do not bundle a client secret.
+
+**With a temporary access token**, use your own Google Cloud project with the Drive API enabled. Configure the consent screen, add yourself as a test user if needed, create a Desktop OAuth client and download the client JSON privately. One way to request only the app data scope is the [Google Cloud CLI](https://docs.cloud.google.com/sdk/gcloud/reference/auth/application-default/login). Use a separate CLI configuration so you keep existing application credentials intact.
+
+```sh
+(
+  export CLOUDSDK_CONFIG="$(mktemp -d)"
+  gcloud auth application-default login --client-id-file=/path/to/client.json \
+    --scopes=https://www.googleapis.com/auth/drive.appdata &&
+  gcloud auth application-default print-access-token
+  printf 'Temporary credential directory %s\n' "$CLOUDSDK_CONFIG"
+)
+```
+
+Keep the terminal private. Paste only the access token into **Drive access token**. Protect or remove the temporary directory afterwards because it can contain refresh credentials. Do not paste a client file, refresh token or Google password. When the access token expires, repeat authorization with the same project and account.
+
+Drive saves each revision as a new file. A [reserved file ID](https://developers.google.com/workspace/drive/api/guides/create-file#use_a_pre-generated_id_to_upload_files) prevents two writers from publishing the same next revision. Initialize on one device, then restore everywhere else. Duplicate initial revisions stop sync. Drive multipart uploads are limited here to 5 MiB per file.
+
+### Switch, reconnect or restore
+
+- **Switch** from GitHub or another cloud destination via **Sync → Move to S3 or Google Drive**. From a wallet, disable automatic server sync and open **Settings → Wallet and storage**. Sync first and stop editing on other devices. Moving copies this browser’s history, including earlier revisions, into a new destination. Wallet-only contacts stay local. There is no ongoing mirror. Other browsers still use the old location until you restore them from the new one. Download a fresh checkpoint for the new destination.
+- **Reconnect** via **Sync → Disconnect or update access**. Disconnect, enter fresh credentials for the original location, then choose **Reconnect**. Pending edits stay in the browser. Revoke old credentials with the provider. Disconnecting cannot revoke a Google grant.
+- **Restore** in a fresh profile via **Use S3 or Google Drive → provider → Restore**. Choose the original vault key file and the latest checkpoint from this location. If you skip the checkpoint, a valid older history can pass verification. Supply the same storage settings and authorize access. Verify your newest entries before clearing any working installation.
+
+While open and unlocked, the panel syncs after edits and checks every minute. A simultaneous edit to the same record may require a choice. Retry a stale write to load the other device’s changes. Interrupted uploads can leave unused files. Providers may charge for requests and retained versions. Keep independent encrypted exports.
 
 ## Save and fill logins
 

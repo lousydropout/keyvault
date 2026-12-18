@@ -1,3 +1,4 @@
+import { CloudSetup } from "../storage/cloudViews";
 import { readPending } from "@/utils/loginIndex";
 import { Contacts } from "./contacts";
 import { GitHubSetup } from "../github/Setup";
@@ -56,12 +57,14 @@ import { hardhat } from "viem/chains";
 
 export const Root = () => {
   const [step, , loaded, error] = useBrowserStoreLocal<number>(STEP, WELCOME);
+  const [cloud, setCloud] = useState(false);
   const [github, setGitHub] = useState(false);
   if (error) return <p role="alert">Could not read local vault settings.</p>;
   if (!loaded) return null;
   if (step === GITHUB_DASHBOARD) return <GitHubDashboard />;
+  if (cloud) return <CloudSetup moving={step === DASHBOARD} cancel={() => setCloud(false)} />;
   if (github) return <GitHubSetup moving={step === DASHBOARD} cancel={() => setGitHub(false)} />;
-  return <WalletRoot onGitHub={() => setGitHub(true)} />;
+  return <WalletRoot onCloud={() => setCloud(true)} onGitHub={() => setGitHub(true)} />;
 };
 
 // A new object signals automatic sync even on a same-count change.
@@ -69,7 +72,7 @@ const pendingSignal = (rows: Cred[]) => ({ count: rows.length });
 const rebuild = async (key: CryptoKey, entries: Encrypted[]) =>
   decryptAndCategorizeEntries(key, entries, await readPending());
 
-const WalletRoot = ({ onGitHub }: { onGitHub: () => void }) => {
+const WalletRoot = ({ onGitHub, onCloud }: { onCloud: () => void; onGitHub: () => void }) => {
   const [step, setStep, stepLoaded] = useBrowserStoreLocal<number>(STEP, WELCOME);
   const [view] = useBrowserStore<View>(VIEW, "Current Page");
   const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
@@ -238,7 +241,7 @@ const WalletRoot = ({ onGitHub }: { onGitHub: () => void }) => {
   return (
     <>
       {/* 1. Enter pubkey */}
-      {stepLoaded && step === WELCOME && <PubkeyRequest setStep={setStep} onGitHub={onGitHub} />}
+      {stepLoaded && step === WELCOME && <PubkeyRequest setStep={setStep} onGitHub={onGitHub} onCloud={onCloud} />}
 
       {/* 2. Setup encryption key */}
       {step === SETUP_ENCRYPTION_KEY && (
@@ -273,7 +276,7 @@ const WalletRoot = ({ onGitHub }: { onGitHub: () => void }) => {
           )}
           {view === "All Credentials" && <Credentials />}
           {view === "Current Page" && <Credentials />}
-          {view === "Settings" && <Settings onGitHub={onGitHub} canMove={cacheLoaded && !cacheFailure && !connection} />}
+          {view === "Settings" && <Settings onGitHub={onGitHub} onCloud={onCloud} canMove={cacheLoaded && !cacheFailure && !connection} />}
           {view === "New Credential" && <AddCred />}
           {view === "Edit Credential" && <EditCred />}
           {view === "Contacts" && <Contacts />}

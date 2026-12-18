@@ -249,7 +249,7 @@ export default function ContactBook({ github = false, blocked = false }: { githu
       <div className="row"><h1>Contacts</h1>
         <Button size="sm" onClick={() => { setQuery(""); select("new"); }}><Plus size={15}/>Add contact</Button>
       </div>
-      <p className="hint">{github ? "Encrypted with your GitHub vault. Search stays on this device." :
+      <p className="hint">{github ? "Encrypted with your synced vault. Search stays on this device." :
         "Encrypted on this browser only. Contacts are excluded from blockchain publication."}</p>
       <button className="text-action flex gap-2 items-center" onClick={openKeys}><KeyRound size={15}/>My message keys</button>
       {contacts.length === 0 ? <div className="surface text-center py-7 space-y-2">

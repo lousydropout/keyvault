@@ -10,6 +10,7 @@ Check the version in **Extensions → Manage extensions → Keyvault → Details
 
 | Product | What you can do | Guide |
 | --- | --- | --- |
+| Extension development build | Sync with GitHub, S3-compatible storage or Drive, or publish with a wallet | [Cloud setup and restore](docs/guide/keyvault-user-guide.md#use-s3-or-google-drive) |
 | Chrome / Brave 0.5.0 preview | Choose GitHub or wallet storage, save passwords, OTPs and passkeys | [Illustrated guide](docs/guide/keyvault-user-guide.md) · [PDF](output/pdf/keyvault-user-guide.pdf) |
 | Chrome / Brave 0.2.0 | Use a wallet and save a key before upgrading | [Desktop guide](https://www.blockchainkeyvault.com/docs) |
 | Mobile preview | Save and fill passwords offline, transfer encrypted files | [Mobile guide](mobile/docs/user-guide.md) · [PDF](output/pdf/keyvault-mobile-user-guide.pdf) |
@@ -24,8 +25,14 @@ Check the version in **Extensions → Manage extensions → Keyvault → Details
 | Goal | Route | How changes leave the browser |
 | --- | --- | --- |
 | Sync without a wallet | [Private GitHub vault](#github-vault) | The unlocked panel syncs encrypted history directly to one repository. |
+| Use a private bucket (source build) | [S3-compatible storage](docs/guide/keyvault-user-guide.md#s3-compatible-storage) | Direct HTTPS with signed requests, immutable encrypted batches and a conditional manifest update. |
+| Use Google Drive (source build) | [Drive app data](docs/guide/keyvault-user-guide.md#google-drive) | Encrypted files in the app’s hidden storage. Requires Google authorization. |
 | Publish with a wallet | [Astar or Base](docs/guide/keyvault-user-guide.md#publish-to-a-blockchain) | **Sync → Manual uploads → Open**, connect the same account on the [wallet page](https://dapp.blockchainkeyvault.com/), then **Push** in the extension. Check fees before approving. |
 | Share pending wallet edits | [Optional automatic sync](#automatic-sync) | A configured server receives encrypted edits. Wallet publication is still manual. |
+
+**Development build only.** Select **Use S3 or Google Drive** during setup or **Sync → Move to S3 or Google Drive** in an existing GitHub vault. One primary destination per profile. Moving leaves the old copy intact. Keep the vault backup file separately and download a new signed checkpoint after moving.
+
+The [storage interface](browser-extension/src/storage/types.ts) shares signed history, conflict handling and restore checks across GitHub, S3 and Drive. Blockchain publication still needs wallet approval. For Chrome sign-in, set `KEYVAULT_GOOGLE_CLIENT_ID` to a Chrome Extension OAuth client ID matching the installed extension when building. Without it, Drive accepts a temporary app data token. Run `bun run test:cloud-storage` to test isolated provider fixtures in Chromium.
 
 A manual GitHub upload from wallet mode is a one-way backup. Use **Settings → Move vault to GitHub** for two-way GitHub sync. Earlier public transactions and remote copies remain.
 

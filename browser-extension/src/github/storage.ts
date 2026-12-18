@@ -1,3 +1,4 @@
+import { provider, type Access } from "../storage/provider";
 import browser from "webextension-polyfill";
 import { CREDS_BY_URL, ENCRYPTEDS, KEYPAIRS, PENDING_CREDS, SECRET_SHARES, STEP } from "../constants/hookVariables";
 import { DASHBOARD, GITHUB_DASHBOARD, WELCOME } from "../constants/steps";
@@ -7,11 +8,12 @@ import { protect, reveal, saveVaultData, sessionId } from "../utils/localVault";
 import { credentialRevisionKey, decryptEntry, isKeypairCred, isSecretShareCred, type Cred, type CredsByUrl } from "../utils/credentials";
 import type { Encrypted } from "../utils/encryption";
 import { GitHubError, github, type Repository } from "./api";
-import { initialize, restore, readLegacy, synchronize, type Checkpoint, type Resolution } from "./history";
+import { verifyPrefix, initialize, restore, readLegacy, synchronize, type Checkpoint, type Resolution } from "./history";
 
+// Preserve the protected field, dashboard step and lock used by existing profiles.
 export const primaryField = "githubPrimaryV1";
 export type Primary = {
-  repo: Repository; vault: string; token: string | null; point: Checkpoint; checked: number;
+  repo: Repository; vault: string; token: Access | null; point: Checkpoint; checked: number;
 };
 export type SetupMode = "create" | "restore" | "legacy" | "move";
 const lock = "keyvault:github-primary";
@@ -34,11 +36,20 @@ const changed = () => new GitHubError("The local vault changed during sync. Retr
 async function source(moving: boolean, keys: Keys) {
   const data = await browser.storage.local.get([STEP, primaryField, "jwk", ENCRYPTEDS, CREDS_BY_URL,
     PENDING_CREDS, KEYPAIRS, SECRET_SHARES, cacheField]);
-  if (data[primaryField] || stepOf(data) !== (moving ? DASHBOARD : WELCOME)) throw changed();
+  const switching = moving && stepOf(data) === GITHUB_DASHBOARD && !!data[primaryField];
+  if (!switching && (data[primaryField] || stepOf(data) !== (moving ? DASHBOARD : WELCOME))) throw changed();
   if (await decode(data, cacheField, null))
-    throw new GitHubError("Turn off automatic server sync before switching to GitHub.");
+    throw new GitHubError("Turn off automatic server sync before switching storage.");
   const backup = await decode<VaultBackup | null>(data, "jwk", null);
   const pending = await decode<Cred[]>(data, PENDING_CREDS, []);
+  if (moving && (!backup || (await openVaultKeys(backup)).scope.vault !== keys.scope.vault)) throw changed();
+  const fingerprint = JSON.stringify(Object.entries(data).sort(([a], [b]) => a.localeCompare(b)));
+  if (switching) {
+    const config = await decode<Primary | null>(data, primaryField, null);
+    if (!config || config.vault !== keys.scope.vault || config.point.count !== pending.length) throw changed();
+    await verifyPrefix(config.point, pending);
+    return { history: pending, fingerprint };
+  }
   const byUrl = await decode<CredsByUrl>(data, CREDS_BY_URL, {});
   const pairs = await decode<Cred[]>(data, KEYPAIRS, []);
   const shares = await decode<Cred[]>(data, SECRET_SHARES, []);
@@ -46,7 +57,6 @@ async function source(moving: boolean, keys: Keys) {
     ? JSON.parse(data[ENCRYPTEDS] as string) : data[ENCRYPTEDS] ?? [];
   if (!moving && (backup || pending.length || encrypted.length || Object.keys(byUrl).length || pairs.length || shares.length))
     throw new GitHubError("This profile already has local vault data. Restore in a new browser profile.");
-  if (moving && (!backup || (await openVaultKeys(backup)).scope.vault !== keys.scope.vault)) throw changed();
   const history = new Map<string, Cred>();
   for (const [i, entry] of encrypted.entries()) {
     const result = await decryptEntry(keys.key, entry, i, keys.scope, true);
@@ -55,10 +65,10 @@ async function source(moving: boolean, keys: Keys) {
   }
   for (const row of [...Object.values(byUrl).flat(2), ...pairs, ...shares, ...pending])
     history.set(credentialRevisionKey(row), row);
-  return { history: [...history.values()], fingerprint: JSON.stringify(Object.entries(data).sort(([a], [b]) => a.localeCompare(b))) };
+  return { history: [...history.values()], fingerprint };
 }
 
-// In GitHub mode the append-only local log includes the verified prefix as well
+// In cloud mode the append-only local log includes the verified prefix as well
 // as unsent edits. Existing login/OTP/passkey writers append with the same lock.
 // Install the checkpoint, log and provider together, never across separate writes.
 async function commit(config: Primary, rows: Cred[], active: () => boolean, backup?: VaultBackup) {
@@ -77,16 +87,17 @@ async function commit(config: Primary, rows: Cred[], active: () => boolean, back
 }
 
 const queueLock = "keyvault:storage:local:" + PENDING_CREDS;
-export async function install(mode: SetupMode, repo: Repository, token: string, backup: VaultBackup,
+export async function install(mode: SetupMode, repo: Repository, token: Access, backup: VaultBackup,
   alive: () => boolean, receipt?: string) {
   const active = guard(alive);
   return navigator.locks.request(lock, async () => {
     const keys = await openVaultKeys(backup, active);
-    const api = github(token, active);
+    const api = await provider(repo, token, keys, active);
+    if (mode === "legacy" && typeof token !== "string") throw changed();
     const before = await source(mode === "move", keys);
     await api.verify(repo);
     const { rows, point } = mode === "restore" ? await restore(api, repo, keys, receipt)
-      : await initialize(api, repo, keys, mode === "legacy" ? await readLegacy(api, repo, keys) : before.history);
+      : await initialize(api, repo, keys, mode === "legacy" && typeof token === "string" ? await readLegacy(github(token, active), repo, keys) : before.history);
     const config = { repo, token, vault: keys.scope.vault, point, checked: Date.now() };
     await navigator.locks.request(queueLock, async () => {
       if ((await source(mode === "move", keys)).fingerprint !== before.fingerprint) throw changed();
@@ -108,7 +119,7 @@ export async function syncPrimary(keys: Keys, alive: () => boolean, choice?: Res
   return navigator.locks.request(lock, async () => {
     const { config, rows } = await current();
     if (!config.token || config.vault !== keys.scope.vault || !active()) throw changed();
-    const result = await synchronize(github(config.token, active), config.repo, keys, rows, config.point, choice);
+    const result = await synchronize(await provider(config.repo, config.token, keys, active), config.repo, keys, rows, config.point, choice);
     if ("conflicts" in result) return result;
     await navigator.locks.request(queueLock, async () => {
       const latest = await current();
@@ -120,11 +131,17 @@ export async function syncPrimary(keys: Keys, alive: () => boolean, choice?: Res
   });
 }
 
-export async function changeAccess(token: string | null, alive: () => boolean) {
+export async function changeAccess(token: Access | null, alive: () => boolean, keys?: Keys) {
   const active = guard(alive);
   await navigator.locks.request(lock, async () => {
     const { config } = await current();
-    if (token) {
+    if (token && typeof token !== "string") {
+      if (!keys || config.vault !== keys.scope.vault) throw changed();
+      const api = await provider(config.repo, token, keys, active);
+      const { rows } = await restore(api, config.repo, keys);
+      await verifyPrefix(config.point, rows);
+    } else if (token) {
+      if (config.repo.destination) throw changed();
       const api = github(token, active);
       if ((await api.account()).toLowerCase() !== config.repo.owner.toLowerCase())
         throw new GitHubError("Reconnect the original GitHub account.");

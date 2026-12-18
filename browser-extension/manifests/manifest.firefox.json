@@ -2,8 +2,9 @@
   "manifest_version": 3,
   "name": "Keyvault Password Manager",
   "version": "0.6.1",
-  "description": "An encrypted password manager with GitHub or blockchain storage.",
+  "description": "Manage passwords, codes and passkeys. Sync your encrypted vault with GitHub, S3-compatible storage, Google Drive or a blockchain.",
   "permissions": ["storage", "activeTab", "tabs", "browserSettings"],
+  "optional_host_permissions": ["https://*/*"],
   "host_permissions": [
     "http://localhost:5173/*",
     "https://dapp.blockchainkeyvault.com/*",

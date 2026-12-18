@@ -475,7 +475,7 @@ async function restore(fileName) {
     file = { ...valid, content: Buffer.from(JSON.stringify(tampered)).toString("base64") };
     await b.panel.getByLabel("Vault backup").setInputFiles(fileName);
     await b.click("Restore from GitHub");
-    await b.panel.getByText(/Could not verify this GitHub vault/).waitFor();
+    await b.panel.getByText(/Could not verify this vault/).waitFor();
     const before = await b.worker.evaluate(() =>
       chrome.storage.local.get(["jwk", "githubPrimaryV1", "pendingCreds"]),
     );

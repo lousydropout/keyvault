@@ -194,8 +194,8 @@ export function VaultGate({ children, approval }: { children: ReactNode; approva
     <div className="space-y-2">
       {approval && <p className="hint break-all">Passkey request from <strong>{approval.origin}</strong></p>}
       <h1>{creating ? "Protect this browser" : changing ? "Recover local vault" : "Unlock Keyvault"}</h1>
-      <p className="hint">{creating && loggedOut ? "Local vault cleared. Choose how to open it here, then select Use GitHub → Restore." :
-        creating ? "Choose how to open Keyvault in this profile. Your existing logins and GitHub settings stay in place." :
+      <p className="hint">{creating && loggedOut ? "Local vault cleared. Choose how to open it here, then select your storage provider and choose Restore." :
+        creating ? "Choose how to open Keyvault in this profile. Your existing logins and storage settings stay in place." :
         changing ? "Enter your current recovery code and save the replacement below. Resetting restores the five-minute lock." : "Enter your local passphrase to access your vault."}</p>
     </div>
     {creating ? <>

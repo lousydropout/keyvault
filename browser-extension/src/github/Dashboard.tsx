@@ -1,8 +1,9 @@
+import { CloudAccessForm, CloudSetup, providerName } from "../storage/cloudViews";
 import { Contacts } from "../side_panel/contacts";
 import { GenerateKeypair } from "../side_panel/generateKeypair";
 import { contactData, contactMethod, displayFingerprint, trustLabel } from "../utils/contacts";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CheckCircle2, Github, RefreshCw } from "lucide-react";
+import { CheckCircle2, Cloud, Github, RefreshCw } from "lucide-react";
 import { Header, type View } from "../components/header";
 import { Button } from "../components/ui/button";
 import { PENDING_CREDS, VIEW } from "../constants/hookVariables";
@@ -57,7 +58,8 @@ export function GitHubDashboard() {
   const mounted = useRef(true);
   const [review, setReview] = useState<{ conflicts: Conflict[]; version: string } | null>(null);
   const [keep, setKeep] = useState<Resolution["keep"]>({});
-  const connected = !!config?.token;
+  const [moving, setMoving] = useState(false);
+  const connected = !!config?.token && !moving;
   const needsUpgrade = !!config && !config.point.verified;
   const pending = (rows?.count ?? 0) - (config?.point.count ?? 0);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -101,13 +103,17 @@ export function GitHubDashboard() {
   }, [rows, sync, pending, connected, review]);
 
   if (failureReading || rowsError || (ready && !config))
-    return <p role="alert" className="page">Cannot open the GitHub vault. Check your local backup and reopen the panel.</p>;
-  if (!config || !loaded || !keys) return <p role="status" className="page">Opening GitHub vault…</p>;
+    return <p role="alert" className="page">Cannot open the vault. Check your local backup and reopen the panel.</p>;
+  if (!config || !loaded || !keys) return <p role="status" className="page">Opening vault…</p>;
   const { repo } = config;
-  const name = repo.owner + "/" + repo.name;
+  if (moving) return <CloudSetup moving cancel={() => { setMoving(false); setChecked(0); setError(""); }} />;
+  const target = repo.destination;
+  const provider = providerName(target);
+  const Icon = target ? Cloud : Github;
+  const name = target ? repo.name : repo.owner + "/" + repo.name;
   const status = !connected ? "Disconnected" : busy ? (needsUpgrade ? "Updating GitHub storage…" : "Syncing…") :
     review ? "Needs review" : error ? "Sync paused" : needsUpgrade ? "Waiting to sync" :
-    pending ? "Saved locally" : "Verified on GitHub";
+    pending ? "Saved locally" : "Verified on " + provider;
 
   async function saveReceipt() {
     if (!keys || !config || running.current) return;
@@ -133,18 +139,18 @@ export function GitHubDashboard() {
     <AutomaticPasskeys />
     {view !== "Sync" && <button className="flex items-center px-4 pt-3 gap-2 text-xs text-muted-foreground hover:text-violet-200"
       onClick={() => setView("Sync")}>
-      <Github size={14} /> GitHub · <span className={error || review || needsUpgrade || !connected ? "text-amber-300" : ""}>{status}</span>
+      <Icon size={14} /> {provider} · <span className={error || review || needsUpgrade || !connected ? "text-amber-300" : ""}>{status}</span>
     </button>}
     {view === "Sync" ? <main className="page">
       <h1>Sync</h1>
       <section className="surface space-y-3">
         <div className="row">
-          <h2 className="flex items-center gap-2"><Github size={18} className="text-violet-300"/>GitHub vault</h2>
+          <h2 className="flex items-center gap-2"><Icon size={18} className="text-violet-300"/>{provider} vault</h2>
           <span className="hint">Primary storage</span>
         </div>
         <div className="rounded-lg bg-background p-3 space-y-1">
-          <p className="font-medium">{name}</p>
-          <p className="hint">Private repository · {repo.branch}</p>
+          <p className="font-medium break-all">{name}</p>
+          <p className="hint">{target ? target.kind === "s3" ? "Signing region · " + target.region : "Hidden app data" : "Private repository · " + repo.branch}</p>
           <p className={error || review || needsUpgrade || !connected ? "text-amber-300" : "text-emerald-300"} role="status">{status}</p>
           <p className="hint">{pending > 0 ? pending + (pending === 1 ? " local change waiting" : " local changes waiting") :
             "Last verified " + new Date(checked || config.checked).toLocaleString()}</p>
@@ -156,13 +162,15 @@ export function GitHubDashboard() {
             : "Your encrypted vault syncs after edits and checks for changes every minute while this panel is open and unlocked."}</p>
           <Button className="w-full" disabled={busy || !!review} onClick={() => sync()}><RefreshCw size={15}/>Sync now</Button>
           <details className="space-y-2 hint">
-            <summary className="text-action">Disconnect or replace token</summary>
-            <p>Disconnect removes this token from the browser. Local edits and the private repository stay intact. Reconnect to resume sync.</p>
-            <Button variant="outline" disabled={busy} onClick={disconnect}>Disconnect GitHub</Button>
+            <summary className="text-action">{target ? "Disconnect or update access" : "Disconnect or replace token"}</summary>
+            <p>Disconnect stops sync and clears saved access from Keyvault. Local edits and remote files stay intact. Reconnect to resume sync.</p>
+            <Button variant="outline" disabled={busy} onClick={disconnect}>Disconnect {provider}</Button>
           </details>
         </> : <>
           <p className="hint">Edits stay on this device. Reconnect {name} to resume.</p>
-          <Connect name={repo.name} onConnect={async ({token}) => { await changeAccess(token, () => mounted.current); setError(""); }} />
+          {target ? <CloudAccessForm kind={target.kind} target={target} label={"Reconnect " + provider}
+            onConnect={async (_, access, active) => { await changeAccess(access, active, keys); setError(""); }} /> :
+          <Connect name={repo.name} onConnect={async ({token}) => { await changeAccess(token, () => mounted.current); setError(""); }} />}
         </>}
       </section>
       {review && <section className="surface space-y-3">
@@ -175,7 +183,7 @@ export function GitHubDashboard() {
               <p className="hint text-amber-200" key={index}>{warning}</p>)}
             <Button size="sm" variant={keep[c.id] === side ? "default" : "secondary"} aria-pressed={keep[c.id] === side}
               onClick={() => setKeep({...keep, [c.id]: side})}>
-              {keep[c.id] === side && <CheckCircle2 size={14}/>}{side === "local" ? "Keep this device" : "Keep GitHub version"}
+              {keep[c.id] === side && <CheckCircle2 size={14}/>}{side === "local" ? "Keep this device" : "Keep " + provider + " version"}
             </Button>
           </div>)}
         </div>)}
@@ -184,14 +192,21 @@ export function GitHubDashboard() {
       </section>}
       <section className="surface space-y-2">
         <h2>Restore on another device</h2>
-        <p className="hint">Keep a signed checkpoint outside GitHub. On restore it detects missing or changed history through the saved revision. Save a new one after syncing important edits.</p>
+        <p className="hint">Keep a signed checkpoint outside {provider}. On restore it detects missing or changed history through the saved revision. Save a new one after syncing important edits.</p>
         <Button variant="secondary" className="w-full" disabled={!loaded || busy || !!review || !!error || !connected || !!pending || !config.point.count || needsUpgrade}
           onClick={saveReceipt}>Download checkpoint</Button>
-        <p className="hint">Download your private vault backup in Settings and keep it outside GitHub. In a new browser profile, choose Use GitHub → Restore and select this repository and the backup file.</p>
+        {target ? <p className="hint">Keep your vault backup separately. Choose Use S3 or Google Drive → Restore with the original {target.kind === "s3" ? "bucket URL and region" : "Google account and app"}.</p> :
+        <p className="hint">Download your private vault backup in Settings and keep it outside GitHub. In a new browser profile, choose Use GitHub → Restore and select this repository and the backup file.</p>}
+      </section>
+      <section className="surface space-y-2">
+        <h2>Change primary storage</h2>
+        <p className="hint">Sync first. Moving copies local history to a new destination. Other devices will keep using the old one.</p>
+        <Button className="w-full" variant="secondary" disabled={busy || !!review || !!pending || needsUpgrade}
+          onClick={() => setMoving(true)}>Move to S3 or Google Drive</Button>
       </section>
     </main> : view === "Contacts" ? <Contacts github blocked={!!review?.conflicts.some(c => c.local.type === 3 || c.remote.type === 3)} /> :
       view === "Generate Keypair" ? <GenerateKeypair github /> :
-      view === "Settings" ? <Settings github={{ repo: name, pending, status }} /> : view === "New Credential" ? <AddCred /> :
+      view === "Settings" ? <Settings github={{ repo: name, pending, status, provider }} /> : view === "New Credential" ? <AddCred /> :
       view === "Edit Credential" ? <EditCred /> : <Credentials github />}
   </>;
 }

@@ -1,22 +1,13 @@
 import { base64ToBuffer, bufferToBase64 } from "../utils/encryption";
 
-export type Repository = { id: number; owner: string; name: string; branch: string };
-export type FileVersion = { sha: string; text: string };
-export const vaultFile = "keyvault.json";
-export const snapshotFile = "keyvault-v1.json";
-export const directory = "keyvault-entries";
-export type Head = { sha: string; tree: string; index?: string; snapshot?: string; files: Map<string, string> };
-const partPath = /^keyvault-entries\/[1-9]\d*(?:-[1-9]\d*\.group)?\.enc$/;
-
-export class GitHubError extends Error {
-  constructor(message: string, readonly status?: number) { super(message); }
-}
-
-export class InvalidVaultFile extends GitHubError {}
+import { StorageError as GitHubError, InvalidVaultFile, vaultFile, snapshotFile, directory, partPath,
+  maxFileBytes, type Repository, type Head, type FileVersion } from "../storage/types";
+export { GitHubError, InvalidVaultFile, vaultFile, snapshotFile, directory, maxFileBytes,
+  type Repository, type Head, type FileVersion };
 
 export function failure(error: unknown) {
   return error instanceof GitHubError ? error.message :
-    "Could not reach GitHub or save locally. Check your connection and browser storage, then retry.";
+    "Could not reach storage or save locally. Check your connection and browser storage, then retry.";
 }
 export function validName(name: string) {
   return /^[A-Za-z0-9_.-]{1,100}$/.test(name) && !/^\.+$/.test(name);
@@ -56,7 +47,6 @@ export function legacyFileCount(files: unknown): number {
   return files.length;
 }
 
-export const maxFileBytes = 6 * 1024 * 1024;
 const checkSha = (value: unknown): value is string => typeof value === "string" && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value);
 export function github(token: string, active: () => boolean = () => true) {
   async function request(path: string, method = "GET", body?: object, accept = "application/vnd.github+json") {

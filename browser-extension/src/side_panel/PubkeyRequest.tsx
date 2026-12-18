@@ -1,4 +1,4 @@
-import { Github, Wallet } from "lucide-react";
+import { Cloud, Github, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PUBKEY } from "@/constants/hookVariables";
@@ -12,11 +12,12 @@ const isValidPublicKey = (publicKey: string): boolean => {
 };
 
 type PubkeyRequestProps = {
+  onCloud: () => void;
   onGitHub: () => void;
   setStep: (step: number) => void;
 };
 
-export const PubkeyRequest = ({ setStep, onGitHub }: PubkeyRequestProps) => {
+export const PubkeyRequest = ({ setStep, onGitHub, onCloud }: PubkeyRequestProps) => {
   const [pubkey, setPubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
   const [errorMessage, setErrorMessage] = useState<string>("");
 
@@ -57,6 +58,11 @@ export const PubkeyRequest = ({ setStep, onGitHub }: PubkeyRequestProps) => {
         <h2 className="flex gap-2 items-center"><Github size={18} className="text-violet-300" />GitHub</h2>
         <p className="hint">Create or restore an encrypted vault in a private repository. No wallet required.</p>
         <Button className="w-full" onClick={onGitHub}>Use GitHub</Button>
+      </section>
+      <section className="surface space-y-3">
+        <h2 className="flex gap-2 items-center"><Cloud size={18} className="text-violet-300" />Cloud storage</h2>
+        <p className="hint">Use a private bucket or Google Drive app data. Bring your own access credentials.</p>
+        <Button className="w-full" variant="secondary" onClick={onCloud}>Use S3 or Google Drive</Button>
       </section>
       <section className="surface space-y-3">
       <h2 className="flex gap-2 items-center"><Wallet size={18} className="text-violet-300" />Blockchain</h2>

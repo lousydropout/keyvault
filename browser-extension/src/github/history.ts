@@ -6,7 +6,8 @@ import type { Keys } from "../sync/browserSync";
 import { validateCredential } from "../sync/protocol";
 import { credentialRevisionKey, decryptEntry, type Cred } from "../utils/credentials";
 import { decrypt, encrypt, hash } from "../utils/encryption";
-import { GitHubError, snapshotFile, vaultFile, type Api, type Head, type Repository } from "./api";
+import type { Api } from "./api";
+import { StorageError, type VaultStorage, snapshotFile, vaultFile, type Head, type Repository } from "../storage/types";
 import { planAppend, readCatalog, rowsDigest, type Catalog } from "./batches";
 
 const format = "keyvault-github-v1";
@@ -17,7 +18,7 @@ export type Resolution = { version: string; keep: Record<string, Side> };
 export type SyncResult = { rows: Cred[]; point: Checkpoint } | { conflicts: Conflict[]; version: string };
 
 function validate(rows: unknown): asserts rows is Cred[] {
-  if (!Array.isArray(rows)) throw new GitHubError("Invalid vault history.");
+  if (!Array.isArray(rows)) throw new StorageError("Invalid vault history.");
   for (const row of rows) validateCredential(row);
 }
 const signingText = (repo: Repository, keys: Keys, iv: string, ciphertext: string) =>
@@ -43,7 +44,7 @@ export async function openHistory(repo: Repository, keys: Keys, text: string) {
     validate(rows);
     return rows;
   } catch {
-    throw new GitHubError("Could not verify this GitHub vault. Check the repository and original vault backup. Nothing was imported.");
+    throw new StorageError("Could not verify this GitHub vault. Check the repository and original vault backup. Nothing was imported.");
   }
 }
 
@@ -59,7 +60,7 @@ export async function readLegacy(api: Api, repo: Repository, keys: Keys) {
         validateCredential(row);
         rows.set(credentialRevisionKey(row), row);
       }
-    } catch { throw new GitHubError("A backup file failed verification. Check your vault backup. Nothing was imported."); }
+    } catch { throw new StorageError("A backup file failed verification. Check your vault backup. Nothing was imported."); }
   }
   return [...rows.values()];
 }
@@ -68,11 +69,11 @@ export async function checkpoint(rows: Cred[]): Promise<Checkpoint> {
   return { count: rows.length, digest: await hash(JSON.stringify(rows)) };
 }
 
-async function verifyPrefix(point: Checkpoint, rows: Cred[]) {
+export async function verifyPrefix(point: Checkpoint, rows: Cred[]) {
   const prefix = rows.slice(0, point.count);
   const digest = point.verified ? await rowsDigest(prefix) : (await checkpoint(prefix)).digest;
   if (rows.length < point.count || digest !== point.digest)
-    throw new GitHubError("History is missing or has been rewritten. Sync stopped. Keep a local export and check the repository.");
+    throw new StorageError("History is missing or has been rewritten. Sync stopped. Keep a local export and check your storage.");
 }
 
 const item = (row: Cred) => row.type + "/" + row.id;
@@ -129,7 +130,7 @@ export function factorWarnings(conflict: Conflict, side: Side) {
 }
 
 const empty = (): Catalog => ({ parts: [], rows: [], verified: {}, repairs: new Map() });
-const missing = () => new GitHubError("History is missing or has been rewritten. Sync stopped. Keep a local export and check the repository.");
+const missing = () => new StorageError("History is missing or has been rewritten. Sync stopped. Keep a local export and check your storage.");
 const bootstrap = JSON.stringify({ format: "keyvault-setup-incomplete" });
 
 async function saved(catalog: Catalog) {
@@ -137,11 +138,12 @@ async function saved(catalog: Catalog) {
   return { rows, point: { count: rows.length, digest: await rowsDigest(rows), verified } as Checkpoint };
 }
 
-async function upload(api: Api, repo: Repository, keys: Keys, head: Head | null, previous: Catalog, additions: Cred[]) {
+async function upload(api: VaultStorage, repo: Repository, keys: Keys, head: Head | null, previous: Catalog, additions: Cred[]) {
   const { index, changes } = await planAppend(api, repo, keys, head, previous, additions);
   // GitHub's Git Database API needs an initial commit. Never expose a partial
   // import as a restorable vault if this first write is interrupted.
   if (!head && changes.size) {
+    if (!api.write) throw missing();
     await api.write(repo, bootstrap);
     head = await api.head(repo);
     if (!head?.index || head.snapshot || head.files.size ||
@@ -149,17 +151,18 @@ async function upload(api: Api, repo: Repository, keys: Keys, head: Head | null,
   }
   let commit: string | undefined;
   if (head) commit = await api.publish(repo, head, index, changes);
-  else await api.write(repo, index);
+  else if (api.write) await api.write(repo, index);
+  else throw missing();
   const after = await api.head(repo);
-  if (!after || (commit && after.sha !== commit)) throw new GitHubError("The upload could not be confirmed. Retry sync.");
+  if (!after || (commit && after.sha !== commit)) throw new StorageError("The upload could not be confirmed. Retry sync.");
   const result = await readCatalog(api, repo, keys, after, previous, index);
   return saved(result);
 }
 
-export async function initialize(api: Api, repo: Repository, keys: Keys, rows: Cred[]) {
+export async function initialize(api: VaultStorage, repo: Repository, keys: Keys, rows: Cred[]) {
   await api.verify(repo);
   const head = await api.head(repo);
-  const exists = new GitHubError("A vault already exists. Use Restore or another private repository.", 409);
+  const exists = new StorageError("A vault already exists. Use Restore or a different storage location.", 409);
   if (head?.snapshot || (head && !head.index && head.files.size)) throw exists;
   if (head?.index) {
     const file = await api.read(repo, vaultFile, head.sha);
@@ -173,7 +176,7 @@ export async function initialize(api: Api, repo: Repository, keys: Keys, rows: C
   return upload(api, repo, keys, head, empty(), rows);
 }
 
-async function snapshot(api: Api, repo: Repository, keys: Keys, head: Head) {
+async function snapshot(api: VaultStorage, repo: Repository, keys: Keys, head: Head) {
   if (head.index || head.files.size || !head.snapshot) throw missing();
   const file = await api.read(repo, snapshotFile, head.sha);
   if (file.sha !== head.snapshot) throw missing();
@@ -187,7 +190,7 @@ const receiptText = (repo: Repository, keys: Keys, iv: string, ciphertext: strin
   JSON.stringify([receiptFormat, keys.scope.vault, repo.id, repo.branch, iv, ciphertext]);
 
 export async function createReceipt(repo: Repository, keys: Keys, rows: Cred[], point: Checkpoint) {
-  if (!point.count || rows.length !== point.count) throw new GitHubError("Sync your edits before saving a checkpoint.");
+  if (!point.count || rows.length !== point.count) throw new StorageError("Sync your edits before saving a checkpoint.");
   await verifyPrefix(point, rows);
   const { iv, ciphertext } = await encrypt(keys.key, { count: point.count, digest: await rowsDigest(rows) });
   const signature = await keys.signing.sign(receiptText(repo, keys, iv, ciphertext));
@@ -206,11 +209,11 @@ async function checkReceipt(text: string, repo: Repository, keys: Keys, rows: Cr
     if (!Number.isSafeInteger(count) || count <= 0 || count > rows.length ||
         digest !== await rowsDigest(rows.slice(0, count))) throw new Error();
   } catch {
-    throw new GitHubError("Checkpoint mismatch. Check the receipt, repository and branch for missing or changed history. Nothing was restored.");
+    throw new StorageError("Checkpoint mismatch. Check the receipt and original storage location for missing or changed history. Nothing was restored.");
   }
 }
 
-export async function restore(api: Api, repo: Repository, keys: Keys, receipt?: string) {
+export async function restore(api: VaultStorage, repo: Repository, keys: Keys, receipt?: string) {
   const head = await api.head(repo);
   if (!head) throw missing();
   const catalog = head.index ? await readCatalog(api, repo, keys, head) : undefined;
@@ -219,7 +222,7 @@ export async function restore(api: Api, repo: Repository, keys: Keys, receipt?: 
   return catalog ? saved(catalog) : { rows, point: await checkpoint(rows) };
 }
 
-export async function synchronize(api: Api, repo: Repository, keys: Keys,
+export async function synchronize(api: VaultStorage, repo: Repository, keys: Keys,
   local: Cred[], point: Checkpoint, choice?: Resolution): Promise<SyncResult> {
   validate(local);
   await verifyPrefix(point, local);

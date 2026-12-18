@@ -79,7 +79,7 @@ type ImportStatus =
   | { type: "success"; count: number; skipped: number }
   | { type: "error"; message: string };
 
-type GitHubStatus = { repo: string; pending: number; status: string };
+type GitHubStatus = { provider?: string; repo: string; pending: number; status: string };
 
 function LogoutSection({ github, pending, download }: {
   github?: GitHubStatus;
@@ -105,13 +105,13 @@ function LogoutSection({ github, pending, download }: {
         <div className="rounded-lg bg-card p-3 space-y-2">
           {github && <div>
             <p className="font-medium">{github.repo}</p>
-            <p className="hint">GitHub · {github.status}</p>
+            <p className="hint">{github.provider ?? "GitHub"} · {github.status}</p>
           </div>}
           {pending > 0 && <p className="text-amber-200">
             {pending === 1 ? "1 pending change" : pending + " pending changes"}. Cancel and sync first to keep your latest edits.
           </p>}
           <p className="hint">{github
-            ? "To restore, you’ll need the vault backup file and a GitHub token for this repository. A local recovery code cannot restore cleared data."
+            ? "To restore, you’ll need the vault backup file and access to the same " + (github.provider ?? "GitHub") + " storage. A local recovery code cannot restore cleared data."
             : "Save your vault backup file and export your logins before logging out. A local recovery code cannot restore cleared data."}</p>
           {download && <SensitiveExport download={download} />}
         </div>
@@ -142,7 +142,7 @@ function ImportLogins({ children }: { children: (logins: import("@/utils/credent
   return ready && loaded ? children(logins) : <p role="status">Checking logins…</p>;
 }
 
-export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; onGitHub?: () => void; canMove?: boolean}) => {
+export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => void; github?: GitHubStatus; onGitHub?: () => void; canMove?: boolean}) => {
   const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
   const [backup, , cryptoKey] = useCryptoKeyManager();
   const [pendingCount, setPendingCreds, loaded] = useStoreSelection<Cred[], number>(PENDING_CREDS, [], rowCount);
@@ -308,12 +308,12 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
   return <main className="page">
     <div>
       <h1>Settings</h1>
-      <p className="hint mt-1">{github ? "GitHub · " + github.status : "Wallet vault"}{loaded && !!(github?.pending ?? pendingCount) && " · Changes pending"}</p>
+      <p className="hint mt-1">{github ? (github.provider ?? "GitHub") + " · " + github.status : "Wallet vault"}{loaded && !!(github?.pending ?? pendingCount) && " · Changes pending"}</p>
     </div>
     <ProtectionSettings />
     <PasskeySettings />
     {!github && <SettingsGroup title="Wallet and storage" icon={Wallet} open={walletOpen} onChange={setWalletOpen}
-      detail="Check networks or move to GitHub">
+      detail="Check networks or change storage">
     <section className="surface space-y-3">
       <h2 className="flex items-center gap-2"><Wallet size={16} className="text-violet-300" />Wallet address</h2>
       <div className="row">
@@ -328,9 +328,10 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
     <GitHubReposSection {...repositories} />
     {onGitHub && <section className="surface space-y-3">
       <h2>Change primary storage</h2>
-      <p className="hint">Use a private GitHub repo for sync and restore. This profile will stop checking blockchains. Existing backups stay in place.</p>
+      <p className="hint">Choose a new location for sync and restore. This profile will stop checking blockchains. Existing backups stay in place.</p>
       {!canMove && <p className="hint text-amber-200">Check Sync and turn off automatic server sync before switching.</p>}
       <Button className="w-full" variant="secondary" disabled={!canMove} onClick={onGitHub}>Move vault to GitHub</Button>
+      {onCloud && <Button className="w-full" variant="secondary" disabled={!canMove} onClick={onCloud}>Move to S3 or Google Drive</Button>}
     </section>}
     </SettingsGroup>}
     <SettingsGroup title="Import and export" icon={Database} open={transferOpen} onChange={setTransferOpen}

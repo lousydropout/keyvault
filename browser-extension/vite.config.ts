@@ -154,6 +154,12 @@ export default defineConfig(({ mode }) => ({
         const file = path.resolve(__dirname, `manifests/manifest.${browser}.json`);
         this.addWatchFile(file);
         const manifest = JSON.parse(readFileSync(file, "utf8"));
+        const client = process.env.KEYVAULT_GOOGLE_CLIENT_ID;
+        if (browser === "chrome" && client) {
+          if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(client)) throw new Error("Invalid Google OAuth client ID");
+          manifest.permissions.push("identity");
+          manifest.oauth2 = { client_id: client, scopes: ["https://www.googleapis.com/auth/drive.appdata"] };
+        }
         if (mode === "chrome-local") {
           manifest.content_scripts.find((item: { js: string[] }) =>
             item.js.includes("contentScript.js")).matches.push("http://localhost/*");

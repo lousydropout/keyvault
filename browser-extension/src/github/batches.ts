@@ -3,7 +3,7 @@ import type { Keys } from "../sync/browserSync";
 import { validateCredential } from "../sync/protocol";
 import { credentialRevisionKey, decryptEntry, encryptEntries, type Cred } from "../utils/credentials";
 import { decrypt, encrypt, hash, parseEncryptedText } from "../utils/encryption";
-import { directory, GitHubError, InvalidVaultFile, maxFileBytes, vaultFile, type Api, type Head, type Repository } from "./api";
+import { directory, StorageError, InvalidVaultFile, maxFileBytes, vaultFile, type VaultStorage, type Head, type Repository } from "../storage/types";
 
 const format = "keyvault-github-v2";
 const fanout = 5;
@@ -16,7 +16,7 @@ const pathOf = (part: Part) => directory + "/" + part.first +
   (part.first === part.last ? "" : "-" + part.last + ".group") + ".enc";
 const span = (part: Part) => part.last - part.first + 1;
 const numberedPath = (n: number) => directory + "/" + n + ".enc";
-const invalid = () => new GitHubError("Could not verify this GitHub vault. Check the backup and repository history. No changes were imported.");
+const invalid = () => new StorageError("Could not verify this vault. Check the backup and storage history. No changes were imported.");
 const signingText = (repo: Repository, keys: Keys, iv: string, ciphertext: string) =>
   JSON.stringify([format, repo.id, repo.branch, keys.scope.vault, iv, ciphertext]);
 
@@ -27,7 +27,7 @@ async function encodeIndex(repo: Repository, keys: Keys, parts: Part[]) {
   const { iv, ciphertext } = await encrypt(keys.key, { parts });
   const signature = await keys.signing.sign(signingText(repo, keys, iv, ciphertext));
   const text = JSON.stringify({ format, iv, ciphertext, signature });
-  if (text.length > maxFileBytes) throw new GitHubError("The encrypted vault index is too large. Keep a local export.");
+  if (text.length > maxFileBytes) throw new StorageError("The encrypted vault index is too large. Keep a local export.");
   return text;
 }
 
@@ -68,7 +68,7 @@ async function matchesBlob(text: string, id: string) {
   return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("") === id;
 }
 
-async function readPart(api: Api, repo: Repository, head: Head, part: Part, repairs: Map<string, string>) {
+async function readPart(api: VaultStorage, repo: Repository, head: Head, part: Part, repairs: Map<string, string>) {
   const path = pathOf(part);
   const valid = async (text: string) => text.length === part.size && await hash(text) === part.digest;
   let text: string | undefined;
@@ -123,12 +123,12 @@ async function unpack(keys: Keys, text: string, expected: number) {
 
 // A Git object ID is a cache hint only. Reuse a previously authenticated part
 // only when both the signed ciphertext digest and the local rows still match.
-export async function readCatalog(api: Api, repo: Repository, keys: Keys, head: Head,
+export async function readCatalog(api: VaultStorage, repo: Repository, keys: Keys, head: Head,
   cached?: { rows: Cred[]; verified: Record<string, string> }, expectedIndex?: string): Promise<Catalog> {
   if (!head.index || head.snapshot) throw invalid();
   const index = await api.read(repo, vaultFile, head.sha);
   if (index.sha !== head.index || (expectedIndex !== undefined && index.text !== expectedIndex))
-    throw new GitHubError("The upload could not be confirmed. Retry sync.");
+    throw new StorageError("The upload could not be confirmed. Retry sync.");
   const parts = await decodeIndex(repo, keys, index.text, head);
   const rows: Cred[] = [];
   const verified: Record<string, string> = {};
@@ -155,7 +155,7 @@ export async function readCatalog(api: Api, repo: Repository, keys: Keys, head: 
 
 // Repack only complete, equally sized ranges at the tail. The original AES-GCM
 // envelopes remain byte-for-byte intact, including their IVs and tags.
-export async function planAppend(api: Api, repo: Repository, keys: Keys, head: Head | null,
+export async function planAppend(api: VaultStorage, repo: Repository, keys: Keys, head: Head | null,
   previous: Catalog, additions: Cred[]) {
   const parts = previous.parts.slice();
   const changes = new Map<string, string | null>(previous.repairs);
@@ -171,10 +171,10 @@ export async function planAppend(api: Api, repo: Repository, keys: Keys, head: H
       await append(batch.slice(mid));
       return;
     }
-    if (text.length > maxFileBytes) throw new GitHubError("One credential exceeds the encrypted file limit.");
+    if (text.length > maxFileBytes) throw new StorageError("One credential exceeds the encrypted file limit.");
     const digest = await rowsDigest(batch);
     if (await rowsDigest(await unpack(keys, text, 1)) !== digest)
-      throw new GitHubError("A credential cannot be encoded without losing data. Sync stopped.");
+      throw new StorageError("A credential cannot be encoded without losing data. Sync stopped.");
     const part = { first: next, last: next, count: batch.length, size: text.length, digest: await hash(text), rows: digest };
     next++;
     parts.push(part);

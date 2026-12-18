@@ -5,9 +5,14 @@ import { lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "
 
 const json = file => JSON.parse(readFileSync(file, "utf8"));
 const manifest = json("dist/manifest.json");
-assert.deepEqual(manifest, json("manifests/manifest.chrome.json"), "Expected the Chrome release manifest");
+const expected = json("manifests/manifest.chrome.json");
+if (process.env.KEYVAULT_GOOGLE_CLIENT_ID) {
+  expected.permissions.push("identity");
+  expected.oauth2 = { client_id: process.env.KEYVAULT_GOOGLE_CLIENT_ID, scopes: ["https://www.googleapis.com/auth/drive.appdata"] };
+}
+assert.deepEqual(manifest, expected, "Expected the Chrome release manifest");
 assert.equal(manifest.version, json("package.json").version);
-assert.deepEqual(manifest.permissions, ["storage", "sidePanel"]);
+assert.deepEqual(manifest.optional_host_permissions, ["https://*/*"]);
 assert.deepEqual(manifest.optional_permissions, ["idle"]);
 assert.deepEqual(manifest.host_permissions, ["https://api.github.com/*"]);
 assert(!manifest.externally_connectable);
