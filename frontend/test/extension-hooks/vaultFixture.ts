@@ -5,7 +5,10 @@ import { closeVault } from "@/utils/localVault";
 
 // Keep the real encryption, key wrapping and IndexedDB transactions. Isolate
 // only the browser profile and extension APIs between tests.
-function area() {
+type Listener = (changes: Record<string, { newValue: unknown }>, area: string) => void;
+const listeners = new Set<Listener>();
+
+function area(name: string) {
   const values: Record<string, unknown> = {};
   return {
     values,
@@ -16,13 +19,24 @@ function area() {
       }
       return result;
     },
-    async set(changes: Record<string, unknown>) { Object.assign(values, structuredClone(changes)); },
+    async set(valuesToStore: Record<string, unknown>) {
+      const fields = structuredClone(valuesToStore);
+      Object.assign(values, fields);
+      const changes = Object.fromEntries(Object.entries(fields).map(([key, newValue]) => [key, { newValue }]));
+      queueMicrotask(() => listeners.forEach(listener => listener(changes, name)));
+    },
     async remove(key: string) { delete values[key]; },
     clear() { for (const key of Object.keys(values)) delete values[key]; },
   };
 }
 
-export const storage = { local: area(), session: area() };
+export const storage = {
+  local: area("local"), session: area("session"),
+  onChanged: {
+    addListener: (fn: Listener) => { listeners.add(fn); },
+    removeListener: (fn: Listener) => { listeners.delete(fn); },
+  },
+};
 export const local = storage.local.values;
 export const session = storage.session.values;
 export const permission = vi.fn(async () => true);
@@ -31,6 +45,7 @@ export const queryState = vi.fn((_seconds: number, reply: (state: string) => voi
 vi.mock("webextension-polyfill", () => ({ default: { get storage() { return storage; } } }));
 
 beforeEach(() => {
+  listeners.clear();
   permission.mockReset();
   queryState.mockReset();
   storage.local.clear();

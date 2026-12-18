@@ -109,6 +109,10 @@ try {
   const confirm = panel.locator('[name="confirm"]');
   await password.fill(passphrase);
   await confirm.fill(passphrase);
+  const caret = field => field.evaluate(element => getComputedStyle(element).caretColor);
+  const hiddenCaret = "rgba(0, 0, 0, 0)";
+  assert.notEqual(await caret(password), hiddenCaret);
+  assert.equal(await caret(button("Encrypt local vault")), hiddenCaret);
   await checkEye(password, "new passphrase");
   await checkEye(confirm, "confirm passphrase");
   await button("Show new passphrase").click();
@@ -133,6 +137,9 @@ try {
   await toggle.focus();
   await toggle.press("Enter");
   await panel.getByText(name).waitFor();
+  assert.equal(await caret(firstCard.locator(".row bdi").first()), hiddenCaret);
+  assert.equal(await caret(toggle), hiddenCaret);
+  assert.notEqual(await caret(panel.getByLabel("Search credentials")), hiddenCaret);
   await button("Copy username").waitFor();
   await button("Copy password").waitFor();
   await button("Delete login").click();
@@ -176,6 +183,7 @@ try {
   await panel.getByLabel("Authenticator", { exact: true }).waitFor();
   assert.equal(await panel.locator("#URL").inputValue(), "");
   await check("new-login");
+  assert.notEqual(await caret(panel.getByLabel("Notes", { exact: true })), hiddenCaret);
   await panel.getByText(/Generator options/).click();
   await panel.locator("#password-input").fill("manually typed");
   await checkEye(panel.locator("#password-input"), "password");

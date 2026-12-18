@@ -86,11 +86,14 @@ function loginFields(message) {
       ["email", "text", "tel"].includes(input.type) && available(input) && safeForm(input) &&
       (!password || input.form === form) && !hasToken(input, "one-time-code"));
     const explicit = users.filter(input => hasToken(input, "username"));
-    const names = explicit.length ? explicit : users.filter(loginIdentifier);
+    const names = explicit.length ? explicit : users.filter(input => loginIdentifier(input) ||
+      (message.usernameOnly && /^example[ _-]username$/i.test(input.placeholder.trim())));
     const user = names.length === 1 ? names[0] : null;
-    if (!password && (!user || (!explicit.length && users.some(input =>
+    if ((!password || message.usernameOnly) && (!user || (!explicit.length && users.some(input =>
       input !== user && input.form === user.form)))) return false;
-    return { user, password, form };
+    // A passkey login may share a form with a password. Never fill or
+    // request the password when the user selected only the account name.
+    return { user, password: message.usernameOnly ? undefined : password, form };
   } catch { return false; }
 }
 

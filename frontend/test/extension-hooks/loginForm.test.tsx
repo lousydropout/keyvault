@@ -1,0 +1,149 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import { alice, bob, button, change, click, origin, startVault } from "./panelFixture";
+import { local, session, storage } from "./vaultFixture";
+import { AddCred, EditCred } from "@/side_panel/loginForm";
+import { useCurrentTab } from "@/hooks/useCurrentTab";
+import { CRED_TO_BE_EDITED, VIEW } from "@/constants/hookVariables";
+import { protect } from "@/utils/localVault";
+import { type PasswordAdditionCred } from "@/utils/credentials";
+import { readPending } from "@/utils/loginIndex";
+import { parseOtp } from "@/utils/otp";
+
+vi.mock("@/hooks/useCurrentTab", () => ({ useCurrentTab: vi.fn() }));
+beforeEach(() => { vi.mocked(useCurrentTab).mockReturnValue([{ id: 7, origin }, origin]); });
+
+const seed = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+const saved = () => waitFor(() => expect(session[VIEW]).toBe(JSON.stringify("Current Page")));
+const password = () => screen.getByLabelText<HTMLInputElement>("Password");
+async function edit(cred: PasswordAdditionCred, latest = cred) {
+  await startVault([latest]);
+  session[CRED_TO_BE_EDITED] = await protect(CRED_TO_BE_EDITED, JSON.stringify(cred));
+  render(<EditCred />);
+  await screen.findByRole("heading", { name: "Edit login" });
+}
+
+it("waits for the tab and starts with a masked password, then hides it again on blur", async () => {
+  await startVault();
+  vi.mocked(useCurrentTab).mockReturnValueOnce([undefined, null]);
+  const view = render(<AddCred />);
+  expect(screen.getByText(/Loading site/)).toBeVisible();
+  view.rerender(<AddCred />);
+  expect(screen.getByLabelText(/^Website/)).toHaveValue(origin);
+  expect(password().value).toHaveLength(16);
+  expect(password().type).toBe("password");
+  click("Show password");
+  expect(password().type).toBe("text");
+  fireEvent.blur(window);
+  expect(password().type).toBe("password");
+  expect(button("Add credential")).toBeDisabled();
+});
+
+it("honors length and selected character sets and disables invalid generator configurations", async () => {
+  await startVault();
+  render(<AddCred />);
+  click(/Generator options/);
+  fireEvent.change(screen.getByRole("slider"), { target: { value: "24" } });
+  change("Allowed symbols", "");
+  expect(button("Generate")).toBeDisabled();
+  for (const name of ["Lowercase", "Uppercase", "Symbols"]) fireEvent.click(screen.getByLabelText(name));
+  click("Generate");
+  expect(password().value).toMatch(/^\d{24}$/);
+  fireEvent.click(screen.getByLabelText("Numbers"));
+  expect(button("Generate")).toBeDisabled();
+  click(/Generator options/);
+  expect(screen.queryByRole("slider")).toBeNull();
+});
+
+it("allows an authenticator-only login but refuses a malformed secret or blank username", async () => {
+  await startVault();
+  render(<AddCred />);
+  change("Password", "");
+  change("Username", "   ");
+  change("Authenticator", seed);
+  expect(button("Add credential")).toBeDisabled();
+  change("Username", "alice");
+  change("Authenticator", "invalid!");
+  expect(button("Add credential")).toBeDisabled();
+  change("Authenticator", seed);
+  click("Add credential");
+  await saved();
+  expect(await readPending()).toMatchObject([{ url: origin, username: "alice", password: "", otp: { secret: seed } }]);
+  expect(JSON.stringify(local)).not.toContain(seed);
+});
+
+it("preserves edits on quota failure and saves exactly once on retry", async () => {
+  await startVault();
+  render(<AddCred />);
+  change("Username", "alice");
+  change("Notes", "private notes");
+  const original = password().value;
+  vi.spyOn(storage.local, "set").mockRejectedValueOnce(new Error("quota"));
+  click("Add credential");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Could not save/);
+  expect(password().value).toBe(original);
+  expect(session[VIEW]).toBeUndefined();
+  expect(await readPending()).toEqual([]);
+  click("Add credential");
+  await saved();
+  expect(await readPending()).toMatchObject([{ username: "alice", description: "private notes", password: original }]);
+  expect(JSON.stringify(local)).not.toContain(original);
+});
+
+it("prevents a second submission if returning to Vault fails after saving", async () => {
+  await startVault();
+  render(<AddCred />);
+  change("Username", "alice");
+  vi.spyOn(storage.session, "set").mockRejectedValueOnce(new Error("session unavailable"));
+  click("Add credential");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Saved. Open Vault/);
+  expect(button(/Saving/)).toBeDisabled();
+  expect(await readPending()).toHaveLength(1);
+});
+
+it("keeps HOTP state and a password-only account while changing the primary and linked sites", async () => {
+  const otp = parseOtp(seed, "hotp", "18");
+  const linked = "https://linked.test";
+  await edit({ ...bob, username: "", otp, linkedSites: [linked] });
+  expect(screen.getByLabelText("Authenticator")).toHaveValue("");
+  expect(document.body.innerHTML).not.toContain(seed);
+  click("Remove " + linked);
+  click(/Replace website with/);
+  expect(screen.getByLabelText(/^Website/)).toHaveValue(origin);
+  click("Update credential");
+  await saved();
+  const rows = await readPending();
+  expect(rows[1]).toMatchObject({ id: bob.id, url: origin, username: "", password: bob.password, otp });
+  expect(rows[1]).not.toHaveProperty("linkedSites");
+});
+
+it("lets the user undo passkey removal and prevents saving an empty login", async () => {
+  const key = { id: "one", rpId: "example.test", createdAt: 1, username: "alice",
+    privateKey: "synthetic-private", userHandle: "synthetic-handle" };
+  await edit({ ...alice, password: "", passkeys: [key] });
+  expect(document.body.innerHTML).not.toContain(key.privateKey);
+  click("Remove");
+  expect(button("Update credential")).toBeDisabled();
+  click("Undo");
+  expect(button("Update credential")).toBeEnabled();
+  click("Cancel");
+  await saved();
+  expect(await readPending()).toHaveLength(1);
+});
+
+it("preserves a newer login when the editor was opened on an earlier revision", async () => {
+  const newer = { ...alice, timestamp: 2, username: "other-panel" };
+  await edit(alice, newer);
+  change("Username", "mine");
+  click("Update credential");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/newer changes/);
+  expect(await readPending()).toEqual([newer]);
+  expect(screen.getByLabelText("Username")).toHaveValue("mine");
+});
+
+it("does not offer an empty edit form for a missing session record", async () => {
+  await startVault();
+  render(<EditCred />);
+  expect(await screen.findByRole("alert")).toHaveTextContent(/Open this login again/);
+  expect(screen.queryByLabelText("Password")).toBeNull();
+});

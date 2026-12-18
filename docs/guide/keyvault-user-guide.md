@@ -222,6 +222,12 @@ Keyvault can create and use software passkeys on compatible HTTPS pages. You can
 3. To register, select a matching login or **New login**. To sign in, select the saved account.
 4. Enter your local passphrase only in the Keyvault panel or its approval window if asked. Choose **Save passkey** or **Sign in**. Wait for site confirmation. If verification is required and you have no passphrase, add one in Settings or choose **Use browser instead**.
 
+### If the site asks for your username first
+
+In the updated source build, open **Vault → This site** and choose **Fill username** on the passkey card. This enters the saved login name on its original HTTPS site and leaves the password field alone. **Fill login** is the separate password option when the same login has both.
+
+Choose the website’s passkey button next (for example, **Authenticate** on WebAuthn.io). Check the site and account in Keyvault before approving. If the site lets you start without a username, skip the fill step. If Keyvault cannot identify a single username field, type the name yourself.
+
 ### Use a passkey with the panel closed
 
 In the **0.6.1 Chrome source build**, **Settings → Passkeys** defaults to **Automatic** with **Panel + popup**. If you see **Panel only**, turn on **Show passkey requests when the panel is closed** to allow the popup again. Keyvault remembers your choice. After reloading the extension, refresh any sign-in tab you already had open.

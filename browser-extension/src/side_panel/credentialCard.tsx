@@ -69,6 +69,12 @@ function CredentialCard({ cred, tab, site, account, showName }: {
   const target = credentialOrigin(tab?.origin);
   const match = tab?.id !== undefined ? loginMatch(cred.url, target, cred.linkedSites) : "none";
   const current = match === "exact" || (match === "host" && cred.hasPassword);
+  const passkeySite = !!target && tab?.id !== undefined && credentialOrigin(cred.url) === target &&
+    !!cred.passkeys?.some(key => {
+      const host = new URL(target).hostname;
+      return host === key.rpId || host.endsWith("." + key.rpId);
+    });
+  const canFillUsername = passkeySite && !!cred.username;
   const linked = cred.hasPassword && !!target && !!cred.linkedSites?.includes(target);
   const menuButton = useRef<HTMLButtonElement>(null);
   const actionKey = `${cred.timestamp}:${tab?.id}:${target}`;
@@ -94,8 +100,10 @@ function CredentialCard({ cred, tab, site, account, showName }: {
   }
   // The menu item unmounts on selection. Bind its action to the persistent
   // trigger instead, keyed to this particular login revision, tab and origin.
-  async function runSiteAction(action: "fill" | "once" | "link", button: HTMLButtonElement | null) {
-    if (busy || !button || !target || tab?.id === undefined || !cred.hasPassword) return;
+  async function runSiteAction(action: "fill" | "once" | "link" | "username", button: HTMLButtonElement | null) {
+    const usernameOnly = action === "username";
+    if (busy || !button || !target || tab?.id === undefined) return;
+    if (usernameOnly ? !canFillUsername : !cred.hasPassword) return;
     if (action === "fill" && match === "none") return;
     if (action === "link" && match !== "none") return;
     const session = sessionId();
@@ -120,20 +128,22 @@ function CredentialCard({ cred, tab, site, account, showName }: {
         setStatus("Added " + new URL(target).host + ". Manage additional websites in Edit login.");
         return;
       }
-      const request = { type: "FROM_EXTENSION", expectedOrigin: target };
+      const request = { type: "FROM_EXTENSION", expectedOrigin: target, ...(usernameOnly && { usernameOnly: true }) };
       const fields = await chrome.tabs.sendMessage(tab.id, { ...request, action: "checkLoginFields" }, { frameId: 0 });
-      const failed = "Could not identify a sign-in field. Check the site and copy manually if the form is embedded.";
-      if (fields !== "password" && (fields !== "username" || !cred.username)) {
+      const failed = usernameOnly ? "No clear username field. You can still choose passkey sign-in on the site." :
+        "Could not identify a sign-in field. Check the site and copy manually if the form is embedded.";
+      if (usernameOnly ? fields !== "username" : fields !== "password" && (fields !== "username" || !cred.username)) {
         setError(failed);
         return;
       }
       // An email-first page needs no password, even in the isolated world.
-      const password = fields === "password" ? (await openLogin(cred)).password : undefined;
+      const password = !usernameOnly && fields === "password" ? (await openLogin(cred)).password : undefined;
       if (!await stillActive()) throw new Error("Wrong site");
       const result = await chrome.tabs.sendMessage(tab.id, {
-        ...request, action: "fillCredentials", username: cred.username, password,
+        ...request, action: "fillCredentials", username: cred.username, ...(password && { password }),
       }, { frameId: 0 });
       if (result?.filled !== true) setError(failed);
+      else if (usernameOnly) setStatus("Username filled. Choose passkey sign-in on the site, then approve the request.");
       else if (password) setStatus("Login filled. Check the fields before signing in.");
       else setStatus(match === "none" ? "Username filled. Use the same menu on the password step." :
         "Username filled. Continue on the site, then choose Fill again for your password.");
@@ -203,8 +213,14 @@ function CredentialCard({ cred, tab, site, account, showName }: {
       title={"Fill on " + target}
       className="flex items-center justify-center w-full mt-2 py-1 min-h-9 rounded-lg bg-violet-400/20 text-violet-100 hover:bg-violet-400/30 text-[13px] font-semibold">
       <ChevronLeft aria-hidden="true" size={18} />
-      {linked || match === "host" ? <span>Fill on <bdi dir="ltr">{new URL(target).host}</bdi></span> : "Fill"}
+      {linked || match === "host" ? <span>Fill on <bdi dir="ltr">{new URL(target).host}</bdi></span> : canFillUsername ? "Fill login" : "Fill"}
     </button>}
+    {canFillUsername && <button type="button" key={"username:" + actionKey} disabled={busy}
+      onClick={event => runSiteAction("username", event.currentTarget)}
+      className="flex items-center justify-center w-full mt-2 py-1 min-h-9 rounded-lg bg-violet-400/20 text-violet-100 hover:bg-violet-400/30 text-[13px] font-semibold">
+      <ChevronLeft aria-hidden="true" size={18} />Fill username
+    </button>}
+    {passkeySite && !status && !error && <p className="hint mt-2">Start passkey sign-in on the site, then approve the request.</p>}
     {status && <p role="status" className="hint mt-2">{status}</p>}
     {expanded && <>
       {cred.passkeys?.map(key => <div className="flex gap-2 items-center text-violet-200 text-[13px] py-1" key={key.id}>

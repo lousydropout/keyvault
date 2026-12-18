@@ -132,6 +132,27 @@ try {
   const created = await result();
   assert.equal(created.clientExtensionResults.credProps.rk, true);
   const key = createPublicKey({ key: bytes(created.response.publicKey), format: "der", type: "spki" });
+  const nameInput = site.locator('input[autocomplete="username"]');
+  const passwordInput = site.locator('input[type="password"]');
+  await passwordInput.fill("unchanged");
+  await button("Fill username").click();
+  await panel.getByText(/Username filled/).waitFor();
+  assert.equal(await nameInput.inputValue(), "alice");
+  assert.equal(await passwordInput.inputValue(), "unchanged");
+  assert.equal(await dialog.count(), 0);
+  await site.evaluate(() => {
+    document.querySelector("input[type=password]").remove();
+    const input = document.querySelector("input");
+    input.removeAttribute("autocomplete");
+    input.placeholder = "example_username";
+    input.value = "";
+  });
+  await button("Fill username").click();
+  await site.waitForFunction(() => document.querySelector("input").value === "alice");
+  await site.evaluate(() => {
+    document.body.innerHTML = '<input autocomplete="username"><input type="password">';
+  });
+  console.log("PASS explicit passkey username fill on single-field and mixed forms, no automatic sign-in");
   await expandLogin(panel);
   await panel.getByText(/Passkey · example.test/).waitFor();
   await request("create", created.id);
@@ -246,16 +267,17 @@ try {
   await button("Edit login").click();
   await panel.locator("#password-input").fill("example only");
   await button("Update credential").click();
-  await button("Fill").click();
+  await button("Fill login").click();
   await site.waitForFunction(() => document.querySelector("input[type=password]").value === "example only");
   assert.equal(await site.locator("[autocomplete=username]").inputValue(), "alice");
   for (const destination of ["https://other.example.test", "http://login.example.test"]) {
     await site.goto(destination);
-    await button("Fill").waitFor({ state: "hidden" });
+    await button("Fill login").waitFor({ state: "hidden" });
+    assert.equal(await button("Fill username").count(), 0);
     assert.equal(await site.locator("input[type=password]").inputValue(), "");
   }
   await site.goto(origin);
-  await button("Fill").waitFor();
+  await button("Fill login").waitFor();
   console.log("Verified release permissions, origin-only matching and HTTPS fill after navigation.");
   await button("Settings").click();
   await button("Passkeys").click();
