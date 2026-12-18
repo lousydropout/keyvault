@@ -26,7 +26,7 @@ async function rpc(method, params = []) {
 }
 
 async function startChain() {
-  execFileSync("./node_modules/.bin/hardhat", ["compile"], { cwd: "contract" });
+  execFileSync("bun", ["run", "hardhat", "compile"], { cwd: "contract" });
   node = spawn("anvil", ["--host", "127.0.0.1", "--port", "8545", "--chain-id", "31337"], { stdio: ["ignore", "pipe", "ignore"] });
   // Require our own node's startup announcement. Never attach to an existing RPC.
   await new Promise((ok, fail) => {
@@ -55,14 +55,16 @@ async function prepareApps() {
   }
   cpSync("shared", join(tmp, "shared"), { recursive: true });
   cpSync("frontend/src/lib/wire.ts", join(tmp, "frontend/src/lib/wire.ts"));
+  // Reproduce workspace resolution for both hoisted and local dependencies.
+  symlinkSync(resolve("node_modules"), join(tmp, "node_modules"));
   symlinkSync(resolve("browser-extension/node_modules"), join(extension, "node_modules"));
   cpSync("frontend/test/e2e/profile.ts", join(extension, "profile.ts"));
   writeFileSync(join(extension, "profile.html"), '<script type="module" src="./profile.ts"></script>');
   const config = join(extension, "vite.config.ts");
   writeFileSync(config, readFileSync(config, "utf8").replace("input: {", 'input: { profile: path.resolve(__dirname, "profile.html"),'));
-  execFileSync("./node_modules/.bin/vite", ["build", "--mode", "chrome-local", "--logLevel", "error"], { cwd: extension });
+  execFileSync("bun", ["run", "vite", "build", "--mode", "chrome-local", "--logLevel", "error"], { cwd: extension });
   const options = { root: resolve("frontend"), logLevel: "error", build: { outDir: join(tmp, "website"), emptyOutDir: true } };
-  execFileSync("./node_modules/.bin/vite", ["build", "--outDir", options.build.outDir, "--emptyOutDir", "--logLevel", "error"], { cwd: "frontend" });
+  execFileSync("bun", ["run", "vite", "build", "--outDir", options.build.outDir, "--emptyOutDir", "--logLevel", "error"], { cwd: "frontend" });
   server = await preview({ ...options, preview: { host: "127.0.0.1", port: 5173, strictPort: true } });
 }
 
