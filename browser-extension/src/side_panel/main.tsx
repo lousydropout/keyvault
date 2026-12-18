@@ -1,3 +1,6 @@
+import { RestoreConnections } from "./SyncConnections";
+import { useWorkflow } from "../hooks/useWorkflow";
+import { providerMachine } from "../machines/wallet.machine";
 import { PageMessages } from "./pageMessages";
 import { CloudSetup } from "../storage/CloudSetup";
 import { readPending } from "@/utils/loginIndex";
@@ -58,14 +61,14 @@ import { hardhat } from "viem/chains";
 
 export const Root = () => {
   const [step, , loaded, error] = useBrowserStoreLocal<number>(STEP, WELCOME);
-  const [cloud, setCloud] = useState(false);
-  const [github, setGitHub] = useState(false);
+  const [provider, choose] = useWorkflow(providerMachine);
   if (error) return <p role="alert">Could not read local vault settings.</p>;
   if (!loaded) return null;
   if (step === GITHUB_DASHBOARD) return <GitHubDashboard />;
-  if (cloud) return <CloudSetup moving={step === DASHBOARD} cancel={() => setCloud(false)} />;
-  if (github) return <GitHubSetup moving={step === DASHBOARD} cancel={() => setGitHub(false)} />;
-  return <WalletRoot onCloud={() => setCloud(true)} onGitHub={() => setGitHub(true)} />;
+  if (provider.matches("cloud")) return <CloudSetup moving={step === DASHBOARD} cancel={() => choose({ type: "BACK" })} />;
+  if (provider.matches("github")) return <GitHubSetup moving={step === DASHBOARD} cancel={() => choose({ type: "BACK" })} />;
+  if (provider.matches("connections")) return <RestoreConnections close={() => choose({ type: "BACK" })} />;
+  return <WalletRoot onRestore={() => choose({ type: "CONNECTIONS" })} onCloud={() => choose({ type: "CLOUD" })} onGitHub={() => choose({ type: "GITHUB" })} />;
 };
 
 // A new object signals automatic sync even on a same-count change.
@@ -73,11 +76,11 @@ const pendingSignal = (rows: Cred[]) => ({ count: rows.length });
 const rebuild = async (key: CryptoKey, entries: Encrypted[]) =>
   decryptAndCategorizeEntries(key, entries, await readPending());
 
-const WalletRoot = ({ onGitHub, onCloud }: { onCloud: () => void; onGitHub: () => void }) => {
+const WalletRoot = ({ onGitHub, onCloud, onRestore }: { onCloud: () => void; onGitHub: () => void; onRestore: () => void }) => {
   const [step, setStep, stepLoaded] = useBrowserStoreLocal<number>(STEP, WELCOME);
   const [view] = useBrowserStore<View>(VIEW, "Current Page");
   const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
-  const [_jwk, _setJwk, cryptoKey, , , keys] = useCryptoKeyManager();
+  const [, , cryptoKey, , , keys] = useCryptoKeyManager();
   const [numOnChain] = useBrowserStoreLocal<number>(NUM_ENTRIES, -1);
   const [encrypteds, setEncrypteds, encryptedsLoaded] = useBrowserStoreLocal<Encrypted[]>(
     ENCRYPTEDS,
@@ -242,7 +245,7 @@ const WalletRoot = ({ onGitHub, onCloud }: { onCloud: () => void; onGitHub: () =
   return (
     <>
       {/* 1. Enter pubkey */}
-      {stepLoaded && step === WELCOME && <PubkeyRequest setStep={setStep} onGitHub={onGitHub} onCloud={onCloud} />}
+      {stepLoaded && step === WELCOME && <PubkeyRequest onRestore={onRestore} setStep={setStep} onGitHub={onGitHub} onCloud={onCloud} />}
 
       {/* 2. Setup encryption key */}
       {step === SETUP_ENCRYPTION_KEY && (

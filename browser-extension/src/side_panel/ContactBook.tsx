@@ -1,3 +1,6 @@
+import { useOperation } from "../hooks/useOperation";
+import { useWorkflow } from "../hooks/useWorkflow";
+import { contactTrustMachine } from "../machines/settings.machine";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, ChevronRight, ContactRound, KeyRound, Plus, ShieldCheck, ShieldOff } from "lucide-react";
 import { CopyButton } from "@/components/CopyButton";
@@ -30,12 +33,12 @@ function AddContact({ save, existing }: { save: Save; existing: Contact[] }) {
   const [text, setText] = useState("");
   const [candidate, setCandidate] = useState<ContactCred>();
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, done } = useOperation();
   async function review(event: FormEvent) {
     event.preventDefault();
     if (busy || !labelValid(name)) return;
     setError("");
-    setBusy(true);
+    if (!begin()) return;
     try {
       if (candidate) {
         await save(candidate);
@@ -51,7 +54,7 @@ function AddContact({ save, existing }: { save: Save; existing: Contact[] }) {
     } catch {
       setError(candidate ? "Could not save. Reopen Contacts and check for changes." :
         "Use one valid, unexpired OpenPGP public key with encryption support. Never paste a private key.");
-    } finally { setBusy(false); }
+    } finally { done(); }
   }
   return <form className="space-y-4" onSubmit={review} autoComplete="off">
     <h1>Add contact</h1>
@@ -74,13 +77,13 @@ function AddContact({ save, existing }: { save: Save; existing: Contact[] }) {
           const file = event.target.files?.[0];
           event.target.value = "";
           if (!file) return;
-          setBusy(true);
+          if (!begin()) return;
           setError("");
           try {
             if (file.size > maxKeyBytes) throw new Error();
             setText(await file.text());
           } catch { setText(""); setError("Choose a text file up to 128 KiB."); }
-          finally { setBusy(false); }
+          finally { done(); }
         }}/>
       </label>
     </>}
@@ -96,14 +99,14 @@ function Conversation({ contact, pair, field }: { contact: Contact; pair: Keypai
   const [encrypt, setEncrypt] = useState(trusted);
   const [message, setMessage] = useState("");
   const [result, setResult] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, done } = useOperation();
   const [error, setError] = useState("");
   const form = useRef<HTMLFormElement>(null);
   const [session] = useState(sessionId);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || !message.trim()) return;
-    setBusy(true);
+    if (!begin()) return;
     setError("");
     setResult("");
     try {
@@ -119,7 +122,7 @@ function Conversation({ contact, pair, field }: { contact: Contact; pair: Keypai
     } catch {
       setError(encrypt ? "Could not encrypt. Check the current contact and key." :
         "Could not decrypt and verify this message. Check the sender and the signed message.");
-    } finally { setBusy(false); }
+    } finally { done(); }
   }
 
   return <form className="space-y-3" ref={form} onSubmit={submit}>
@@ -153,23 +156,23 @@ function Conversation({ contact, pair, field }: { contact: Contact; pair: Keypai
 function Details({ contact, save, field, pair, duplicate, openKeys }: {
   contact: Contact; save: Save; field: string; pair?: KeypairCred; duplicate: boolean; openKeys: () => void;
 }) {
-  const [action, setAction] = useState<"verify" | "remove" | "delete">();
-  const [busy, setBusy] = useState(false);
+  const [flow, transition] = useWorkflow(contactTrustMachine);
+  const action = flow.context.action;
+  const busy = flow.matches("saving");
   const [error, setError] = useState("");
   const [checked, setChecked] = useState(false);
   const { row, trust, certificate } = contact;
   const verified = trust === "verified";
   async function confirm() {
-    if (!action || busy) return;
-    setBusy(true);
+    if (!action || !transition({ type: "CONFIRM", checked })) return;
     try {
       if (action === "verify") {
         if (!checked) throw new Error();
         await readCertificate(certificate, row.address);
       }
       await save(changeTrust(row, action === "verify" ? "verified" : action === "delete" ? "deleted" : "untrusted"), row);
-    } catch { setError("Could not update this contact. Check its key and reopen Contacts."); }
-    finally { setBusy(false); }
+      transition({ type: "DONE" });
+    } catch { transition({ type: "FAILED" }); setError("Could not update this contact. Check its key and reopen Contacts."); }
   }
   return <>
     <section className="surface space-y-3">
@@ -195,12 +198,12 @@ function Details({ contact, save, field, pair, duplicate, openKeys }: {
         <Button className="w-full" disabled={busy || (action === "verify" && !checked)} onClick={confirm}>
           {action === "verify" ? "Trust this key" : action === "remove" ? "Confirm removal of trust" : "Confirm delete"}
         </Button>
-        <Button className="w-full" variant="ghost" disabled={busy} onClick={() => { setAction(undefined); setChecked(false); }}>Cancel</Button>
+        <Button className="w-full" variant="ghost" disabled={busy} onClick={() => { transition({ type: "CANCEL" }); setChecked(false); }}>Cancel</Button>
       </div> : <div className="row border-t pt-3">
-        <Button variant="outline" disabled={duplicate && !verified} onClick={() => setAction(verified ? "remove" : "verify")}>
+        <Button variant="outline" disabled={duplicate && !verified} onClick={() => transition({ type: "SELECT", action: verified ? "remove" : "verify" })}>
           {verified ? "Remove trust" : "Verify fingerprint"}
         </Button>
-        <button type="button" className="text-sm text-rose-300" onClick={() => setAction("delete")}>Delete contact</button>
+        <button type="button" className="text-sm text-rose-300" onClick={() => transition({ type: "SELECT", action: "delete" })}>Delete contact</button>
       </div>}
       {error && <p role="alert">{error}</p>}
     </section>

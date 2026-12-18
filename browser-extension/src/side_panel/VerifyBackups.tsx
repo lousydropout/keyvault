@@ -1,3 +1,5 @@
+import { useWorkflow } from "../hooks/useWorkflow";
+import { helperCheckMachine } from "../machines/backups.machine";
 import browser from "webextension-polyfill";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ClipboardCheck } from "lucide-react";
@@ -24,7 +26,8 @@ export function VerifyBackups({ keys }: { keys: Keys }) {
 }
 
 function Verification({ keys }: { keys: Keys }) {
-  const [phase, setPhase] = useState<"idle" | "connecting" | "waiting" | "review" | "running">("idle");
+  const [flow, transition] = useWorkflow(helperCheckMachine);
+  const phase = flow.value;
   const [mode, setMode] = useState<Check>();
   const [id, setId] = useState("");
   const [message, setMessage] = useState("");
@@ -35,7 +38,7 @@ function Verification({ keys }: { keys: Keys }) {
   useLayoutEffect(() => () => attempt.current?.close(), []);
 
   async function connect() {
-    if (attempt.current) return;
+    if (attempt.current || !transition({ type: "CONNECT" })) return;
     const session = sessionId();
     const until = Date.now() + lifetime;
     let port: chrome.runtime.Port | undefined;
@@ -58,11 +61,10 @@ function Verification({ keys }: { keys: Keys }) {
       setMessage(text);
       setResult(outcome);
       setMode(undefined);
-      setPhase("idle");
+      transition({ type: "CLOSE" });
     }
     setResult(undefined);
     setMessage("");
-    setPhase("connecting");
     const timer = setTimeout(() => finish("Verification expired. Start a new connection."), lifetime);
     try {
       if (!await chrome.permissions.request({ permissions: ["nativeMessaging"] }))
@@ -72,8 +74,6 @@ function Verification({ keys }: { keys: Keys }) {
       const token = crypto.randomUUID().replaceAll("-", "");
       setId(token.slice(0, 12));
       port = chrome.runtime.connectNative(hostName);
-      let listening = false;
-      let requested = false;
       let completed: VerificationOutcome | undefined;
       port.onDisconnect.addListener(() => {
         const error = chrome.runtime.lastError?.message;
@@ -82,30 +82,26 @@ function Verification({ keys }: { keys: Keys }) {
       });
       port.onMessage.addListener(value => {
         if (!active()) return finish("Unlock the vault again.");
-        if (value?.type === "listening" && !listening) {
-          listening = true;
-          setPhase("waiting");
+        if (value?.type === "listening" && transition({ type: "LISTEN" })) {
           return;
         }
         if (value?.type === "sent" && completed) return finish("", completed);
-        if (!listening || requested || value?.type !== "verify") return finish("Unexpected request. Update the helper.");
-        requested = true;
+        if (value?.type !== "verify" || !transition({ type: "REQUEST" })) return finish("Unexpected request. Update the helper.");
         let next: Check;
         try { next = checkMode(value.mode); }
         catch { return finish("Unknown verification mode."); }
         setMode(next);
-        setPhase("review");
         entry.run = async () => {
           if (!active()) return finish("Unlock the vault again.");
           const key = keyFile.current?.files?.[0], file = connections.current?.files?.[0];
           if (next === "recovery" && (!key || !file)) return setMessage("Select both exported files first.");
           entry.run = undefined;
           setMessage("");
-          setPhase("running");
+          if (!transition({ type: "RUN" })) return;
           try {
             const verified = await runVerification(next, keys, active,
               key && file ? { key, connections: file } : undefined);
-            if (!verified || !active()) return finish("Verification stopped.");
+            if (!verified || !active() || !transition({ type: "REPORT" })) return finish("Verification stopped.");
             port!.postMessage(verified.report);
             completed = verified;
           } catch {
@@ -138,12 +134,12 @@ function Verification({ keys }: { keys: Keys }) {
       <p className="hint">The terminal receives provider types, revision numbers, status and item counts only. Storage reads may incur charges. No repairs will run.</p>
       <Button className="w-full" onClick={() => attempt.current?.run?.()}>Run {titles[mode].toLowerCase()}</Button>
     </>}
-    {phase === "running" && <p role="status">Checking remote history. Keep this panel unlocked.</p>}
+    {(phase === "running" || phase === "sending") && <p role="status">Checking remote history. Keep this panel unlocked.</p>}
     {phase !== "idle" && <Button variant="outline" className="w-full" onClick={() => {
       attempt.current?.close();
       setMessage("");
       setMode(undefined);
-      setPhase("idle");
+      transition({ type: "CLOSE" });
     }}>Cancel verification</Button>}
     {message && <p role="alert">{message}</p>}
   </>;

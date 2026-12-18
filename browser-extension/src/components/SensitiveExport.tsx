@@ -1,3 +1,5 @@
+import { useWorkflow } from "../hooks/useWorkflow";
+import { sensitiveExportMachine } from "../machines/credentials.machine";
 import { useId, useRef, useState } from "react";
 import { Download, QrCode } from "lucide-react";
 import { exportSensitive, sessionId, vaultFrequency } from "../utils/localVault";
@@ -15,8 +17,9 @@ type Props = {
 
 export function SensitiveExport({ qr, csv, connections, disabled, download, prepare }: Props) {
   const [session, setSession] = useState<number>();
-  const [error, setError] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [flow, transition] = useWorkflow(sensitiveExportMachine);
+  const busy = flow.matches("verifying");
+  const error = flow.matches("retry");
   const attempt = useRef<symbol>();
   const id = useId();
   const label = connections ? "Export sync connections" : qr ? "Show setup QR" : csv ? "Download CSV" : "Download vault backup";
@@ -25,13 +28,12 @@ export function SensitiveExport({ qr, csv, connections, disabled, download, prep
   function cancel() {
     attempt.current = undefined;
     setSession(undefined);
-    setBusy(false);
-    setError(false);
+    transition({ type: "CANCEL" });
   }
 
   if (session === undefined || session !== sessionId() || disabled || (!download && !prepare))
     return <Button type="button" variant={qr ? "ghost" : csv ? "outline" : "secondary"} className="w-full"
-      disabled={disabled || (!download && !prepare)} onClick={() => { cancel(); setSession(sessionId()); }}>
+      disabled={disabled || (!download && !prepare)} onClick={() => { cancel(); transition({ type: "OPEN" }); setSession(sessionId()); }}>
       {qr ? <QrCode size={15}/> : <Download size={15}/>}{label}
     </Button>;
 
@@ -39,13 +41,11 @@ export function SensitiveExport({ qr, csv, connections, disabled, download, prep
     onKeyDown={event => { if (event.key === "Escape") cancel(); }}
     onSubmit={async event => {
       event.preventDefault();
-      if (attempt.current) return;
+      if (attempt.current || !transition({ type: "SUBMIT" })) return;
       const form = event.currentTarget;
       const token = attempt.current = Symbol();
       const proof = device ? { deviceConfirmed: true as const } : { password: String(new FormData(form).get("password") ?? "") };
       form.reset();
-      setBusy(true);
-      setError(false);
       try {
         const active = () => attempt.current === token && form.isConnected;
         await exportSensitive(session, proof, () => { if (active()) download?.(); }, prepare && (async () => {
@@ -53,12 +53,11 @@ export function SensitiveExport({ qr, csv, connections, disabled, download, prep
           const release = await prepare();
           return () => { if (active()) release(); };
         }));
-        if (attempt.current === token) cancel();
+        if (attempt.current === token) { attempt.current = undefined; transition({ type: "DONE" }); setSession(undefined); }
       } catch {
         if (attempt.current !== token) return;
         attempt.current = undefined;
-        setBusy(false);
-        setError(true);
+        transition({ type: "FAILED" });
       }
     }}>
     <p className="hint text-amber-200">{connections ? "Anyone with this file and your vault key can use the saved storage credentials." : qr ? "Anyone who scans this QR can generate your codes. Stop screen sharing first." : csv

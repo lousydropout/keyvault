@@ -1,3 +1,5 @@
+import { useWorkflow } from "../hooks/useWorkflow";
+import { editorMachine } from "../machines/credentials.machine";
 import { useFormFields } from "./FormFields";
 import { useLoginIcon } from "./siteIcons";
 import { sessionId, sessionExpired } from "@/utils/localVault";
@@ -37,7 +39,8 @@ function LoginForm({ original, defaultUrl, tabId }: { tabId?: number; original?:
   const [enabled, setEnabled] = useState(Object.keys(groups));
   const [advanced, setAdvanced] = useState(false);
   const [removed, setRemoved] = useState<string[]>([]);
-  const [saving, setSaving] = useState(false);
+  const [flow, transition] = useWorkflow(editorMachine);
+  const saving = flow.matches("preparing") || flow.matches("saving") || flow.matches("saved");
   const [error, setError] = useState("");
   const otp = useOtpEditor(original?.otp);
   const passkeys = original?.passkeys?.filter(key => !removed.includes(key.id));
@@ -51,9 +54,8 @@ function LoginForm({ original, defaultUrl, tabId }: { tabId?: number; original?:
 
   async function save(event: FormEvent) {
     event.preventDefault();
-    if (saving || icon.busy || !valid) return;
+    if (!transition({ type: "SAVE", valid: !icon.busy && !!valid })) return;
     const form = event.currentTarget;
-    setSaving(true);
     setError("");
     const data = { url: url.trim(), username, password, description, otp: otp.value, passkeys, formFields: mappings.fields,
       linkedSites: linkedSites.filter(site => site !== credentialOrigin(url.trim())) };
@@ -61,13 +63,15 @@ function LoginForm({ original, defaultUrl, tabId }: { tabId?: number; original?:
       const session = sessionId();
       const change = await icon.prepare();
       if (!form.isConnected || sessionId() !== session || sessionExpired()) throw new Error();
+      if (!transition({ type: "PREPARED" })) return;
       await withCurrentLogins((_, append) => append(original
         ? updatePasswordCred(original, data) : createNewPasswordCred(data), original, change));
     } catch {
-      setSaving(false);
+      transition({ type: "FAILED" });
       setError("Could not save. Check for newer changes or storage errors.");
       return;
     }
+    transition({ type: "SAVED" });
     try {
       await setView("Current Page");
     }
@@ -158,7 +162,7 @@ function LoginForm({ original, defaultUrl, tabId }: { tabId?: number; original?:
     {error && <p role="alert">{error}</p>}
     <div className="flex gap-2">
       <Button type="button" variant="outline" onClick={() => setView("Current Page")}>Cancel</Button>
-      <Button className="flex-1" disabled={saving || icon.busy || !valid} type="submit">
+      <Button className="flex-1" disabled={!flow.can({ type: "SAVE", valid: !!valid && !icon.busy })} type="submit">
         {saving ? "Saving…" : original ? "Update credential" : "Add credential"}
       </Button>
     </div>

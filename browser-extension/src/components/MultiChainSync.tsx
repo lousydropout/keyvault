@@ -1,3 +1,4 @@
+import { useOperation } from "../hooks/useOperation";
 import { SettingsGroup } from "./SettingsGroup";
 import { SyncStatus } from "./SyncStatus";
 import { Layers } from "lucide-react";
@@ -79,7 +80,7 @@ export const MultiChainSync = ({
     await chrome.tabs.create({ url });
   };
 
-  const [preparing, setPreparing] = useState(false);
+  const { busy: preparing, begin, done } = useOperation();
   const [prepareError, setPrepareError] = useState("");
 
   // Pushes delta entries to the frontend via Chrome messaging
@@ -97,13 +98,13 @@ export const MultiChainSync = ({
       targetStatus.numEntries
     );
 
-    setPreparing(true);
+    if (!begin()) return;
     setPrepareError("");
     try {
       deltaFromEncrypteds.push(...await preparePending(cryptoKey, pendingCount));
       send({ type: "SYNC", targetChainId, deltaEntries: deltaFromEncrypteds, prefix: sourceEncrypteds.slice(0, targetStatus.numEntries), address: pubkey as Hex });
     } catch { setPrepareError("Could not encrypt pending changes. Check your vault key."); }
-    finally { setPreparing(false); }
+    finally { done(); }
   };
 
   const handleRetry = () => {

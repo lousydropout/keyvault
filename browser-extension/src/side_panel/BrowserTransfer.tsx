@@ -1,3 +1,4 @@
+import { useOperation } from "../hooks/useOperation";
 import { useConnections, useIncoming } from "@/hooks/useSyncConnections";
 import { ConnectionList, ReviewConnections } from "./SyncConnections";
 import { readConnections } from "@/storage/connectionTransfer";
@@ -39,27 +40,26 @@ function TransferPanel({ vaultKey, keys }: Props) {
   const [items, , loaded, error] = useStoreSelection(inboxField, [] as Received[], summaries);
   const [progress, setProgress] = useState<Progress>();
   const [message, setMessage] = useState("");
-  const [asking, setAsking] = useState(false);
+  const { busy: asking, begin, done } = useOperation();
   const [remove, setRemove] = useState("");
   const controller = useRef<Controller>();
   const attempt = useRef<symbol>();
   useLayoutEffect(() => {
     setProgress(undefined);
-    setAsking(false);
+    done();
     return () => {
       attempt.current = undefined;
       controller.current?.cancel();
       controller.current = undefined;
     };
-  }, [vaultKey]);
+  }, [vaultKey, done]);
 
   async function start(role: Role) {
-    if (!vaultKey || asking || controller.current) return;
+    if (!vaultKey || controller.current || !begin()) return;
     const current = attempt.current = Symbol();
     const session = sessionId();
     setMessage("");
     setRemove("");
-    setAsking(true);
     try {
       const granted = await chrome.permissions.request({ permissions: ["nativeMessaging"] });
       if (current !== attempt.current || session !== sessionId() || sessionExpired()) return;
@@ -71,7 +71,7 @@ function TransferPanel({ vaultKey, keys }: Props) {
         setMessage(text);
       });
     } catch { setMessage("Cannot start the transfer. Check the CLI installation and browser permissions."); }
-    finally { if (current === attempt.current) setAsking(false); }
+    finally { if (current === attempt.current) done(); }
   }
 
   async function erase(id: string) {

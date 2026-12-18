@@ -1,3 +1,5 @@
+import { useWorkflow } from "../hooks/useWorkflow";
+import { scannerMachine } from "../machines/settings.machine";
 import { useEffect, useRef, useState } from "react";
 import { Camera, ImagePlus, Monitor } from "lucide-react";
 import decode from "qr/decode.js";
@@ -24,7 +26,8 @@ const messages = {
 export function QrScanner({ onRead }: { onRead: (text: string) => void }) {
   const file = useRef<HTMLInputElement>(null);
   const video = useRef<HTMLVideoElement>(null);
-  const [busy, setBusy] = useState<keyof typeof messages>();
+  const [flow, transition] = useWorkflow(scannerMachine);
+  const busy = flow.value === "idle" ? undefined : flow.value;
   const [error, setError] = useState("");
   const active = useRef<AbortController>();
   useEffect(() => () => active.current?.abort(), []);
@@ -33,13 +36,13 @@ export function QrScanner({ onRead }: { onRead: (text: string) => void }) {
     active.current?.abort();
     const controller = active.current = new AbortController();
     setError("");
-    setBusy(mode);
+    transition({ type: mode });
     return controller.signal;
   }
 
   function stop(message = "") {
     active.current?.abort();
-    setBusy(undefined);
+    transition({ type: "STOP" });
     setError(message);
   }
 

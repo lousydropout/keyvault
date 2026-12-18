@@ -1,3 +1,4 @@
+import { useOperation } from "../hooks/useOperation";
 import { sessionExpired, sessionId } from "@/utils/localVault";
 import { QrScanner } from "@/components/QrScanner";
 import { SecretInput } from "@/components/SecretInput";
@@ -128,7 +129,7 @@ function TimedCode({ cred, period }: { cred: LoginSummary; period: number }) {
 
 export function AuthenticatorCode({ cred }: { cred: LoginSummary }) {
   const [issued, setIssued] = useState<{ code: string; timestamp: number }>();
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, done } = useOperation();
   const [failed, setFailed] = useState(false);
   const otp = cred.otp;
   if (!otp) return null;
@@ -136,7 +137,7 @@ export function AuthenticatorCode({ cred }: { cred: LoginSummary }) {
 
   async function generate() {
     if (busy || !otp) return;
-    setBusy(true);
+    if (!begin()) return;
     setFailed(false);
     setIssued(undefined);
     try {
@@ -147,7 +148,7 @@ export function AuthenticatorCode({ cred }: { cred: LoginSummary }) {
       await withCurrentLogins((_, append) => append(next, login));
       setIssued({ code, timestamp: next.timestamp });
     } catch { setFailed(true); }
-    finally { setBusy(false); }
+    finally { done(); }
   }
   const current = issued?.timestamp === cred.timestamp ? issued : undefined;
   return <>

@@ -1,3 +1,4 @@
+import { useOperation } from "../hooks/useOperation";
 import { FormEvent, useState } from "react";
 import { isAddress } from "viem";
 import { KeySquare } from "lucide-react";
@@ -44,14 +45,14 @@ function MessageForm({ encrypt, pair }: { encrypt: boolean; pair: KeypairCred })
   const [address, setAddress] = useState("");
   const [message, setMessage] = useState("");
   const [result, setResult] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, done } = useOperation();
   const [error, setError] = useState("");
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || !message) return;
     if (!isAddress(address)) return setError("Enter a valid wallet address.");
-    setBusy(true);
+    if (!begin()) return;
     setResult("");
     setError("");
     const store = protectedStore<Cred[]>(localContacts, []);
@@ -78,7 +79,7 @@ function MessageForm({ encrypt, pair }: { encrypt: boolean; pair: KeypairCred })
         await release(verified.plaintext);
       }
     } catch { setError("Could not process this message. Check the address, network and message."); }
-    finally { setBusy(false); }
+    finally { done(); }
   }
 
   return <form className="space-y-4" onSubmit={submit} onChange={() => { setError(""); setResult(""); }}>

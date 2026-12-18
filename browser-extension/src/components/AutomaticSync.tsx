@@ -1,3 +1,5 @@
+import { useWorkflow } from "../hooks/useWorkflow";
+import { cacheSyncMachine } from "../machines/wallet.machine";
 import { SettingsGroup } from "./SettingsGroup";
 import { SyncStatus } from "./SyncStatus";
 import { useEffect, useRef, useState } from "react";
@@ -22,22 +24,19 @@ export function AutomaticSync({ keys, wallet, chainId, history, pending, connect
   const [saveError, setSaveError] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<Awaited<ReturnType<typeof syncBrowser>>>();
-  const [busy, setBusy] = useState(false);
+  const [state, transition, actor] = useWorkflow(cacheSyncMachine);
+  const busy = state.matches("syncing") || state.matches("queued");
   const trigger = useRef<(choice?: Parameters<typeof syncBrowser>[6]) => void>(() => {});
   const priorPending = useRef(pending);
   const [shown, setShown] = useState("");
 
   useEffect(() => {
-    if (!connection) { report(false); setResult(undefined); setLastCheck(""); setError(""); setBusy(false); return; }
+    if (!connection) { report(false); setResult(undefined); setLastCheck(""); setError(""); return; }
     let alive = true;
-    let running = false;
-    let again = false;
-    let choice: Parameters<typeof syncBrowser>[6];
-    const run = async () => {
-      if (!alive) return;
-      if (running) { again = true; return; }
-      running = true;
-      setBusy(true);
+    transition({ type: "START" });
+    const run = async (choice?: Parameters<typeof syncBrowser>[6]) => {
+      if (!alive || !transition({ type: choice ? "RESOLVE" : "RUN" })) return;
+      if (actor.getSnapshot().matches("queued")) return;
       try {
         const next = await syncBrowser(keys, connection, wallet, chainId, history, () => alive, choice);
         if (!alive) return;
@@ -49,18 +48,15 @@ export function AutomaticSync({ keys, wallet, chainId, history, pending, connect
       } catch {
         if (alive) { setError("Sync paused. Check your vault, wallet and server settings."); report(true); }
       } finally {
-        choice = undefined;
-        running = false;
-        if (alive) setBusy(false);
-        if (alive && again) { again = false; void run(); }
+        if (alive) {
+          const again = actor.getSnapshot().matches("queued");
+          transition({ type: "FINISH" });
+          if (again) void run();
+        }
       }
     };
     report(true);
-    trigger.current = selection => {
-      if (selection && running) return;
-      if (selection) choice = selection;
-      void run();
-    };
+    trigger.current = run;
     void refresh();
     const initial = window.setTimeout(run, 300);
     const interval = window.setInterval(() => { void refresh(); void run(); }, 60000);
@@ -69,13 +65,14 @@ export function AutomaticSync({ keys, wallet, chainId, history, pending, connect
     document.addEventListener("visibilitychange", wake);
     return () => {
       alive = false;
+      transition({ type: "STOP" });
       trigger.current = () => {};
       window.clearTimeout(initial);
       window.clearInterval(interval);
       window.removeEventListener("online", wake);
       document.removeEventListener("visibilitychange", wake);
     };
-  }, [keys, wallet, chainId, history, connection, refresh, report]);
+  }, [keys, wallet, chainId, history, connection, refresh, report, transition, actor]);
 
   useEffect(() => {
     const changed = pending !== priorPending.current;

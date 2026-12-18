@@ -1,3 +1,5 @@
+import { useWorkflow } from "../hooks/useWorkflow";
+import { verificationMachine } from "../machines/backups.machine";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ClipboardCheck } from "lucide-react";
 import { checks, titles, type Check } from "../../../shared/backupHealth";
@@ -38,8 +40,9 @@ export function BackupChecks(props: Props) {
 }
 
 function CheckForm({ config, keys, pending, ready, canUpdate, state, save, error }: Props) {
-  const [mode, setMode] = useState<Check>("quick");
-  const [busy, setBusy] = useState("");
+  const [flow, transition] = useWorkflow(verificationMachine);
+  const mode = flow.context.mode;
+  const busy = flow.matches("copying") ? "Updating backup…" : flow.matches("checking") ? "Verifying vault history…" : "";
   const [message, setMessage] = useState("");
   const key = useRef<HTMLInputElement>(null);
   const connections = useRef<HTMLInputElement>(null);
@@ -55,7 +58,7 @@ function CheckForm({ config, keys, pending, ready, canUpdate, state, save, error
     if (attempt.current) return;
     setMessage("");
     const original = key.current?.files?.[0], exported = connections.current?.files?.[0];
-    if (!copy && mode === "recovery" && (!original || !exported)) {
+    if (!transition(copy ? { type: "UPDATE" } : { type: "RUN", files: !!original && !!exported })) {
       setMessage("Select the vault key and encrypted sync connections files.");
       return;
     }
@@ -64,14 +67,14 @@ function CheckForm({ config, keys, pending, ready, canUpdate, state, save, error
     const active = () => attempt.current === id && session === sessionId() && !sessionExpired();
     try {
       if (copy) {
-        setBusy("Updating backup…");
         await backUp(keys, { kind: "manual", id: targets[copy].repo.branch }, active);
-        if (!active()) return;
+        if (!active() || !transition({ type: "COPIED" })) return;
       }
-      setBusy("Verifying vault history…");
       await runVerification(copy ? "deep" : mode, keys, active,
         !copy && original && exported ? { key: original, connections: exported } : undefined);
+      if (active()) transition({ type: "DONE" });
     } catch (reason) {
+      if (active()) transition({ type: "FAILED" });
       if (active()) setMessage(reason instanceof StorageError ? reason.message :
         mode === "recovery" && !copy ? "Check your vault key and export all current sync connections, then retry." :
         "Could not complete the check. Finish syncing and retry.");
@@ -80,7 +83,6 @@ function CheckForm({ config, keys, pending, ready, canUpdate, state, save, error
         if (key.current) key.current.value = "";
         if (connections.current) connections.current.value = "";
         attempt.current = undefined;
-        setBusy("");
       }
     }
   }
@@ -88,7 +90,7 @@ function CheckForm({ config, keys, pending, ready, canUpdate, state, save, error
   return <>
     <label className="field">Check type
       <select className={select} value={mode} disabled={!!busy} onChange={e => {
-        setMode(e.target.value as Check); setMessage("");
+        transition({ type: "MODE", mode: e.target.value as Check }); setMessage("");
       }}>
         {checks.map(c => <option key={c} value={c}>{titles[c]}</option>)}
       </select>

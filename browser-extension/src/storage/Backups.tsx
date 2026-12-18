@@ -1,3 +1,5 @@
+import { useWorkflow } from "../hooks/useWorkflow";
+import { backupMachine } from "../machines/backups.machine";
 import { useState } from "react";
 import { Button } from "../components/ui/button";
 import { failure } from "../github/api";
@@ -11,18 +13,19 @@ import { CloudAccessForm } from "./CloudSetup";
 import { providerName, type Destination } from "./types";
 
 function Copy({ copy, keys, current, flagged }: { flagged: boolean; copy: BackupCopy; keys: Keys; current: boolean }) {
-  const [action, setAction] = useState<"renew" | "remove" | "working">();
+  const [state, transition] = useWorkflow(backupMachine);
+  const action = state.matches("idle") ? undefined : state.value;
   const [error, setError] = useState("");
   const target = copy.repo.destination!;
   const name = providerName(target);
   const id = copy.repo.branch;
-  async function run(task: (alive: () => boolean) => Promise<void>) {
+  async function run(type: "COPY" | "CHECKPOINT" | "CONFIRM", task: (alive: () => boolean) => Promise<void>) {
+    if (!transition({ type })) return;
     const started = sessionId();
     const active = () => sessionId() === started && !sessionExpired();
-    setAction("working"); setError("");
-    try { await task(active); }
-    catch (reason) { setError(failure(reason)); }
-    finally { setAction(undefined); }
+    setError("");
+    try { await task(active); transition({ type: "DONE" }); }
+    catch (reason) { transition({ type: "FAILED" }); setError(failure(reason)); }
   }
   return <article aria-label={name + " backup"} className="rounded-lg bg-background p-3 space-y-2">
     <div className="row">
@@ -37,30 +40,30 @@ function Copy({ copy, keys, current, flagged }: { flagged: boolean; copy: Backup
     {(error || copy.error) && <p role="alert">{error || copy.error}</p>}
     {copy.error && !action && <p className="hint">For expired credentials, choose Manage backup → Update access.</p>}
     {!action && <>
-      <Button variant="secondary" className="w-full" onClick={() => run(active =>
+      <Button variant="secondary" className="w-full" onClick={() => run("COPY", active =>
         backUp(keys, { kind: "manual", id }, active))}>Back up now</Button>
       <details className="hint space-y-2">
         <summary className="text-action">Manage backup</summary>
-        <Button variant="outline" className="w-full" disabled={!copy.point.count} onClick={() => run(async active => {
+        <Button variant="outline" className="w-full" disabled={!copy.point.count} onClick={() => run("CHECKPOINT", async active => {
           const rows = (await readPending()).slice(0, copy.point.count);
           const receipt = await createReceipt(copy.repo, keys, rows, copy.point);
           if (active()) download(receipt, "keyvault-" + target.kind + "-" + id.slice(0, 8) + "-" + copy.point.count + ".json");
         })}>Download backup checkpoint</Button>
-        <Button variant="ghost" className="w-full" onClick={() => setAction("renew")}>Update access</Button>
-        <Button variant="ghost" className="w-full text-rose-300" onClick={() => setAction("remove")}>Remove backup</Button>
+        <Button variant="ghost" className="w-full" onClick={() => transition({ type: "RENEW" })}>Update access</Button>
+        <Button variant="ghost" className="w-full text-rose-300" onClick={() => transition({ type: "REMOVE" })}>Remove backup</Button>
       </details>
     </>}
     {action === "renew" && <CloudAccessForm kind={target.kind} target={target} label="Verify and save"
       onConnect={async (_, access, active) => {
         await backUp(keys, { kind: "renew", access, id }, active);
-        setError(""); setAction(undefined);
+        setError(""); transition({ type: "DONE" });
       }}/>}
     {action === "remove" && <>
       <p className="hint">Stop updates from this browser and forget its saved access. Files already uploaded stay in place.</p>
-      <Button variant="outline" className="w-full" onClick={() => run(active => removeCopy(keys, id, active))}>Stop backing up</Button>
+      <Button variant="outline" className="w-full" onClick={() => run("CONFIRM", active => removeCopy(keys, id, active))}>Stop backing up</Button>
     </>}
     {(action === "renew" || action === "remove") &&
-      <Button variant="ghost" onClick={() => setAction(undefined)}>Cancel</Button>}
+      <Button variant="ghost" onClick={() => transition({ type: "CANCEL" })}>Cancel</Button>}
   </article>;
 }
 

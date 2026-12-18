@@ -1,3 +1,4 @@
+import { useOperation } from "../hooks/useOperation";
 import { GitHubLink, GitHubTokenGuide } from "../github/GitHubLink";
 import { SecretInput } from "@/components/SecretInput";
 import { useState } from "react";
@@ -100,7 +101,7 @@ export function GitHubReposSection({ githubRepos, addRepo, removeRepo, hasLoaded
   const [pat, setPat] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, done } = useOperation();
   const validation = gitHubReposSectionHelpers.validateForm(url.trim(), pat.trim());
 
   function close() {
@@ -114,13 +115,13 @@ export function GitHubReposSection({ githubRepos, addRepo, removeRepo, hasLoaded
   async function save(event: React.FormEvent) {
     event.preventDefault();
     if (busy || validation.urlError || validation.patError) return;
-    setBusy(true);
+    if (!begin()) return;
     try {
       const name = gitHubReposSectionHelpers.resolveDisplayName(displayName, url.trim());
       await addRepo({ name, url: url.trim(), pat: pat.trim() });
       close();
     } catch { setError("Could not save repository settings."); }
-    finally { setBusy(false); }
+    finally { done(); }
   }
 
   return <section className="surface space-y-3">

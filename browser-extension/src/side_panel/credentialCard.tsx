@@ -1,3 +1,5 @@
+import { useWorkflow } from "../hooks/useWorkflow";
+import { credentialMachine } from "../machines/credentials.machine";
 import { fillMapped } from "@/utils/fieldMappings";
 import { builtin, type FormField } from "../../../shared/formFields";
 import { useSiteIcon } from "./siteIcons";
@@ -66,8 +68,9 @@ function CredentialCard({ cred, tab, site, account, showName }: {
   const setCredToBeEdited = useStoreWriter<PasswordAdditionCred>(CRED_TO_BE_EDITED, basePasswordCred, false);
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState(false);
-  const [confirm, setConfirm] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [flow, transition] = useWorkflow(credentialMachine);
+  const deleting = flow.matches("deleting");
+  const confirm = deleting || flow.matches("confirm");
   const target = tab?.id !== undefined ? credentialOrigin(tab.origin) : null;
   const { rank, passwordMatch: match, passkeySite, linked, canAdd } = vaultMatch(cred, target);
   const current = rank !== "none";
@@ -75,7 +78,7 @@ function CredentialCard({ cred, tab, site, account, showName }: {
   const passkeyOnly = !cred.hasPassword && !!cred.passkeys?.length;
   const menuButton = useRef<HTMLButtonElement>(null);
   const actionKey = `${cred.timestamp}:${tab?.id}:${target}`;
-  const [busy, setBusy] = useState(false);
+  const busy = !flow.matches("ready");
   const [status, setStatus] = useState("");
   useEffect(() => {
     setStatus("");
@@ -83,27 +86,29 @@ function CredentialCard({ cred, tab, site, account, showName }: {
   }, [tab?.id, target]);
 
   async function edit() {
+    if (!transition({ type: "EDIT" })) return;
     try {
       await setCredToBeEdited(await openLogin(cred));
       await setView("Edit Credential");
-    } catch { setError("Unable to open login for editing."); }
+      transition({ type: "DONE" });
+    } catch { transition({ type: "FAILED" }); setError("Unable to open login for editing."); }
   }
   async function remove() {
-    setDeleting(true);
+    if (!transition({ type: "CONFIRM" })) return;
     try {
       const login = await openLogin(cred);
       await withCurrentLogins((_, append) => append(deletePasswordCred(login), login));
-    } catch { setError("Could not delete. Check for newer changes before retrying."); setDeleting(false); }
+      transition({ type: "DONE" });
+    } catch { setError("Could not delete. Check for newer changes before retrying."); transition({ type: "FAILED" }); }
   }
   // The menu item unmounts on selection. Bind its action to the persistent
   // trigger instead, keyed to this particular login revision, tab and origin.
   async function runSiteAction(action: "fill" | "once" | "link" | "username", button: HTMLButtonElement | null) {
     const usernameOnly = action === "username";
     if (busy || !button || !target || tab?.id === undefined) return;
-    if (action === "link" ? !canAdd : usernameOnly ? !canFillUsername : !cred.hasPassword) return;
-    if (action === "fill" && match === "none") return;
+    const allowed = usernameOnly ? canFillUsername : cred.hasPassword && (action === "once" || match !== "none");
+    if (!transition(action === "link" ? { type: "LINK", allowed: canAdd } : { type: "FILL", allowed, usernameOnly })) return;
     const session = sessionId();
-    setBusy(true);
     setError("");
     setStatus("");
     async function stillActive() {
@@ -112,7 +117,7 @@ function CredentialCard({ cred, tab, site, account, showName }: {
         current.id === tab?.id && current.origin === target;
     }
     try {
-      if (!await stillActive()) throw new Error("Wrong site");
+      if (!await stillActive() || !transition({ type: "VERIFIED" })) throw new Error("Wrong site");
       if (action === "link") {
         const login = await openLogin(cred);
         if (!await stillActive()) throw new Error("Wrong site");
@@ -125,6 +130,7 @@ function CredentialCard({ cred, tab, site, account, showName }: {
         return;
       }
       if (cred.hasMappings && mappingOrigin(cred.url) === target) {
+        if (!transition({ type: "FIELDS", kind: "mapped" })) return;
         const result = await fillMapped(await openLogin(cred), target, tab.id, usernameOnly, stillActive);
         if (result === 0) setError("No unique field matched. Edit the login to check its mappings.");
         else if (result < 0) setStatus("Some fields were skipped. Check the form and your mappings.");
@@ -137,9 +143,11 @@ function CredentialCard({ cred, tab, site, account, showName }: {
       const failed = usernameOnly ? "No clear username field. You can still choose passkey sign-in on the site." :
         "Could not identify a sign-in field. Check the site and copy manually if the form is embedded.";
       if (usernameOnly ? fields !== "username" : fields !== "password" && (fields !== "username" || !cred.username)) {
+        transition({ type: "FAILED" });
         setError(failed);
         return;
       }
+      if (!transition({ type: "FIELDS", kind: fields })) throw new Error("Invalid field");
       // An email-first page needs no password, even in the isolated world.
       const password = !usernameOnly && fields === "password" ? (await openLogin(cred)).password : undefined;
       if (!await stillActive()) throw new Error("Wrong site");
@@ -152,10 +160,11 @@ function CredentialCard({ cred, tab, site, account, showName }: {
       else setStatus(match === "none" ? "Username filled. Use the same menu on the password step." :
         "Username filled. Continue on the site, then choose Fill again for your password.");
     } catch {
+      transition({ type: "FAILED" });
       setError(action === "link" ? "Could not add this site. Check the tab and login, then try again." :
         "Could not fill this page. Reload the site and try again.");
     } finally {
-      setBusy(false);
+      transition({ type: "DONE" });
     }
   }
 
@@ -170,7 +179,7 @@ function CredentialCard({ cred, tab, site, account, showName }: {
         <button type="button" className="w-full flex items-center gap-2.5 text-left rounded-lg pr-1 hover:text-violet-200"
           aria-expanded={expanded} onClick={() => {
             setExpanded(!expanded);
-            setConfirm(false);
+            transition({ type: "CANCEL" });
           }}>
           {account ? <UserRound size={15} className="text-muted-foreground" /> : <SiteIcon site={site} />}
           <bdi className="flex-1 min-w-0 [overflow-wrap:anywhere]">{account ? name : site}</bdi>
@@ -182,7 +191,7 @@ function CredentialCard({ cred, tab, site, account, showName }: {
       {account && expanded && cred.username && <CopyButton value={cred.username} label="Copy username" />}
       {(cred.hasPassword || passkeyOnly) && <DropdownMenu key={actionKey}>
         <DropdownMenuTrigger ref={menuButton} className="icon-button" title="Login actions"
-          aria-label="Login actions" disabled={busy || deleting}><Ellipsis size={18} /></DropdownMenuTrigger>
+          aria-label="Login actions" disabled={busy}><Ellipsis size={18} /></DropdownMenuTrigger>
         <DropdownMenuContent align="end" collisionPadding={10} className="w-64 max-w-[calc(100vw-2rem)] max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto p-1.5">
           <DropdownMenuLabel className="text-xs text-muted-foreground font-normal">
             {target ? <bdi dir="ltr" className="text-foreground font-medium">{target}</bdi> : "Open the HTTPS site and refresh the page to connect Keyvault."}
@@ -235,7 +244,7 @@ function CredentialCard({ cred, tab, site, account, showName }: {
       {passkeyOnly && !passkeySite && <div className="mt-1 space-y-1">
         {canAdd && target ? <>
           <p className="hint">Suggest this account on <bdi className="break-all">{target}</bdi>. The site must request the registered passkey domain.</p>
-          <button type="button" key={"link:" + actionKey} className="text-action py-1" disabled={busy || deleting}
+          <button type="button" key={"link:" + actionKey} className="text-action py-1" disabled={busy}
             onClick={event => runSiteAction("link", event.currentTarget)}>Add this site</button>
         </> : <p className="hint">{target ? "This site is outside the passkey’s domain. Register a separate passkey here." :
           "Keyvault can’t identify this tab. Open the HTTPS sign-in page, allow site access and refresh the page."}</p>}
@@ -245,11 +254,11 @@ function CredentialCard({ cred, tab, site, account, showName }: {
         <AuthenticatorQr key={cred.id + ":" + cred.timestamp} login={cred} />
       </div>}
       <div className="flex items-center justify-between border-t mt-2 pt-2">
-        <button className="flex items-center gap-1.5 text-action px-1 min-h-8" aria-label="Edit login" onClick={edit}>
+        <button className="flex items-center gap-1.5 text-action px-1 min-h-8" aria-label="Edit login" disabled={busy} onClick={edit}>
           <Pencil size={14} />Edit
         </button>
         <button className="flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-rose-300 px-1 min-h-8"
-          aria-label="Delete login" aria-expanded={confirm} onClick={() => setConfirm(!confirm)}>
+          aria-label="Delete login" disabled={busy && !flow.matches("confirm")} aria-expanded={confirm} onClick={() => transition({ type: confirm ? "CANCEL" : "DELETE" })}>
           <Trash2 size={15} />Delete
         </button>
       </div>
@@ -257,7 +266,7 @@ function CredentialCard({ cred, tab, site, account, showName }: {
         <strong>Delete this login?</strong>
         {(cred.otp || !!cred.passkeys?.length) && <p className="hint">This also removes its authenticators. Make sure you have another way to sign in.</p>}
         <div className="flex justify-end gap-2">
-          <Button variant="ghost" size="sm" disabled={deleting} onClick={() => setConfirm(false)}>Cancel</Button>
+          <Button variant="ghost" size="sm" disabled={deleting} onClick={() => transition({ type: "CANCEL" })}>Cancel</Button>
           <Button variant="destructive" size="sm" disabled={deleting} onClick={remove}>Confirm delete</Button>
         </div>
       </div>}

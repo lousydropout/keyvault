@@ -1,3 +1,5 @@
+import { useWorkflow } from "../hooks/useWorkflow";
+import { protectionMachine } from "../machines/settings.machine";
 import { useState, type FormEvent } from "react";
 import { KeyRound, ShieldCheck } from "lucide-react";
 import { intervals, duration, type Frequency } from "@/utils/unlockPolicy";
@@ -80,10 +82,11 @@ export function RecoveryCode({ code, busy, replacing = false }: { code: string; 
 
 export function ProtectionSettings() {
   const current = vaultFrequency();
-  const [editing, setEditing] = useState(false);
+  const [flow, transition] = useWorkflow(protectionMachine);
+  const editing = !flow.matches("closed");
   const [value, setValue] = useState(current);
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
+  const busy = flow.matches("saving");
   const [error, setError] = useState("");
   const adding = current === "device";
   const rotating = !adding && !!code;
@@ -93,18 +96,20 @@ export function ProtectionSettings() {
     const data = new FormData(event.currentTarget);
     const password = String(data.get("password"));
     if (adding && password !== data.get("confirm")) return setError("Passphrases do not match.");
-    setBusy(true);
+    if (!transition({ type: "SAVE" })) return;
     setError("");
     try {
-      if (!await requestLockAccess(value)) return setError("Allow computer lock detection or choose a different interval.");
+      if (!await requestLockAccess(value)) {
+        transition({ type: "FAILED" });
+        return setError("Allow computer lock detection or choose a different interval.");
+      }
       await changeProtection(value, password, code);
-      setEditing(false);
+      transition({ type: "SAVED" });
       setCode("");
       window.dispatchEvent(new Event("keyvault-protection-changed"));
-    } catch { setError("Could not save protection. Check your current passphrase and browser storage."); }
+    } catch { transition({ type: "FAILED" }); setError("Could not save protection. Check your current passphrase and browser storage."); }
     finally {
       if (current === "screen" || value === "screen") void releaseLockAccess();
-      setBusy(false);
     }
   }
   return <section className="surface space-y-3">
@@ -112,10 +117,10 @@ export function ProtectionSettings() {
     {!editing ? <>
       <p className="hint">{adding ? "No passphrase. Anyone using this profile can open the vault." : "Passphrase · " + intervals[current]}</p>
       <Button variant="secondary" className="w-full" onClick={() => {
-        setError(""); setValue(adding ? "idle" : current); setCode(adding ? newRecoveryCode() : ""); setEditing(true);
+        setError(""); setValue(adding ? "idle" : current); setCode(adding ? newRecoveryCode() : ""); transition({ type: "EDIT" });
       }}>{adding ? "Add passphrase" : "Change protection"}</Button>
       {!adding && <Button variant="outline" className="w-full" onClick={() => {
-        setError(""); setValue(current); setCode(newRecoveryCode()); setEditing(true);
+        setError(""); setValue(current); setCode(newRecoveryCode()); transition({ type: "EDIT" });
       }}>Rotate recovery code</Button>}
     </> : <form className="space-y-3" onSubmit={submit}>
       {rotating ? <RecoveryCode replacing code={code} busy={busy} /> :
@@ -127,7 +132,7 @@ export function ProtectionSettings() {
       </>}
       {error && <p className="text-red-300 text-sm" role="alert">{error}</p>}
       <Button className="w-full" type="submit" disabled={busy || (!rotating && value === current)}>{busy ? "Saving…" : rotating ? "Save new recovery code" : value === "device" ? "Remove passphrase" : "Save protection"}</Button>
-      <Button className="w-full" type="button" variant="ghost" disabled={busy} onClick={() => { setCode(""); setEditing(false); }}>Cancel</Button>
+      <Button className="w-full" type="button" variant="ghost" disabled={busy} onClick={() => { setCode(""); transition({ type: "CANCEL" }); }}>Cancel</Button>
     </form>}
   </section>;
 }

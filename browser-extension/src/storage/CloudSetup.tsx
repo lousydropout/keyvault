@@ -1,3 +1,4 @@
+import { useOperation } from "../hooks/useOperation";
 import { useMachine } from "@xstate/react";
 import { cloudSetupMachine } from "../machines/cloudSetup.machine";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -28,7 +29,7 @@ export function CloudAccessForm({ kind, target, label, disabled, onConnect, allo
   const [url, setUrl] = useState(target?.kind === "s3" ? target.url : "");
   const [region, setRegion] = useState(target?.kind === "s3" ? target.region : "us-east-1");
   const [manual, setManual] = useState(kind === "drive" && !hasDriveClient());
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, done } = useOperation();
   const [error, setError] = useState("");
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
@@ -44,7 +45,7 @@ export function CloudAccessForm({ kind, target, label, disabled, onConnect, allo
     const values = new FormData(form);
     const field = (name: string) => String(values.get(name) ?? "").trim();
     const active = () => mounted.current && form.isConnected;
-    setBusy(true); setError("");
+    if (!begin()) return; setError("");
     try {
       const endpoint = s3 ? bucket(url.trim(), region.trim()) : undefined;
       if (!await chrome.permissions.request(grant(endpoint?.url)) || !active())
@@ -58,7 +59,7 @@ export function CloudAccessForm({ kind, target, label, disabled, onConnect, allo
         await onConnect(destination, access, active);
       }
     } catch (reason) { setError(failure(reason)); }
-    finally { setBusy(false); }
+    finally { done(); }
   }}>
     {s3 ? <>
       {canProvision && <Button className="w-full" type="button" variant="secondary" disabled={busy || disabled}

@@ -1,3 +1,6 @@
+import { useOperation } from "../hooks/useOperation";
+import { editorMachine } from "../machines/credentials.machine";
+import { useWorkflow } from "../hooks/useWorkflow";
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, ChevronRight, FileText, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,9 +22,9 @@ export function Notes() {
   const [selected, select] = useState<CloudItem | "new">();
   const [query, setQuery] = useState("");
   const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, done } = useOperation();
   async function open(id: number) {
-    setBusy(true);
+    if (!begin()) return;
     setFailed(false);
     try {
       const note = await protectedStore<Cred[]>(PENDING_CREDS, []).update(rows =>
@@ -29,7 +32,7 @@ export function Notes() {
       if (!note || sessionExpired()) throw new Error();
       select(note);
     } catch { setFailed(true); }
-    finally { setBusy(false); }
+    finally { done(); }
   }
   if (selected) return <NoteEditor note={selected === "new" ? undefined : selected}
     close={() => { select(undefined); setQuery(""); setFailed(false); }}/>;
@@ -63,19 +66,25 @@ function NoteEditor({ note, close }: { note?: CloudItem; close: () => void }) {
   const [title, setTitle] = useState(note?.title ?? "");
   const [body, setBody] = useState(note?.body ?? "");
   const [session] = useState(sessionId);
-  const [busy, setBusy] = useState(false);
-  const [confirm, setConfirm] = useState(false);
+  const [flow, transition] = useWorkflow(editorMachine);
+  const confirm = flow.matches("confirm") || flow.matches("deleting");
+  const busy = !flow.matches("editing") && !flow.matches("confirm");
   const [failed, setFailed] = useState(false);
   async function save(remove: boolean) {
-    if (busy || (remove && !confirm)) return;
-    setBusy(true);
+    if (remove) {
+      if (!transition({ type: "CONFIRM" })) return;
+    } else {
+      if (!transition({ type: "SAVE", valid: !!title.trim() && !!body.trim() })) return;
+      transition({ type: "PREPARED" });
+    }
     try {
       await protectedStore<Cred[]>(PENDING_CREDS, []).update(rows => {
         if (sessionExpired() || session !== sessionId()) throw new Error();
         appendItem(rows, 4, note, remove ? undefined : { title: title.trim(), body });
       });
+      transition({ type: "SAVED" });
       close();
-    } catch { setFailed(true); setBusy(false); }
+    } catch { transition({ type: "FAILED" }); setFailed(true); }
   }
   return <form className="page" autoComplete="off" onSubmit={(event: FormEvent) => {
     event.preventDefault();
@@ -99,13 +108,13 @@ function NoteEditor({ note, close }: { note?: CloudItem; close: () => void }) {
       <h2>Delete this note?</h2>
       <p className="hint">Earlier versions may remain in encrypted history and backups.</p>
       <div className="row">
-        <Button type="button" disabled={busy} variant="outline" onClick={() => setConfirm(false)}>Cancel</Button>
+        <Button type="button" disabled={busy} variant="outline" onClick={() => transition({ type: "BACK" })}>Cancel</Button>
         <Button type="button" disabled={busy} variant="destructive" onClick={() => save(true)}>Confirm delete</Button>
       </div>
     </section> : <>
       <Button type="submit" disabled={busy || !title.trim() || !body.trim() ||
         (title === note?.title && body === note.body)}>Save note</Button>
-      {note && <button type="button" disabled={busy} className="text-rose-300 text-sm" onClick={() => setConfirm(true)}>Delete note</button>}
+      {note && <button type="button" disabled={busy} className="text-rose-300 text-sm" onClick={() => transition({ type: "DELETE" })}>Delete note</button>}
     </>}
   </form>;
 }

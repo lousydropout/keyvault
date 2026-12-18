@@ -1,3 +1,4 @@
+import { useOperation } from "../hooks/useOperation";
 import { useEffect, useState } from "react";
 import { Mail } from "lucide-react";
 import type { View } from "@/components/header";
@@ -22,12 +23,12 @@ export function Detection({ id, origin, manage, github, blocked }: Options & {
 }) {
   const [sites, save, loaded, failure] = useBrowserStoreLocal<string[]>(detectionField, []);
   const [session] = useState(sessionId);
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, done } = useOperation();
   const [error, setError] = useState("");
   const enabled = !!origin && Array.isArray(sites) && sites.includes(origin);
   async function change(site: string, enable: boolean) {
     setError("");
-    setBusy(true);
+    if (!begin()) return;
     try {
       if (enable) {
         const active = await activeSite();
@@ -36,7 +37,7 @@ export function Detection({ id, origin, manage, github, blocked }: Options & {
       if (session !== sessionId() || sessionExpired()) throw new Error();
       await save(list => enable ? [...new Set([...list, site])] : list.filter(value => value !== site));
     } catch { setError("Couldn’t save this change. Check the tab and try again."); }
-    finally { setBusy(false); }
+    finally { done(); }
   }
 
   if (failure || !Array.isArray(sites) || sites.some(site => typeof site !== "string"))

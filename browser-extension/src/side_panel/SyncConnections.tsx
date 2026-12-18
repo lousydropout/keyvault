@@ -1,3 +1,6 @@
+import { useOperation } from "../hooks/useOperation";
+import { useWorkflow } from "../hooks/useWorkflow";
+import { reviewConnectionsMachine, restoreConnectionsMachine } from "../machines/recovery.machine";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,26 +56,29 @@ export function ReviewConnections({ keys, draft, done }: {
 }) {
   const [existing] = useStoreSelection(primaryField, null as Primary | null, current);
   const [approved, setApproved] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [reviewState, transition] = useWorkflow(reviewConnectionsMachine);
+  const busy = !reviewState.matches("review");
   const [error, setError] = useState("");
   const active = useActive();
   const primary = draft.rows.find(row => row.role === "primary");
   const switching = !!primary && primary.id !== existing?.id;
   const matches = keys?.scope.vault === draft.vault && existing;
   async function finish(discard: boolean) {
-    if (busy) return;
-    setBusy(true);
+    const allowed = !!keys && !!matches && !!existing && (!switching || approved === existing.id);
+    if (!transition(discard ? { type: "DISCARD" } : { type: "APPLY", allowed })) return;
     setError("");
     try {
       if (discard) await discardConnections(draft.id);
       else if (keys && existing && matches && (!switching || approved === existing.id)) {
         await permissions(draft.rows, active);
+        if (!transition({ type: "AUTHORIZED" })) return;
         await applyConnections(keys, draft.id, existing.id, active);
       } else throw Error();
+      transition({ type: "SAVED" });
       done(discard ? "Pending connections discarded." : "Connections applied. Open Sync to check each destination.");
     } catch (reason) {
       setError(failure(reason) + " No connections were applied.");
-      setBusy(false);
+      transition({ type: "FAILED" });
     }
   }
   return <section className="surface space-y-3">
@@ -97,7 +103,7 @@ export function ConnectionFiles({ keys, download }: { keys: Keys; download: Down
   const [draft, , ready, error] = useIncoming();
   const options = useConnections();
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, done } = useOperation();
   const active = useActive();
   async function prepare() {
     if (!options?.complete) throw Error();
@@ -106,14 +112,14 @@ export function ConnectionFiles({ keys, download }: { keys: Keys; download: Down
     return () => download(file, "keyvault_connections.encrypted.json");
   }
   async function load(file: File) {
+    if (!begin()) return;
     setMessage("");
-    setBusy(true);
     try {
       if (file.size > fileLimit) throw Error();
       const item = await openFile(keys.key, await file.text());
       await stageConnections(keys.scope.vault, item, "file", () => { if (!active()) throw Error(); });
     } catch { setMessage("Could not import. Use an encrypted connections file from this vault and finish any pending transfer."); }
-    finally { setBusy(false); }
+    finally { done(); }
   }
   return <section className="border-t pt-3 space-y-2">
     <h3 className="font-semibold">Sync connections</h3>
@@ -144,7 +150,8 @@ export function RestoreConnections({ close }: { close: () => void }) {
   const connections = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<Rows>();
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [flow, transition] = useWorkflow(restoreConnectionsMachine);
+  const busy = !flow.matches("files") && !flow.matches("review");
   const active = useActive();
   async function read() {
     const key = backup.current?.files?.[0], file = connections.current?.files?.[0];
@@ -156,25 +163,27 @@ export function RestoreConnections({ close }: { close: () => void }) {
     return { secret, keys, item, preview: item.connections.map(describe) };
   }
   async function proceed() {
-    if (busy) return;
-    setBusy(true);
+    if (!transition({ type: rows ? "RESTORE" : "READ" })) return;
     setError("");
     try {
       if (rows) await permissions(rows, active);
       const { secret, keys, item, preview } = await read();
-      if (!rows) setRows(preview);
+      if (!rows) { if (transition({ type: "REVIEW" })) setRows(preview); }
       else {
         if (JSON.stringify(rows) !== JSON.stringify(preview)) throw new StorageError("Files changed. Review them again.");
+        if (!transition({ type: "VERIFIED" })) return;
         await restoreConnections(keys, secret, item, active);
+        transition({ type: "SAVED" });
       }
     } catch (reason) {
+      transition({ type: "FAILED" });
       setError(rows ? failure(reason) : "Choose a matching Keyvault backup and encrypted sync connections file.");
-    } finally { setBusy(false); }
+    }
   }
   return <div className="page space-y-3">
     <h1>Restore sync connections</h1>
     <p className="hint">Use the original vault key and a separate connections export. Review the destinations before Keyvault downloads your vault.</p>
-    <fieldset disabled={busy} className="space-y-3" onChange={() => { setRows(undefined); setError(""); }}>
+    <fieldset disabled={busy} className="space-y-3" onChange={() => { transition({ type: "CHANGE" }); setRows(undefined); setError(""); }}>
       <label className="field">Vault key file<Input ref={backup} type="file" accept=".json,application/json"/></label>
       <label className="field">Encrypted connections file<Input ref={connections} type="file" accept=".json,application/json"/></label>
     </fieldset>

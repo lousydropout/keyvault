@@ -1,3 +1,7 @@
+import { useActorRef } from "@xstate/react";
+import { useWorkflow } from "../hooks/useWorkflow";
+import { primaryMachine, syncScheduleMachine } from "../machines/primary.machine";
+import { replicate } from "../storage/replicate";
 import { siteIcons } from "../utils/cloudItems";
 import { SiteIcons, useIconAccess } from "../side_panel/siteIcons";
 import { Notes } from "../side_panel/notes";
@@ -7,7 +11,7 @@ import { SyncStatus } from "../components/SyncStatus";
 // Load Sync with the panel so an open vault never requests obsolete storage chunks after a rebuild.
 import Backups from "../storage/Backups";
 import { BackupChecks } from "../storage/BackupChecks";
-import { currentReport, lastCheck, problem, runVerification, type VerificationState } from "../storage/verification";
+import { currentReport, lastCheck, problem, type VerificationState } from "../storage/verification";
 import { CloudAccessForm, CloudSetup } from "../storage/CloudSetup";
 import { providerName } from "../storage/types";
 import { Contacts } from "../side_panel/contacts";
@@ -27,11 +31,11 @@ import { Settings } from "../side_panel/settings";
 import type { Cred } from "../utils/credentials";
 import { failure } from "./api";
 import { Connect } from "./Connect";
-import { backUp, changeAccess, primaryField, syncPrimary, type Primary } from "./storage";
+import { changeAccess, primaryField, syncPrimary, type Primary } from "./storage";
 import { download } from "../utils/utility";
 import { backupHealthField, sessionId, sessionExpired } from "../utils/localVault";
 import { readPending } from "../utils/loginIndex";
-import { createReceipt, factorWarnings, type Resolution, type Conflict } from "./history";
+import { createReceipt, factorWarnings, type Conflict } from "./history";
 
 function Revision({ row }: { row: Cred }) {
   if (row.type === 4 || row.type === 5) return <details className="hint">
@@ -79,68 +83,72 @@ export function GitHubDashboard() {
   const [view, setView] = useBrowserStore<View>(VIEW, "Current Page");
   const [error, setError] = useState("");
   const [checked, setChecked] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const running = useRef(false);
+  const [state, transition, primary] = useWorkflow(primaryMachine);
+  const clock = useActorRef(syncScheduleMachine);
   const mounted = useRef(true);
+  const batches = useRef(new Set<() => void>());
   const [review, setReview] = useState<{ conflicts: Conflict[]; version: string } | null>(null);
-  const [keep, setKeep] = useState<Resolution["keep"]>({});
-  const [moving, setMoving] = useState(false);
+  const moving = state.matches("moving");
+  const busy = state.matches("syncing") || state.matches("disconnecting");
   const connected = !!config?.token && !moving;
   const needsUpgrade = !!config && !config.point.verified;
   const pending = (rows?.count ?? 0) - (config?.point.count ?? 0);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
-  const sync = useCallback(async (choice?: Resolution) => {
-    if (!keys || !loaded || !connected || running.current) return;
-    running.current = true;
-    setBusy(true);
+  useEffect(() => {
+    mounted.current = true;
+    const active = batches.current;
+    return () => {
+      mounted.current = false;
+      for (const stop of active) stop();
+      active.clear();
+    };
+  }, []);
+  const sync = useCallback(async (resolve = false) => {
+    if (!keys || !loaded || !connected || (resolve && !review)) return;
+    const { choices } = primary.getSnapshot().context;
+    if (!transition({ type: resolve ? "RESOLVE" : "SYNC" })) return;
+    const choice = resolve && review ? {
+      version: review.version,
+      keep: Object.fromEntries(review.conflicts.map((row, i) => [row.id, choices[i]])),
+    } : undefined;
     try {
       const result = await syncPrimary(keys, () => mounted.current, choice, (ids, hasBackups) => {
-        // Start once per successful sync. An offline destination must not
-        // block the primary or trigger retries when a sibling finishes.
-        if (!hasBackups) return;
-        const session = sessionId();
-        const active = () => mounted.current && sessionId() === session && !sessionExpired();
-        void Promise.allSettled(ids.map(id => backUp(keys, { kind: "auto", id }, active)))
-          .then(async () => {
-            if (!active()) return;
-            await runVerification("auto", keys, active);
-            if (active()) setInterrupted(0);
-          }).catch(() => {
-            if (active()) setInterrupted(Date.now());
-          });
+        if (!hasBackups || !mounted.current) return;
+        const stop = replicate(keys, ids, interrupted => {
+          batches.current.delete(stop);
+          if (mounted.current) setInterrupted(interrupted ? Date.now() : 0);
+        });
+        batches.current.add(stop);
       });
-      if (!mounted.current) return;
+      if (!mounted.current || !transition(result ? { type: "CONFLICT", count: result.conflicts.length } : { type: "SYNCED" })) return;
       setError("");
       setReview(result);
-      setKeep({});
       if (!result) setChecked(Date.now());
     } catch (reason) {
-      setError(failure(reason));
-    } finally {
-      running.current = false;
-      if (mounted.current) setBusy(false);
+      if (mounted.current && transition({ type: "FAILED" })) setError(failure(reason));
     }
-  }, [keys, connected, loaded]);
+  }, [keys, connected, loaded, primary, review, transition]);
 
   useEffect(() => {
     if (!connected || review) return;
-    const check = () => { if (!document.hidden) void sync(); };
+    const wake = () => clock.send({ type: "WAKE" });
+    const poll = clock.on("poll", () => { if (!document.hidden) void sync(); });
+    const flush = clock.on("flush", () => void sync());
+    clock.send({ type: "START" });
     void sync();
-    const timer = window.setInterval(check, 60000);
-    window.addEventListener("online", check);
-    document.addEventListener("visibilitychange", check);
+    window.addEventListener("online", wake);
+    document.addEventListener("visibilitychange", wake);
     return () => {
-      window.clearInterval(timer);
-      window.removeEventListener("online", check);
-      document.removeEventListener("visibilitychange", check);
+      clock.send({ type: "STOP" });
+      poll.unsubscribe();
+      flush.unsubscribe();
+      window.removeEventListener("online", wake);
+      document.removeEventListener("visibilitychange", wake);
     };
-  }, [sync, connected, review]);
+  }, [sync, connected, review, clock]);
 
   useEffect(() => {
-    if (!connected || review || pending <= 0) return;
-    const timer = window.setTimeout(() => void sync(), 900);
-    return () => window.clearTimeout(timer);
-  }, [rows, sync, pending, connected, review]);
+    clock.send({ type: pending > 0 ? "EDIT" : "CLEAN" });
+  }, [rows, clock, sync, pending]);
 
   if (failureReading || rowsError || (ready && !config))
     return <p role="alert" className="page">Cannot open the vault. Check your local backup and reopen the panel.</p>;
@@ -154,7 +162,7 @@ export function GitHubDashboard() {
     .map(copy => copy.repo.branch));
   const behind = (config.backups ?? []).filter(copy =>
     flagged.has(copy.repo.branch) || copy.error || copy.point.digest !== config.point.digest);
-  if (moving) return <CloudSetup moving cancel={() => { setMoving(false); setChecked(0); setError(""); }} />;
+  if (moving) return <CloudSetup moving cancel={() => { transition({ type: "RETURN" }); setChecked(0); setError(""); }} />;
   const target = repo.destination;
   const provider = providerName(target);
   const Icon = target ? Cloud : Github;
@@ -166,7 +174,7 @@ export function GitHubDashboard() {
   const tone = !connected ? "off" : busy ? "working" : review || error || needsUpgrade || pending ? "warning" : "active";
 
   async function saveReceipt() {
-    if (!keys || !config || running.current) return;
+    if (!keys || !config || !primary.getSnapshot().matches("ready")) return;
     const started = sessionId();
     try {
       const receipt = await createReceipt(repo, keys, await readPending(), config.point);
@@ -176,12 +184,11 @@ export function GitHubDashboard() {
   }
 
   async function disconnect() {
-    setBusy(true);
+    if (!transition({ type: "DISCONNECT" })) return;
     try {
       await changeAccess(null, () => mounted.current);
-      setReview(null); setError("");
-    } catch (reason) { setError(failure(reason)); }
-    finally { setBusy(false); }
+      transition({ type: "DISCONNECTED" }); setReview(null); setError("");
+    } catch (reason) { transition({ type: "FAILED" }); setError(failure(reason)); }
   }
 
   return <>
@@ -223,19 +230,19 @@ export function GitHubDashboard() {
       {review && <section className="surface space-y-3">
         <h2>Changes on two devices</h2>
         <p className="hint">Choose which version to use. Both versions stay in encrypted history.</p>
-        {review.conflicts.map(c => <div key={c.id} className="space-y-2">
+        {review.conflicts.map((c, index) => <div key={c.id} className="space-y-2">
           {(["local", "remote"] as const).map(side => <div key={side} className="rounded-lg p-3 bg-background space-y-2">
             <Revision row={c[side]}/>
             {factorWarnings(c, side).map((warning, index) =>
               <p className="hint text-amber-200" key={index}>{warning}</p>)}
-            <Button size="sm" variant={keep[c.id] === side ? "default" : "secondary"} aria-pressed={keep[c.id] === side}
-              onClick={() => setKeep({...keep, [c.id]: side})}>
-              {keep[c.id] === side && <CheckCircle2 size={14}/>}{side === "local" ? "Keep this device" : "Keep " + provider + " version"}
+            <Button size="sm" variant={state.context.choices[index] === side ? "default" : "secondary"} aria-pressed={state.context.choices[index] === side}
+              disabled={busy} onClick={() => transition({ type: "CHOOSE", index, side })}>
+              {state.context.choices[index] === side && <CheckCircle2 size={14}/>}{side === "local" ? "Keep this device" : "Keep " + provider + " version"}
             </Button>
           </div>)}
         </div>)}
-        <Button disabled={busy || review.conflicts.some(c => !keep[c.id])}
-          onClick={() => sync({version: review.version, keep})}>Resolve and sync</Button>
+        <Button disabled={!state.can({ type: "RESOLVE" })}
+          onClick={() => sync(true)}>Resolve and sync</Button>
       </section>}
       <SettingsGroup title="Additional backups" icon={DatabaseBackup} detail={
         (["s3", "drive"] as const).map(kind => {
@@ -266,7 +273,7 @@ export function GitHubDashboard() {
       <SettingsGroup title="Change primary storage" icon={ArrowRightLeft} detail="Move to S3 or Google Drive">
         <p className="hint">Sync first. Moving copies local history to a new destination. Other devices will keep using the old one.</p>
         <Button className="w-full" variant="secondary" disabled={busy || !!review || !!pending || needsUpgrade}
-          onClick={() => setMoving(true)}>Move to S3 or Google Drive</Button>
+          onClick={() => transition({ type: "MOVE" })}>Move to S3 or Google Drive</Button>
       </SettingsGroup>
     </main> : view === "Secure notes" ? <Notes/> : view === "Page messages" ? <PageMessages github blocked={!!review?.conflicts.some(c => c.local.type === 3 || c.remote.type === 3)} /> :
       view === "Contacts" ? <Contacts github blocked={!!review?.conflicts.some(c => c.local.type === 3 || c.remote.type === 3)} /> :

@@ -1,3 +1,4 @@
+import { useOperation } from "../hooks/useOperation";
 import { useState } from "react";
 import { useBrowserStoreLocal } from "../hooks/useBrowserStore";
 import { getChainConfig, getDappUrlWithChain } from "../constants/chains";
@@ -11,7 +12,7 @@ export function PublicationRecovery({ cryptoKey }: { cryptoKey: CryptoKey | null
   const [outbox, , loaded, failure] = useBrowserStoreLocal<Outbox>("publicationV1", {});
   const [journal] = useBrowserStoreLocal<Journal | null>("syncJournalV1", null);
   const [wallet] = useBrowserStoreLocal<string>(PUBKEY, "");
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, done } = useOperation();
   const [error, setError] = useState("");
   const pending = outbox.pending;
   const intent = journal?.intents.find(i => pending ? i.id === pending.intentId :
@@ -24,7 +25,7 @@ export function PublicationRecovery({ cryptoKey }: { cryptoKey: CryptoKey | null
 
   async function resume() {
     if (!job || !matches) return;
-    setBusy(true);
+    if (!begin()) return;
     setError("");
     try {
       const protocol = journal && cryptoKey
@@ -35,7 +36,7 @@ export function PublicationRecovery({ cryptoKey }: { cryptoKey: CryptoKey | null
       await publishToBrowser(request, protocol);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to check publication.");
-    } finally { setBusy(false); }
+    } finally { done(); }
   }
   return <section className="surface space-y-2">
     <h2 className="font-semibold">Saved publication · {getChainConfig(job.chainId).name}</h2>

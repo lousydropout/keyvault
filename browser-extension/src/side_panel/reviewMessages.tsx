@@ -1,3 +1,4 @@
+import { useOperation } from "../hooks/useOperation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { KEYPAIRS, PENDING_CREDS } from "@/constants/hookVariables";
@@ -51,7 +52,7 @@ function ReadBlock({ sender, field, ownKey, page, revision, index }: {
   sender: Contact; field: string; ownKey: string; page: Page; revision: string; index: number;
 }) {
   const [recipient, setRecipient] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, done } = useOperation();
   const [error, setError] = useState("");
   const [result, setResult] = useState<string>();
   const request = useRef<AbortController>();
@@ -64,7 +65,7 @@ function ReadBlock({ sender, field, ownKey, page, revision, index }: {
   }, [ownKey]);
 
   async function read() {
-    if (busy || !recipient) return;
+    if (!recipient || !begin()) return;
     const controller = new AbortController();
     request.current = controller;
     function check() {
@@ -83,7 +84,6 @@ function ReadBlock({ sender, field, ownKey, page, revision, index }: {
       await contacts.update(checkSender);
       check();
     }
-    setBusy(true);
     setError("");
     try {
       await allowed();
@@ -101,7 +101,7 @@ function ReadBlock({ sender, field, ownKey, page, revision, index }: {
       setResult(text);
     } catch {
       if (!controller.signal.aborted) setError("Unable to verify this message. Check the page, sender and recipient key.");
-    } finally { if (!controller.signal.aborted) setBusy(false); }
+    } finally { if (!controller.signal.aborted) done(); }
   }
 
   return <>

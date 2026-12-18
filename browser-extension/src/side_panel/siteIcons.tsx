@@ -1,3 +1,4 @@
+import { useOperation } from "../hooks/useOperation";
 import browser from "webextension-polyfill";
 import { createContext, useContext, useEffect, useState } from "react";
 import { ChevronDown, Image } from "lucide-react";
@@ -43,13 +44,13 @@ export function useSiteIcon() {
 
 export function SiteIconSettings() {
   const [mode, write, ready, failure] = useIconMode();
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, done } = useOperation();
   const [error, setError] = useState("");
   const show = mode !== "hidden";
   const auto = mode === "automatic";
 
   async function change(next: IconMode) {
-    setBusy(true);
+    if (!begin()) return;
     setError("");
     try {
       if (next === "automatic" && !await chrome.permissions.request(permission)) {
@@ -61,7 +62,7 @@ export function SiteIconSettings() {
         await chrome.permissions.remove(permission);
     } catch {
       setError("Check the extension’s permissions and try again.");
-    } finally { setBusy(false); }
+    } finally { done(); }
   }
 
   return <SettingsGroup title="Site icons" icon={Image}
@@ -137,7 +138,7 @@ export function useLoginIcon(url: string, creating: boolean, activeOrigin: strin
   const { key: group, host, site } = loginSite(url.trim());
   const saved = options?.icons.get(group);
   const [change, setChange] = useState<IconChange>();
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, done } = useOperation();
   const [expanded, setExpanded] = useState(false);
   const [feedback, setFeedback] = useState<{ group: string; error?: string }>();
   const message = feedback?.group === group ? feedback : undefined;
@@ -161,7 +162,7 @@ export function useLoginIcon(url: string, creating: boolean, activeOrigin: strin
   }
 
   async function choose(source: File | "browser" | "remove", from = host) {
-    setBusy(true);
+    if (!begin()) return;
     setFeedback(undefined);
     try {
       let body: string | undefined;
@@ -178,7 +179,7 @@ export function useLoginIcon(url: string, creating: boolean, activeOrigin: strin
     } catch {
       setFeedback({ group, error: source === "browser" ? `No cached favicon for ${from}. Visit the site and retry or choose a PNG under Site icon.` :
         "Couldn’t update the icon. Choose a PNG up to 1 MiB and 2048 × 2048 pixels." });
-    } finally { setBusy(false); }
+    } finally { done(); }
   }
 
   const cacheButton = supported && host && <Button type="button" size="sm" variant="secondary"

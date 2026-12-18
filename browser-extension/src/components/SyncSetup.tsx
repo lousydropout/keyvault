@@ -1,3 +1,4 @@
+import { useOperation } from "../hooks/useOperation";
 import { useEffect, useRef, useState } from "react";
 import { Download } from "lucide-react";
 import { approve } from "../../../shared/signing";
@@ -33,7 +34,7 @@ export function SyncSetup({ keys, wallet, save, cancel }: Props) {
   const [journal, , loaded, readError] = useBrowserStoreLocal<Journal | null>("syncJournalV1", null);
   const [custom, setCustom] = useState(!localAllowed);
   const [address, setAddress] = useState("");
-  const [checking, setChecking] = useState(false);
+  const { busy: checking, begin, done } = useOperation();
   const [error, setError] = useState("");
   const active = useRef(true);
   useEffect(() => {
@@ -74,7 +75,7 @@ export function SyncSetup({ keys, wallet, save, cancel }: Props) {
   async function connect() {
     if (checking || !endpoint) return;
     setError("");
-    setChecking(true);
+    if (!begin()) return;
     try {
       let url, cache;
       try {
@@ -95,7 +96,7 @@ export function SyncSetup({ keys, wallet, save, cancel }: Props) {
       if (!active.current) return;
       await save({ endpoint: url.href, wallet: wallet.toLowerCase(), vault: keys.scope.vault });
     } catch { setError("Could not save the connection. Check browser storage and try again."); }
-    finally { if (active.current) setChecking(false); }
+    finally { if (active.current) done(); }
   }
 
   if (readError) return <p role="alert">Could not read the saved sync destination. Reopen the vault to retry.</p>;

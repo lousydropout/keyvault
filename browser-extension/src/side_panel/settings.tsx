@@ -1,3 +1,6 @@
+import { useOperation } from "../hooks/useOperation";
+import { useWorkflow } from "../hooks/useWorkflow";
+import { importsMachine } from "../machines/settings.machine";
 import { VerifyBackups } from "./VerifyBackups";
 import { ConnectionFiles } from "./SyncConnections";
 import { BrowserTransfer } from "./BrowserTransfer";
@@ -168,16 +171,17 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
 
   const [walletOpen, setWalletOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
-  const [wizard, setWizard] = useState<"passwords" | "authenticators">();
+  const [imports, transition] = useWorkflow(importsMachine);
+  const wizard = imports.value === "passwords" || imports.value === "authenticators" ? imports.value : undefined;
   const [importStatus, setImportStatus] = useState<ImportStatus>({
     type: "idle",
   });
-  const [isImporting, setIsImporting] = useState(false);
+  const isImporting = imports.matches("reading") || imports.matches("merging");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Chain discovery state
   const [chainStatuses, setChainStatuses] = useState<ChainStatus[]>([]);
-  const [isDiscovering, setIsDiscovering] = useState(false);
+  const { busy: isDiscovering, begin, done } = useOperation();
 
   const walletMode = !github;
   // Only contact RPC providers when the wallet section is requested.
@@ -189,20 +193,20 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
 
     let active = true;
     const discover = async () => {
-      setIsDiscovering(true);
+      if (!begin()) return;
       try {
         const result = await discoverAccounts(pubkey as Hex);
         if (active) setChainStatuses(result.allChains);
       } catch {
         if (active) setChainStatuses([]);
       } finally {
-        if (active) setIsDiscovering(false);
+        if (active) done();
       }
     };
 
     discover();
-    return () => { active = false; };
-  }, [walletMode, pubkey, walletOpen]);
+    return () => { active = false; done(); };
+  }, [walletMode, pubkey, walletOpen, begin, done]);
 
   const prepareCSV = async () => {
     const csv = credentialsToCSV(await readLatest());
@@ -227,7 +231,7 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
       return;
     }
 
-    setIsImporting(true);
+    if (!transition({ type: "JSON" })) return;
     setImportStatus({ type: "idle" });
 
     try {
@@ -253,10 +257,10 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
           type: "error",
           message: "No credentials found in the file.",
         });
-        setIsImporting(false);
         return;
       }
 
+      if (!transition({ type: "MERGE" })) return;
       const newCreds = mergeImportedCredentials(await readLatest(), importedCreds);
       const skippedCount = importedCreds.length - newCreds.length;
 
@@ -266,7 +270,6 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
           count: 0,
           skipped: skippedCount,
         });
-        setIsImporting(false);
         return;
       }
 
@@ -283,7 +286,7 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
         error instanceof Error ? error.message : "Failed to import file";
       setImportStatus({ type: "error", message });
     } finally {
-      setIsImporting(false);
+      transition({ type: "FINISH" });
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
       }
@@ -301,7 +304,7 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
     : undefined;
   function closeWizard() {
     const trigger = wizard;
-    setWizard(undefined);
+    transition({ type: "CLOSE" });
     requestAnimationFrame(() => document.getElementById("import-" + trigger)?.focus());
   }
   if (wizard) return <ImportLogins>{logins => wizard === "authenticators" ? <Suspense fallback={<p role="status">Loading authenticators…</p>}><AuthenticatorTransfer logins={logins}
@@ -346,10 +349,10 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
       detail={isImporting ? "Import in progress…" : github ? "Logins, authenticators and sync connections" : "Browser logins, authenticators and JSON"}>
       <p className="hint">Import into {github ? github.repo : "this wallet vault"}. Check your destination before saving.</p>
       <Button className="w-full" id="import-passwords" disabled={!loaded || isImporting}
-        onClick={() => { setImportStatus({type: "idle"}); setWizard("passwords"); }}>Import from Chrome or Brave</Button>
+        onClick={() => { setImportStatus({type: "idle"}); transition({ type: "PASSWORDS" }); }}>Import from Chrome or Brave</Button>
       <p className="hint">Preview a password CSV and choose which logins to save.</p>
       <Button variant="outline" className="w-full" id="import-authenticators" disabled={!loaded || isImporting}
-        onClick={() => setWizard("authenticators")}>Transfer authenticators</Button>
+        onClick={() => transition({ type: "AUTHENTICATORS" })}>Transfer authenticators</Button>
       <p className="hint">Scan a setup QR, move accounts from Google Authenticator or back up just your codes.</p>
       <p className="hint">Encrypted JSON includes passwords, additional websites, authenticator keys and passkeys. It excludes sync connections. Keep your vault backup separately to decrypt it.</p>
       <Button variant="secondary" className="w-full" disabled={!cryptoKey || !loaded}

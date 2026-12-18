@@ -1,3 +1,6 @@
+import { useWorkflow } from "../hooks/useWorkflow";
+import { publicationMachine } from "../machines/wallet.machine";
+import { useOperation } from "../hooks/useOperation";
 import { CopyButton } from "@/components/CopyButton";
 import { Input } from "@/components/ui/input";
 import { displayFingerprint, labelValid } from "@/utils/contacts";
@@ -22,11 +25,13 @@ export function GenerateKeypair({ github = false }: { github?: boolean }) {
   const [, setView] = useBrowserStore<View>(VIEW, "Generate Keypair");
   const [alias, setAlias] = useState("Keyvault");
   const [publicInfo, setPublicInfo] = useState<{ fingerprint: string; armor: string }>();
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, done } = useOperation();
   const [error, setError] = useState("");
   const [published, setPublished] = useState("");
   const [tabId, setTabId] = useState<number>();
-  const [sent, setSent] = useState(false);
+  const [publication, transition] = useWorkflow(publicationMachine);
+  const sent = publication.matches("waiting");
+  const publishing = publication.matches("opening") || publication.matches("sending");
   const pair = pairs[pairs.length - 1];
   useEffect(() => {
     setPublicInfo(undefined);
@@ -39,6 +44,12 @@ export function GenerateKeypair({ github = false }: { github?: boolean }) {
   }, [pair]);
   const matches = pair && published === pair.publicKey;
   const url = new URL("/updatePublicKey", chainConfig.dappUrl);
+
+  useEffect(() => {
+    setTabId(undefined);
+    setPublished("");
+    transition({ type: "RESET" });
+  }, [wallet, chainId, pair?.publicKey, transition]);
 
   useEffect(() => {
     if (github || !wallet || !pair || matches) return;
@@ -55,7 +66,7 @@ export function GenerateKeypair({ github = false }: { github?: boolean }) {
 
   async function generate() {
     if (busy || pair || !labelValid(alias)) return;
-    setBusy(true);
+    if (!begin()) return;
     setError("");
     try {
       const next = await createKeypairCred(await genKey(alias.trim()));
@@ -65,15 +76,21 @@ export function GenerateKeypair({ github = false }: { github?: boolean }) {
       });
       await setPairs(prev => prev.some(key => key.id === next.id) ? prev : [...prev, next]);
     } catch { setError("Could not save a keypair. Reopen the vault to check your keys."); }
-    finally { setBusy(false); }
+    finally { done(); }
   }
   async function open() {
     setError("");
-    try { setTabId((await chrome.tabs.create({ url: url.href })).id); }
-    catch { setError("Could not open the wallet page."); }
+    if (!transition({ type: "OPEN" })) return;
+    try {
+      const tab = await chrome.tabs.create({ url: url.href });
+      if (tab.id === undefined) throw Error();
+      if (transition({ type: "OPENED" })) setTabId(tab.id);
+    } catch {
+      if (transition({ type: "FAILED" })) setError("Could not open the wallet page.");
+    }
   }
   async function share() {
-    if (!wallet || !pair || tabId === undefined) return;
+    if (!wallet || !pair || tabId === undefined || !transition({ type: "SEND" })) return;
     setError("");
     try {
       const response = await chrome.tabs.sendMessage(tabId, {
@@ -81,8 +98,8 @@ export function GenerateKeypair({ github = false }: { github?: boolean }) {
         data: { pubkey: pair.publicKey, address: wallet, chainId },
       }, { frameId: 0 });
       if (!response?.delivered) throw new Error();
-      setSent(true);
-    } catch { setError("Open the wallet page and wait for it to load before sending."); }
+      transition({ type: "SENT" });
+    } catch { if (transition({ type: "FAILED" })) setError("Open the wallet page and wait for it to load before sending."); }
   }
 
   return <main className="page">
@@ -114,8 +131,8 @@ export function GenerateKeypair({ github = false }: { github?: boolean }) {
       <h2>Public key on {chainConfig.name}</h2>
       {matches ? <p className="text-emerald-300">Published and verified</p> : <>
         <p className="hint">Open the wallet page, send your public key and review the transaction in your wallet.</p>
-        <Button variant="secondary" className="w-full" onClick={open}><ExternalLink size={15} />Open wallet page</Button>
-        <Button className="w-full" disabled={tabId === undefined} onClick={share}>Send public key</Button>
+        <Button variant="secondary" className="w-full" disabled={publishing} onClick={open}><ExternalLink size={15} />Open wallet page</Button>
+        <Button className="w-full" disabled={!publication.can({ type: "SEND" })} onClick={share}>Send public key</Button>
         {sent && <p role="status">Waiting for chain confirmation…</p>}
       </>}
     </section>}

@@ -1,3 +1,4 @@
+import { useOperation } from "../hooks/useOperation";
 import { useEffect, useRef, useState } from "react";
 import { Github } from "lucide-react";
 import { SecretInput } from "../components/SecretInput";
@@ -13,13 +14,13 @@ const clientId = import.meta.env.VITE_GITHUB_CLIENT_ID ?? "";
 export function Connect({ setup, name, onConnect }: Props) {
   const [token, setToken] = useState("");
   const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { busy, begin, done } = useOperation();
   const [error, setError] = useState("");
   const request = useRef<AbortController>();
   useEffect(() => () => request.current?.abort(), []);
 
   async function connect(device = false) {
-    setBusy(true);
+    if (!begin()) return;
     setError("");
     const controller = new AbortController();
     request.current = controller;
@@ -31,7 +32,7 @@ export function Connect({ setup, name, onConnect }: Props) {
     } catch (error) {
       if (active()) setError(failure(error));
     } finally {
-      if (active()) { setBusy(false); setCode(""); }
+      if (active()) { done(); setCode(""); }
     }
   }
 

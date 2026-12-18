@@ -106,15 +106,22 @@ From `browser-extension/`, run `bun run build-firefox` for `packages/keyvault-fi
 
 For Chromium, follow the [installation steps](../README.md#start-here) using `dist/`. For an existing installation, follow [upgrading an unpacked extension](../README.md#upgrading-an-unpacked-extension). Test Firefox builds as temporary add-ons in an isolated development profile. The Chrome guide describes the Chromium build.
 
-### Workflow tests
+### XState 5 workflows and tests
 
-The extension uses XState 5 for multi-step workflows. The [machines](src/machines) describe which events are allowed. UI components and browser adapters handle permissions, storage, and cryptography.
+The [state machines](src/machines) decide which actions can run, when they can be retried and what must happen before a write. React and Solid render the current step. Browser adapters handle permissions, storage, network calls and cryptography. Form values, decrypted records, files and live browser handles stay outside the new machines.
 
 - Vault access handles setup, unlock, recovery, session expiry, and logout. A lock interrupts pending setup.
 - Passkey connections track the active request. The panel and popup share the approval flow. Canceling a request invalidates its pending result, even if a site reuses the request ID.
-- S3 and Drive setup require a key download for create or move. Restore requires a validated backup and a checkpoint choice for the selected provider.
+- Login and note editors guard preparation, save and delete. Fill checks the tab and field type before releasing a value. Passkey username fill cannot request a password.
+- GitHub, S3 and Drive setup require a key download for create or move. Restore requires a validated backup and a checkpoint decision for current vault formats. Importing connection files requires review and a second read before installation.
+- Primary sync debounces edits separately from periodic checks. Conflict review pauses automatic sync until all decisions are made. An unsuccessful resolution keeps the choices. A new conflict set clears them.
+- Each automatic backup batch runs independently of primary sync. Its destinations settle before scheduled verification. Manual checks, updates and CLI verification have separate confirmation and retry steps.
+- Wallet setup distinguishes an empty account from failed discovery. The automatic sync client coalesces overlapping requests. Publishing a message key requires opening a wallet page first.
+- Authenticator transfer, QR scanning, contact trust, protection changes and sensitive exports each guard their own review or cancellation steps.
 - Browser password imports require a preview and confirmation. A changed vault requires a fresh review.
 - Browser transfers enforce separate send and receive sequences. Closing either end stops that session.
+
+For React workflows, [useWorkflow](src/hooks/useWorkflow.ts) checks the live actor before starting a side effect, even when React has yet to render the last transition. Use [useOperation](src/hooks/useOperation.ts) for single asynchronous actions. Keep session and origin checks in the browser adapter and recheck them after waiting for browser responses.
 
 Keep passphrases, recovery codes, private keys, storage tokens, and imported passwords out of machine events and context. Run `bun test src/machines/__tests__` from `browser-extension/` for transition tests. These include a simulated clock for timeouts and tests for duplicate, canceled, and out-of-order events. Run `bun run test:extension-hooks` at the repository root for UI integration tests.
 

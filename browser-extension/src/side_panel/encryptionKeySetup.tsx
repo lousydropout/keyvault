@@ -1,3 +1,6 @@
+import { useOperation } from "../hooks/useOperation";
+import { useWorkflow } from "../hooks/useWorkflow";
+import { walletSetupMachine } from "../machines/wallet.machine";
 import { SensitiveExport } from "../components/SensitiveExport";
 import { CustomSeparator } from "@/components/CustomSeparator";
 import { Button } from "@/components/ui/button";
@@ -15,31 +18,27 @@ import { logger } from "@/utils/logger";
 import { openVaultKeys, type VaultBackup } from "@/sync/vaultKeys";
 import { discoverAccounts, ChainAccountInfo, ChainStatus } from "@/utils/discoverAccounts";
 import { download } from "@/utils/utility";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Hex } from "viem";
 import { CheckCircle2, XCircle, AlertCircle, Loader2 } from "lucide-react";
-
-type DiscoveryState = "loading" | "complete";
-type UserAction = "pending" | "chainSelection" | "import" | "reset";
 
 type EncryptionKeySetupProps = {
   setStep: (step: number) => void;
 };
 export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
   const [pubkey, setPubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
-  const [backup, setBackup, _, generateKeyHandler, keyLoaded] = useCryptoKeyManager();
-  const [numOnChain, setNumOnChain] = useBrowserStoreLocal<number>(
+  const [backup, setBackup, , generateKeyHandler, keyLoaded] = useCryptoKeyManager();
+  const [, setNumOnChain] = useBrowserStoreLocal<number>(
     NUM_ENTRIES,
     -1
   );
-  const { chainId, switchChain } = useChain();
+  const { switchChain } = useChain();
   const { setEnabledChainIds } = useEnabledChains();
 
   // Multi-chain discovery state
-  const [discoveryState, setDiscoveryState] = useState<DiscoveryState>("loading");
+  const [state, transition] = useWorkflow(walletSetupMachine);
   const [allChainStatuses, setAllChainStatuses] = useState<ChainStatus[]>([]);
   const [discoveredAccounts, setDiscoveredAccounts] = useState<ChainAccountInfo[]>([]);
-  const [userAction, setUserAction] = useState<UserAction>("pending");
   const [selectedChain, setSelectedChain] = useState<ChainAccountInfo | null>(null);
 
   // Go back to pubkey entry step
@@ -51,6 +50,11 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
     setStep(WELCOME);
   };
 
+  // Choosing a chain changes switchChain itself. Do not restart discovery
+  // (or interrupt an import) when the selection is applied.
+  const switchCurrent = useRef(switchChain);
+  useEffect(() => { switchCurrent.current = switchChain; }, [switchChain]);
+
   // Discover accounts across all chains (runs once per pubkey)
   useEffect(() => {
     if (!pubkey) {
@@ -58,47 +62,45 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
     }
 
     let cancelled = false;
-    setDiscoveryState("loading");
+    transition({ type: "DISCOVER" });
+    setSelectedChain(null);
+    setKeyError("");
+    setFreshKey(undefined);
 
     discoverAccounts(pubkey as Hex).then((result) => {
       if (cancelled) return;
       setAllChainStatuses(result.allChains);
       setDiscoveredAccounts(result.accounts);
-      setDiscoveryState("complete");
+      transition({ type: "FOUND", count: result.accounts.length });
 
       // If single account found, auto-select and auto-enable it
       if (result.accounts.length === 1) {
         const singleAccount = result.accounts[0];
         setSelectedChain(singleAccount);
         setEnabledChainIds([singleAccount.chainId]);
-        switchChain(singleAccount.chainId, true);
+        switchCurrent.current(singleAccount.chainId, true);
         setNumOnChain(singleAccount.numEntries);
       }
     }).catch(() => {
-      if (!cancelled) setKeyError("Discovery failed. Reopen the panel to retry.");
+      if (cancelled) return;
+      transition({ type: "FAILED" });
+      setKeyError("Discovery failed. Reopen the panel to retry.");
     });
     return () => { cancelled = true; };
-  }, [pubkey]);
+  }, [pubkey, transition, setEnabledChainIds, setNumOnChain]);
 
   // Generating a key requires a deliberate action after the encrypted store loads.
   const [freshKey, setFreshKey] = useState<string>();
   const [keyError, setKeyError] = useState("");
-  const [generating, setGenerating] = useState(false);
+  const { busy: generating, begin, done } = useOperation();
 
-  type CreatingOrResetingAccountProps = {
+  type CreateOrResetAccountProps = {
     isNew: boolean;
   };
 
-  const CreatingOrResetingAccount = ({
+  const CreateOrResetAccount = ({
     isNew,
-  }: CreatingOrResetingAccountProps) => {
-    const [showImport, setShowImport] = useState(false);
-
-    // Import vault backup flow for new accounts
-    if (showImport) {
-      return <ImportKeyFlow onBack={() => setShowImport(false)} />;
-    }
-
+  }: CreateOrResetAccountProps) => {
     return (
       <div className="page">
         <h1 className="text-[22px]">
@@ -107,10 +109,11 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
         {allChainStatuses.some(status => status.status === "error") &&
           <p role="alert">Some networks were unavailable. Import your existing backup if you already have a vault.</p>}
         {!backup && <Button disabled={!keyLoaded || generating} onClick={async () => {
-          setGenerating(true);
+          if (!begin()) return;
+          setKeyError("");
           try { setFreshKey(await generateKeyHandler()); }
           catch { setKeyError("Unable to save your vault key. Please retry."); }
-          finally { setGenerating(false); }
+          finally { done(); }
         }}>Generate new vault key</Button>}
         {keyError && <p role="alert">{keyError}</p>}
         {backup && <>
@@ -139,7 +142,8 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
             <Button
               variant="outline"
               className="rounded-lg"
-              onClick={() => setShowImport(true)}
+              disabled={generating}
+              onClick={() => transition({ type: "IMPORT" })}
             >
               Import existing backup
             </Button>
@@ -149,6 +153,7 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
         <Button
           variant="ghost"
           className="mt-4 text-muted-foreground hover:text-white"
+          disabled={generating}
           onClick={handleBack}
         >
           ← Use a different wallet
@@ -157,143 +162,39 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
     );
   };
 
-  // Reusable import key flow component
-  const ImportKeyFlow = ({ onBack }: { onBack?: () => void }) => {
-    const [candidate, setCandidate] = useState<VaultBackup | null>(null);
-    const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const [fileErrorMessage, setFileErrorMessage] = useState<string | null>(null);
-
-    const importBackup = async () => {
-      setErrorMessage(null);
-      if (!candidate) return;
-      try {
-        await openVaultKeys(candidate);
-        await setBackup(candidate);
-        setStep(DASHBOARD);
-      } catch (e) {
-        setErrorMessage("Unable to open this backup. Check the file and try again.");
-      }
-    };
-
-    const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0];
-      if (!file) {
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = () => {
-        try {
-          const parsed = JSON.parse(reader.result as string) as VaultBackup;
-          setCandidate(parsed);
-        } catch (e) {
-          setFileErrorMessage("Invalid backup file");
-        }
-      };
-      reader.readAsText(file);
-    };
-
-    const parsePastedBackup = () => {
-      const text = (
-        document.getElementById("backupInput") as HTMLInputElement
-      ).value;
-      try {
-        const parsed = JSON.parse(text) as VaultBackup;
-        setCandidate(parsed);
-      } catch (e) {
-        setErrorMessage("Invalid JSON format");
-      }
-    };
-
-    useEffect(() => {
-      if (candidate) importBackup();
-    }, [candidate]);
-
-    return (
-      <div className="page">
-        <h1 className="text-[22px]">Import vault backup</h1>
-        <p className="hint">
-          Select your vault backup or legacy encryption key JSON file.
-        </p>
-        <Input
-          type="file"
-          id="backup-file-selector"
-          className="cursor-pointer w-full"
-          onChange={handleFileUpload}
-        />
-        {fileErrorMessage && (
-          <p className="text-red-400">{fileErrorMessage}</p>
-        )}
-
-        <CustomSeparator text="Alternatively" />
-
-        <p className="text-sm">
-          Paste the contents of your backup here.
-        </p>
-        <Textarea id="backupInput" autoComplete="off" spellCheck={false} className="min-h-24" />
-        {errorMessage && <p className="text-red-400">{errorMessage}</p>}
-        <Button className="rounded-lg" onClick={parsePastedBackup}>
-          Import key
+  const ExistingAccount = () => (
+    <div className="page">
+      <h1 className="text-[22px]">Account found</h1>
+      <p className="hint">
+        Would you like to restore your vault backup or reset your account?
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          className="rounded-lg"
+          onClick={() => transition({ type: "IMPORT" })}
+        >
+          Import vault backup
         </Button>
-
-        {onBack && (
-          <Button
-            variant="ghost"
-            className="mt-4 text-muted-foreground hover:text-white"
-            onClick={onBack}
-          >
-            ← Back
-          </Button>
-        )}
+        <Button
+          className="rounded-lg"
+          onClick={() => transition({ type: "RESET" })}
+        >
+          Reset account
+        </Button>
       </div>
-    );
-  };
-
-  const ExistingAccount = () => {
-    const [importAccount, setImportAccount] = useState<boolean | null>(null);
-
-    logger.debug("ExistingAccount");
-
-    if (importAccount === null) {
-      return (
-        <div className="page">
-          <h1 className="text-[22px]">Account found</h1>
-          <p className="hint">
-            Would you like to restore your vault backup or reset your account?
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              className="rounded-lg"
-              onClick={() => setImportAccount(true)}
-            >
-              Import vault backup
-            </Button>
-            <Button
-              className="rounded-lg"
-              onClick={() => setImportAccount(false)}
-            >
-              Reset account
-            </Button>
-          </div>
-          <Button
-            variant="ghost"
-            className="mt-4 text-muted-foreground hover:text-white"
-            onClick={handleBack}
-          >
-            ← Use a different wallet
-          </Button>
-        </div>
-      );
-    } else if (importAccount) {
-      return <ImportKeyFlow onBack={() => setImportAccount(null)} />;
-    } else {
-      return <CreatingOrResetingAccount isNew={false} />;
-    }
-  };
+      <Button
+        variant="ghost"
+        className="mt-4 text-muted-foreground hover:text-white"
+        onClick={handleBack}
+      >
+        ← Use a different wallet
+      </Button>
+    </div>
+  );
 
   // Chain status icon component
   const ChainStatusIcon = ({ status }: { status: ChainStatus }) => {
-    if (discoveryState === "loading") {
+    if (state.matches("loading")) {
       return <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />;
     }
     switch (status.status) {
@@ -332,7 +233,7 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
     }
 
     // Proceed to import screen
-    setUserAction("import");
+    transition({ type: "CONTINUE" });
   };
 
   // Handle import action
@@ -341,27 +242,23 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
       switchChain(selectedChain.chainId, true);
       setNumOnChain(selectedChain.numEntries);
     }
-    setUserAction("import");
+    transition({ type: "CONTINUE" });
   };
 
   // Handle reset action
   const handleReset = () => {
     setNumOnChain(0);
-    setUserAction("reset");
+    transition({ type: "RESET" });
   };
 
-  // If user chose to import, show import UI
-  if (userAction === "import") {
-    return <ExistingAccount />;
+  if (state.matches("restore") || state.matches("import")) {
+    return <ImportKeyFlow setBackup={setBackup} setStep={setStep} onBack={() => transition({ type: "BACK" })} />;
   }
-
-  // If user chose to reset or no accounts found, show new account UI
-  if (userAction === "reset" || (discoveryState === "complete" && discoveredAccounts.length === 0)) {
-    return <CreatingOrResetingAccount isNew={userAction !== "reset"} />;
+  if (state.matches("account")) return <ExistingAccount />;
+  if (state.matches("fresh") || state.matches("reset")) {
+    return <CreateOrResetAccount isNew={state.matches("fresh")} />;
   }
-
-  // If multiple chains found and user hasn't selected chains yet, show chain selection screen
-  if (userAction === "chainSelection" || (discoveryState === "complete" && discoveredAccounts.length > 1 && userAction === "pending")) {
+  if (state.matches("select")) {
     return (
       <ChainSelectionScreen
         discoveredChains={discoveredAccounts}
@@ -384,13 +281,13 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
   return (
     <div className="page">
       <h1 className="text-[22px]">
-        {discoveryState === "loading" ? "Searching for existing accounts" : "Accounts search"}
+        {state.matches("loading") ? "Searching for existing accounts" : "Accounts search"}
       </h1>
 
       {keyError && <p role="alert">{keyError}</p>}
       {/* Chain status list */}
       <div className="flex flex-col gap-2 mt-4">
-        {discoveryState === "loading" ? (
+        {state.matches("loading") ? (
           // Show placeholder rows while loading
           Object.values(CHAIN_CONFIGS).map((config) => (
             <div
@@ -445,7 +342,7 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
       </div>
 
       {/* Action buttons - shown after discovery completes */}
-      {discoveryState === "complete" && discoveredAccounts.length > 0 && (
+      {state.matches("single") && discoveredAccounts.length > 0 && (
         <div className="flex flex-col gap-4 mt-6">
           {activeChain ? (
             <>
@@ -474,6 +371,73 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
             </p>
           )}
         </div>
+      )}
+    </div>
+  );
+};
+
+// Reusable import key flow component
+const ImportKeyFlow = ({ onBack, setBackup, setStep }: EncryptionKeySetupProps & {
+  onBack: () => void;
+  setBackup: ReturnType<typeof useCryptoKeyManager>[1];
+}) => {
+  const { busy, begin, done } = useOperation();
+  const [errorMessage, setErrorMessage] = useState("");
+
+  async function importBackup(source: File | string) {
+    if (!begin()) return;
+    setErrorMessage("");
+    try {
+      const candidate = JSON.parse(typeof source === "string" ? source : await source.text()) as VaultBackup;
+      await openVaultKeys(candidate);
+      await setBackup(candidate);
+      setStep(DASHBOARD);
+    } catch (error) {
+      setErrorMessage(error instanceof SyntaxError ? "Invalid JSON format" : "Unable to open this backup. Check the file and try again.");
+    } finally {
+      done();
+    }
+  }
+
+  return (
+    <div className="page">
+      <h1 className="text-[22px]">Import vault backup</h1>
+      <p className="hint">
+        Select your vault backup or legacy encryption key JSON file.
+      </p>
+      <Input
+        type="file"
+        id="backup-file-selector"
+        className="cursor-pointer w-full"
+        disabled={busy}
+        onChange={event => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) void importBackup(file);
+        }}
+      />
+
+      <CustomSeparator text="Alternatively" />
+
+      <p className="text-sm">
+        Paste the contents of your backup here.
+      </p>
+      <Textarea id="backupInput" autoComplete="off" spellCheck={false} className="min-h-24" />
+      {errorMessage && <p className="text-red-400">{errorMessage}</p>}
+      <Button className="rounded-lg" disabled={busy}
+        onClick={() => importBackup((document.getElementById("backupInput") as HTMLTextAreaElement).value)}>
+        Import key
+      </Button>
+
+      {onBack && (
+        <Button
+          variant="ghost"
+          className="mt-4 text-muted-foreground hover:text-white"
+          disabled={busy}
+          onClick={onBack}
+        >
+          ← Back
+        </Button>
       )}
     </div>
   );

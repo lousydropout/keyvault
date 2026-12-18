@@ -1,3 +1,4 @@
+import { useOperation } from "../hooks/useOperation";
 import { SiteGroup } from "./siteIcons";
 import { Detection } from "./pageMessages";
 import { KeyRound, Plus, RefreshCw, Search, X } from "lucide-react";
@@ -126,23 +127,23 @@ function VaultList({ github, index, tab, origin }: {
 }
 
 function DisconnectedTab({ tabId, refreshOrigin }: { tabId: number; refreshOrigin: string }) {
-  const [state, setState] = useState<"ready" | "busy" | "failed">("ready");
+  const { busy, failed, begin, done, fail } = useOperation();
   async function reload() {
-    setState("busy");
+    if (!begin()) return;
     try {
       const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (active?.id !== tabId || refreshableOrigin(active) !== refreshOrigin) throw new Error("Tab changed");
       await chrome.tabs.reload(tabId);
       // useCurrentTab checks the new document on navigation.
-      setState("ready");
-    } catch { setState("failed"); }
+      done();
+    } catch { fail(); }
   }
   return <div className="surface space-y-2">
     <strong>Can’t connect to this tab</strong>
     <p className="hint">On an HTTPS sign-in page, allow Keyvault access to the site, then refresh. Unsaved changes on the page may be lost.</p>
-    <Button variant="outline" size="sm" className="w-full" disabled={state === "busy"} onClick={reload}>
-      <RefreshCw size={14} />{state === "busy" ? "Refreshing…" : "Refresh page"}
+    <Button variant="outline" size="sm" className="w-full" disabled={busy} onClick={reload}>
+      <RefreshCw size={14} />{busy ? "Refreshing…" : "Refresh page"}
     </Button>
-    {state === "failed" && <p role="alert">Couldn’t refresh this tab. Check the active page.</p>}
+    {failed && <p role="alert">Couldn’t refresh this tab. Check the active page.</p>}
   </div>;
 }

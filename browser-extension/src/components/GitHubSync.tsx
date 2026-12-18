@@ -1,3 +1,4 @@
+import { useOperation } from "../hooks/useOperation";
 import { SettingsGroup } from "./SettingsGroup";
 import { SyncStatus } from "./SyncStatus";
 import { Github } from "lucide-react";
@@ -20,7 +21,7 @@ type GitHubSyncProps = {
 export function GitHubSync({ sourceEncrypteds, encryptedsLoaded, pendingCount, cryptoKey, onRefreshRequest }: GitHubSyncProps) {
   const { githubRepos, hasLoaded } = useGitHubRepos();
   const [state, send] = useMachine(githubSyncMachine, { input: { githubRepos } });
-  const [preparing, setPreparing] = useState(false);
+  const { busy: preparing, begin, done } = useOperation();
   const [error, setError] = useState("");
   const hasPendingCreds = pendingCount > 0;
   const discover = useCallback(() => {
@@ -37,12 +38,12 @@ export function GitHubSync({ sourceEncrypteds, encryptedsLoaded, pendingCount, c
   async function push(targetUrl: string) {
     if (preparing || !state.context.repoStatuses.has(targetUrl)) return;
     setError("");
-    setPreparing(true);
+    if (!begin()) return;
     try {
       const newEntries = await preparePending(cryptoKey, pendingCount);
       send({ type: "SYNC", targetUrl, confirmedEntries: sourceEncrypteds, newEntries });
     } catch { setError("Could not encrypt this backup. Check your vault key."); }
-    finally { setPreparing(false); }
+    finally { done(); }
   }
 
   if (!hasLoaded || !githubRepos.length) return null;

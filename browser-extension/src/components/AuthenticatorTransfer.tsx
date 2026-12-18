@@ -1,3 +1,5 @@
+import { useWorkflow } from "../hooks/useWorkflow";
+import { authenticatorMachine } from "../machines/settings.machine";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Download, FileUp } from "lucide-react";
 import type { PasswordAdditionCred as Login } from "@/utils/credentials";
@@ -28,7 +30,8 @@ export function AuthenticatorTransfer({ logins, vaultKey, repo, download, close 
   const targets = preview?.targets ?? [];
   const [offset, setOffset] = useState(0);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [flow, transition] = useWorkflow(authenticatorMachine);
+  const busy = flow.matches("saving") || flow.matches("reading") || flow.matches("exporting");
   const [saved, setSaved] = useState(0);
   const file = useRef<HTMLInputElement>(null);
   const page = useRef<HTMLElement>(null);
@@ -40,6 +43,7 @@ export function AuthenticatorTransfer({ logins, vaultKey, repo, download, close 
   function review(entries: Entry[]) {
     const blocked = duplicates(entries, logins);
     const targets: Target[] = blocked.map(skip => skip ? "skip" : "new");
+    if (!transition({ type: "REVIEW" })) return;
     setPreview({ entries, blocked, targets, available: logins.filter(row => !row.otp) });
     setError("");
     setParts([]);
@@ -59,7 +63,7 @@ export function AuthenticatorTransfer({ logins, vaultKey, repo, download, close 
 
   async function backup(source?: File) {
     if (!vaultKey || busy) return;
-    setBusy(true);
+    if (!transition({ type: source ? "READ" : "EXPORT" })) return;
     setError("");
     try {
       if (source) {
@@ -69,26 +73,28 @@ export function AuthenticatorTransfer({ logins, vaultKey, repo, download, close 
       } else {
         const encrypted = await exportAuthenticators(vaultKey, factors.map(loginEntry));
         if (valid()) download(encrypted, "keyvault-authenticators.json");
+        transition({ type: "EXPORTED" });
       }
     } catch {
+      transition({ type: "FAILED" });
       setError(source ? "Choose an intact authenticator backup encrypted with this vault’s key." :
         "Could not export authenticators. Use the full encrypted login export instead.");
-    } finally { setBusy(false); }
+    }
   }
 
   async function save() {
     if (!preview || !count || busy) return;
-    setBusy(true);
+    if (!transition({ type: "SAVE", count })) return;
     try {
       await withCurrentLogins((current, append) => {
         if (!valid()) throw new Error();
         for (const { next, base } of planTransfer(preview.entries, targets, current)) append(next, base);
       });
       setError("");
+      transition({ type: "SAVED" });
       setSaved(count);
       setPreview(undefined);
-    } catch { setError("Could not save. Check for newer changes and start over."); }
-    finally { setBusy(false); }
+    } catch { transition({ type: "FAILED" }); setError("Could not save. Check for newer changes and start over."); }
   }
 
   return <main ref={page} className="page">
@@ -161,6 +167,7 @@ export function AuthenticatorTransfer({ logins, vaultKey, repo, download, close 
     </>}
     {error && <p role="alert">{error}</p>}
     {(preview || !!parts.length) && <Button variant="ghost" disabled={busy} onClick={() => {
+      transition({ type: "RESET" });
       setParts([]); setPreview(undefined); setOffset(0); setError("");
     }}>Start over</Button>}
   </main>;
