@@ -214,7 +214,7 @@ export async function verificationSnapshot() {
 }
 
 export async function syncPrimary(keys: Keys, alive: () => boolean, choice?: Resolution,
-  onVerified?: (pendingBackups: string[]) => void) {
+  onVerified?: (pendingBackups: string[], hasBackups: boolean) => void) {
   const active = guard(alive);
   return navigator.locks.request(lock, async () => {
     const { config, rows } = await current();
@@ -229,7 +229,7 @@ export async function syncPrimary(keys: Keys, alive: () => boolean, choice?: Res
     });
     if (active()) onVerified?.((config.backups ?? [])
       .filter(copy => copy.error || copy.point.digest !== result.point.digest)
-      .map(copy => copy.repo.branch));
+      .map(copy => copy.repo.branch), !!config.backups?.length);
     return null;
   });
 }

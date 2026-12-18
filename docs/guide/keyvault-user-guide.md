@@ -170,15 +170,11 @@ For example, keep GitHub as the place where devices exchange changes and store e
 
 **Manage backup → Remove backup → Stop backing up** forgets the destination and access in this browser. Existing remote files remain. Backup settings are local to the profile. After logout or restore, connect the destinations again. Use a single browser for initial setup, especially for Drive. Backups add redundancy and share the same vault key. Protect that key separately.
 
-### Verify backups with the owner CLI
+### Verify backups in the extension
 
-Use this Linux development feature for vaults with GitHub, S3-compatible storage or Google Drive as primary. The verification commands only read remote vaults. Normal background sync remains enabled. Storage reads can incur charges.
+In the development build, unlock a GitHub, S3 or Google Drive vault and open **Sync → Verify backups**. Choose a check and click **Run**. Keep the panel open until the report appears. No terminal or browser helper is required.
 
-1. Reload the updated extension. Run `bun run keyvault` from the repository root. Under **Connect a browser**, install the helper for the browser you use or choose **Update helper** once after upgrading.
-2. In the terminal select **Verify backups** and choose a check from the table below.
-3. Unlock Keyvault and open **Settings → Verify backups → Connect to CLI**. Allow local helper access if asked. Keep the panel open. Select the matching connection ID in the terminal. Choose **Refresh connections** if needed.
-4. Check the ID and requested mode in the extension. For recovery, select both files in the extension. Click **Run quick check**, **Run deep verification** or **Run recovery rehearsal**. The connection expires after ten minutes. Closing the section, locking the vault or canceling stops the check.
-5. Read the report in the terminal. Backup numbers follow the order in **Sync → Additional backups**. Keep the terminal private because the report includes item counts. Start a new connection for another check.
+The first column of numbers is your primary. Each remaining column is a backup, in the order shown under **Additional backups**. Compare the revision and item counts across each row. A zero means no items of that type. A dash means Keyvault could not verify the value. Open **Last verified by location** for the destination and the dates of previous checks.
 
 | Check | What it verifies |
 | --- | --- |
@@ -188,9 +184,23 @@ Use this Linux development feature for vaults with GitHub, S3-compatible storage
 
 **All backups match** requires at least one backup, the same ordered history on each destination and no pending local revisions. The comparison covers historical edits and deletions. The inventory counts current passwords, passkeys, authenticators, secure notes, contacts and site icons. Matching counts alone cannot establish that the histories match.
 
-**Needs attention** can mean a pending edit, an unreadable destination, an older copy, a changed history or a missing redundant file. Finish primary sync first. For a lagging copy use **Sync → Additional backups → Back up now**. For a checkpoint mismatch, a different history or a backup ahead of the primary, preserve both copies and investigate before changing either. The verifier performs no repairs.
+**Needs attention** can mean a pending edit, an unreadable destination, an older copy, a changed history or a missing redundant file. Finish primary sync first. For a lagging copy choose **Back up now** in the report or under **Sync → Additional backups**. For a checkpoint mismatch, a different history or a backup ahead of the primary, preserve both copies and investigate before changing either. The verifier performs no repairs.
 
 A rehearsal leaves the active vault untouched. It tests recovery of the stored data in the current browser. Test a fresh profile separately to check that you can also sign in to your storage providers after losing a device.
+
+**Automatic checks.** With additional backups configured, Keyvault runs a quick check after successful sync and backup attempts while the panel is open and unlocked. Under **Scheduled deep verification**, choose Daily, Weekly or Every 30 days to replace a quick check with a full read at the next sync when due. Scheduling defaults to Off. A failed full read stays flagged until a full read succeeds.
+
+Checks read from your storage providers and may incur charges. The extension saves an encrypted summary locally. Verification does not write to remote storage. Normal sync and **Back up now** can still write changes.
+
+### Verify backups with the owner CLI
+
+For an optional terminal report on Linux, use the same [verification modes](#verify-backups-in-the-extension) through the local browser helper.
+
+1. Reload the updated extension. Run `bun run keyvault` from the repository root. Under **Connect a browser**, install the helper for the browser you use or choose **Update helper** once after upgrading.
+2. In the terminal select **Verify backups** and choose a check from the menu.
+3. Unlock Keyvault and open **Settings → Verify backups → Connect to CLI**. Allow local helper access if asked. Keep the panel open. Select the matching connection ID in the terminal. Choose **Refresh connections** if needed.
+4. Check the ID and requested mode in the extension. For recovery, select both files in the extension. Click **Run quick check**, **Run deep verification** or **Run recovery rehearsal**. The connection expires after ten minutes. Closing the section, locking the vault or canceling stops the check.
+5. Read the comparison in the extension or the terminal. Backup numbers follow the order in **Sync → Additional backups**. Keep the terminal private because the report includes item counts. Start a new connection for another check.
 
 ### Switch, reconnect or restore
 

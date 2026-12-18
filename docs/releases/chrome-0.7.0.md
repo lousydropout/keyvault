@@ -27,6 +27,7 @@ See the [internal security, UX, storage and privacy review](../reviews/2026-12-1
 
 - [ ] Review credential exposure in the unlocked panel. Assess loading fewer decrypted records, check lock and navigation races, and test clipboard, export and fill boundaries. Repeat `bun run test:protection` on the release build and verify the [credential security explanation](../papers/white-paper.md#who-can-read-a-saved-password) against the results.
 
+- [ ] Check the [browser verification report](../guide/keyvault-user-guide.md#verify-backups-in-the-extension) at narrow panel widths, post-sync reads, optional deep checks and recovery with both files. Confirm a quick check preserves a failed full read warning.
 - [ ] Verify [read-only backup checks](../guide/keyvault-user-guide.md#verify-backups-with-the-owner-cli) with the updated Linux helper, including quick, deep and recovery modes. Disclose aggregate counts and statuses sent to the terminal.
 - [ ] Review the optional `nativeMessaging` permission and disclose local browser transfers and [owner CLI S3 setup](../guide/keyvault-user-guide.md#create-s3-storage-with-the-owner-cli). Test the actual Chrome permission prompt, denial and revocation with the production extension ID. Verify the [Linux helper setup and removal instructions](../guide/keyvault-user-guide.md#transfer-a-secret-between-browser-profiles).
 - [ ] Run unit and integration tests, dependency checks and production builds. Review extension permissions, threat model, key handling and privacy disclosures.

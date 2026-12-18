@@ -9,10 +9,11 @@ export const HEADER = "localVaultV1";
 export const TIMED_ACCESS = "keyvaultTimedAccess";
 export const detectionField = "messageOriginsV1";
 export const iconModeField = "siteIconModeV1";
+export const backupHealthField = "backupHealthV1";
 export const inboxField = "localTransferInboxV1";
 export const pendingS3Field = "pendingS3V1";
 export const incomingConnectionsField = "incomingConnectionsV1";
-const fields = [incomingConnectionsField, pendingS3Field, inboxField, iconModeField, detectionField, "localContactsV1", "githubPrimaryV1", "automaticCacheV1", "syncSigningV1", "publicationV1", "syncJournalV1", "jwk", "pendingCreds", "credsByUrl", "credentials", "keypairs",
+const fields = [backupHealthField, incomingConnectionsField, pendingS3Field, inboxField, iconModeField, detectionField, "localContactsV1", "githubPrimaryV1", "automaticCacheV1", "syncSigningV1", "publicationV1", "syncJournalV1", "jwk", "pendingCreds", "credsByUrl", "credentials", "keypairs",
   "secretShares", "private_key", "githubRepos", "credToBeEdited"];
 export const protectedField = (key: string) => fields.includes(key);
 type PasswordHeader = { version: 1; password: string; recovery: string; id?: string; frequency?: Exclude<Frequency, "device">; proof?: Box };

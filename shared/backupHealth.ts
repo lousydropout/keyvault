@@ -6,7 +6,7 @@ export const lifetime = 10 * 60_000;
 export type HealthEndpoint = { role: "verify"; id: string; until: number };
 export const categories = ["Passwords", "Passkeys", "Authenticators", "Secure notes", "Contacts", "Site icons"] as const;
 export type Counts = Record<typeof categories[number], number>;
-const statuses = {
+export const statuses = {
   primary: "Primary verified", current: "Matches primary", behind: "Behind primary",
   ahead: "Ahead of primary", different: "Different history", unknown: "Primary unavailable",
   rollback: "Checkpoint mismatch", failed: "Could not read or verify", changed: "Changed during check",

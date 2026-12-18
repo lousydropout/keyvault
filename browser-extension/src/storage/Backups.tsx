@@ -10,7 +10,7 @@ import { download } from "../utils/utility";
 import { CloudAccessForm } from "./CloudSetup";
 import { providerName, type Destination } from "./types";
 
-function Copy({ copy, keys, current }: { copy: BackupCopy; keys: Keys; current: boolean }) {
+function Copy({ copy, keys, current, flagged }: { flagged: boolean; copy: BackupCopy; keys: Keys; current: boolean }) {
   const [action, setAction] = useState<"renew" | "remove" | "working">();
   const [error, setError] = useState("");
   const target = copy.repo.destination!;
@@ -27,12 +27,13 @@ function Copy({ copy, keys, current }: { copy: BackupCopy; keys: Keys; current: 
   return <article aria-label={name + " backup"} className="rounded-lg bg-background p-3 space-y-2">
     <div className="row">
       <h3 className="font-medium">{name}</h3>
-      <span role="status" className={current && !copy.error ? "text-xs text-emerald-300" : "text-xs text-amber-300"}>
-        {action === "working" ? "Working…" : copy.error ? "Needs attention" : current ? "Up to date" : "Waiting"}
+      <span role="status" className={current && !copy.error && !flagged ? "text-xs text-emerald-300" : "text-xs text-amber-300"}>
+        {action === "working" ? "Working…" : copy.error || flagged ? "Needs attention" : current ? "Up to date" : "Waiting"}
       </span>
     </div>
     <p className="hint break-all">{copy.repo.name}</p>
     <p className="hint">Revision {copy.point.count} · {new Date(copy.checked).toLocaleString()}</p>
+    {flagged && !copy.error && <p className="hint text-amber-300">Open Verify backups to review this copy.</p>}
     {(error || copy.error) && <p role="alert">{error || copy.error}</p>}
     {copy.error && !action && <p className="hint">For expired credentials, choose Manage backup → Update access.</p>}
     {!action && <>
@@ -63,11 +64,11 @@ function Copy({ copy, keys, current }: { copy: BackupCopy; keys: Keys; current: 
   </article>;
 }
 
-export default function Backups({ config, keys, ready }: { config: Primary; keys: Keys; ready: boolean }) {
+export default function Backups({ config, keys, ready, flagged }: { flagged: Set<string>; config: Primary; keys: Keys; ready: boolean }) {
   const [kind, setKind] = useState<Destination["kind"]>();
   return <>
     <p className="hint">{providerName(config.repo.destination)} stays primary. This browser automatically copies verified changes to each backup after sync. Backups never change your primary vault.</p>
-    {config.backups?.map(copy => <Copy key={copy.repo.branch} copy={copy} keys={keys}
+    {config.backups?.map(copy => <Copy key={copy.repo.branch} copy={copy} keys={keys} flagged={flagged.has(copy.repo.branch)}
       current={copy.point.digest === config.point.digest}/>)}
     {config.backups?.length ? <p className="hint">Keep your vault key and each backup’s checkpoint separately. To recover, choose Use S3 or Google Drive → Restore in a new profile.</p> : null}
     {kind ? <>

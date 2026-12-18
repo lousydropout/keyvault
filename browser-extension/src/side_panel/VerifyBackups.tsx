@@ -1,12 +1,12 @@
 import browser from "webextension-polyfill";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ClipboardCheck } from "lucide-react";
-import { checkMode, lifetime, summary, titles, type Check, type Report } from "../../../shared/backupHealth";
+import { checkMode, lifetime, titles, type Check } from "../../../shared/backupHealth";
 import { hostName } from "../../../shared/browserTransfer";
 import { Button } from "@/components/ui/button";
 import { SettingsGroup } from "@/components/SettingsGroup";
-import { verificationSnapshot } from "@/github/storage";
-import { verifyBackups } from "@/storage/backupHealth";
+import { VerificationResult } from "@/components/VerificationResult";
+import { runVerification, type VerificationOutcome } from "@/storage/verification";
 import type { Keys } from "@/sync/browserSync";
 import { sessionExpired, sessionId } from "@/utils/localVault";
 import { nativeConnectionError } from "@/utils/nativeConnectionError";
@@ -28,7 +28,7 @@ function Verification({ keys }: { keys: Keys }) {
   const [mode, setMode] = useState<Check>();
   const [id, setId] = useState("");
   const [message, setMessage] = useState("");
-  const [result, setResult] = useState<Report>();
+  const [result, setResult] = useState<VerificationOutcome>();
   const keyFile = useRef<HTMLInputElement>(null);
   const connections = useRef<HTMLInputElement>(null);
   const attempt = useRef<{ close: () => void; run?: () => void }>();
@@ -52,11 +52,11 @@ function Verification({ keys }: { keys: Keys }) {
       browser.permissions.onRemoved.removeListener(revoked);
       port?.disconnect();
     }
-    function finish(text = "", report?: Report) {
+    function finish(text = "", outcome?: VerificationOutcome) {
       if (attempt.current !== entry) return;
       close();
       setMessage(text);
-      setResult(report);
+      setResult(outcome);
       setMode(undefined);
       setPhase("idle");
     }
@@ -74,7 +74,7 @@ function Verification({ keys }: { keys: Keys }) {
       port = chrome.runtime.connectNative(hostName);
       let listening = false;
       let requested = false;
-      let completed: Report | undefined;
+      let completed: VerificationOutcome | undefined;
       port.onDisconnect.addListener(() => {
         const error = chrome.runtime.lastError?.message;
         if (completed && active()) finish("", completed);
@@ -103,13 +103,10 @@ function Verification({ keys }: { keys: Keys }) {
           setMessage("");
           setPhase("running");
           try {
-            const { snapshot, unchanged } = await verificationSnapshot();
-            const verified = await verifyBackups(next, keys, snapshot, active,
+            const verified = await runVerification(next, keys, active,
               key && file ? { key, connections: file } : undefined);
-            if (!active()) return finish("Verification stopped.");
-            if (!await unchanged()) return finish("The vault changed. Verify again after sync.");
-            if (!active()) return finish("Verification stopped.");
-            port!.postMessage(verified);
+            if (!verified || !active()) return finish("Verification stopped.");
+            port!.postMessage(verified.report);
             completed = verified;
           } catch {
             finish(next === "recovery"
@@ -123,8 +120,9 @@ function Verification({ keys }: { keys: Keys }) {
   }
 
   return <>
+    {result && <VerificationResult {...result}/>}
     {phase === "idle" && <>
-      <p className="hint">Run <code>bun run keyvault</code> on Linux and choose Verify backups. Update this browser’s helper once if it predates verification.</p>
+      {!result && <p className="hint">For a terminal report, run <code>bun run keyvault</code> and choose Verify backups. For a browser-only check, open Sync → Verify backups.</p>}
       <Button className="w-full" onClick={connect}>Connect to CLI</Button>
     </>}
     {phase === "connecting" && <p role="status">Connecting to the helper…</p>}
@@ -148,9 +146,5 @@ function Verification({ keys }: { keys: Keys }) {
       setPhase("idle");
     }}>Cancel verification</Button>}
     {message && <p role="alert">{message}</p>}
-    {result && <div role="status" className="space-y-1 text-sm">
-      {summary(result).map((line, i) => <p key={i}>{line}</p>)}
-      <p className="hint">See the terminal for counts. Backup numbers follow Sync → Additional backups.</p>
-    </div>}
   </>;
 }

@@ -6,6 +6,8 @@ import { SettingsGroup } from "../components/SettingsGroup";
 import { SyncStatus } from "../components/SyncStatus";
 // Load Sync with the panel so an open vault never requests obsolete storage chunks after a rebuild.
 import Backups from "../storage/Backups";
+import { BackupChecks } from "../storage/BackupChecks";
+import { currentReport, lastCheck, problem, runVerification, type VerificationState } from "../storage/verification";
 import { CloudAccessForm, CloudSetup } from "../storage/CloudSetup";
 import { providerName } from "../storage/types";
 import { Contacts } from "../side_panel/contacts";
@@ -27,7 +29,7 @@ import { failure } from "./api";
 import { Connect } from "./Connect";
 import { backUp, changeAccess, primaryField, syncPrimary, type Primary } from "./storage";
 import { download } from "../utils/utility";
-import { sessionId, sessionExpired } from "../utils/localVault";
+import { backupHealthField, sessionId, sessionExpired } from "../utils/localVault";
 import { readPending } from "../utils/loginIndex";
 import { createReceipt, factorWarnings, type Resolution, type Conflict } from "./history";
 
@@ -69,6 +71,8 @@ const summary = (rows: Cred[]) => ({
 
 export function GitHubDashboard() {
   const [config, , ready, failureReading] = useBrowserStoreLocal<Primary | null>(primaryField, null);
+  const [health, saveHealth, healthReady, healthError] = useBrowserStoreLocal<VerificationState>(backupHealthField, {});
+  const [interrupted, setInterrupted] = useState(0);
   const iconMode = useIconAccess();
   const [rows, , loaded, rowsError] = useStoreSelection(PENDING_CREDS, [], summary);
   const [, , , , , keys] = useCryptoKeyManager();
@@ -90,13 +94,20 @@ export function GitHubDashboard() {
     running.current = true;
     setBusy(true);
     try {
-      const result = await syncPrimary(keys, () => mounted.current, choice, ids => {
+      const result = await syncPrimary(keys, () => mounted.current, choice, (ids, hasBackups) => {
         // Start once per successful sync. An offline destination must not
         // block the primary or trigger retries when a sibling finishes.
-        for (const id of ids) {
-          void backUp(keys, { kind: "auto", id }, () => mounted.current)
-            .catch(() => { /* Retry on the next sync. Errors are shown per destination. */ });
-        }
+        if (!hasBackups) return;
+        const session = sessionId();
+        const active = () => mounted.current && sessionId() === session && !sessionExpired();
+        void Promise.allSettled(ids.map(id => backUp(keys, { kind: "auto", id }, active)))
+          .then(async () => {
+            if (!active()) return;
+            await runVerification("auto", keys, active);
+            if (active()) setInterrupted(0);
+          }).catch(() => {
+            if (active()) setInterrupted(Date.now());
+          });
       });
       if (!mounted.current) return;
       setError("");
@@ -131,11 +142,18 @@ export function GitHubDashboard() {
     return () => window.clearTimeout(timer);
   }, [rows, sync, pending, connected, review]);
 
-  const behind = (config?.backups ?? []).filter(copy => copy.error || copy.point.digest !== config?.point.digest);
   if (failureReading || rowsError || (ready && !config))
     return <p role="alert" className="page">Cannot open the vault. Check your local backup and reopen the panel.</p>;
   if (!config || !loaded || !keys) return <p role="status" className="page">Opening vault…</p>;
   const { repo } = config;
+  const last = currentReport(health, config, pending);
+  const automaticError = config.backups?.length && interrupted > (last?.time ?? 0)
+    ? "Automatic verification was interrupted. Retry after sync." : "";
+  const flagged = new Set(config.backups?.filter((copy, i) =>
+    problem(last?.report.results[i + 1]) || lastCheck(health, config, copy.repo)?.needsDeep)
+    .map(copy => copy.repo.branch));
+  const behind = (config.backups ?? []).filter(copy =>
+    flagged.has(copy.repo.branch) || copy.error || copy.point.digest !== config.point.digest);
   if (moving) return <CloudSetup moving cancel={() => { setMoving(false); setChecked(0); setError(""); }} />;
   const target = repo.destination;
   const provider = providerName(target);
@@ -172,7 +190,7 @@ export function GitHubDashboard() {
     {view !== "Sync" && <button className="flex items-center px-4 pt-3 gap-2 text-xs text-muted-foreground hover:text-violet-200"
       onClick={() => setView("Sync")}>
       <Icon size={14} /> {provider} · <span className={error || review || needsUpgrade || !connected ? "text-amber-300" : ""}>{status}</span>
-      {behind.length > 0 && <span className="text-amber-300">· {behind.some(copy => copy.error) ? "Check backups" : "Backup pending"}</span>}
+      {behind.length > 0 && <span className="text-amber-300">· {flagged.size || behind.some(copy => copy.error) ? "Check backups" : "Backup pending"}</span>}
     </button>}
     {view === "Sync" ? <main className="page">
       <h1>Sync</h1>
@@ -224,15 +242,19 @@ export function GitHubDashboard() {
           const copies = config.backups?.filter(copy => copy.repo.destination?.kind === kind) ?? [];
           if (!copies.length && target?.kind === kind) return null;
           const name = kind === "s3" ? "S3" : "Google Drive";
-          const problems = copies.filter(copy => copy.error).length;
+          const problems = copies.filter(copy => copy.error || flagged.has(copy.repo.branch)).length;
           const pendingCopy = copies.some(copy => copy.point.digest !== config.point.digest);
           const state = !copies.length ? "Off" : problems ? "Needs attention" : !connected ? "Paused" : pendingCopy ? "Pending" : "Up to date";
           return <SyncStatus key={kind} tone={!copies.length ? "off" : problems || !connected || pendingCopy ? "warning" : "active"}>
             {name}{copies.length > 1 && " (" + copies.length + ")"} · {state}
           </SyncStatus>;
         })}>
-        <Backups keys={keys} config={config} ready={connected && !busy && !review && !pending && !needsUpgrade && !error} />
+        <Backups keys={keys} config={config} flagged={flagged} ready={connected && !busy && !review && !pending && !needsUpgrade && !error} />
       </SettingsGroup>
+      <BackupChecks config={config} keys={keys} state={health} save={saveHealth} pending={pending}
+        ready={healthReady && connected && !busy && !needsUpgrade}
+        canUpdate={connected && !busy && !review && !pending && !needsUpgrade && !error}
+        error={healthError ? "Could not read verification settings." : automaticError}/>
       <SettingsGroup title="Restore on another device" icon={MonitorSmartphone} detail="Sync connections and signed checkpoints">
         <p className="hint">To bring your primary and backups to another device, choose <strong>Settings → Import and export → Export sync connections</strong>. Keep the vault key separate. On the new device, choose <strong>Restore from connections file</strong> after local setup.</p>
         <p className="hint">Keep a signed checkpoint outside {provider}. On restore it detects missing or changed history through the saved revision. Save a new one after syncing important edits.</p>
