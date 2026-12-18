@@ -1,12 +1,31 @@
-export const Footer = () => {
-  return (
-    <div className="flex items-end justify-between mb-4">
-      <p className="text-slate-500 text-sm">
-        © 2024 keyvault. All rights reserved.
-      </p>
-      <a className="text-slate-500 text-sm cursor-pointer" href="/terms">
-        Terms & Conditions
+export const Footer = () => (
+  <footer>
+    <div className="wrap foot">
+      <span>© {new Date().getFullYear()} Keyvault</span>
+      <a
+        href="https://www.blockchainkeyvault.com/docs"
+        target="_blank"
+        rel="noreferrer"
+      >
+        Guide
+      </a>
+      <a
+        href="https://github.com/lousydropout/keyvault"
+        target="_blank"
+        rel="noreferrer"
+      >
+        GitHub
+      </a>
+      <a
+        href="https://github.com/lousydropout/keyvault/blob/main/PRIVACY.md"
+        target="_blank"
+        rel="noreferrer"
+      >
+        Privacy
+      </a>
+      <a href="/terms" target="_blank" rel="noreferrer">
+        Terms
       </a>
     </div>
-  );
-};
+  </footer>
+);

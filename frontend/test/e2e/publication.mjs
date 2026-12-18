@@ -109,7 +109,8 @@ async function connect(context) {
   await web.goto(site + "/?chain=localhost_31337");
   await web.locator("#connect-wallet-modal").click();
   await web.getByText("Local test wallet", { exact: true }).click();
-  await web.getByText(/^Hi,/).waitFor();
+  await web.getByRole("button", { name: /Disconnect wallet/ }).waitFor();
+  await web.locator('[aria-current="step"]').getByText("Send updates from Keyvault").waitFor();
   return web;
 }
 

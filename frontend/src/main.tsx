@@ -3,6 +3,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Footer } from "@/components/footer.tsx";
 import { Header } from "@/components/header.tsx";
 import "@/index.css";
+import "@/wallet.css";
 import { Web3ModalProvider } from "@/provider.tsx";
 import { TermsAndConditions } from "@/terms.tsx";
 import UpdatePublicKey from "@/UpdatePublicKey.tsx";
@@ -35,15 +36,17 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     <ErrorBoundary>
       <Web3ModalProvider>
         <ErrorBoundary>
-          <div className="flex flex-col justify-between min-h-screen mx-4 my-0 p-0 md:w-2/3 xl:1/2 md:mx-auto">
+          <div className="wallet-shell">
             <Header />
             <ErrorBoundary>
-              <RouterProvider router={router} />
+              <main className="wrap">
+                <RouterProvider router={router} />
+              </main>
             </ErrorBoundary>
             <Footer />
           </div>
         </ErrorBoundary>
       </Web3ModalProvider>
     </ErrorBoundary>
-  </React.StrictMode>
+  </React.StrictMode>,
 );

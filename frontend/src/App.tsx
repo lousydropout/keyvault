@@ -1,3 +1,13 @@
+import {
+  ArrowUpRight,
+  Check,
+  ShieldCheck,
+  Wallet,
+  PanelsTopLeft,
+  FileCheck2,
+} from "lucide-react";
+import { useAccount } from "wagmi";
+import { CHAIN_CONFIGS } from "@/chainConfig";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ChainBanner } from "@/components/ChainBanner";
@@ -7,9 +17,8 @@ import { useExpectedChain } from "@/hooks/useExpectedChain";
 import { useBatchSubmission } from "@/hooks/useBatchSubmission";
 
 export default function App() {
-  const { chainId: expectedChainId, chainName: expectedChainName, isFromUrl } =
-    useExpectedChain();
-
+  const destination = useExpectedChain();
+  const account = useAccount();
   const {
     // State flags
     isWaiting,
@@ -24,6 +33,7 @@ export default function App() {
     remaining,
     currentBatchSize,
     expectedAddress,
+    expectedChainId,
     error,
 
     // Derived
@@ -37,105 +47,225 @@ export default function App() {
 
   const [recoveryError, setRecoveryError] = useState("");
 
+  const target =
+    expectedChainId ?? (destination.isFromUrl ? destination.chainId : null);
+  const network = target == null ? undefined : CHAIN_CONFIGS[target]?.name;
+  const wrongNetwork =
+    account.isConnected && target != null && account.chainId !== target;
+  const walletReady = account.isConnected && !wrongNetwork && !isBlocked;
+  const step = isCompleted ? 4 : !walletReady ? 1 : isWaiting ? 2 : 3;
+  const status = [
+    account.isConnected ? "Check your wallet" : "Connect to start",
+    "Ready for updates",
+    "Sync in progress",
+    "Sync complete",
+  ][step - 1];
+  const steps = [
+    {
+      icon: Wallet,
+      title:
+        walletReady || isCompleted
+          ? "Wallet connected"
+          : account.isConnected
+            ? "Check your account and network"
+            : "Connect your wallet",
+      detail:
+        walletReady || isCompleted
+          ? network ||
+            CHAIN_CONFIGS[account.chainId ?? 0]?.name ||
+            "Account connected"
+          : "Use the same MetaMask account you chose in Keyvault.",
+    },
+    {
+      icon: PanelsTopLeft,
+      title: isWaiting
+        ? "Send updates from Keyvault"
+        : "Encrypted updates received",
+      detail: isWaiting ? (
+        <>
+          Keep this tab active. In the extension, open <strong>Sync</strong> and
+          choose <strong>Push</strong>
+          {network ? ` for ${network}` : ""}. In 0.5.0, look under{" "}
+          <strong>Manual uploads</strong>.
+        </>
+      ) : (
+        `${total} ${total === 1 ? "entry" : "entries"} from the extension`
+      ),
+    },
+    {
+      icon: FileCheck2,
+      title: isCompleted
+        ? "Transaction confirmed"
+        : isError
+          ? "Check transaction"
+          : "Approve in your wallet",
+      detail: isCompleted
+        ? "You can close this tab."
+        : "Review the network and fee before approving each transaction.",
+    },
+  ];
+
   return (
     <ErrorBoundary>
-      <div className="flex flex-1 flex-col items-center mt-16 gap-8">
-        <h1 className="text-slate-200 text-center text-4xl">
-          Sync with the Keyvault extension
-        </h1>
-
-        {/* Chain banner - shows expected chain and blocks if wrong chain */}
-        {isFromUrl && (
-          <ChainBanner
-            expectedChainId={expectedChainId}
-            expectedChainName={expectedChainName}
-          />
-        )}
-
-        {/* Blocked: Wrong chain */}
-        {isBlocked && blockReason === "chainMismatch" && (
-          <p className="text-slate-400 text-lg text-center">
-            Switch to {expectedChainName} to continue syncing.
+      <section className="hero">
+        <div>
+          <p className="eyebrow">
+            <span /> Wallet sync {network && <> · {network}</>}
           </p>
-        )}
-
-        {/* Blocked: Address mismatch */}
-        {isBlocked && blockReason === "addressMismatch" && (
-          <p className="text-red-300">
-            Error: The data you sent is for a different account: {expectedAddress}
+          <h1>
+            Sync your
+            <br />
+            <em>encrypted vault.</em>
+          </h1>
+          <p className="intro">
+            Publish encrypted updates from the Keyvault extension to{" "}
+            {network || "Astar or Base"}. Your wallet asks you to approve the
+            network fee.
           </p>
-        )}
-
-        {/* Waiting for data */}
-        {isWaiting && (
-          <section className="max-w-lg space-y-5 rounded-2xl border border-slate-600 bg-slate-900/40 p-6 text-slate-200">
-            <h2 className="text-xl font-semibold">Waiting for encrypted updates</h2>
-            <ol className="list-decimal space-y-3 pl-5 leading-relaxed">
-              <li>Connect the wallet you use with Keyvault.</li>
-              <li>Keep this tab active. Open the extension, choose <strong>Sync</strong> and send your updates to {isFromUrl ? expectedChainName : "your network"}.</li>
-              <li>Review the network and transaction fee in your wallet before approving.</li>
-            </ol>
-            <p className="text-sm text-slate-300">Never enter a password or upload your vault backup on this page.</p>
-            <a className="inline-block text-violet-300 underline underline-offset-4 hover:text-violet-200"
+          <div className="actions">
+            <a
+              className="primary"
+              href="https://www.blockchainkeyvault.com/preview#wallet"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Wallet sync guide <ArrowUpRight size={18} />
+            </a>
+            <a
+              className="textlink"
               href="https://chromewebstore.google.com/detail/keyvault-password-manager/mgdcnfdccekpbegddnhalbibogjohfoo"
-              target="_blank" rel="noopener noreferrer">Install Keyvault for Chrome or Brave</a>
-          </section>
-        )}
-
-        {/* Syncing progress */}
-        {(isSubmitting || remaining > 0) && !isBlocked && !isError && (
-          <div className="flex flex-col items-center gap-4">
-            {/* Progress bar */}
-            <div className="w-64 bg-slate-700 rounded-full h-4 overflow-hidden">
-              <div
-                className="bg-purple-500 h-full transition-all duration-300"
-                style={{ width: `${progress}%` }}
-              />
+              target="_blank"
+              rel="noreferrer"
+            >
+              Get the extension <ArrowUpRight size={16} />
+            </a>
+          </div>
+          <p className="fine">
+            Using a GitHub vault?{" "}
+            <a
+              href="https://www.blockchainkeyvault.com/preview#github"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Sync directly in the extension
+            </a>
+            .
+          </p>
+        </div>
+        <div className="stage">
+          <section className="panel" aria-label="Sync progress">
+            <div className="sync-status" role="status">
+              <h2>{isError ? "Sync paused" : status}</h2>
+              {isCompleted ? <Check /> : <span>Step {step} of 3</span>}
             </div>
-            <p className="text-slate-300 text-lg">
-              Syncing: {submitted}/{total} entries
-            </p>
-            <p className="text-slate-400 text-sm">
-              {isSubmitting
-                ? `Confirming batch of ${currentBatchSize} entries...`
-                : `Preparing next batch...`}
-            </p>
-          </div>
-        )}
+            <ol>
+              {steps.map(({ icon: Icon, title, detail }, index) => (
+                <li
+                  key={index}
+                  aria-current={step === index + 1 ? "step" : undefined}
+                  className={step > index + 1 ? "done" : ""}
+                >
+                  <span className="marker" aria-hidden="true">
+                    {step > index + 1 ? (
+                      <Check size={19} />
+                    ) : (
+                      <Icon size={19} />
+                    )}
+                  </span>
+                  <div>
+                    <h3>{title}</h3>
+                    <p>{detail}</p>
+                    {index === 0 && !isCompleted && (
+                      <>
+                        {wrongNetwork && target != null && network && (
+                          <ChainBanner
+                            expectedChainId={target}
+                            expectedChainName={network}
+                          />
+                        )}
+                        {isBlocked && blockReason === "addressMismatch" && (
+                          <p role="alert">
+                            Switch to the account for these updates in MetaMask.
+                            Expected account {expectedAddress}
+                          </p>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {(isSubmitting || remaining > 0) && !isBlocked && !isError && (
+              <div className="feedback" role="status">
+                <progress
+                  value={progress}
+                  max={100}
+                  aria-label="Sync progress"
+                />
+                <p>
+                  {submitted} of {total} synced ·{" "}
+                  {isSubmitting
+                    ? `Confirming batch of ${currentBatchSize}`
+                    : "Preparing next batch"}
+                </p>
+              </div>
+            )}
+            {/* Error with retry */}
+            {isError && (
+              <div className="feedback flex flex-col gap-4" role="alert">
+                <p className="text-red-400">{error}</p>
+                {error?.startsWith("Broadcast status unknown") ? (
+                  <form
+                    className="flex flex-col gap-3"
+                    onSubmit={async (event) => {
+                      event.preventDefault();
+                      setRecoveryError("");
+                      try {
+                        await recover(
+                          String(new FormData(event.currentTarget).get("hash")),
+                        );
+                      } catch (cause) {
+                        setRecoveryError(
+                          cause instanceof Error
+                            ? cause.message
+                            : "Could not check transaction.",
+                        );
+                      }
+                    }}
+                  >
+                    <label>
+                      Transaction hash from your wallet
+                      <input
+                        className="block w-full rounded bg-slate-800 p-2"
+                        required
+                        name="hash"
+                        placeholder="0x…"
+                      />
+                    </label>
+                    {recoveryError && <p role="alert">{recoveryError}</p>}
+                    <Button type="submit">Verify transaction</Button>
+                  </form>
+                ) : (
+                  <Button variant="outline" onClick={retry}>
+                    Retry or check confirmation
+                  </Button>
+                )}
+              </div>
+            )}
 
-        {/* Error with retry */}
-        {isError && (
-          <div className="flex flex-col items-center gap-4">
-            <p className="text-red-400">{error}</p>
-            {error?.startsWith("Broadcast status unknown") ? (
-              <form className="flex flex-col gap-3" onSubmit={async event => {
-                event.preventDefault();
-                setRecoveryError("");
-                try { await recover(String(new FormData(event.currentTarget).get("hash"))); }
-                catch (cause) { setRecoveryError(cause instanceof Error ? cause.message : "Could not check transaction."); }
-              }}>
-                <label>Transaction hash from your wallet
-                  <input className="block w-full rounded bg-slate-800 p-2" required name="hash" placeholder="0x…" />
-                </label>
-                {recoveryError && <p role="alert">{recoveryError}</p>}
-                <Button type="submit">Verify transaction</Button>
-              </form>
-            ) : <Button variant="outline" onClick={retry}>Retry or check confirmation</Button>}
-          </div>
-        )}
-
-        {/* All entries completed */}
-        {isCompleted && (
-          <div className="text-center">
-            <p className="text-green-400 text-lg">
-              All {total} {total === 1 ? "entry" : "entries"} synced successfully!
+            {isCompleted && (
+              <p role="status" className="feedback">
+                {total} {total === 1 ? "entry" : "entries"} synced successfully.
+              </p>
+            )}
+            <p className="sync-note">
+              <ShieldCheck size={18} /> Never enter a password or upload your
+              backup here.
             </p>
-            <p className="text-slate-400 mt-2">You can close this tab.</p>
-          </div>
-        )}
-
-        <Toaster />
-      </div>
+          </section>
+        </div>
+      </section>
+      <Toaster />
     </ErrorBoundary>
   );
 }

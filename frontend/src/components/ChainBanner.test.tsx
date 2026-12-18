@@ -8,7 +8,7 @@ let mockChainId = 8453;
 let mockIsPending = false;
 
 vi.mock("wagmi", () => ({
-  useChainId: () => mockChainId,
+  useAccount: () => ({ chainId: mockChainId }),
   useSwitchChain: () => ({
     switchChain: mockSwitchChain,
     isPending: mockIsPending,

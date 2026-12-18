@@ -1,4 +1,5 @@
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { LogOut, Wallet } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -15,54 +16,79 @@ import { useAccount, useConnect, useDisconnect } from "wagmi";
 const allowedWallets = new Set(["io.metamask"]);
 
 export const Connect = () => {
-  const account = useAccount();
-  const { connectors, connect: walletConnect } = useConnect();
+  const [open, setOpen] = useState(false);
+  const { isConnected, address } = useAccount();
+  const { connectors, connect, isPending, isError, reset } = useConnect();
   const { disconnect } = useDisconnect();
+  const wallets = connectors.filter((connector) =>
+    allowedWallets.has(connector.id),
+  );
 
-  return account?.isConnected ? (
-    <Button
-      className="border-slate-500"
-      onClick={() => {
-        disconnect();
+  if (isConnected && address) {
+    return (
+      <button
+        className="outline-link"
+        title={address}
+        aria-label={`Disconnect wallet ${address}`}
+        onClick={() => disconnect()}
+      >
+        <span className="dot" /> {formatAddress(address)}
+        <LogOut size={16} /> <span className="disconnect">Disconnect</span>
+      </button>
+    );
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(value) => {
+        if (value && !isPending) reset();
+        setOpen(value);
       }}
     >
-      Hi,{" " + formatAddress(account?.address as string) + "!"}
-    </Button>
-  ) : (
-    <Dialog>
-      <DialogTrigger
-        id="connect-wallet-modal"
-        // className="border border-slate-500 px-4 py-2 rounded-lg"
-      >
-        <Button className="border-slate-500">Connect</Button>
+      <DialogTrigger asChild>
+        <button id="connect-wallet-modal" className="outline-link">
+          <Wallet size={17} /> Connect wallet
+        </button>
       </DialogTrigger>
-      <DialogContent className="rounded-lg">
+      <DialogContent className="w-[90%] max-w-sm rounded-xl bg-[#171926]">
         <ErrorBoundary>
           <DialogHeader>
-            <DialogTitle className="text-center">Connect</DialogTitle>
-            <DialogDescription className="flex flex-col gap-4 pt-4 w-1/2 mx-auto">
-              {connectors
-                .filter((connector) => allowedWallets.has(connector.id))
-                .map((connector) => (
-                  <WalletConnector
-                    key={connector.uid}
-                    connector={connector}
-                    onClick={() => {
-                      walletConnect(
-                        { connector },
-                        {
-                          onSettled: () => {
-                            document
-                              .getElementById("connect-wallet-modal")
-                              ?.click();
-                          },
-                        }
-                      );
-                    }}
-                  />
-                ))}
+            <DialogTitle>Connect wallet</DialogTitle>
+            <DialogDescription>
+              Use the same MetaMask account you selected in Keyvault.
             </DialogDescription>
           </DialogHeader>
+          {!wallets.length && (
+            <p>
+              MetaMask wasn’t detected. Enable it in this browser or{" "}
+              <a
+                className="underline"
+                href="https://metamask.io/download/"
+                target="_blank"
+                rel="noreferrer"
+              >
+                install MetaMask
+              </a>
+              , then reload this tab.
+            </p>
+          )}
+          {isPending ? (
+            <p role="status">Check your wallet for a connection request.</p>
+          ) : (
+            wallets.map((connector) => (
+              <WalletConnector
+                key={connector.uid}
+                connector={connector}
+                onClick={() =>
+                  connect({ connector }, { onSuccess: () => setOpen(false) })
+                }
+              />
+            ))
+          )}
+          {isError && (
+            <p role="alert">Couldn’t connect. Unlock MetaMask and try again.</p>
+          )}
         </ErrorBoundary>
       </DialogContent>
     </Dialog>

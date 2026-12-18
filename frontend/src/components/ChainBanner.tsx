@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { useChainId, useSwitchChain } from "wagmi";
+import { useAccount, useSwitchChain } from "wagmi";
 import { isValidChainId } from "@/chainConfig";
 
 type ChainBannerProps = {
@@ -15,7 +15,7 @@ export const ChainBanner = ({
   expectedChainId,
   expectedChainName,
 }: ChainBannerProps) => {
-  const walletChainId = useChainId();
+  const { chainId: walletChainId } = useAccount();
   const { switchChain, isPending } = useSwitchChain();
 
   const isCorrectChain = walletChainId === expectedChainId;

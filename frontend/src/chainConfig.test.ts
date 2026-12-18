@@ -1,3 +1,4 @@
+import { describe, expect, it } from "vitest";
 import { base, astar, hardhat } from "viem/chains";
 import {
   CHAIN_CONFIGS,
