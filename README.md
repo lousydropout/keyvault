@@ -133,6 +133,8 @@ See the [automatic sync guide](docs/reviews/2026-12-13-automatic-sync.md) for ho
 
 ## Design papers
 
+[Explore the interactive examples](https://www.blockchainkeyvault.com/home#design) to follow a key derivation, resolve competing edits or step through a one-time code. The [published test vectors](browser-extension/src/github/paper.test.ts) check the signed snapshot and browser key slot in sections 7 and 8 of the mathematics paper.
+
 | Paper | Read online | Download | Source |
 | --- | --- | --- | --- |
 | White paper · Custody, recovery and storage choices | [HTML](https://www.blockchainkeyvault.com/papers/white-paper) | [PDF](output/pdf/keyvault-white-paper.pdf) | [Markdown](docs/papers/white-paper.md) |

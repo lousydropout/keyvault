@@ -30,6 +30,24 @@ Imagine Sam changes a password on a laptop before a trip. The new password works
 
 In GitHub mode, Sam checks **Verified on GitHub** before leaving. In wallet mode, Sam checks the transaction and the extension’s pending count. A local save or a successful transfer to the optional server alone cannot establish that the change is on-chain.
 
+## What changes when Sam saves a login?
+
+Suppose the laptop loses its connection just after a website accepts Sam’s new password. Three systems can now disagree. The website knows which password works. The browser has a record of what Sam saved. The remote vault has the last version that reached storage. None can infer the state of the other two from a clock reading.
+
+### At the website
+
+The website decides whether to accept the change. A password manager cannot prove the change succeeded just because the user saved a form. If the website rejected the proposed password, even a perfect replica of the newest vault revision would contain a value that fails. Sam should check the new login while a recovery path is still available.
+
+### In the browser
+
+Keyvault preserves changes as revisions. The extension protects the local copy with a browser-specific key. Sam can choose a passphrase or rely on access to the browser profile. Remembering an unlock reduces repeated prompts and lengthens the time another person with that device might use the vault. A shared computer and a personal laptop warrant different choices.
+
+### At the storage provider
+
+Once connectivity returns, Sam’s laptop can send encrypted changes. The GitHub path replaces a signed file using the version it just read. The wallet path can publish a batch of encrypted entries. The optional synchronization service can relay pending revisions between browsers before a wallet approves them. Each path has its own evidence of completion.
+
+If the desktop also edited that login, the two changes may conflict. Sam might have saved a tentative password there before leaving. Keyvault can preserve both changes and record a choice. Only the website can confirm the working password. The [worked merge](technical-paper.md#concurrent-edits-and-lost-replies) follows the case where the earlier edit is the right one.
+
 ## Recovery is a separate product feature
 
 The browser passphrase protects a particular local copy. Its recovery code can reset access while that profile still has its protected data. A new profile needs the original vault key file and a source of encrypted records. A GitHub token authorizes an API request. It cannot reconstruct a lost encryption key.
@@ -42,6 +60,32 @@ GitHub can deny a download or revoke a token. It does not have the vault secret 
 
 **A key file is a secret.** Anyone with the file and matching records can decrypt them. Keep it outside the repository, separate from the export, and keep another way to access GitHub. Keyvault has no administrator reset that can replace a lost vault secret.
 
+### Loss of one component
+
+| What is available | What still works | What is missing |
+|---|---|---|
+| Local recovery code alone | Reset on the original protected profile if its data survives | A replacement device needs records and the portable key. |
+| GitHub token alone | Read or replace files within its grants | It cannot decrypt or sign a new valid history. |
+| Portable key alone | Derive vault keys and identity | The login records must come from somewhere else. |
+| Portable key and dated encrypted export | Recover the exported records offline | Edits made after the export are absent. |
+| Portable key and repository access | Authenticate and open the supplied snapshot | A fresh profile cannot independently prove freshness. |
+
+## The cost of a storage decision
+
+A private repository makes the provider responsible for account access, file availability and repository history. The user can grant a token access to a single pre-existing repository and withdraw that permission later. There is no need to fund a wallet. Every change still travels in a complete encrypted snapshot. Old revisions take space and the current reader enforces a 6 MiB file limit.
+
+A blockchain changes who can observe and maintain the records. A wallet holder pays to write, and observers can copy transaction data without asking the holder. Batching can reduce the number of approvals. For 45 ready entries, the contract limit of 20 requires at least three batches. The fee depends on the network and the submitted bytes. Three transactions do not imply three equal fees.
+
+### How much work could disappear?
+
+Sam exports every Sunday at 18:00. The laptop fails on Friday at 18:00. The most recent verified repository sync was Thursday at 18:00. If the repository remains available and current, the gap is one day. If the only usable copy is Sunday’s export, it is five days. The loss is the set of changes during that gap. A single lost email-account password can matter more than dozens of older entries.
+
+### Choose a failure you can live with
+
+Sam can tolerate a temporary GitHub outage but cannot accept permanent publication of encrypted work credentials. A private repository plus independent exports fits that requirement. A user who values public availability and already maintains a funded wallet may accept the cost and permanence of a public chain. Neither option removes the need to retain the key.
+
+A migration changes where future updates go. It cannot recall old ciphertext. A decision to publish should account for who might copy the data today and gain access to a matching key years later.
+
 ## Trust and limits
 
 - **Browser and device.** The design assumes trustworthy extension code, a trustworthy browser and a device the user controls. Malware in an unlocked profile may read secrets. Longer unlock periods extend that exposure. With no passphrase, anyone able to use the profile can open the vault.
@@ -50,8 +94,41 @@ GitHub can deny a download or revoke a token. It does not have the vault secret 
 - **Sign-in factors.** Storing a password and its OTP seed together simplifies sign-in and concentrates risk. Keep separate factors for accounts that require independent protection. Software passkeys can travel with the encrypted export. Sites requiring hardware attestation may reject them.
 - **Deletion.** A deleted login may remain in previous revisions, provider backups, public transactions and exported files. If a secret leaks, replace it at the issuing service.
 
+### What an observer could establish
+
+A repository operator might see a large update shortly after a user signs in to GitHub. A chain observer might see two updates sharing a parent and a later revision joining them. Neither observation identifies the password. Repeated observations can still reveal activity patterns. Encryption protects the contents of a record while leaving the storage system enough information to handle it.
+
+A more serious case arises if a second browser with a valid key writes a misleading change. Its signature verifies. That fact proves that someone with signing authority produced the snapshot. It does not decide whether the user intended the change or whether the website accepted it. Per-device attribution would require a different design, such as separately authorized signing keys and a way for readers to learn which devices have been revoked.
+
+## A recovery rehearsal
+
+Use a second browser profile while the original is still working. Keep the original available until the comparison is complete. This rehearsal tests whether the parts of a backup work together.
+
+1. **Make a recognizable change.** Save a disposable login with a unique label. Record the label and time somewhere outside the vault. No real password is needed.
+2. **Wait for remote evidence.** In GitHub mode, wait for verified sync. In wallet mode, check the intended network and completed publication. Record which copy should contain the test entry.
+3. **Prepare independent access.** Locate the portable key and an encrypted export. Confirm that the provider’s own login and second factor remain available if the original browser disappears. A GitHub recovery method stored only in that same repository creates a circular dependency.
+4. **Restore into an empty profile.** Set local protection and choose the restore flow for the existing vault. Use the matching key and records. Look for the disposable login and a recent known revision. If either is missing, pause before writing anything back.
+5. **Test the fallback.** Restore the dated export separately and compare its most recent entry with the export time. A missing later change is expected. A missing earlier change deserves investigation.
+
+### If the rehearsal fails
+
+Keep the working profile intact. Establish whether the problem is provider access, a mismatched key or a stale copy. A rejected token affects retrieval. A signature failure concerns the supplied snapshot and its binding. A successful restore with missing recent entries points to a different question about completeness. Creating a new vault at the same location can make diagnosis harder.
+
 ## Scope and evidence
 
 This paper describes the [Chrome 0.5.0 source](https://github.com/lousydropout/keyvault/tree/v0.5.0/browser-extension). The mobile and agent previews have separate security boundaries. Mobile transfers use files. The agent host grants limited provider reads and has no general login retrieval interface.
 
 The [technical paper](technical-paper.md#verification) lists reproducible checks and their limits. These documents describe the design and implementation. They do not constitute an independent audit. See the [privacy policy](../../PRIVACY.md) for permission and data handling details.
+
+
+### Respond to the authority that was lost
+
+**Repository token.** Revoke it at GitHub, review repository activity and compare a known good copy before reconnecting. A token with write access can delete or replace a file. With the original key still private, an attacker may replay a signed older file but cannot produce a fresh valid signature for arbitrary edits.
+
+**Portable key and records.** Assume that the contents can be read offline. Secure the email and provider accounts used for recovery first. Replace exposed passwords at their issuers, re-enroll affected OTP seeds and remove compromised passkey registrations. Keep replacements in a vault with fresh key material. Changing only the browser prompt interval has no effect on the copied data.
+
+**Unlocked computer.** Treat the local copies and any accessible authorization tokens as exposed until the scope is understood. Secure the device and revoke affected sessions from a trusted one. The ability to act as an unlocked user can be as consequential as downloading an export.
+
+### Open design questions
+
+Independent witnesses for the newest checkpoint could improve rollback detection after total device loss. A witness would add availability requirements and could learn update timing. Separate device signing keys could improve attribution, but recovery would then have to include a trustworthy list of authorized devices. Neither mechanism can make a previously copied password secret again. These are possible extensions to the design described here.
