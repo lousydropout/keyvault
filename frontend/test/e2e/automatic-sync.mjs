@@ -1,3 +1,4 @@
+import { expandLogin } from "./login-card.mjs";
 // Two disposable profiles using the public setup file and the actual loopback service.
 import { chromium } from "playwright-core";
 import { spawn } from "node:child_process";
@@ -142,6 +143,7 @@ try {
   await a.panel.locator("#URL").fill("https://sync-example.test");
   await a.panel.locator("#username").fill("demo-account");
   await a.click("Add credential");
+  await expandLogin(a.panel);
   await a.panel.getByText("demo-account").waitFor();
   for (let i = 0; i < 35 && !seen.includes("Encrypted edit stored."); i++)
     await new Promise((r) => setTimeout(r, 100));
@@ -150,6 +152,7 @@ try {
   await startServer();
   const b = await setup(false);
   await b.click("Vault");
+  await expandLogin(b.panel);
   await b.panel.getByText("demo-account").waitFor();
   console.log("PASS two profiles with a fresh test vault and encrypted edit");
   for (const profile of [a, b]) {

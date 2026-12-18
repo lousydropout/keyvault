@@ -1,3 +1,4 @@
+import { expandLogin } from "./login-card.mjs";
 // Run after building browser-extension in Chrome mode. No wallet, real
 // accounts, external site or network connection required.
 import assert from "node:assert/strict";
@@ -131,6 +132,7 @@ try {
   const created = await result();
   assert.equal(created.clientExtensionResults.credProps.rk, true);
   const key = createPublicKey({ key: bytes(created.response.publicKey), format: "der", type: "spki" });
+  await expandLogin(panel);
   await panel.getByText(/Passkey · example.test/).waitFor();
   await request("create", created.id);
   await panel.getByText("This passkey is already registered.").waitFor();
@@ -176,6 +178,7 @@ try {
   assert(verify("sha256", Buffer.concat([authData, hash(clientData)]), key, bytes(signed.response.signature)));
   // Add OTP to the passkey-only login, then verify editing preserves both.
   const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+  await expandLogin(panel);
   await button("Edit login").click();
   const setup = panel.getByLabel("Authenticator", { exact: true });
   await setup.fill("bad key 123");
@@ -183,25 +186,31 @@ try {
   await setup.fill("otpauth://hotp/alice?secret=" + secret + "&counter=0");
   assert.equal(await panel.locator("#password-input").inputValue(), "");
   await button("Update credential").click();
+  await expandLogin(panel);
   await button("Generate code").click();
   await panel.getByText("755224", { exact: true }).waitFor();
   await button("Next code").click();
   await panel.getByText("287082", { exact: true }).waitFor();
+  await expandLogin(panel);
   await button("Edit login").click();
   await panel.getByText(/Next counter 2/).waitFor();
   await setup.fill(secret);
   await button("Update credential").click();
+  await expandLogin(panel);
   await panel.getByText(/TOTP · /).waitFor();
   await button("Copy one-time code").waitFor();
   assert.match(await button("Copy one-time code").innerText(), /^\d{6}$/);
+  await expandLogin(panel);
   await panel.getByText(/Passkey · example.test/).waitFor();
   const disk = await panel.evaluate(() => chrome.storage.local.get(null));
   assert.equal(disk.pendingCreds.sealed, 1);
   assert(!JSON.stringify(disk).includes("alice"));
   assert(!JSON.stringify(disk).includes(secret));
+  await expandLogin(panel);
   await button("Edit login").click();
   await button("Remove").first().click();
   await button("Update credential").click();
+  await expandLogin(panel);
   await panel.getByText(/Passkey · example.test/).waitFor();
   assert.equal(await button("Copy one-time code").count(), 0);
   // Delete the login and ensure that its old private key is no longer offered.
@@ -219,6 +228,7 @@ try {
   await panel.getByLabel("Code type").selectOption("hotp");
   await panel.getByLabel("Next counter").fill("1");
   await button("Add credential").click();
+  await expandLogin(panel);
   await button("Generate code").click();
   await panel.getByText("287082", { exact: true }).waitFor();
   await connected();
@@ -226,11 +236,13 @@ try {
   await approve("Save passkey");
   const linked = await result();
   assert.notEqual(linked.id, created.id);
+  await expandLogin(panel);
   await panel.getByText(/Passkey · example.test/).waitFor();
   assert.equal(await button("Edit login").count(), 1);
   await panel.getByText("HOTP", { exact: true }).waitFor();
   console.log("Verified OTP setup, HOTP advancement, replacement with TOTP and removal.");
   console.log("Verified registration, cancellation, lock, encrypted persistence and ES256 assertion.");
+  await expandLogin(panel);
   await button("Edit login").click();
   await panel.locator("#password-input").fill("example only");
   await button("Update credential").click();
@@ -292,6 +304,7 @@ try {
   const presence = await result();
   assert.equal(presence.id, linked.id);
   assert.equal(bytes(presence.response.authenticatorData)[32], 0x09);
+  await expandLogin(panel);
   await button("Edit login").click();
   await panel.locator("#password-input").waitFor();
   assert.equal(await panel.locator("#password-input").inputValue(), "example only");

@@ -1,3 +1,4 @@
+import { expandLogin } from "./login-card.mjs";
 import { cloudFixture } from "./cloud-fixture.mjs";
 // Disposable Chromium profile, synthetic keys and intercepted provider requests only.
 import { chromium } from "playwright-core";
@@ -78,6 +79,7 @@ try {
     await panel.getByLabel("Signed checkpoint (optional)").setInputFiles(checkpoint);
     await access(name);
     await click("Restore from " + name);
+    await expandLogin(panel);
     await visible("demo-login");
     if (name === "S3") {
       const before = JSON.stringify([...objects]);
@@ -92,6 +94,7 @@ try {
       await click("Move to Google Drive");
       await visible("Verified on Google Drive");
       await click("Vault");
+      await expandLogin(panel);
       await visible("demo-login");
       assert.equal(JSON.stringify([...objects]), before);
       console.log("PASS primary storage switch left S3 unchanged");

@@ -1,3 +1,4 @@
+import { expandLogin } from "./login-card.mjs";
 // Run against the Chrome build. All accounts and images are synthetic.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -107,6 +108,7 @@ try {
   assert.equal(await panel.getByText(/Duplicate key/).count(), 2);
   await click("Vault");
   const card = panel.locator("article").filter({ hasText: "Authenticator · Store" });
+  await expandLogin(panel, "Authenticator · Store");
   await card.getByLabel("Delete login").click();
   await click("Confirm delete");
   await card.waitFor({ state: "hidden" });
@@ -121,6 +123,7 @@ try {
   await click("Save 1 authenticator");
   await click("Done");
   await click("Vault");
+  await expandLogin(panel, "Authenticator · Store");
   await card.getByText("Show setup QR").click();
   const canvas = card.getByLabel("Authenticator setup QR");
   await card.locator("[name=password]").fill("wrong passphrase");

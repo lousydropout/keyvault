@@ -1,3 +1,4 @@
+import { expandLogin } from "./login-card.mjs";
 // Synthetic CSV and local vault only. Block external requests.
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
@@ -133,7 +134,9 @@ try {
   await click("Cancel import");
   console.log("PASS stale conflict stopped the entire batch");
   await click("Vault");
+  await expandLogin(panel, "shop.example.test");
   await visible("mira");
+  await expandLogin(panel, "mail.example.test");
   await panel.locator("article").filter({hasText: "mail.example.test"}).getByLabel("Edit login").click();
   assert.equal(await panel.locator("#password-input").inputValue(), "new-test-password");
   assert.equal(await panel.locator("textarea").inputValue(), "Existing note\n\nNew note");

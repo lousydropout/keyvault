@@ -27,7 +27,8 @@ try {
   await button("No passphrase").click();
   await panel.getByRole("checkbox").check();
   await button("Continue without passphrase").click();
-  await button("Edit login").nth(rows.length - 1).waitFor();
+  await panel.locator("article h2 button").nth(rows.length - 1).waitFor();
+  assert.equal(await button("Copy password").count(), 0);
   const session = await context.newCDPSession(panel);
   await session.send("HeapProfiler.enable");
   await session.send("HeapProfiler.collectGarbage");

@@ -136,9 +136,11 @@ Open the sign-in page and verify the address before working with a password. The
 
 The development build skips ambiguous password fields, plain-text password inputs and password creation fields. If Fill cannot identify a sign-in field, check the HTTPS site and sign-in form. Only copy a password manually if you trust that site. Clipboard history may retain the password.
 
+In the development build, login cards start collapsed. Only matches for the current site show the account name. Expand a card by selecting its website or chevron. The username, copy buttons, authenticator codes, passkey details, **Edit** and **Delete** are inside. Collapse it again to hide those details.
+
 1. Open **Vault**. Matching logins appear first in **All**. Choose **This site** to see only matches. Check the address and account, then click **‹ Fill** or **‹ Fill on …**. One click fills the visible sign-in step. For email-first sign-ins, continue on the site and click **Fill** again when the password appears. Keyvault never submits the form. The site can read filled values immediately.
-2. To find any login, select **All** and search by site, username or notes. Use the pencil to edit and select **Update credential**. Editing the vault does not change the password on the site.
-3. Use the trash icon and **Confirm delete** to remove a login and its saved sign-in methods. Check that you can still sign in first.
+2. To find any login, select **All** and search by site, username or notes. Expand the website, choose **Edit**, make your changes and select **Update credential**. Editing the vault does not change the password on the site.
+3. Expand the website and select **Delete → Confirm delete** to remove a login and its saved sign-in methods. Check that you can still sign in first.
 
 In the development build, saving `example.com` or `https://example.com` allows manual filling on HTTPS subdomains such as `login.example.com`. Check the destination shown on the button. A subdomain can be run by someone else. Saving `https://login.example.com` limits filling to that host. A nonstandard port must match exactly.
 
@@ -195,9 +197,11 @@ In a browser using the same vault key, choose **Settings → Import and export �
 
 ### Use the right kind of code
 
-**Time (TOTP)** refreshes automatically. Click the digits to copy. If the countdown is nearly over, wait for a fresh code. Check the device clock if codes fail.
+Expand the login on the Vault tab to see the authenticator controls.
 
-**Counter (HOTP)** starts at the site’s **Next counter**, often zero. **Generate code** saves the next counter. Copying again keeps the same code. **Next code** consumes another value.
+**Time (TOTP)** refreshes while the login is expanded. Click the digits to copy. If the countdown is nearly over, wait for a fresh code. Check the device clock if codes fail.
+
+**Counter (HOTP)** starts at the site’s **Next counter**, often zero. **Generate code** saves the next counter. Copying again keeps the same code. **Next code** consumes another value. Use the current code before collapsing the card. Closing it clears the displayed code and keeps the advanced counter.
 
 > **Use HOTP on one device at a time.** Sync before switching. Two offline devices can reuse a counter. If you advance too far, follow the site’s instructions to resynchronize.
 

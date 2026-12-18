@@ -235,6 +235,7 @@ describe("mounted extension persistence", () => {
     storage.values[PENDING_CREDS] = JSON.stringify([edit]);
     await migrate();
     const { getByRole } = render(createElement(CredentialCard, { cred: await indexLogin(edit), tab: undefined }));
+    fireEvent.click(getByRole("button", { name: "example.com" }));
     const button = getByRole("button", { name: "Delete login" });
     await waitFor(() => expect(button).not.toBeDisabled());
     await act(async () => { fireEvent.click(button); });

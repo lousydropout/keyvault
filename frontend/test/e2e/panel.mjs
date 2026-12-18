@@ -1,3 +1,4 @@
+import { expandLogin } from "./login-card.mjs";
 // Smoke-test a Chrome upgrade in a temporary profile with synthetic data.
 // Use PANEL_SCREENSHOTS to save optional previews. All remote services are mocked.
 import assert from "node:assert/strict";
@@ -116,8 +117,23 @@ try {
   await button("Show new passphrase").waitFor();
   assert.equal(await password.inputValue(), passphrase);
   await button("Encrypt local vault").click();
+  const firstCard = panel.getByRole("article").first();
+  const toggle = firstCard.locator("h2 button");
+  await toggle.waitFor();
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  assert.equal(await panel.getByText(name).count(), 0);
+  assert.equal(await panel.getByText("work-account").count(), 0);
+  assert.equal(await button("Copy password").count(), 0);
+  await toggle.focus();
+  await toggle.press("Enter");
   await panel.getByText(name).waitFor();
-  await panel.getByText("work-account").waitFor();
+  await button("Copy username").waitFor();
+  await button("Copy password").waitFor();
+  await button("Delete login").click();
+  await toggle.press("Space");
+  assert.equal(await panel.getByText(name).count(), 0);
+  assert.equal(await button("Confirm delete").count(), 0);
+  assert.equal(await button("Copy username").count(), 0);
   const disk = await worker.evaluate(() => chrome.storage.local.get(null));
   for (const field of ["jwk", "credsByUrl", "pendingCreds", "githubRepos"]) assert.equal(disk[field].sealed, 1);
   for (const secret of [name, repo, "synthetic-token", "synthetic password", passphrase, code]) assert(!JSON.stringify(disk).includes(secret));
@@ -125,13 +141,16 @@ try {
   const search = panel.getByLabel("Search credentials");
   await search.fill("work-");
   assert.equal(await panel.getByRole("article").count(), 1);
+  assert.equal(await panel.getByText("work-account").count(), 0);
   await search.fill("synthetic password");
   assert.equal(await panel.getByRole("article").count(), 0);
   await button("Clear search").click();
+  await expandLogin(panel);
   await button("Edit login").first().click();
   await panel.getByLabel("Authenticator", { exact: true }).fill(otp);
   await checkEye(panel.locator("#otp-key"), "authenticator setup key");
   await button("Update credential").click();
+  await expandLogin(panel);
   await button("Copy one-time code").waitFor();
   await check("vault");
   await button("New login").click();
@@ -224,6 +243,7 @@ try {
   await password.fill(passphrase);
   await checkEye(password, "passphrase");
   await button("Unlock").click();
+  await expandLogin(panel);
   await panel.getByText(name).waitFor();
   await button("Copy one-time code").waitFor();
   await button("Lock vault").click();
@@ -235,6 +255,7 @@ try {
   await confirm.fill(passphrase + " reset");
   await panel.getByRole("checkbox", { name: "I saved my recovery code" }).check();
   await button("Reset passphrase").click();
+  await expandLogin(panel);
   await panel.getByText(name).waitFor();
   await button("Settings").click();
   const logout = button("Log out");
@@ -246,6 +267,7 @@ try {
   await reviewLogout.waitFor();
   assert.equal(await panel.getByRole("alertdialog").count(), 0);
   await button("Vault").click();
+  await expandLogin(panel);
   await panel.getByText(name).waitFor();
   await button("Settings").click();
   await logout.waitFor();

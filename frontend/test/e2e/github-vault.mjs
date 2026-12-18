@@ -1,3 +1,4 @@
+import { expandLogin } from "./login-card.mjs";
 // Run against a built extension. All GitHub calls go to the in-memory fixture.
 // Never obtain a real token, create a remote repo or contact a wallet.
 import { chromium } from "playwright-core";
@@ -442,10 +443,13 @@ async function logoutAndRestore(p, backupFile = backup) {
   await panel.getByLabel("Checkpoint receipt (optional)").setInputFiles(checkpoint);
   await click("Restore from GitHub");
   if (backupFile === backup) {
+    await expandLogin(panel);
     await visible("demo-login");
     await button("Copy one-time code").waitFor();
   } else {
+    await expandLogin(panel, "previous.test");
     await visible("prior login");
+    await expandLogin(panel, "queued.test");
     await visible("pending login");
   }
   await checkDisk(p);
@@ -620,6 +624,7 @@ async function runVaultScenario() {
     await panel.getByLabel("Signed checkpoint (optional)").setInputFiles(proof);
     await access("Google Drive");
     await click("Restore from Google Drive");
+    await expandLogin(panel);
     await visible("demo-login");
     assert.equal(writes.length, 2);
     assert.equal(JSON.stringify([...objects, ...drive]), remote);
@@ -689,9 +694,11 @@ async function runVaultScenario() {
   console.log("PASS created a private repository, signed and uploaded a login and OTP without a wallet");
   await logoutAndRestore(a);
   const b = await restore(backup);
+  await expandLogin(b.panel);
   await b.visible("demo-login");
   await b.button("Copy one-time code").waitFor();
   await checkDisk(b);
+  await expandLogin(b.panel);
   await b.click("Edit login");
   assert.equal(await b.panel.locator("#password-input").inputValue(), "synthetic-password");
   await b.panel.locator("#username").fill("second device");
@@ -700,10 +707,12 @@ async function runVaultScenario() {
   await a.click("Sync now");
   await a.visible("Verified on GitHub");
   await a.click("Vault");
+  await expandLogin(a.panel);
   await a.visible("second device");
   await a.click("Lock vault");
   await a.panel.locator("[name=password]").fill(passphrase + " new");
   await a.click("Unlock");
+  await expandLogin(a.panel);
   await a.visible("second device");
   console.log("PASS restored into another profile, synced back and reopened the local vault");
   await a.click("Settings");
@@ -726,6 +735,7 @@ async function runVaultScenario() {
   await a.click("Disconnect GitHub");
   await a.visible("Disconnected");
   await a.click("Vault");
+  await expandLogin(a.panel);
   await a.click("Edit login");
   await a.panel.locator("#username").fill("offline copy");
   await a.click("Update credential");
@@ -735,6 +745,7 @@ async function runVaultScenario() {
   await a.panel.getByText(/1 pending change/).waitFor();
   await preview(a.panel, "github-logout-pending");
   await a.click("Cancel");
+  await expandLogin(b.panel);
   await b.click("Edit login");
   await b.panel.locator("#username").fill("remote copy");
   await b.click("Update credential");
@@ -752,9 +763,11 @@ async function runVaultScenario() {
   await b.click("Sync now");
   await b.visible("Verified on GitHub");
   await b.click("Vault");
+  await expandLogin(b.panel);
   await b.visible("offline copy");
   console.log("PASS kept both concurrent changes until manual resolution and converged");
   await a.click("Vault");
+  await expandLogin(a.panel);
   await a.click("Delete login");
   await a.click("Confirm delete");
   await waitForWrites(6);
@@ -804,14 +817,19 @@ async function runVaultScenario() {
   await c.download(join(temp, "old.json"));
   await c.click("Switch to GitHub");
   await c.click("Vault");
+  await expandLogin(c.panel, "previous.test");
   await c.visible("prior login");
+  await expandLogin(c.panel, "queued.test");
   await c.visible("pending login");
   await logoutAndRestore(c, join(temp, "old.json"));
   const d = await restore(join(temp, "old.json"));
+  await expandLogin(d.panel, "previous.test");
   await d.visible("prior login");
+  await expandLogin(d.panel, "queued.test");
   await d.visible("pending login");
   const search = d.panel.getByLabel("Search credentials");
   await search.fill("secondary.example.org");
+  await expandLogin(d.panel, "previous.test");
   await d.visible("prior login");
   await d.panel.getByText("pending login", { exact: true }).waitFor({ state: "hidden" });
   await search.fill("");
@@ -849,6 +867,7 @@ async function runVaultScenario() {
   await legacy.click("Check repository");
   await legacy.panel.getByLabel("Vault backup").setInputFiles(join(temp, "old.json"));
   await legacy.click("Import and start sync");
+  await expandLogin(legacy.panel);
   await legacy.visible("legacy login");
   assert.equal(writes.length, 8);
   assert.deepEqual(errors, []);
@@ -900,7 +919,9 @@ async function runVaultScenario() {
     for (const part of parts.values()) assert(!Buffer.from(part.content, "base64").toString().includes(secret));
   }
   const imported = await restore(originalKey);
+  await expandLogin(imported.panel);
   await imported.visible("import-test-user");
+  await expandLogin(imported.panel);
   await imported.click("Edit login");
   assert.equal(await imported.panel.locator("#password-input").inputValue(), "import-test-password");
   assert.equal(writes.length, 10);

@@ -99,6 +99,8 @@ Read the [technical paper](../docs/papers/technical-paper.md) for local field pr
 
 ## How Chrome pages and the side panel communicate
 
+Vault cards start collapsed. Current-site matches show the account name and a direct **Fill** button for passwords. Select the website to expand a login for copying, viewing an authenticator, editing or deleting. Searching by username still works when it is hidden.
+
 The Vault tab ranks exact HTTPS matches first, followed by eligible hostname matches. A saved base domain such as `example.com` can be filled on `login.example.com` with one click. A saved subdomain stays limited to that host. Keyvault shows the destination on the button for hostname matches and keeps the stored website unchanged. A username-only step receives no password. Choose **Fill** again when the password field appears. Keyvault never submits the form.
 
 To use a password on another HTTPS site, open **Vault → All → ⋯** on the login and check the address. **Fill on this site** fills once. **Add this site** remembers that exact HTTPS origin for the same login and leaves the page untouched. Remove it in **Edit login → Additional websites**. These entries sync with the encrypted credential and survive encrypted JSON transfers. Plain CSV exports only the primary website. Passkey matching stays separate.

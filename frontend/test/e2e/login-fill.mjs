@@ -1,3 +1,4 @@
+import { expandLogin } from "./login-card.mjs";
 // Exercise the packaged extension against offline, synthetic sign-in forms.
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
@@ -52,7 +53,13 @@ try {
   const first = panel.locator("article").first();
   const input = site.locator("input");
   await button("Fill").waitFor();
-  assert.equal(await first.locator("h2").innerText(), "browserbase.com");
+  assert.equal(await first.locator("h2 bdi").innerText(), "browserbase.com");
+  await first.getByText("alex2@example.org", { exact: true }).waitFor();
+  assert.equal(await panel.getByText("alex1@example.org").count(), 0);
+  assert.equal(await button("Copy username").count(), 0);
+  assert.equal(await button("Copy password").count(), 0);
+  assert.equal(await panel.locator("article h2 button[aria-expanded=true]").count(), 0);
+  if (process.env.PANEL_SCREENSHOTS) await panel.screenshot({ path: resolve(process.env.PANEL_SCREENSHOTS, "compact-vault.png"), animations: "disabled" });
   assert.equal(await input.inputValue(), "");
   await button("Fill").click();
   await panel.getByText(/Username filled/).waitFor();
@@ -79,11 +86,17 @@ try {
     await panel.getByText(/Could not identify a sign-in field/).waitFor();
   }
   assert.deepEqual(await panel.evaluate(() => window.passwordSent), [false, true]);
+  await expandLogin(panel, "b.example");
+  await panel.getByText("alex5@example.org", { exact: true }).waitFor();
+  await button("Copy username").waitFor();
   await panel.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await site.goto("https://account.apple.com/sign-in");
   const fillApple = button("Fill on account.apple.com");
   await fillApple.waitFor();
-  assert.equal(await first.locator("h2").innerText(), "apple.com");
+  assert.equal(await first.locator("h2 bdi").innerText(), "apple.com");
+  assert.equal(await panel.getByText("alex2@example.org").count(), 0);
+  assert.equal(await panel.getByText("alex5@example.org").count(), 0);
+  assert.equal(await button("Copy username").count(), 0);
   assert.equal(await panel.evaluate(() => scrollY), 0);
   await button("This site (1)").click();
   assert.equal(await input.inputValue(), "");
@@ -92,7 +105,7 @@ try {
   await fillApple.click();
   await panel.getByText(/Username filled/).waitFor();
   assert.equal(await input.inputValue(), "alex1@example.org");
-  assert.equal(await first.locator("h2").innerText(), "apple.com");
+  assert.equal(await first.locator("h2 bdi").innerText(), "apple.com");
   await site.evaluate(() => { document.querySelector("form").innerHTML = '<input type="password">'; });
   await fillApple.click();
   await panel.getByText(/Login filled/).waitFor();
@@ -108,7 +121,8 @@ try {
   // that site is separate and must never release a login by itself.
   await site.goto("https://secondary.example.org/sign-in?ignored=1");
   await button("All (8)").click();
-  const account = panel.locator("article").filter({ hasText: "alex2@example.org" });
+  const account = panel.locator("article").filter({ hasText: "browserbase.com" });
+  assert.equal(await account.getByText("alex2@example.org").count(), 0);
   const actions = account.getByRole("button", { name: "Login actions" });
   const menu = panel.getByRole("menu");
   await actions.click();
@@ -140,7 +154,7 @@ try {
   await button("This site (0)").waitFor();
   await site.goto("https://browserbase.com/sign-in");
   await button("Fill").waitFor();
-  assert.equal(await account.locator("h2").innerText(), "browserbase.com");
+  assert.equal(await account.locator("h2 bdi").innerText(), "browserbase.com");
   console.log("PASS one-time fill, separate site linking, duplicate protection and exact linked host");
 
   // Reproduce an extension reload while the user is on step two. This
@@ -187,6 +201,7 @@ try {
   await ungranted.goto("https://secondary.example.org/login");
   const linked = reopened.getByRole("button", { name: "Fill on secondary.example.org" });
   await linked.waitFor();
+  await expandLogin(reopened, "browserbase.com");
   await reopened.locator("article").filter({ hasText: "alex2@example.org" }).getByRole("button", { name: "Edit login" }).click();
   assert.equal(await reopened.locator("#URL").inputValue(), "https://browserbase.com/sign-in");
   await reopened.getByRole("heading", { name: "Additional websites" }).waitFor();

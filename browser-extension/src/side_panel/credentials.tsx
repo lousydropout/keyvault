@@ -93,7 +93,7 @@ export const Credentials = ({github = false}: {github?: boolean}) => {
     {thisSite && tab?.id !== undefined && <ManualPasskeys key={tab.id + origin} tabId={tab.id} origin={origin} />}
     {loadError ? <p role="alert">Could not read saved logins. Reopen the vault to retry.</p> :
       !entries ? <p role="status">Loading logins…</p> :
-      matches.length ? <div className="space-y-3">
+      matches.length ? <div className="space-y-2" key={origin ? `${tab?.id}:${origin}` : "unmatched"}>
         {matches.map(cred => <CredentialCard key={cred.id} cred={cred} tab={tab} />)}
       </div> : <div className="text-center py-7 px-4 space-y-2">
         <KeyRound size={26} className="text-violet-300 mx-auto mb-3" />

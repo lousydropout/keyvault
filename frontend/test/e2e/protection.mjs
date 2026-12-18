@@ -1,3 +1,4 @@
+import { expandLogin } from "./login-card.mjs";
 // Test the production Chrome extension in a temporary browser profile.
 // No network, user vault, real password or real screen-lock action is used.
 import assert from "node:assert/strict";
@@ -192,6 +193,7 @@ try {
   assert.equal(await header(), undefined);
   await panel.getByRole("checkbox").check();
   await click("Continue without passphrase");
+  await expandLogin(panel);
   await text("alex@studio.example");
   assert.equal(await btn("Lock vault").count(), 0);
   assert.equal((await header()).version, 2);
@@ -201,6 +203,7 @@ try {
   await context.close();
   await start();
   await panel.goto(address);
+  await expandLogin(panel);
   await text("alex@studio.example");
   console.log("PASS explicit no-passphrase setup, encrypted migration and browser restart");
   await settings();
@@ -231,6 +234,7 @@ try {
   await context.close();
   await start();
   await panel.goto(address);
+  await expandLogin(panel);
   await text("alex@studio.example");
   await checkCredentialBoundary();
   await panel.evaluate(() => {
@@ -309,6 +313,7 @@ try {
   await panel.reload();
   await btn("Add passphrase").waitFor();
   await click("Vault");
+  await expandLogin(panel);
   await text("alex@studio.example");
   await settings();
   await click("Log out");
