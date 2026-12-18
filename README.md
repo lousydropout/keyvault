@@ -1,5 +1,7 @@
 # Keyvault
 
+> **Which version do I have?** The [Chrome Web Store](https://chromewebstore.google.com/detail/keyvault-password-manager/mgdcnfdccekpbegddnhalbibogjohfoo) currently offers 0.2.0. Follow the [0.2.0 desktop guide](https://www.blockchainkeyvault.com/docs) for wallet setup and backups. The [illustrated guide](docs/guide/keyvault-user-guide.md) and PDF cover the **0.5.0 preview**. Check the manifest version when building from source.
+
 Keyvault encrypts your logins in the browser. Choose a [private GitHub repository](#github-vault) or a blockchain for storage. GitHub works without a wallet, smart contract, sync server or database account. The extension can also [generate TOTP and HOTP codes and create or use passkeys](#authenticator-codes-and-passkeys).
 
 [Chrome user guide](docs/guide/keyvault-user-guide.md) · [PDF guide](output/pdf/keyvault-user-guide.pdf) · [Restore after logout](#restore-on-another-device) · [Privacy policy](PRIVACY.md)
