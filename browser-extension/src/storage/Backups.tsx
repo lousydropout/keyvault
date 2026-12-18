@@ -7,8 +7,8 @@ import type { Keys } from "../sync/browserSync";
 import { sessionExpired, sessionId } from "../utils/localVault";
 import { readPending } from "../utils/loginIndex";
 import { download } from "../utils/utility";
-import { CloudAccessForm, providerName } from "./cloudViews";
-import type { Destination } from "./types";
+import { CloudAccessForm } from "./CloudSetup";
+import { providerName, type Destination } from "./types";
 
 function Copy({ copy, keys, current }: { copy: BackupCopy; keys: Keys; current: boolean }) {
   const [action, setAction] = useState<"renew" | "remove" | "working">();

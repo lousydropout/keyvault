@@ -1,4 +1,4 @@
-import { CloudSetup } from "../storage/cloudViews";
+import { CloudSetup } from "../storage/CloudSetup";
 import { readPending } from "@/utils/loginIndex";
 import { Contacts } from "./contacts";
 import { GitHubSetup } from "../github/Setup";

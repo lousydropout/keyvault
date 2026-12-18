@@ -553,6 +553,9 @@ async function runVaultScenario() {
     const { state, objects, drive, access } = await cloudFixture(panel.context(), panel, errors);
     const copy = name => panel.getByRole("article", { name: name + " backup" });
     const action = (name, label) => copy(name).getByRole("button", { name: label, exact: true }).click();
+    // Opening Sync on a long-lived panel must not fetch an obsolete storage
+    // chunk after the unpacked build has been replaced on disk.
+    await panel.evaluate(() => performance.clearResourceTimings());
     await click("Sync");
     assert.equal(await a.button("GitHub vault").getAttribute("aria-expanded"), "true");
     for (const label of ["Additional backups", "Restore on another device", "Change primary storage"])
@@ -571,6 +574,8 @@ async function runVaultScenario() {
       await copy(name).getByText("Up to date").waitFor();
     }
     await visible("Verified on GitHub");
+    assert.deepEqual(await panel.evaluate(() => performance.getEntriesByType("resource")
+      .map(entry => entry.name).filter(url => url.startsWith(location.origin + "/assets/") && url.endsWith(".js"))), []);
     assert.equal(writes.length, 1);
     await click("Vault");
     state.driveOffline = true;

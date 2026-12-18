@@ -1,6 +1,9 @@
 import { SettingsGroup } from "../components/SettingsGroup";
 import { SyncStatus } from "../components/SyncStatus";
-import { Backups, CloudAccessForm, CloudSetup, providerName } from "../storage/cloudViews";
+// Load Sync with the panel so an open vault never requests obsolete storage chunks after a rebuild.
+import Backups from "../storage/Backups";
+import { CloudAccessForm, CloudSetup } from "../storage/CloudSetup";
+import { providerName } from "../storage/types";
 import { Contacts } from "../side_panel/contacts";
 import { GenerateKeypair } from "../side_panel/generateKeypair";
 import { contactData, contactMethod, displayFingerprint, trustLabel } from "../utils/contacts";
