@@ -1,5 +1,6 @@
 import { readKeys, SecretKeyPacket, SecretSubkeyPacket } from "openpgp";
-import { maxKeyBytes, type Contact } from "./contacts";
+import type { Contact } from "./contacts";
+import { maxKeyBytes } from "./messageLimits";
 import { decryptMessage, encryptMessage, importPrivateKey } from "./openpgp";
 import type { KeypairCred } from "./credentials";
 

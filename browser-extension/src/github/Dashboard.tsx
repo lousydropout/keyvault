@@ -1,3 +1,4 @@
+import { PageMessages } from "../side_panel/pageMessages";
 import { SettingsGroup } from "../components/SettingsGroup";
 import { SyncStatus } from "../components/SyncStatus";
 // Load Sync with the panel so an open vault never requests obsolete storage chunks after a rebuild.
@@ -229,7 +230,8 @@ export function GitHubDashboard() {
         <Button className="w-full" variant="secondary" disabled={busy || !!review || !!pending || needsUpgrade}
           onClick={() => setMoving(true)}>Move to S3 or Google Drive</Button>
       </SettingsGroup>
-    </main> : view === "Contacts" ? <Contacts github blocked={!!review?.conflicts.some(c => c.local.type === 3 || c.remote.type === 3)} /> :
+    </main> : view === "Page messages" ? <PageMessages github blocked={!!review?.conflicts.some(c => c.local.type === 3 || c.remote.type === 3)} /> :
+      view === "Contacts" ? <Contacts github blocked={!!review?.conflicts.some(c => c.local.type === 3 || c.remote.type === 3)} /> :
       view === "Generate Keypair" ? <GenerateKeypair github /> :
       view === "Settings" ? <Settings github={{ repo: name, pending, status, provider }} /> : view === "New Credential" ? <AddCred /> :
       view === "Edit Credential" ? <EditCred /> : <Credentials github />}

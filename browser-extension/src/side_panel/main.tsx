@@ -1,3 +1,4 @@
+import { PageMessages } from "./pageMessages";
 import { CloudSetup } from "../storage/CloudSetup";
 import { readPending } from "@/utils/loginIndex";
 import { Contacts } from "./contacts";
@@ -279,6 +280,7 @@ const WalletRoot = ({ onGitHub, onCloud }: { onCloud: () => void; onGitHub: () =
           {view === "Settings" && <Settings onGitHub={onGitHub} onCloud={onCloud} canMove={cacheLoaded && !cacheFailure && !connection} />}
           {view === "New Credential" && <AddCred />}
           {view === "Edit Credential" && <EditCred />}
+          {view === "Page messages" && <PageMessages />}
           {view === "Contacts" && <Contacts />}
           {view === "Generate Keypair" && <GenerateKeypair />}
           {view === "Encrypt message" && <EncryptDecrypt />}

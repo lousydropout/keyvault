@@ -90,6 +90,7 @@ export async function githubContacts({ a, restore, backup, stored, sync }) {
   assert.equal(opened.data, text);
   const reply = await pgp.encrypt({ message: await pgp.createMessage({ text }), encryptionKeys: alice, signingKeys: bob.privateKey });
   await receive(a, reply, text);
+  await pageDetection(a, name, reply, text);
   const b = await restore(backup);
   await openContact(b, name);
   await b.visible("Verified");
@@ -115,4 +116,85 @@ export async function githubContacts({ a, restore, backup, stored, sync }) {
   for (const marker of [alias, name, text, "Bob-private-test", bob.publicKey.getFingerprint(), "BEGIN PGP", reply])
     assert(!data.includes(marker));
   console.log("PASS encrypted GitHub contact sync, signed exchange, restore, withdrawal of trust, historical signature checks, re-verification and deletion");
+}
+
+async function pageDetection(p, name, reply, text) {
+  const { panel, click, button, visible } = p;
+  const site = await panel.context().newPage();
+  const origin = "https://mail.example.test";
+  await site.route("**/*", route => route.fulfill({ contentType: "text/html", body:
+    "<pre></pre><div hidden></div><textarea></textarea><div contenteditable></div><blockquote></blockquote><iframe></iframe>" }));
+  await site.goto(origin);
+  await site.bringToFront();
+  await site.evaluate(armor => {
+    for (const el of document.body.children) el.textContent = armor;
+    document.querySelector("iframe").contentDocument.body.textContent = armor;
+    window.seen = [];
+    window.addEventListener("message", e => window.seen.push(e.data));
+  }, reply);
+  await menu(p, "Page messages");
+  await visible(origin);
+  assert.equal(await button("Decrypt and verify").count(), 0);
+  await click("Detect messages on this site");
+  await visible("1 encrypted message");
+  await click("Vault");
+  await panel.getByRole("button", { name: /1 encrypted message.*Review/ }).click();
+  const select = panel.getByLabel("Expected sender");
+  const sender = select.locator("option").filter({ hasText: name });
+  const choose = async () => select.selectOption(await sender.getAttribute("value"));
+  await choose();
+  await click("Decrypt and verify");
+  await visible("Verified message from " + name);
+  assert.equal(await panel.locator("pre").innerText(), text);
+  assert(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert(!await site.evaluate(text => document.body.innerText.includes(text) || JSON.stringify(window.seen).includes(text), text));
+  const stored = await panel.evaluate(() => chrome.storage.local.get(null));
+  assert.equal(stored.messageOriginsV1.sealed, 1);
+  for (const marker of [origin, reply, text]) assert(!JSON.stringify(stored).includes(marker));
+  await click("Clear message");
+  await site.evaluate(() => document.querySelector("pre").textContent += "\n-----BEGIN PGP MESSAGE-----\n\nAAAA\n-----END PGP MESSAGE-----");
+  await visible("2 encrypted messages");
+  await choose();
+  await panel.getByLabel("Message in page order").selectOption("1");
+  await click("Decrypt and verify");
+  await panel.getByText(/Unable to verify this message/).waitFor();
+  assert.equal(await panel.locator("pre").count(), 0);
+  await panel.getByLabel("Message in page order").selectOption("0");
+  await click("Decrypt and verify");
+  await visible("Verified message from " + name);
+  await site.goto("https://other.mail.example.test");
+  await visible("https://other.mail.example.test");
+  await button("Detect messages on this site").waitFor();
+  assert.equal(await panel.locator("pre").count(), 0);
+  await site.goto(origin);
+  await site.locator("pre").evaluate((el, armor) => el.textContent = armor, reply);
+  await visible("1 encrypted message");
+  await click("Stop detecting on this site");
+  await button("Detect messages on this site").waitFor();
+  assert.equal(await select.count(), 0);
+  await site.close();
+  await panel.bringToFront();
+  console.log("PASS exact-site opt-in, visible top-frame armor, signed decryption, malformed selection, privacy and navigation");
+}
+
+export async function cloudContacts(p, provider) {
+  const alias = provider + "-test-owner";
+  const name = "Trusted-contact-8273";
+  const text = "Synthetic confidential reply 4021";
+  const bob = await pgp.generateKey({ type: "ecc", curve: "curve25519Legacy", userIDs: [{ name }], format: "object" });
+  const alice = await pgp.readKey({ armoredKey: await identity(p, alias) });
+  await addContact(p, name, bob.publicKey.armor());
+  const reply = await pgp.encrypt({ message: await pgp.createMessage({ text }), encryptionKeys: alice, signingKeys: bob.privateKey });
+  await receive(p, reply, text);
+  await p.panel.getByText("Verified on " + provider, { exact: true }).first().waitFor();
+  return {
+    markers: [name, alias, text, "BEGIN PGP", bob.publicKey.getFingerprint()],
+    async restored() {
+      await openContact(p, name);
+      await p.visible("Verified");
+      await receive(p, reply, text);
+      await p.click("Vault");
+      console.log("PASS restored signed messaging identity and verified contacts on", provider);
+    },
+  };
 }

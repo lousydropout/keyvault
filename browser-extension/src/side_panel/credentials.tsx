@@ -1,3 +1,4 @@
+import { Detection } from "./pageMessages";
 import { KeyRound, Plus, RefreshCw, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Hex } from "viem";
@@ -73,6 +74,7 @@ function VaultList({ github, index, tab, origin }: {
       <h1>Credentials</h1>
       <Button size="sm" onClick={() => setView("New Credential")}><Plus size={17} />New login</Button>
     </div>
+    {import.meta.env.MODE !== "firefox" && origin && <Detection id={tab?.id} origin={origin}/>}
     <div className="relative">
       <Search size={17} className="absolute top-3 left-3 text-muted-foreground" />
       <Input aria-label="Search credentials" value={search} disabled={!tab || (thisSite && !origin)} onChange={event => setSearch(event.target.value)}

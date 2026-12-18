@@ -249,7 +249,14 @@ For an existing device-bound passkey, add another passkey on the site.
 3. Enter a message and select **Sign and encrypt**. Copy the encrypted block into your mail or chat app. Only the recipient can open this copy. To read a reply, open the sender’s entry, choose **Decrypt**, paste the signed encrypted block and select **Decrypt and check signature**.
 4. If you stop trusting the key, select **Remove trust**. This keeps the contact and blocks sending. A signature can still match a usable key without proving the sender’s identity. Verify again before resuming. Removing trust cannot recall earlier messages or revoke someone else’s key.
 
-**What survives logout?** GitHub sync includes the encrypted address book and message keys. Wait for verified sync on each browser after changing trust. Offline devices still have the old decision. With wallet storage, contacts exist only in that browser and disappear on logout. They do not transfer when you switch to GitHub. Save public certificates separately and verify them again. The login export omits contacts and message keys.
+**What survives logout?** GitHub, S3 and Drive sync include the encrypted address book and message keys. Wait for verified sync on each browser after changing trust. Offline devices still have the old decision. With wallet storage, contacts exist only in that browser and disappear on logout. They do not transfer when you switch to GitHub. Save public certificates separately and verify them again. The login export omits contacts and message keys.
+
+### Read an encrypted message on a website
+
+1. Open the HTTPS page containing a signed OpenPGP message. In the unlocked Chrome extension, open **Tools → Page messages**, check the address and select **Detect messages on this site**. Each subdomain and port needs its own opt-in.
+2. Leave **Vault** or **Page messages** open. Select **Review** from Vault when the message count appears. If several blocks are visible, select one by page order.
+3. Choose the expected verified sender, check the two fingerprints and select **Decrypt and verify**. The text appears only inside Keyvault. Select **Clear message** when finished. Unsigned messages and invalid signatures stay closed.
+4. Use **Stop detecting on this site** or remove an entry under **Enabled sites**. The encrypted list stays in this browser. Detection skips editors, quoted sections it recognizes, hidden content and frames. If the scan misses a message, use the manual Contacts workflow.
 
 ## Back up your passwords
 

@@ -32,6 +32,8 @@ const files = [
   ...manifest.content_scripts.flatMap(script => script.js), ...Object.values(manifest.icons),
   ...readdirSync("dist/assets").filter(name => /^[\w-]+\.(js|css)$/.test(name)).map(name => "assets/" + name),
 ];
+const worker = files.find(file => /^assets\/pageDecrypt-[\w-]+\.js$/.test(file));
+assert(worker && panel.includes(worker.split("/")[1]), "Missing OpenPGP decryption worker");
 for (const file of files) {
   assert(/^[\w./-]+$/.test(file) && !file.includes("..") && !file.startsWith("/"));
   assert(lstatSync("dist/" + file).isFile());

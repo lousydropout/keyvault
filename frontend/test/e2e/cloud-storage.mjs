@@ -1,3 +1,4 @@
+import { cloudContacts } from "./contact-scenarios.mjs";
 import { expandLogin } from "./login-card.mjs";
 import { cloudFixture } from "./cloud-fixture.mjs";
 // Disposable Chromium profile, synthetic keys and intercepted provider requests only.
@@ -55,6 +56,9 @@ try {
     await click("Add credential");
     await click("Sync");
     await visible(status);
+    const contacts = await cloudContacts({ panel, button, click, visible }, name);
+    await click("Sync");
+    await visible(status);
     await click("Restore on another device");
     await download("Download checkpoint", checkpoint);
     await panel.getByText("Disconnect or update access").click();
@@ -64,7 +68,7 @@ try {
     await visible(status);
     const raw = JSON.stringify(await worker.evaluate(() => chrome.storage.local.get(null)));
     for (const text of [raw, JSON.stringify([...objects, ...drive])])
-      for (const secret of ["synthetic-test-token", "synthetic-test-secret", "demo-login", "synthetic-password", "demo.test", pass])
+      for (const secret of ["synthetic-test-token", "synthetic-test-secret", "demo-login", "synthetic-password", "demo.test", pass, ...contacts.markers])
         assert(!text.includes(secret));
     await click("Settings");
     await click("Log out");
@@ -81,6 +85,7 @@ try {
     await click("Restore from " + name);
     await expandLogin(panel);
     await visible("demo-login");
+    await contacts.restored();
     if (name === "S3") {
       const before = JSON.stringify([...objects]);
       await click("Sync");
@@ -109,7 +114,7 @@ try {
   }
   assert.deepEqual(errors, []);
 } catch (error) {
-  console.log(errors, await panel.locator("body").innerText());
+  console.log(errors);
   throw error;
 } finally {
   await ctx.close();

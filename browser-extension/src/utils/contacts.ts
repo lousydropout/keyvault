@@ -1,8 +1,9 @@
+import { maxKeyBytes } from "./messageLimits";
 import { CONTACT_TYPE, CURRENT_VERSION, credentialRevisionKey, generateId, isContactCred, type ContactCred, type Cred } from "./credentials";
 
 export const contactMethod = "openpgp-v1";
 export const localContacts = "localContactsV1";
-export const maxKeyBytes = 128 * 1024;
+export { maxKeyBytes };
 export type Trust = "unverified" | "verified" | "untrusted" | "deleted";
 export type Contact = { row: ContactCred; certificate: string; trust: Trust };
 export const displayFingerprint = (value: string) => value.toUpperCase().match(/.{1,4}/g)?.join(" ") ?? "";
