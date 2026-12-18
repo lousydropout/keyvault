@@ -1,5 +1,5 @@
 import { VaultGate } from "../../../browser-extension/src/side_panel/VaultGate";
-import { closeVault, unlockVault, protect, reveal, newRecoveryCode, HEADER } from "../../../browser-extension/src/utils/localVault";
+import { closeVault, logoutVault, saveVaultData, unlockVault, protect, reveal, newRecoveryCode, HEADER } from "../../../browser-extension/src/utils/localVault";
 import { webcrypto } from "node:crypto";
 import { act, fireEvent, render, renderHook, waitFor } from "@testing-library/react";
 import { createElement } from "react";
@@ -9,11 +9,15 @@ import { useCryptoKeyManager } from "../../../browser-extension/src/hooks/useCry
 import { Sync } from "../../../browser-extension/src/side_panel/sync";
 import { ENCRYPTEDS, PENDING_CREDS } from "../../../browser-extension/src/constants/hookVariables";
 import { CredentialCard } from "../../../browser-extension/src/side_panel/credentialCard";
-import { PasswordAdditionCred } from "../../../browser-extension/src/utils/credentials";
+import { withCurrentLogins } from "../../../browser-extension/src/utils/loginStore";
+import { advanceHotp, parseOtp } from "../../../browser-extension/src/utils/otp";
+import { updatePasswordCred, PasswordAdditionCred } from "../../../browser-extension/src/utils/credentials";
 
 type Changes = Record<string, { newValue: unknown }>;
 const storage = vi.hoisted(() => ({
   values: {} as Record<string, unknown>,
+  session: {} as Record<string, unknown>,
+  clearFailure: "",
   listeners: new Set<(changes: Changes, area: string) => void>(),
   readGate: undefined as (() => Promise<void>) | undefined,
   writeGate: undefined as (() => Promise<void>) | undefined,
@@ -29,15 +33,23 @@ vi.mock("@/components/GitHubSync", () => ({ GitHubSync: (props: { onPushSuccess?
 vi.mock("webextension-polyfill", () => {
   const area = (name: string) => ({
     get: async () => {
-      const snapshot = { ...storage.values };
+      const snapshot = { ...(name === "local" ? storage.values : storage.session) };
       await storage.readGate?.();
       return snapshot;
     },
     set: async (values: Record<string, unknown>) => {
       await storage.writeGate?.();
-      Object.assign(storage.values, values);
+      Object.assign(name === "local" ? storage.values : storage.session, values);
       const changes = Object.fromEntries(Object.entries(values).map(([key, newValue]) => [key, { newValue }]));
       queueMicrotask(() => storage.listeners.forEach((listener) => listener(changes, name)));
+    },
+    clear: async () => {
+      if (storage.clearFailure === name) throw new Error("clear failed");
+      const previous = name === "local" ? storage.values : storage.session;
+      if (name === "local") storage.values = {};
+      else storage.session = {};
+      const changes = Object.fromEntries(Object.keys(previous).map(key => [key, { newValue: undefined }]));
+      queueMicrotask(() => storage.listeners.forEach(listener => listener(changes, name)));
     },
   });
   return { default: { storage: {
@@ -58,6 +70,8 @@ async function migrate() {
 beforeEach(() => {
   closeVault();
   storage.values = {};
+  storage.session = {};
+  storage.clearFailure = "";
   storage.listeners.clear();
   storage.readGate = undefined;
   storage.writeGate = undefined;
@@ -75,6 +89,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("mounted extension persistence", () => {
   it("does not acknowledge a save before persistence finishes", async () => {
+    await migrate();
     let finish!: () => void;
     storage.writeGate = () => new Promise<void>((resolve) => { finish = resolve; });
     const { result } = renderHook(() => useBrowserStoreLocal<string[]>("pending", []));
@@ -88,6 +103,7 @@ describe("mounted extension persistence", () => {
   });
 
   it("preserves saved state on failure and allows a subsequent retry", async () => {
+    await migrate();
     storage.values.pending = JSON.stringify(["existing"]);
     const { result } = renderHook(() => useBrowserStoreLocal<string[]>("pending", []));
     await waitFor(() => expect(result.current[2]).toBe(true));
@@ -129,6 +145,7 @@ describe("mounted extension persistence", () => {
     expect(result.current[2]).toBe(true);
   });
   it("preserves two functional additions made in one render", async () => {
+    await migrate();
     const { result } = renderHook(() => useBrowserStoreLocal<string[]>("pending", []));
     await waitFor(() => expect(result.current[2]).toBe(true));
     await act(async () => {
@@ -140,6 +157,7 @@ describe("mounted extension persistence", () => {
   });
 
   it("preserves additions from two mounted consumers before change events arrive", async () => {
+    await migrate();
     const first = renderHook(() => useBrowserStoreLocal<string[]>("pending", []));
     const second = renderHook(() => useBrowserStoreLocal<string[]>("pending", []));
     await waitFor(() => {
@@ -156,6 +174,7 @@ describe("mounted extension persistence", () => {
   });
 
   it("restores a persisted revision after unmount and remount", async () => {
+    await migrate();
     const first = renderHook(() => useBrowserStoreLocal<string[]>("pending", []));
     await waitFor(() => expect(first.result.current[2]).toBe(true));
     await act(async () => first.result.current[1](["saved-locally"]));
@@ -214,15 +233,40 @@ describe("mounted extension persistence", () => {
     storage.values[PENDING_CREDS] = JSON.stringify([edit]);
     await migrate();
     const { getByRole } = render(createElement(CredentialCard, { cred: edit, tab: undefined }));
-    const button = getByRole("button", { name: "DELETE" });
+    const button = getByRole("button", { name: "Delete login" });
     await waitFor(() => expect(button).not.toBeDisabled());
     await act(async () => { fireEvent.click(button); });
+    await act(async () => { fireEvent.click(getByRole("button", { name: "Confirm delete" })); });
     await waitFor(async () => expect(JSON.parse(await reveal(PENDING_CREDS, storage.values[PENDING_CREDS]) as string)).toHaveLength(2));
     const pending = JSON.parse(await reveal(PENDING_CREDS, storage.values[PENDING_CREDS]) as string);
     expect(pending).toHaveLength(2);
     expect(pending[0]).toEqual(edit);
     expect(pending[1]).toMatchObject({ id: edit.id, isDeleted: true });
   });
+});
+
+describe("authenticator updates", () => {
+  it("allows only one HOTP reservation per revision and never acknowledges a failed write", async () => {
+    const otp = parseOtp("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "hotp");
+    const login: PasswordAdditionCred = {
+      version: 1, type: 0, id: 1, timestamp: 1, isDeleted: false,
+      url: "https://example.com", username: "synthetic", password: "", description: "", otp,
+    };
+    storage.values[PENDING_CREDS] = JSON.stringify([login]);
+    await migrate();
+    const next = updatePasswordCred(login, { otp: advanceHotp(otp) });
+    const advance = () => withCurrentLogins((_, append) => append(next, login));
+    storage.writeGate = async () => { throw new Error("Quota exceeded"); };
+    await expect(advance()).rejects.toThrow("Quota exceeded");
+    storage.writeGate = undefined;
+    const results = await Promise.allSettled([advance(), advance()]);
+    expect(results.map(result => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(JSON.stringify(storage.values)).not.toContain(otp.secret);
+    closeVault();
+    await unlockVault("unlock", passphrase);
+    expect(await withCurrentLogins(logins => logins)).toEqual([next]);
+    await expect(advance()).rejects.toThrow("changed");
+  }, 15000);
 });
 
 describe("local vault protection", () => {
@@ -281,7 +325,66 @@ describe("local vault protection", () => {
   });
 });
 
+describe("log out", () => {
+  it("finishes in-flight writes, clears both stores, and rejects queued writes", async () => {
+    await migrate();
+    storage.session.view = "Settings";
+    let finish!: () => void;
+    storage.writeGate = () => new Promise<void>(resolve => { finish = resolve; });
+    const writing = saveVaultData("local", { jwk: await protect("jwk", "test key") });
+    await waitFor(() => expect(finish).toBeDefined());
+    const clearing = logoutVault();
+    const late = saveVaultData("session", { view: "Settings" });
+    finish();
+    await writing;
+    await clearing;
+    await expect(late).rejects.toThrow("session ended");
+    expect(storage.values).toEqual({});
+    expect(storage.session).toEqual({});
+    await expect(protect("jwk", "anything")).rejects.toThrow("locked");
+  });
+
+  it("prevents a stale panel from writing to or clearing a replacement vault", async () => {
+    await migrate();
+    const replacement = { ...storage.values[HEADER] as object, recovery: "another profile key" };
+    storage.values[HEADER] = replacement;
+    await expect(saveVaultData("local", { step: "4" })).rejects.toThrow("session ended");
+    await expect(logoutVault()).rejects.toThrow("session ended");
+    expect(storage.values).toEqual({ [HEADER]: replacement });
+  });
+
+  it.each(["local", "session"])("preserves the encrypted vault when clearing %s fails", async area => {
+    storage.values.pendingCreds = "saved locally";
+    await migrate();
+    const before = structuredClone(storage.values);
+    storage.clearFailure = area;
+    await expect(logoutVault()).rejects.toThrow("clear failed");
+    expect(storage.values).toEqual(before);
+    await unlockVault("unlock", passphrase);
+    expect(await reveal("pendingCreds", storage.values.pendingCreds)).toBe("saved locally");
+  }, 12000);
+});
+
 describe("vault screen", () => {
+  it("reveals each field separately and hides secrets again when the panel loses focus", async () => {
+    const view = render(createElement(VaultGate, { children: "Private dashboard" }));
+    const password = await view.findByLabelText("New passphrase");
+    const confirmation = view.getByLabelText("Confirm passphrase");
+    fireEvent.change(password, { target: { value: passphrase } });
+    expect(password.getAttribute("type")).toBe("password");
+    expect(view.container.querySelector("code")).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "Show new passphrase" }));
+    expect(password.getAttribute("type")).toBe("text");
+    expect(confirmation.getAttribute("type")).toBe("password");
+    fireEvent.click(view.getByRole("button", { name: "Show recovery code" }));
+    expect(view.container.querySelector("code")?.textContent).toHaveLength(44);
+    fireEvent(window, new Event("blur"));
+    expect(password.getAttribute("type")).toBe("password");
+    expect((password as HTMLInputElement).value).toBe(passphrase);
+    expect(view.container.querySelector("code")).toBeNull();
+    expect(storage.values[HEADER]).toBeUndefined();
+  });
+
   it("gates the panel during setup, lock and subsequent unlock", async () => {
     const view = render(createElement(VaultGate, { children: "Private dashboard" }));
     expect(view.queryByText("Private dashboard")).toBeNull();

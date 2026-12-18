@@ -98,8 +98,8 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
     }
 
     return (
-      <div className="flex flex-col gap-4 px-2 py-4">
-        <h1 className="text-4xl text-center mt-4">
+      <div className="page">
+        <h1 className="text-[22px]">
           {isNew ? "No account was detected" : "Account reset"}
         </h1>
         {allChainStatuses.some(status => status.status === "error") &&
@@ -112,19 +112,19 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
         }}>Generate new vault key</Button>}
         {keyError && <p role="alert">{keyError}</p>}
         {backup && <>
-        <p className="text-xl mt-4">
+        <p className="hint">
           Save this unencrypted backup somewhere safe. Anyone with the file can read your vault and sign sync updates.
         </p>
         <Button
-          className="border rounded-xl"
+          className="rounded-lg"
           onClick={() => download(backup, "format" in backup ? "keyvault_backup.json" : "encryption_key.json")}
         >
           Download vault backup
         </Button>
 
-        <p className="text-xl mt-4">When ready, click "Done with setup".</p>
+        <p className="hint">When ready, click "Done with setup".</p>
         <Button
-          className="border rounded-xl"
+          className="rounded-lg"
           onClick={() => setStep(DASHBOARD)}
         >
           Done with setup
@@ -134,12 +134,12 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
         {isNew && (
           <>
             <CustomSeparator text="Or" />
-            <p className="text-lg text-slate-300">
+            <p className="text-sm text-slate-300">
               Already have a vault backup or an older encryption key?
             </p>
             <Button
               variant="outline"
-              className="border rounded-xl"
+              className="rounded-lg"
               onClick={() => setShowImport(true)}
             >
               Import existing backup
@@ -149,7 +149,7 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
 
         <Button
           variant="ghost"
-          className="mt-4 text-slate-400 hover:text-white"
+          className="mt-4 text-muted-foreground hover:text-white"
           onClick={handleBack}
         >
           ← Use a different wallet
@@ -211,15 +211,15 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
     }, [candidate]);
 
     return (
-      <div className="flex flex-col gap-4 px-2 py-4">
-        <h1 className="text-4xl text-center mt-4">Import vault backup</h1>
-        <p className="text-xl mt-4">
+      <div className="page">
+        <h1 className="text-[22px]">Import vault backup</h1>
+        <p className="hint">
           Select your vault backup or legacy encryption key JSON file.
         </p>
         <Input
           type="file"
           id="backup-file-selector"
-          className="cursor-pointer"
+          className="cursor-pointer w-full"
           onChange={handleFileUpload}
         />
         {fileErrorMessage && (
@@ -228,19 +228,19 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
 
         <CustomSeparator text="Alternatively" />
 
-        <p className="text-xl">
+        <p className="text-sm">
           Paste the contents of your backup here.
         </p>
         <Textarea id="backupInput" autoComplete="off" spellCheck={false} className="min-h-24" />
         {errorMessage && <p className="text-red-400">{errorMessage}</p>}
-        <Button className="border rounded-xl" onClick={parsePastedBackup}>
+        <Button className="rounded-lg" onClick={parsePastedBackup}>
           Import key
         </Button>
 
         {onBack && (
           <Button
             variant="ghost"
-            className="mt-4 text-slate-400 hover:text-white"
+            className="mt-4 text-muted-foreground hover:text-white"
             onClick={onBack}
           >
             ← Back
@@ -257,20 +257,20 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
 
     if (importAccount === null) {
       return (
-        <div className="flex flex-col gap-4 px-2 py-4">
-          <h1 className="text-4xl text-center mt-4">Account found</h1>
-          <p className="text-xl mt-4">
+        <div className="page">
+          <h1 className="text-[22px]">Account found</h1>
+          <p className="hint">
             Would you like to restore your vault backup or reset your account?
           </p>
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-2">
             <Button
-              className="border rounded-xl"
+              className="rounded-lg"
               onClick={() => setImportAccount(true)}
             >
               Import vault backup
             </Button>
             <Button
-              className="border rounded-xl"
+              className="rounded-lg"
               onClick={() => setImportAccount(false)}
             >
               Reset account
@@ -278,7 +278,7 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
           </div>
           <Button
             variant="ghost"
-            className="mt-4 text-slate-400 hover:text-white"
+            className="mt-4 text-muted-foreground hover:text-white"
             onClick={handleBack}
           >
             ← Use a different wallet
@@ -295,7 +295,7 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
   // Chain status icon component
   const ChainStatusIcon = ({ status }: { status: ChainStatus }) => {
     if (discoveryState === "loading") {
-      return <Loader2 className="w-5 h-5 text-slate-400 animate-spin" />;
+      return <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />;
     }
     switch (status.status) {
       case "found":
@@ -383,8 +383,8 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
 
   // Main discovery view
   return (
-    <div className="flex flex-col gap-4 px-2 py-4">
-      <h1 className="text-4xl text-center mt-4">
+    <div className="page">
+      <h1 className="text-[22px]">
         {discoveryState === "loading" ? "Searching for existing accounts" : "Accounts search"}
       </h1>
 
@@ -396,10 +396,10 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
           Object.values(CHAIN_CONFIGS).map((config) => (
             <div
               key={config.chain.id}
-              className="flex items-center justify-between p-3 rounded-lg bg-slate-800"
+              className="flex items-center justify-between p-3 rounded-lg bg-card"
             >
-              <span className="text-lg">{config.name}</span>
-              <Loader2 className="w-5 h-5 text-slate-400 animate-spin" />
+              <span className="text-sm">{config.name}</span>
+              <Loader2 className="w-5 h-5 text-muted-foreground animate-spin" />
             </div>
           ))
         ) : (
@@ -415,8 +415,8 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
                   isSelected
                     ? "bg-slate-700 border-2 border-green-500"
                     : isFound
-                    ? "bg-slate-800 border border-slate-600 cursor-pointer hover:bg-slate-700 hover:border-green-500/50"
-                    : "bg-slate-800/50"
+                    ? "bg-card border border-slate-600 cursor-pointer hover:bg-slate-700 hover:border-green-500/50"
+                    : "bg-card/50"
                 }`}
                 onClick={() => {
                   if (isFound) {
@@ -427,7 +427,7 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
               >
                 <div className="flex items-center gap-3">
                   <ChainStatusIcon status={status} />
-                  <span className={`text-lg ${isFound ? "text-white" : "text-slate-400"}`}>
+                  <span className={`text-sm ${isFound ? "text-white" : "text-muted-foreground"}`}>
                     {status.chainName}
                   </span>
                 </div>
@@ -450,18 +450,18 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
         <div className="flex flex-col gap-4 mt-6">
           {activeChain ? (
             <>
-              <p className="text-lg text-center text-slate-300">
+              <p className="text-sm text-center text-slate-300">
                 Using <span className="text-white font-medium">{activeChain.chainName}</span>
               </p>
-              <div className="flex gap-4 justify-center">
+              <div className="flex flex-wrap gap-2 justify-center">
                 <Button
-                  className="border rounded-xl"
+                  className="rounded-lg"
                   onClick={handleImport}
                 >
                   Import vault backup
                 </Button>
                 <Button
-                  className="border rounded-xl"
+                  className="rounded-lg"
                   variant="outline"
                   onClick={handleReset}
                 >
@@ -470,7 +470,7 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
               </div>
             </>
           ) : (
-            <p className="text-slate-400 text-center">
+            <p className="text-muted-foreground text-center">
               Select a chain above to continue
             </p>
           )}

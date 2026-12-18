@@ -42,3 +42,29 @@ for (const name of ["chrome", "firefox"]) {
     expect(listeners.size).toBe(0);
   });
 }
+
+for (const name of ["chrome", "firefox"]) {
+  it(name + " sends only public message-key fields to the selected wallet page", () => {
+    const origin = "https://wallet.example.test";
+    const location = { origin, pathname: "/other" };
+    const posts: unknown[] = [];
+    const window = {
+      get top() { return this; },
+      addEventListener() {},
+      postMessage(message: unknown, target: string) { posts.push({ message, target }); },
+    };
+    let receive!: (message: unknown, sender: unknown, reply: (value: unknown) => void) => void;
+    const chrome = { runtime: { onMessage: { addListener(fn: typeof receive) { receive = fn; } } } };
+    runInNewContext(readFileSync(new URL("./contentScript." + name + ".js", import.meta.url), "utf8"),
+      { chrome, window, location });
+    const data = { address: "0xabc", pubkey: "synthetic", chainId: 8453 };
+    const send = (origin: string) => receive({ origin, type: "FROM_EXTENSION", action: "sharePublicKey",
+      data: { ...data, privateKey: "excluded" } }, {}, () => {});
+    send(origin);
+    location.pathname = "/updatePublicKey";
+    send("https://other.example.test");
+    expect(posts).toHaveLength(0);
+    send(origin);
+    expect(posts).toEqual([{ target: origin, message: { type: "FROM_EXTENSION", data } }]);
+  });
+}

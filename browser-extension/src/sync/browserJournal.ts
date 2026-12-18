@@ -1,5 +1,5 @@
 import browser from "webextension-polyfill";
-import { protect, reveal, sessionId } from "../utils/localVault";
+import { protect, reveal, saveVaultData, sessionId } from "../utils/localVault";
 import { emptyJournal, type Scope, type Store } from "./protocol";
 
 const field = "syncJournalV1";
@@ -29,7 +29,7 @@ export function protectedStore<State>(field: string, initial: State) {
         if (original !== next) {
           const box = await protect(field, next);
           assertActive();
-          await browser.storage.local.set({ [field]: box });
+          await saveVaultData("local", { [field]: box });
         }
         assertActive();
         return result;

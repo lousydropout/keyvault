@@ -1,191 +1,93 @@
-import { View } from "@/components/header";
+import { ExternalLink, KeySquare } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Hex } from "viem";
 import { Button } from "@/components/ui/button";
-import { useChain } from "@/side_panel/chain";
-import { CHAIN_CONFIGS } from "@/constants/chains";
-import {
-  KEYPAIRS,
-  PENDING_CREDS,
-  PUBKEY,
-  VIEW,
-} from "@/constants/hookVariables";
+import { View } from "@/components/header";
+import { KEYPAIRS, PENDING_CREDS, PUBKEY, VIEW } from "@/constants/hookVariables";
 import { useBrowserStore, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
-import { logger } from "@/utils/logger";
 import { createKeypairCred, Cred, KeypairCred } from "@/utils/credentials";
 import { getPublicKey } from "@/utils/getPublicKey";
 import { genKey } from "@/utils/openpgp";
-import { useEffect, useState } from "react";
-import { Hex } from "viem";
+import { useChain } from "./chain";
 
-const shorten = (s: string) => {
-  return s.slice(0, 6) + "..." + s.slice(s.length - 6);
-};
-
-export const GenerateKeypair = () => {
-  const { chainId } = useChain();
-  const [_pendingCreds, setPendingCreds] = useBrowserStoreLocal<Cred[]>(
-    PENDING_CREDS,
-    []
-  );
-  const [keypairs, setKeypairs] = useBrowserStoreLocal<KeypairCred[]>(
-    KEYPAIRS,
-    []
-  );
-  const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
-  const [_view, setView] = useBrowserStore<View>(VIEW, "New Credential");
-  const [publicKey, setPublicKey] = useState<string>("");
-  const [matches, setMatches] = useState<boolean>(false);
-  const [tabIds, setTabIds] = useState<number[]>([]);
-  const [sent, setSent] = useState<boolean>(false);
+export function GenerateKeypair() {
+  const { chainId, chainConfig } = useChain();
+  const [, setPending] = useBrowserStoreLocal<Cred[]>(PENDING_CREDS, []);
+  const [pairs, setPairs, loaded, failure] = useBrowserStoreLocal<KeypairCred[]>(KEYPAIRS, []);
+  const [wallet] = useBrowserStoreLocal<string>(PUBKEY, "");
+  const [, setView] = useBrowserStore<View>(VIEW, "Generate Keypair");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [published, setPublished] = useState("");
+  const [tabId, setTabId] = useState<number>();
+  const [sent, setSent] = useState(false);
+  const pair = pairs[pairs.length - 1];
+  const matches = pair && published === pair.publicKey;
+  const url = new URL("/updatePublicKey", chainConfig.dappUrl);
 
   useEffect(() => {
-    if (!pubkey) return;
-    getPublicKey(pubkey as Hex, chainId).then((key) => {
-      if (key) setPublicKey(key);
-    });
-  }, [pubkey, chainId]);
-
-  useEffect(() => {
-    const intervalId = setInterval(() => {
-      if (sent) {
-        getPublicKey(pubkey as Hex, chainId).then((key) => {
-          if (key) setPublicKey(key);
-        });
-      }
-    }, 10000);
-
-    return () => clearInterval(intervalId);
-  }, [sent, chainId]);
-
-  useEffect(() => {
-    if (!keypairs || !publicKey) return;
-
-    if (keypairs.map((u) => u.publicKey).includes(publicKey)) {
-      setMatches(true);
+    if (!wallet || !pair || matches) return;
+    let active = true;
+    function check() {
+      void getPublicKey(wallet as Hex, chainId).then(key => {
+        if (active) setPublished(key);
+      }).catch(() => { if (active) setError("Could not check the public key on this chain."); });
     }
-  }, [keypairs, publicKey]);
+    check();
+    const timer = sent ? setInterval(check, 10000) : undefined;
+    return () => { active = false; clearInterval(timer); };
+  }, [wallet, chainId, pair, sent, matches]);
 
-  const keypairExists = keypairs.length > 0;
-
-  if (matches) {
-    return (
-      <div className="flex flex-col gap-4 px-4 py-4">
-        <div className="flex flex-col items-center">
-          <h1 className="text-4xl mb-4">Generate Keypair</h1>
-          <div className="relative w-full flex items-center justify-center">
-            <div className="mt-2 flex flex-col items-center justify-center space-x-2 cursor-pointer">
-              <p className="text-xl border-red-700 p-4 my-4 border rounded-md">
-                Pubkey associated with your account: {shorten(publicKey)}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
+  async function generate() {
+    if (busy || pair) return;
+    setBusy(true);
+    setError("");
+    try {
+      const next = await createKeypairCred(await genKey());
+      await setPending(prev => [...prev, next]);
+      await setPairs(prev => prev.some(key => key.id === next.id) ? prev : [...prev, next]);
+    } catch { setError("Could not save a keypair. Reopen the vault to check your keys."); }
+    finally { setBusy(false); }
+  }
+  async function open() {
+    setError("");
+    try { setTabId((await chrome.tabs.create({ url: url.href })).id); }
+    catch { setError("Could not open the wallet page."); }
+  }
+  async function share() {
+    if (!wallet || !pair || tabId === undefined) return;
+    setError("");
+    try {
+      const response = await chrome.tabs.sendMessage(tabId, {
+        type: "FROM_EXTENSION", action: "sharePublicKey", origin: url.origin,
+        data: { pubkey: pair.publicKey, address: wallet, chainId },
+      }, { frameId: 0 });
+      if (!response?.delivered) throw new Error();
+      setSent(true);
+    } catch { setError("Open the wallet page and wait for it to load before sending."); }
   }
 
-  const sendData = () => {
-    logger.debug("[sendData]: ", {
-      pubkey,
-      publicKeys: keypairs.map((u) => u.publicKey),
-    });
-    // message does not contain any unencrypted or sensitive data
-    const data = {
-      pubkey: keypairs[keypairs.length - 1].publicKey,
-      address: pubkey,
-      chainId,
-    };
-
-    for (const tabId of tabIds) {
-      logger.debug(`Forwarding the following data to tabId: ${tabId}`, data);
-      chrome.tabs
-        .sendMessage(tabId, { type: "FROM_EXTENSION", data })
-        .catch((error) => {
-          // Handle cases where content script is not available
-          // This is expected for pages without form fields or restricted pages
-          const errorMessage = error?.message || String(error);
-          if (
-            errorMessage.includes("Receiving end does not exist") ||
-            errorMessage.includes("Could not establish connection")
-          ) {
-            // Expected case - log at debug level
-            logger.debug("[generateKeypair] Content script not available on this page (expected for some pages)");
-          } else {
-            // Unexpected error - log for debugging
-            logger.debug("[generateKeypair] Failed to send message:", error);
-          }
-        });
-    }
-  };
-
-  const openTab = async () => {
-    const tab = await chrome.tabs.create({ url: `${CHAIN_CONFIGS[chainId].dappUrl}/updatePublicKey` });
-    if (tab.id) setTabIds([...tabIds, tab.id]);
-  };
-
-  if (keypairExists) {
-    return (
-      <div className="flex flex-col gap-4 px-4 py-4">
-        <div className="flex flex-col items-center">
-          <h1 className="text-4xl mb-4">Generate Keypair</h1>
-          <div className="relative w-full flex items-center justify-center">
-            <div className="mt-2 flex flex-col gap-2 items-center justify-center space-x-2 cursor-pointer">
-              <p className="text-xl p-4 my-4">
-                Next, please publish your public key to the blockchain by
-                clicking on the buttons below.
-              </p>
-              {/* <p className="text-xl border-red-700 p-4 my-4 border rounded-md">
-                Warning: Although you have generated a keypair (for encrypting
-                and decrypting messages), your public key is not yet available
-                for others to see. To make your public key available, you must
-                first send it to the blockchain.
-              </p> */}
-              <Button
-                variant="outline"
-                className="px-4 py-2 bg-slate-600 hover:bg-slate-600 hover:opacity-80 active:opacity-60"
-                onClick={openTab}
-              >
-                Open UpdatePublicKey page in dApp
-              </Button>
-              <Button
-                variant="outline"
-                className="px-4 py-2 bg-slate-600 hover:bg-slate-600 hover:opacity-80 active:opacity-60"
-                onClick={() => {
-                  sendData();
-                  setSent(true);
-                }}
-                disabled={sent}
-              >
-                Send Data
-              </Button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-4 px-4 py-4">
-      <div className="flex flex-col items-center">
-        <h1 className="text-4xl mb-4">Generate Keypair</h1>
-        <div className="relative w-full flex items-center justify-center">
-          <div className="mt-2 flex flex-col items-center justify-center space-x-2 cursor-pointer">
-            <Button
-              variant="outline"
-              className="px-4 py-2 bg-slate-600 hover:bg-slate-600 hover:opacity-80 active:opacity-60"
-              onClick={async () => {
-                const key = await genKey();
-                const keyPairCred = await createKeypairCred(key);
-
-                setPendingCreds((prev) => [...prev, keyPairCred]);
-                setKeypairs((prev) => [...prev, keyPairCred]);
-              }}
-            >
-              Generate
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
+  return <main className="page">
+    <h1>Message keypair</h1>
+    <section className="surface space-y-3">
+      <KeySquare size={24} className="text-violet-300" />
+      <h2>{pair ? "OpenPGP keypair saved" : "Create an OpenPGP keypair"}</h2>
+      <p className="hint">Use this keypair to exchange signed, encrypted messages with other wallets. Your private key stays in the vault.</p>
+      {failure ? <p role="alert">Could not read stored keys.</p> :
+        !loaded ? <p role="status">Loading keypair…</p> :
+        !pair ? <Button className="w-full" onClick={generate} disabled={busy}>{busy ? "Generating…" : "Generate keypair"}</Button> :
+        <Button className="w-full" onClick={() => setView("Encrypt message")}>Open secure messages</Button>}
+    </section>
+    {pair && wallet && <section className="surface space-y-3">
+      <h2>Public key on {chainConfig.name}</h2>
+      {matches ? <p className="text-emerald-300">Published and verified</p> : <>
+        <p className="hint">Open the wallet page, send your public key and review the transaction in your wallet.</p>
+        <Button variant="secondary" className="w-full" onClick={open}><ExternalLink size={15} />Open wallet page</Button>
+        <Button className="w-full" disabled={tabId === undefined} onClick={share}>Send public key</Button>
+        {sent && <p role="status">Waiting for chain confirmation…</p>}
+      </>}
+    </section>}
+    {error && <p role="alert">{error}</p>}
+    <p className="hint">For website sign-in, open the site and select Vault → This site → Use passkeys on this tab.</p>
+  </main>;
+}

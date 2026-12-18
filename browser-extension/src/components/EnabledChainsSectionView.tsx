@@ -24,9 +24,9 @@ export const EnabledChainsSectionView = ({
 }: EnabledChainsSectionViewProps) => {
   if (isLoading) {
     return (
-      <div className="py-4 px-4">
+      <div className="py-2">
         <div className="flex items-center justify-center">
-          <p className="text-sm text-slate-400">Discovering chains...</p>
+          <p className="text-sm text-muted-foreground">Discovering chains...</p>
         </div>
       </div>
     );
@@ -34,8 +34,8 @@ export const EnabledChainsSectionView = ({
 
   if (chainStatuses.length === 0) {
     return (
-      <div className="py-4 px-4">
-        <p className="text-sm text-slate-400 text-center">
+      <div className="py-2">
+        <p className="text-sm text-muted-foreground text-center">
           No chains discovered. Connect your wallet to discover available
           chains.
         </p>
@@ -44,7 +44,7 @@ export const EnabledChainsSectionView = ({
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="divide-y">
       {chainStatuses.map((chain) => {
         const isEnabled = enabledChainIds.includes(chain.chainId);
         const switchId = `chain-toggle-${chain.chainId}`;
@@ -52,13 +52,13 @@ export const EnabledChainsSectionView = ({
         return (
           <div
             key={chain.chainId}
-            className="flex items-center justify-between py-2 px-4"
+            className="flex items-center justify-between py-2"
           >
             <div className="flex flex-col">
               <Label htmlFor={switchId} className="text-white">
                 {chain.chainName}
               </Label>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 {chain.numEntries === 0
                   ? "No data on this chain"
                   : `${chain.numEntries} ${chain.numEntries === 1 ? "entry" : "entries"}`}

@@ -18,7 +18,12 @@ export type Keys = {
  * @returns The base64 string representation of the ArrayBuffer.
  */
 export const bufferToBase64 = (buffer: ArrayBuffer): string => {
-  return btoa(String.fromCharCode(...new Uint8Array(buffer)));
+  // Large encrypted backups can exceed the argument limit of fromCharCode.
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 8192)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(binary);
 };
 
 /**

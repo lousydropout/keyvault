@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { approve } from "../../../shared/signing";
+import { Cloud, RefreshCw, ArrowRight } from "lucide-react";
 import { useBrowserStoreLocal } from "../hooks/useBrowserStore";
 import type { Cred } from "../utils/credentials";
 import type { Encrypted } from "../utils/encryption";
-import { cacheField, policyFor, syncBrowser, type Connection, type Keys } from "../sync/browserSync";
-import { httpCache } from "../sync/httpCache";
+import { cacheField, syncBrowser, type Connection, type Keys } from "../sync/browserSync";
+import { SyncSetup } from "./SyncSetup";
 import { Button } from "./ui/button";
 
 type Props = {
@@ -15,7 +15,9 @@ type Props = {
 
 export function AutomaticSync({ keys, wallet, chainId, history, pending, connection, visible, refresh, report }: Props) {
   const [, save] = useBrowserStoreLocal<Connection | null>(cacheField, null);
-  const [endpoint, setEndpoint] = useState(connection?.endpoint ?? "");
+  const [setup, setSetup] = useState(false);
+  const [lastCheck, setLastCheck] = useState("");
+  const [saveError, setSaveError] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<Awaited<ReturnType<typeof syncBrowser>>>();
   const [busy, setBusy] = useState(false);
@@ -24,7 +26,7 @@ export function AutomaticSync({ keys, wallet, chainId, history, pending, connect
   const [shown, setShown] = useState("");
 
   useEffect(() => {
-    if (!connection) { report(false); setResult(undefined); setBusy(false); return; }
+    if (!connection) { report(false); setResult(undefined); setLastCheck(""); setError(""); setBusy(false); return; }
     let alive = true;
     let running = false;
     let again = false;
@@ -38,11 +40,12 @@ export function AutomaticSync({ keys, wallet, chainId, history, pending, connect
         const next = await syncBrowser(keys, connection, wallet, chainId, history, () => alive, choice);
         if (!alive) return;
         setResult(next);
+        if (!next.offline) setLastCheck(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
         report(next.conflicts.length > 0);
         setError("");
         if (next.count !== undefined && next.count > history.length) void refresh();
       } catch {
-        if (alive) { setError("Sync paused. Check the vault, wallet and service settings."); report(true); }
+        if (alive) { setError("Sync paused. Check your vault, wallet and server settings."); report(true); }
       } finally {
         choice = undefined;
         running = false;
@@ -80,60 +83,72 @@ export function AutomaticSync({ keys, wallet, chainId, history, pending, connect
     return () => window.clearTimeout(timer);
   }, [pending, connection]);
 
-  useEffect(() => { if (!visible) setShown(""); }, [visible]);
+  useEffect(() => {
+    if (!visible || !connection) setShown("");
+    if (!visible || connection) setSetup(false);
+  }, [visible, connection]);
 
-  async function configure() {
-    try {
-      if (connection) await save(null);
-      else {
-        const url = new URL(endpoint.trim());
-        httpCache(url.href, policyFor(keys), keys.signing);
-        await save({ endpoint: url.href, wallet: wallet.toLowerCase(), vault: keys.scope.vault });
-      }
-      setError("");
-    } catch { setError("Use an HTTPS or 127.0.0.1 URL ending in /sync."); }
+  async function turnOff() {
+    try { await save(null); setSaveError(""); }
+    catch { setSaveError("Could not turn off sync. Check browser storage and try again."); }
   }
 
-  async function exportPolicy() {
-    const signed = await approve(keys.signing, policyFor(keys));
-    const url = URL.createObjectURL(new Blob([JSON.stringify({ origin: location.origin, signed })], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "keyvault-cache-policy.json";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  const conflict = !!result?.conflicts.length;
+  const attention = !!error || conflict || result?.offline;
+  const status = !connection ? "Off" : error ? "Paused" : conflict ? "Needs review" :
+    result?.offline ? "Retrying" : busy || !result ? "Checking" : "On";
 
-  if (!visible) return connection && (error || result?.conflicts.length || result?.offline)
-    ? <p role="status" className="mx-4 text-amber-200">Check Sync for {result?.conflicts.length ? "conflicting edits" : "a cache issue"}.</p> : null;
-  return <section className="m-4 space-y-3 rounded-lg bg-slate-800 p-4 text-sm text-white">
-    <h2 className="font-semibold">Automatic sync</h2>
-    <p>Share encrypted edits while the panel is unlocked. Blockchain publication still needs your wallet.</p>
-    {!connection ? <>
-      <p>Use a trusted cache service. The first successful transfer pins this profile to its URL. It can see update times and record sizes. Never enter a database token.</p>
-      <Button size="sm" onClick={() => void exportPolicy().catch(() => setError("Could not export policy."))}>Download public service policy</Button>
-      <input className="w-full rounded bg-slate-700 p-2" aria-label="Cache API URL" placeholder="https://example.com/sync"
-        value={endpoint} onChange={event => setEndpoint(event.target.value)} />
+  if (!visible) return connection && attention
+    ? <p role="status" className="mx-4 text-amber-200">Check Sync for {conflict ? "conflicting edits" : "a server issue"}.</p> : null;
+  return <section className="surface mx-4 space-y-3" aria-labelledby="automatic-title">
+    <div className="row">
+      <h2 id="automatic-title" className="flex gap-2 items-center">
+        <Cloud size={18} className="text-violet-300" />Automatic sync
+      </h2>
+      <span role="status" className={"text-xs rounded-full px-2.5 py-1 font-medium " +
+        (!connection ? "bg-secondary text-muted-foreground" : attention ? "bg-amber-400/10 text-amber-200" :
+          "bg-emerald-400/10 text-emerald-300")}>{status}</span>
+    </div>
+    {!connection ? setup ? <SyncSetup keys={keys} wallet={wallet} save={save} cancel={() => setSetup(false)} /> : <>
+      <p className="hint">See pending edits in another browser before you publish them. Both browsers need the same vault and a sync server.</p>
+      <p className="hint">Leave this off to keep using local storage and manual uploads. No new edits go to a sync server or Turso.</p>
+      <Button variant="secondary" className="w-full" onClick={() => setSetup(true)}>
+        Set up automatic sync <ArrowRight size={15} />
+      </Button>
     </> : <>
-      <p className="break-all">{connection.endpoint}</p>
-      <p role="status">{busy ? "Checking…" : result?.offline ? "Cache unavailable or rejected. Retrying automatically." :
-        result ? "Cache checked." : "Waiting for sync."} {result && !result.verified && "Chain confirmation pending."}</p>
-      <Button disabled={busy} size="sm" onClick={() => { trigger.current(); void refresh(); }}>Sync now</Button>
+      <div className="bg-background p-3 rounded-lg space-y-1">
+        <p className="text-xs text-muted-foreground">Sync server</p>
+        <p className="font-mono text-[13px] text-violet-200 break-all">{connection.endpoint}</p>
+        {lastCheck && <p className="hint">Last successful check at {lastCheck}</p>}
+      </div>
+      <p className="hint">While this panel is open and unlocked, Keyvault syncs encrypted changes after edits and every minute. GitHub pushes and wallet transactions stay manual.</p>
+      {result?.offline && <p role="status" className="text-amber-200">Server unavailable or access denied. Your edits stay local until the next successful sync.</p>}
+      {error && <p role="alert">{error}</p>}
       {result?.conflicts.map(conflict => <div key={conflict.item} className="space-y-2">
         <p>Conflicting edits. Choose the version to keep. Both revisions stay in history.</p>
         {conflict.choices.map((cred, index) => {
           const id = conflict.heads[index];
-          return <div key={id} className="break-all rounded bg-slate-700 p-2">
+          return <div key={id} className="break-all rounded bg-background p-2">
             <p>{new Date(cred.timestamp).toLocaleString()}</p>
             <p>{cred.type === 0 ? cred.url + (cred.isDeleted ? " · Deleted" : " · " + cred.username) : "Credential " + cred.id}</p>
             <button className="mr-3 underline" onClick={() => setShown(shown === id ? "" : id)}>{shown === id ? "Hide" : "Reveal details"}</button>
-            {shown === id && <pre className="whitespace-pre-wrap">{JSON.stringify(cred, null, 2)}</pre>}
+            {shown === id && <pre className="whitespace-pre-wrap">{JSON.stringify(cred, (field, value) => field === "secret" || field === "privateKey" ? "••••••" : value, 2)}</pre>}
             <Button size="sm" disabled={busy} onClick={() => { setShown(""); trigger.current({ conflict, index }); }}>Keep this version</Button>
           </div>;
         })}
       </div>)}
+      <div className="flex gap-2">
+        <Button className="flex-1" disabled={busy} onClick={() => { trigger.current(); void refresh(); }}>
+          <RefreshCw size={15} />{busy ? "Checking…" : "Sync now"}
+        </Button>
+        <Button variant="outline" onClick={turnOff}>Turn off</Button>
+      </div>
+      {saveError && <p role="alert">{saveError}</p>}
+      <p className="hint">Turning off stops future checks in this profile. Copies already sent stay on the server.</p>
     </>}
-    <Button className="ml-2" size="sm" disabled={!connection && !endpoint.trim()} onClick={configure}>{connection ? "Turn off" : "Enable sync"}</Button>
-    {error && <p role="alert">{error}</p>}
+    <details className="hint space-y-2">
+      <summary className="text-action">How do I connect a second browser?</summary>
+      <p>Load the same extension folder in a second profile. Use the same wallet address, import the first vault’s backup and connect to the same server URL. For a local test, use two profiles on this computer and keep the server running.</p>
+    </details>
   </section>;
 }

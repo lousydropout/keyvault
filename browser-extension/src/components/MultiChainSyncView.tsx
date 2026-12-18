@@ -1,3 +1,4 @@
+import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CHAIN_CONFIGS } from "@/constants/chains";
 import { ChainSyncStatus } from "@/machines/multiChainSync.machine";
@@ -74,21 +75,21 @@ export const ChainSyncRow = ({
 }: ChainSyncRowProps) => {
   const statusText = status
     ? multiChainSyncHelpers.getStatusText(status)
-    : "Loading...";
+    : "Unavailable";
   const colorClass = multiChainSyncHelpers.getStatusColorClass(status);
   const textColorClass = multiChainSyncHelpers.getStatusTextColorClass(status);
   const isPushDisabled = multiChainSyncHelpers.isSyncDisabled(status, isSyncing);
 
   return (
     <div
-      className="flex items-center justify-between p-4 bg-slate-700 rounded-lg"
+      className="surface row flex-wrap"
       data-chain-id={chainId}
     >
-      <div className="flex items-center gap-3">
-        <div className={`w-3 h-3 rounded-full ${colorClass}`} />
+      <div className="flex items-center gap-2 min-w-0">
+        <div className={`w-2 h-2 shrink-0 rounded-full ${colorClass}`} />
         <div>
           <div className="text-white font-medium">{chainName}</div>
-          <div className={`text-sm ${textColorClass}`}>{statusText}</div>
+          <div className={`text-[13px] ${textColorClass}`}>{statusText}</div>
         </div>
       </div>
       <div className="flex gap-2">
@@ -97,16 +98,16 @@ export const ChainSyncRow = ({
           size="sm"
           onClick={onOpenFrontend}
           disabled={isPushDisabled}
-          className="bg-slate-600 hover:bg-slate-500 text-white hover:text-white disabled:bg-gray-700 disabled:text-gray-500"
+          className="px-2.5"
         >
           Open
         </Button>
         <Button
-          variant="outline"
+          variant="default"
           size="sm"
           onClick={onPush}
           disabled={isPushDisabled}
-          className="bg-purple-500 hover:bg-purple-600 active:bg-purple-800 text-white hover:text-white disabled:bg-gray-600 disabled:text-gray-400"
+          className="px-2.5"
         >
           {isCurrentSyncTarget && isSyncing ? "Pushing..." : "Push"}
         </Button>
@@ -146,73 +147,24 @@ export const MultiChainSyncView = ({
   onRetry,
   onDiscover,
 }: MultiChainSyncViewProps) => {
-  if (enabledChainIds.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-start gap-2 p-4">
-        <h1 className="mb-8 text-4xl text-white">Sync</h1>
-        <p className="text-slate-400 text-center">
-          No chains enabled. Enable chains in Settings to sync credentials.
-        </p>
-      </div>
-    );
-  }
-
-  if (isDiscovering) {
-    return (
-      <div className="flex flex-col items-center justify-start gap-2 p-4">
-        <h1 className="mb-8 text-4xl text-white">Sync</h1>
-        <p className="text-slate-400">Discovering chain statuses...</p>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="flex flex-col items-center justify-start gap-4 p-4">
-        <h1 className="mb-4 text-4xl text-white">Sync</h1>
-        <p className="text-red-400 text-center">{error}</p>
-        <Button
-          variant="outline"
-          onClick={onRetry}
-          className="bg-purple-500 hover:bg-purple-600 text-white hover:text-white"
-        >
-          Retry
-        </Button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col items-center justify-start gap-4 p-4">
-      <h1 className="mb-4 text-4xl text-white">Sync</h1>
-      <div className="w-full max-w-md space-y-3">
-        {enabledChainIds.map((chainId) => {
-          const config = CHAIN_CONFIGS[chainId];
-          if (!config) return null;
-
-          return (
-            <ChainSyncRow
-              key={chainId}
-              chainId={chainId}
-              chainName={config.name}
-              status={chainStatuses.get(chainId)}
-              isSyncing={isSyncing}
-              isCurrentSyncTarget={syncTargetChainId === chainId}
-              onOpenFrontend={() => onOpenFrontend(chainId)}
-              onPush={() => onPush(chainId)}
-            />
-          );
-        })}
-      </div>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={onDiscover}
-        disabled={isDiscovering}
-        className="text-slate-400 hover:text-white mt-4"
-      >
-        Refresh Status
-      </Button>
+  return <section className="space-y-3">
+    <div className="row">
+      <h2>Enabled chains</h2>
+      <button className="text-action flex gap-1.5 items-center py-1" onClick={onDiscover} disabled={isDiscovering || isSyncing}>
+        <RefreshCw size={14} />Refresh status
+      </button>
     </div>
-  );
+    {enabledChainIds.length > 0 && <p className="hint">Open the wallet page, then choose Push and approve the transaction in your wallet.</p>}
+    {!enabledChainIds.length ? <p className="hint">To publish on-chain, enable a chain in Settings.</p> :
+      isDiscovering ? <p className="hint" role="status">Checking chains…</p> :
+      error ? <div className="surface space-y-2">
+        <p role="alert">{error}</p>
+        <Button variant="outline" size="sm" onClick={onRetry}>Retry</Button>
+      </div> :
+      enabledChainIds.map(chainId => CHAIN_CONFIGS[chainId] && <ChainSyncRow
+        key={chainId} chainId={chainId} chainName={CHAIN_CONFIGS[chainId].name}
+        status={chainStatuses.get(chainId)} isSyncing={isSyncing}
+        isCurrentSyncTarget={syncTargetChainId === chainId}
+        onOpenFrontend={() => onOpenFrontend(chainId)} onPush={() => onPush(chainId)} />)}
+  </section>;
 };

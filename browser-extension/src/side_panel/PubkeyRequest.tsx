@@ -1,3 +1,4 @@
+import { Github, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PUBKEY } from "@/constants/hookVariables";
@@ -11,10 +12,11 @@ const isValidPublicKey = (publicKey: string): boolean => {
 };
 
 type PubkeyRequestProps = {
+  onGitHub: () => void;
   setStep: (step: number) => void;
 };
 
-export const PubkeyRequest = ({ setStep }: PubkeyRequestProps) => {
+export const PubkeyRequest = ({ setStep, onGitHub }: PubkeyRequestProps) => {
   const [pubkey, setPubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
   const [errorMessage, setErrorMessage] = useState<string>("");
 
@@ -26,24 +28,21 @@ export const PubkeyRequest = ({ setStep }: PubkeyRequestProps) => {
     if (isValidPublicKey(pubkey)) {
       setPubkey(pubkey);
     } else {
-      setErrorMessage("Invalid public key");
+      setErrorMessage("Enter a valid wallet address.");
     }
   };
 
   if (pubkey) {
     return (
-      <div className="flex flex-col gap-4 px-2 py-4">
-        <h1 className="text-4xl text-center">Welcome to keyvault!</h1>
-        <h2 className="text-2xl mt-8">Thank you for entering your pubkey: </h2>
+      <div className="page">
+        <h1>Connect a wallet</h1>
+        <h2>Confirm your wallet address</h2>
         <h4 className="text-sm">{pubkey}</h4>
         <div className="flex flex-row gap-4 justify-around">
-          <Button className="border rounded-xl" onClick={() => setPubkey("")}>
+          <Button variant="outline" onClick={() => setPubkey("")}>
             Cancel
           </Button>
-          <Button
-            className="border rounded-xl"
-            onClick={() => setStep(SETUP_ENCRYPTION_KEY)}
-          >
+          <Button onClick={() => setStep(SETUP_ENCRYPTION_KEY)}>
             Continue
           </Button>
         </div>
@@ -52,24 +51,31 @@ export const PubkeyRequest = ({ setStep }: PubkeyRequestProps) => {
   }
 
   return (
-    <div className="flex flex-col gap-4 px-2 py-4">
-      <h1 className="text-4xl text-center">Welcome to keyvault!</h1>
-      <h2 className="text-2xl mt-8">
-        To get started, please enter your pubkey:
-      </h2>
-      <h4 className="text-sm">{pubkey}</h4>
+    <div className="page">
+      <h1>Choose your storage</h1>
+      <section className="surface space-y-3">
+        <h2 className="flex gap-2 items-center"><Github size={18} className="text-violet-300" />GitHub</h2>
+        <p className="hint">Create or restore an encrypted vault in a private repository. No wallet required.</p>
+        <Button className="w-full" onClick={onGitHub}>Use GitHub</Button>
+      </section>
+      <section className="surface space-y-3">
+      <h2 className="flex gap-2 items-center"><Wallet size={18} className="text-violet-300" />Blockchain</h2>
+      <p className="hint">
+        Keyvault checks your public address with Astar and Base. Publishing makes encrypted records and transaction details public. Never enter a private key or seed phrase.
+      </p>
       <Input
         type="text"
         placeholder="0x..."
-        id="pubkey"
+        id="pubkey" aria-label="Wallet address"
         onKeyDown={(event) => {
           if (event.key === "Enter") handleSetPubkey();
         }}
       />
-      <Button className="border rounded-xl" onClick={handleSetPubkey}>
+      <Button variant="secondary" className="w-full" onClick={handleSetPubkey}>
         Confirm
       </Button>
-      {errorMessage && <p className="text-red-800">{errorMessage}</p>}
+      {errorMessage && <p role="alert">{errorMessage}</p>}
+      </section>
     </div>
   );
 };

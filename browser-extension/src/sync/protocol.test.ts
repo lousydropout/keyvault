@@ -43,7 +43,7 @@ it("saves offline and transfers only encrypted revisions through paginated reads
 });
 
 it("keeps concurrent edit and deletion across restart and publishes an explicit resolution", async () => {
-  const { a, cache, device } = await setup();
+  const { a, cache, device, disk: firstDisk } = await setup();
   const disk = new Disk();
   const b = device(disk);
   const original = await a.save(cred);
@@ -53,17 +53,23 @@ it("keeps concurrent edit and deletion across restart and publishes an explicit 
   const edit = await a.save({ ...cred, password: "changed" }, base);
   const deletion = await b.save({ id: cred.id, timestamp: 5, type: 0, version: 1,
     isDeleted: true, url: cred.url }, base);
-  expect(await Promise.all([a.push(cache, base.item), b.push(cache, base.item)])).toEqual(["stored", "conflict"]);
-  const restarted = device(disk);
+  // Either encryption check can complete first. Restart the device that
+  // observed the conflict and verify the resolution on its peer.
+  const outcomes = await Promise.all([a.push(cache, base.item), b.push(cache, base.item)]);
+  expect([...outcomes].sort()).toEqual(["conflict", "stored"]);
+  const firstWon = outcomes[0] === "stored";
+  const restarted = device(firstWon ? disk : firstDisk);
+  const winner = firstWon ? a : b;
   const conflict = (await restarted.status()).items[0];
   expect(new Set(conflict.heads)).toEqual(new Set([edit.id, deletion.id]));
   await expect(restarted.save(cred, base)).rejects.toThrow("Stale");
   await expect(restarted.prepare(target, [deletion.id])).rejects.toThrow("Conflicting");
   const resolved = await restarted.save(cred, conflict);
   expect(await restarted.push(cache, base.item)).toBe("stored");
-  await a.pull(cache);
-  expect((await a.status()).items[0].heads).toEqual([resolved.id]);
-  expect(await a.credential(deletion.id)).toMatchObject({ isDeleted: true });
+  await winner.pull(cache);
+  expect((await winner.status()).items[0].heads).toEqual([resolved.id]);
+  expect(await winner.credential(deletion.id)).toMatchObject({ isDeleted: true });
+  expect(await winner.credential(edit.id)).toMatchObject({ password: "changed" });
 });
 
 it("retries the original bytes after a lost response and preserves an edit made during upload", async () => {
@@ -260,4 +266,28 @@ it("requires publication parents in order and on the same destination", async ()
   await a.verify(intent.id, async () => ({ ...target, hash, block, entries, finalized: true, success: true }));
   await expect(a.prepare({ ...target, chainId: 8453 }, [next.id])).rejects.toThrow("parents");
   expect((await a.prepare(target, [next.id])).entries).toEqual([serialize(next)]);
+});
+
+it("restores OTP counters and usable passkeys from encrypted revisions on a second device", async () => {
+  const { createPasskey, parsePasskeyRequest, signPasskey } = await import("../utils/passkeys");
+  const { parseOtp, otpCode } = await import("../utils/otp");
+  const { a, b, cache, disk } = await setup();
+  const origin = "https://example.test";
+  const options = { ids: [], challenge: "AQIDBAUGBwgJCgsMDQ4PEA", username: "alice", userHandle: "AQI", es256: true };
+  const request = parsePasskeyRequest({ ...options, kind: "create" }, origin);
+  if (request.kind !== "create") throw new Error();
+  const { passkey } = await createPasskey(request);
+  const otp = parseOtp("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "hotp", "1");
+  const login = { ...cred, url: origin, otp, passkeys: [passkey] };
+  const row = await a.save(login);
+  await a.push(cache, row.item);
+  await b.pull(cache);
+  const restored = await b.credential(row.id);
+  expect(restored).toEqual(login);
+  expect(JSON.stringify(disk.state)).not.toContain(otp.secret);
+  expect(JSON.stringify(disk.state)).not.toContain(passkey.privateKey);
+  const get = parsePasskeyRequest({ ...options, kind: "get" }, origin);
+  if (get.kind !== "get" || restored.type !== 0 || restored.isDeleted) throw new Error();
+  expect((await signPasskey(get, restored.passkeys![0])).id).toBe(passkey.id);
+  expect(await otpCode(restored.otp!)).toBe("287082");
 });

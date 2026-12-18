@@ -14,12 +14,13 @@ const isProd = import.meta.env.PROD;
  * @param input - The value to sanitize
  * @returns Sanitized value with sensitive fields redacted
  */
-function sanitize(input: any): any {
+export function sanitize(input: any): any {
   if (typeof input === "string") {
     return input
       .replace(/"password":".*?"/gi, '"password":"[REDACTED]"')
       .replace(/"username":".*?"/gi, '"username":"[REDACTED]"')
       .replace(/"encrypted":".*?"/gi, '"encrypted":"[REDACTED]"')
+      .replace(/"secret"\s*:\s*".*?"/gi, '"secret":"[REDACTED]"')
       .replace(/"privateKey":".*?"/gi, '"privateKey":"[REDACTED]"')
       .replace(/"passphrase":".*?"/gi, '"passphrase":"[REDACTED]"');
   }
@@ -28,7 +29,7 @@ function sanitize(input: any): any {
     const clone: any = Array.isArray(input) ? [] : {};
     
     for (const [key, value] of Object.entries(input)) {
-      if (/password|username|encrypted|privateKey|passphrase/i.test(key)) {
+      if (/password|username|encrypted|privateKey|passphrase|^secret$|^otp$|^passkeys$/i.test(key)) {
         clone[key] = "[REDACTED]";
       } else {
         clone[key] = sanitize(value);

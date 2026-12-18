@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Keyvault Password Manager",
-  "version": "0.2.0",
-  "description": "A blockchain-based password manager.",
+  "version": "0.4.6",
+  "description": "An encrypted password manager with GitHub or blockchain storage.",
   "permissions": ["storage", "activeTab", "tabs", "browserSettings"],
   "host_permissions": [
     "http://localhost:5173/*",
@@ -10,7 +10,9 @@
     "https://dev.blockchainkeyvault.com/*",
     "http://localhost:5173/UpdatePublicKey",
     "https://dapp.blockchainkeyvault.com/UpdatePublicKey",
-    "https://dev.blockchainkeyvault.com/UpdatePublicKey"
+    "https://dev.blockchainkeyvault.com/UpdatePublicKey",
+    "https://github.com/*",
+    "https://api.github.com/*"
   ],
   "action": {
     "default_icon": {
@@ -40,6 +42,17 @@
     "type": "module"
   },
   "content_scripts": [
+    {
+      "matches": ["https://*/*"],
+      "js": ["passkeyPage.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://*/*"],
+      "js": ["passkeyBridge.js"],
+      "run_at": "document_start"
+    },
     {
       "matches": ["<all_urls>"],
       "js": ["contentScript.js"]

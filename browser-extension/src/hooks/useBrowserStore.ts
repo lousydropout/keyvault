@@ -1,4 +1,4 @@
-import { protect, protectedField, reveal, sessionId } from "@/utils/localVault";
+import { protect, protectedField, reveal, saveVaultData, sessionId } from "@/utils/localVault";
 import { SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 import browser from "webextension-polyfill";
 import { logger } from "@/utils/logger";
@@ -84,7 +84,7 @@ export const useBrowserStore = <T>(
         const serialized = JSON.stringify(next);
         const payload = secure ? await protect(key, serialized) : serialized;
         if (session !== sessionId()) throw new Error("Vault session ended");
-        await storage.set({ [key]: payload });
+        await saveVaultData(area, { [key]: payload });
         if (active.current === identity) {
           setValue(next);
           setError(null);
@@ -100,7 +100,7 @@ export const useBrowserStore = <T>(
       logger.error("Local storage write failed", { key });
     });
     return pending;
-  }, [identity, key, storage, secure, session]);
+  }, [area, identity, key, storage, secure, session]);
 
   return [value, setStoredValue, hasLoaded, error];
 };

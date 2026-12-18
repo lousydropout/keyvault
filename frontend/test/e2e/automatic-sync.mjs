@@ -1,0 +1,158 @@
+// Two disposable profiles using the public setup file and the actual loopback service.
+import { chromium } from "playwright-core";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import assert from "node:assert/strict";
+
+const dist = process.env.KEYVAULT_DIST || resolve("browser-extension/dist");
+const temp = await mkdtemp(join(tmpdir(), "kv-demo-"));
+const profiles = [];
+const address = "0x" + "1".repeat(40);
+let server;
+let seen = "";
+const endpoint = "http://127.0.0.1:8787/sync";
+async function preview(page, label) {
+  const dir = process.env.PANEL_SCREENSHOTS;
+  for (const width of [320, 480, 360]) {
+    await page.setViewportSize({ width, height: 900 });
+    assert(
+      await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      label + " overflows at " + width,
+    );
+  }
+  if (dir) {
+    await mkdir(dir, { recursive: true });
+    await page.screenshot({ path: join(dir, label + ".png"), fullPage: true });
+  }
+}
+async function startServer() {
+  server = spawn("bun", ["cache/serve.ts", "--local-test", join(temp, "policy.json")], {
+    env: { ...process.env, XDG_STATE_HOME: temp },
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  seen = "";
+  server.stdout.on("data", (chunk) => {
+    seen += chunk;
+  });
+  for (let i = 0; i < 50 && !seen.includes("Listening at " + endpoint) && server.exitCode === null; i++)
+    await new Promise((r) => setTimeout(r, 100));
+  assert(seen.includes("Listening at " + endpoint), "Test server must bind port 8787");
+}
+async function stopServer() {
+  if (server?.exitCode === null && server.signalCode === null) {
+    const stopped = once(server, "exit");
+    server.kill();
+    await stopped;
+  }
+}
+async function setup(first) {
+  const context = await chromium.launchPersistentContext("", {
+    channel: "chromium",
+    headless: true,
+    args: [
+      "--disable-extensions-except=" + dist,
+      "--load-extension=" + dist,
+      "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+    ],
+  });
+  profiles.push(context);
+  context.setDefaultTimeout(12500);
+  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
+  const panel = context.pages()[0];
+  panel.on("pageerror", (e) => console.error(e.message));
+  await context.route(/^https?:\/\//, (route) => {
+    const req = route.request(),
+      host = new URL(req.url()).hostname;
+    if (req.url() === endpoint && server?.exitCode === null && server.signalCode === null)
+      return route.continue();
+    if (["evm.astar.network", "mainnet.base.org", "localhost"].includes(host) && req.method() === "POST") {
+      const info = req.postDataJSON(),
+        result = ({ id }) => ({ jsonrpc: "2.0", id, result: "0x" + "0".repeat(64) });
+      return route.fulfill({ json: Array.isArray(info) ? info.map(result) : result(info) });
+    }
+    return route.abort();
+  });
+  await panel.setViewportSize({ width: 360, height: 900 });
+  await panel.goto("chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html");
+  const b = (name) => panel.getByRole("button", { name, exact: true });
+  const click = async (name) => b(name).click();
+  const download = async (name, file) => {
+    const response = panel.waitForEvent("download");
+    await click(name);
+    await (await response).saveAs(join(temp, file));
+  };
+  await panel.getByRole("checkbox").check();
+  await panel.locator("[name=password]").fill("test-only-local-passphrase");
+  await panel.locator("[name=confirm]").fill("test-only-local-passphrase");
+  await click("Encrypt local vault");
+  await panel.getByLabel("Wallet address").fill(address);
+  await click("Confirm");
+  await click("Continue");
+  if (first) {
+    await click("Generate new vault key");
+    await download("Download vault backup", "test-vault.json");
+    await click("Done with setup");
+  } else {
+    await click("Import existing backup");
+    await panel.locator("#backup-file-selector").setInputFiles(join(temp, "test-vault.json"));
+  }
+  await click("Sync");
+  await panel.getByText("Off", { exact: true }).waitFor();
+  if (first) await preview(panel, "sync-off");
+  await click("Set up automatic sync");
+  await b("Local test").waitFor();
+  if (first) {
+    await preview(panel, "sync-setup");
+    await click("Existing server");
+    await preview(panel, "sync-server");
+    await panel.getByLabel("Sync server URL").fill("https://example.test/sync?token=test");
+    await click("Enable sync");
+    await panel.getByText(/Remove any tokens/).waitFor();
+    await click("Local test");
+    await download("Download setup file", "policy.json");
+    await click("Enable sync");
+    await panel.getByText(/Still off/).waitFor();
+    await panel.getByText("Off", { exact: true }).waitFor();
+    console.log("PASS invalid URL and offline server leave sync off");
+    await startServer();
+  }
+  await click("Enable sync");
+  await panel.getByText("On", { exact: true }).waitFor();
+  await panel.getByText(/Last successful check/).waitFor();
+  if (first) await preview(panel, "sync-on");
+  return { panel, click };
+}
+try {
+  const a = await setup(true);
+  await a.click("Vault");
+  await a.click("New login");
+  await a.panel.locator("#URL").fill("https://sync-example.test");
+  await a.panel.locator("#username").fill("demo-account");
+  await a.click("Add credential");
+  await a.panel.getByText("demo-account").waitFor();
+  for (let i = 0; i < 35 && !seen.includes("Encrypted edit stored."); i++)
+    await new Promise((r) => setTimeout(r, 100));
+  assert(seen.includes("Encrypted edit stored."));
+  await stopServer();
+  await startServer();
+  const b = await setup(false);
+  await b.click("Vault");
+  await b.panel.getByText("demo-account").waitFor();
+  console.log("PASS two profiles with a fresh test vault and encrypted edit");
+  for (const profile of [a, b]) {
+    await profile.click("Sync");
+    await profile.click("Turn off");
+    await profile.panel.getByText("Off", { exact: true }).waitFor();
+    await profile.click("Set up automatic sync");
+    await profile.panel.getByText(/Reconnect to the same address/).waitFor();
+    assert.equal(await profile.panel.getByRole("button", { name: "Existing server" }).count(), 0);
+  }
+  console.log("PASS both disconnected");
+} finally {
+  await stopServer();
+  for (const p of profiles) await p.close();
+  await rm(temp, { recursive: true, force: true });
+}

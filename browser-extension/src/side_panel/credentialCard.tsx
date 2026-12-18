@@ -1,156 +1,95 @@
-import { credentialOrigin } from "@/utils/credentialOrigin";
-import { View } from "@/components/header";
-import { CopyIcon } from "@/components/icons/copy";
-import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader } from "@/components/ui/card";
-import {
-  CREDS_BY_URL,
-  CRED_TO_BE_EDITED,
-  PENDING_CREDS,
-  VIEW,
-} from "@/constants/hookVariables";
-import { useBrowserStore, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
-import {
-  appendPasswordChange,
-  type CredsByUrl,
-  basePasswordCred,
-  Cred,
-  deletePasswordCred,
-  type PasswordAdditionCred,
-} from "@/utils/credentials";
+import { activeSite, type ActiveSite } from "../utils/activeSite";
+import { Fingerprint, LockKeyhole, Pencil, Trash2, UserRound } from "lucide-react";
 import { useState } from "react";
+import { CopyButton } from "@/components/CopyButton";
+import { View } from "@/components/header";
+import { Button } from "@/components/ui/button";
+import { CRED_TO_BE_EDITED, VIEW } from "@/constants/hookVariables";
+import { useBrowserStore } from "@/hooks/useBrowserStore";
+import { credentialOrigin } from "@/utils/credentialOrigin";
+import { basePasswordCred, deletePasswordCred, type PasswordAdditionCred } from "@/utils/credentials";
+import { withCurrentLogins } from "@/utils/loginStore";
+import { AuthenticatorCode } from "./otp";
 
-const defaultPassword = "********";
+const colors = ["bg-violet-400/15 text-violet-300", "bg-sky-400/15 text-sky-300",
+  "bg-teal-400/15 text-teal-300", "bg-orange-400/15 text-orange-300"];
 
-const CardRow = ({
-  value,
-  isSecret = false,
-}: {
-  value: string;
-  isSecret?: boolean;
-}) => {
-  const [showTooltip, setShowTooltip] = useState<boolean>(false);
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(value);
-    setShowTooltip(true);
-    setTimeout(() => setShowTooltip(false), 1000);
-  };
-  return (
-    <div className="relative flex justify-end gap-2 items-center text-purple-200 text-opacity-100 text-lg">
-      <span>{isSecret ? defaultPassword : value}</span>
-      <button
-        type="button"
-        onClick={handleCopy}
-        className="hover:text-purple-400 active:text-purple-500 focus:outline-none"
-      >
-        <CopyIcon className="w-6 h-6" />
-      </button>
-      {showTooltip && (
-        <div className="absolute -top-8 -right-12 bg-purple-500 text-white p-2 rounded-md text-sm">
-          Copied!
-        </div>
-      )}
-    </div>
-  );
-};
-
-const Left = ({ className }: { className: string }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    fill="none"
-    viewBox="0 0 24 24"
-    strokeWidth="1.5"
-    stroke="currentColor"
-    className={className}
-  >
-    <path
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      d="M15.75 19.5 8.25 12l7.5-7.5"
-    />
-  </svg>
-);
-
-const CredentialCard = ({
-  cred,
-  tab,
-}: {
+export function CredentialCard({ cred, tab }: {
   cred: PasswordAdditionCred;
-  tab: chrome.tabs.Tab | undefined;
-}) => {
-  const [_view, setView] = useBrowserStore<View>(VIEW, "Current Page");
-  const [_credToBeEdited, setCredToBeEdited] =
-    useBrowserStore<PasswordAdditionCred>(CRED_TO_BE_EDITED, basePasswordCred);
-  const [confirmed, , confirmedLoaded] = useBrowserStoreLocal<CredsByUrl>(CREDS_BY_URL, {});
-  const [_pendingCreds, setPendingCreds, pendingLoaded, saveError] = useBrowserStoreLocal<Cred[]>(
-    PENDING_CREDS,
-    []
-  );
-
+  tab: ActiveSite | undefined;
+}) {
+  const [, setView] = useBrowserStore<View>(VIEW, "Current Page");
+  const [, setCredToBeEdited] = useBrowserStore<PasswordAdditionCred>(CRED_TO_BE_EDITED, basePasswordCred);
+  const [error, setError] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const origin = credentialOrigin(cred.url);
-  const canFill = !!origin && origin === credentialOrigin(tab?.url) && tab?.id !== undefined;
-  return (
-    <div className="flex w-full sm:w-96 mx-auto gap-2 items-center justify-end">
-      <Card className="flex w-fit p-0 py-4 bg-transparent border-opacity-10 text-purple-200">
-        <CardHeader className="my-0 py-0 w-full flex">
-          <CardDescription className={`grid grid-cols-9 gap-4 items-center`}>
-            <button
-              type="button"
-              disabled={!canFill}
-              aria-label="Fill credentials"
-              title={canFill ? "Fill this page" : "Open the matching HTTPS site or edit the saved URL to include https://"}
-              className="self-end col-span-3 disabled:opacity-30"
-              onClick={() => {
-                if (!canFill || tab?.id === undefined) return;
-                void chrome.tabs.sendMessage(tab.id, {
-                  type: "FROM_EXTENSION", action: "fillCredentials",
-                  expectedOrigin: origin, username: cred.username, password: cred.password,
-                }, { frameId: 0 }).catch(() => undefined);
-              }}
-            >
-              <Left className="w-12 text-purple-400" />
-            </button>
-            <div className="col-span-6 flex flex-col gap-4 items-end">
-              <CardRow value={cred.username} />
-              <CardRow value={cred.password} isSecret />
-            </div>
-          </CardDescription>
-        </CardHeader>
-      </Card>
-      <div className="h-full flex flex-col gap-2 justify-start">
-        <Button
-          variant="link"
-          className="text-slate-400 text-md p-0 text-left"
-          onClick={async () => {
-            try {
-              await setCredToBeEdited(cred);
-              await setView("Edit Credential");
-            } catch { /* The storage hook records persistence failures. */ }
-          }}
-        >
-          EDIT
-        </Button>
-        <Button
-          variant="link"
-          className="text-red-500 text-md px-2 text-left"
-          disabled={!pendingLoaded || !confirmedLoaded}
-          onClick={async () => {
-            const deletedCred = deletePasswordCred(cred);
-            
-            // A pending edit does not prove that no revision was published.
-            // Always retain a tombstone, including for never-published entries.
-            try {
-              await setPendingCreds((previous) => appendPasswordChange(previous, cred, deletedCred, confirmed));
-            } catch { /* Keep the credential visible and display the error. */ }
-          }}
-        >
-          DELETE
-        </Button>
-        {saveError && <p role="alert">Could not delete. Check for newer changes before retrying.</p>}
+  const site = origin ? new URL(origin).host : cred.url || "Login";
+  const canFill = !!cred.password && !!origin && origin === credentialOrigin(tab?.origin) && tab?.id !== undefined;
+
+  async function edit() {
+    try {
+      await setCredToBeEdited(cred);
+      await setView("Edit Credential");
+    } catch { setError("Unable to open login for editing."); }
+  }
+  async function remove() {
+    setDeleting(true);
+    try {
+      await withCurrentLogins((_, append) => append(deletePasswordCred(cred), cred));
+    } catch { setError("Could not delete. Check for newer changes before retrying."); setDeleting(false); }
+  }
+  async function fill() {
+    if (!canFill || tab?.id === undefined) return;
+    setError("");
+    try {
+      const current = await activeSite();
+      if (current.id !== tab.id || current.origin !== origin) throw new Error("Wrong site");
+      await chrome.tabs.sendMessage(tab.id, {
+        type: "FROM_EXTENSION", action: "fillCredentials", expectedOrigin: origin,
+        username: cred.username, password: cred.password,
+      }, { frameId: 0 });
+    } catch { setError("Could not fill this page. Reload the site and try again."); }
+  }
+
+  return <article className="surface py-3">
+    <div className="row mb-2">
+      <div className="flex items-center gap-2.5 min-w-0">
+        <span aria-hidden="true" className={"shrink-0 grid place-items-center rounded-lg w-8 h-8 font-semibold " +
+          colors[site.charCodeAt(0) % colors.length]}>{site[0].toUpperCase()}</span>
+        <h2 title={cred.url}><bdi>{site}</bdi></h2>
+      </div>
+      <div className="flex items-center shrink-0 -mr-1">
+        {canFill && <button className="text-action px-2" onClick={fill}>Fill</button>}
+        <button className="icon-button" aria-label="Edit login" title="Edit login" onClick={edit}><Pencil size={15} /></button>
+        <button className="icon-button hover:text-rose-300" aria-label="Delete login" title="Delete login"
+          aria-expanded={confirm} onClick={() => setConfirm(!confirm)}><Trash2 size={16} /></button>
       </div>
     </div>
-  );
-};
-
-export { CredentialCard };
+    <div className="row -mr-1">
+      <UserRound size={15} className="text-muted-foreground" />
+      <bdi className="flex-1 min-w-0">{cred.username}</bdi>
+      <CopyButton value={cred.username} label="Copy username" />
+    </div>
+    {cred.password && <div className="row -mr-1">
+      <LockKeyhole size={15} className="text-muted-foreground" />
+      <span className="flex-1 tracking-[.16em] text-muted-foreground">••••••••</span>
+      <CopyButton value={cred.password} label="Copy password" />
+    </div>}
+    {cred.passkeys?.map(key => <div className="flex gap-2 items-center text-violet-200 text-[13px] py-1" key={key.id}>
+      <Fingerprint size={16} /><span>Passkey · {key.rpId} · <bdi>{key.username}</bdi></span>
+    </div>)}
+    {cred.otp && <div className="mt-2 pt-2 border-t text-[13px] text-violet-200">
+      <AuthenticatorCode cred={cred} />
+    </div>}
+    {confirm && <div className="border-t pt-3 mt-2 space-y-2" role="group" aria-label="Delete this login?">
+      <strong>Delete this login?</strong>
+      {(cred.otp || !!cred.passkeys?.length) && <p className="hint">This also removes its authenticators. Make sure you have another way to sign in.</p>}
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" size="sm" disabled={deleting} onClick={() => setConfirm(false)}>Cancel</Button>
+        <Button variant="destructive" size="sm" disabled={deleting} onClick={remove}>Confirm delete</Button>
+      </div>
+    </div>}
+    {error && <p role="alert">{error}</p>}
+  </article>;
+}

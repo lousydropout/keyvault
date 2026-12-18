@@ -1,0 +1,50 @@
+# Keyvault Password Manager privacy policy
+
+Chrome extension 0.4.6 · Updated December 17, 2026
+
+Keyvault helps you store, fill, sync and recover sign-in credentials. You choose where your encrypted vault goes. You can use a private GitHub repository without a wallet. Blockchain storage and a separate sync server are optional.
+
+## What stays in your browser
+
+- **Vault data.** Keyvault processes the websites, usernames, email addresses, passwords, notes, authenticator keys, counters, passkeys and files you enter, generate or import. It encrypts saved credentials, vault keys, sync tokens and pending edits in Chrome extension storage. It decrypts them locally while the panel is unlocked. Public wallet addresses, network preferences, setup progress and counts can be stored outside that encrypted data.
+- **Local protection.** The passphrase and recovery code protect the key for this browser profile. Keyvault stores wrapped copies of the key. It does not send the passphrase, recovery code or private vault backup to a storage provider. When upgrading an older installation, complete **Protect this browser** to encrypt existing local data.
+- **Site matching.** Keyvault loads scripts in the top frame of permitted HTTPS pages. While you work with logins, the panel asks the active page for its origin (scheme, host and port). It uses that locally to match logins and suggest a website for a new entry. It does not build a browsing history or send a list of visited pages to a server. Websites you save are part of your encrypted vault.
+- **Activity.** Keyboard and pointer events in the panel reset a five-minute inactivity timer. Keyvault does not record keystrokes or track clicks across websites. The extension includes no advertising or analytics service.
+
+## What you share with a website
+
+**Fill** finds sign-in fields and puts the chosen username and password into the matching HTTPS page. The site and scripts running on it can read those fields. Verify the address before filling. Keyvault does not submit the form.
+
+**Use passkeys on this tab** lets Keyvault handle supported WebAuthn requests for that page. It checks the site, account, credential IDs and challenge. After you confirm in the panel, the site receives registration data including the public key, or a signed sign-in response. The site does not receive the passkey private key. Software passkeys and authenticator secrets travel inside your encrypted vault if you sync or export it.
+
+**Copy** writes the selected information to your system clipboard. Other apps and clipboard history may retain it. Downloads and clipboard contents are outside the extension’s control.
+
+## Where data goes when you connect storage
+
+Network services receive connection information such as your IP address, request times and transfer sizes. Their operators may keep access logs under their own retention policies. Opening external links also connects your browser to the linked site.
+
+### Private GitHub repository
+
+GitHub receives your access token over HTTPS to authenticate API requests, read your account name, check the repository and read or write vault files. Creating a repository shares its name and settings with GitHub. A separate one-time creation token, if used, is discarded after creation. Use a fine-grained sync token limited to the vault repository.
+
+Primary GitHub sync writes a signed, encrypted revision history to your private repository. Keyvault checks for updates after edits and every minute while the panel is open and unlocked. GitHub and people with repository access can see the account, repository, branch, file and commit metadata, timing, sizes and encrypted data. In blockchain mode, the older GitHub backup option checks repository status and uploads encrypted entries when you choose **Push**. See [GitHub’s privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+### Blockchain and optional server sync
+
+- Entering a wallet address lets Keyvault query Astar and Base network providers for public contract data. Requests can include wallet addresses, public keys, contract addresses and transaction hashes. The wallet site receives the publication details, including encrypted entries or a public message key, for wallet approval. Approved blockchain transactions are public and may be permanent. Network participants can see the address, encrypted records, public keys you publish, fees and timing.
+- If you enable automatic server sync, the HTTPS server you specify receives signed requests, a vault identifier, encrypted edits and sync metadata. Its operator may use a database such as Turso. The server can see when and how much data is exchanged. No sync server is enabled by default. Turning it off stops new exchanges after any request in progress.
+- The optional message tool processes message text locally and looks up the other wallet’s public key on the network. You decide where to send the result. Message keys saved in your vault are included in its encrypted history.
+
+## Retention, access and deletion
+
+Edit or remove logins in **Vault**. Earlier versions, including deleted entries, may remain in encrypted history, repository commits, other devices and backups. Revoke credentials on the issuing website when necessary.
+
+**Lock vault** closes access in the panel and keeps the local copy. **Disconnect GitHub** removes the primary sync token from this browser. **Settings → Log out** clears Keyvault’s local and session storage for this Chrome profile, including unsynced changes. These actions leave downloaded files, other browsers and remote records in place.
+
+Manage tokens and repositories on GitHub. Contact your sync server operator about deleting server copies. Public blockchain records cannot be removed by Keyvault. Store the unencrypted vault backup separately from encrypted records. Anyone with both can read the vault. CSV exports expose passwords in plain text.
+
+## Limited use and contact
+
+Keyvault uses information from Chrome APIs only to provide the features described here, in accordance with the [Chrome Web Store User Data Policy, including its Limited Use requirements](https://developer.chrome.com/docs/webstore/program-policies/limited-use). Keyvault does not sell personal data, use it for advertising or credit decisions, or transfer it for unrelated purposes.
+
+For privacy questions, contact the developer at [lousydropout@gmail.com](mailto:lousydropout@gmail.com). Do not include passwords, tokens, recovery codes, private keys or vault files.

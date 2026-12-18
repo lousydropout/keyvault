@@ -1,3 +1,6 @@
+import { GitHubSetup } from "../github/Setup";
+import { GitHubDashboard } from "../github/Dashboard";
+import { GITHUB_DASHBOARD } from "../constants/steps";
 import { AutomaticSync } from "../components/AutomaticSync";
 import { cacheField, type Connection } from "../sync/browserSync";
 import { VaultGate } from "./VaultGate";
@@ -20,9 +23,8 @@ import { useEnabledChains } from "@/hooks/useEnabledChains";
 import { useSourceChain } from "@/hooks/useSourceChain";
 import "@/index.css";
 import { PubkeyRequest } from "@/side_panel/PubkeyRequest";
-import { AddCred } from "@/side_panel/addCred";
+import { AddCred, EditCred } from "@/side_panel/loginForm";
 import { Credentials } from "@/side_panel/credentials";
-import { EditCred } from "@/side_panel/editCred";
 import { EncryptDecrypt } from "@/side_panel/encryptDecrypt";
 import { EncryptionKeySetup } from "@/side_panel/encryptionKeySetup";
 import { GenerateKeypair } from "@/side_panel/generateKeypair";
@@ -49,7 +51,17 @@ import { Hex } from "viem";
 import { hardhat } from "viem/chains";
 
 export const Root = () => {
-  const [step, setStep] = useBrowserStoreLocal<number>(STEP, WELCOME);
+  const [step, , loaded, error] = useBrowserStoreLocal<number>(STEP, WELCOME);
+  const [github, setGitHub] = useState(false);
+  if (error) return <p role="alert">Could not read local vault settings.</p>;
+  if (!loaded) return null;
+  if (step === GITHUB_DASHBOARD) return <GitHubDashboard />;
+  if (github) return <GitHubSetup moving={step === DASHBOARD} cancel={() => setGitHub(false)} />;
+  return <WalletRoot onGitHub={() => setGitHub(true)} />;
+};
+
+const WalletRoot = ({ onGitHub }: { onGitHub: () => void }) => {
+  const [step, setStep, stepLoaded] = useBrowserStoreLocal<number>(STEP, WELCOME);
   const [view] = useBrowserStore<View>(VIEW, "Current Page");
   const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
   const [_jwk, _setJwk, cryptoKey, , , keys] = useCryptoKeyManager();
@@ -233,7 +245,7 @@ export const Root = () => {
   return (
     <>
       {/* 1. Enter pubkey */}
-      {step === WELCOME && <PubkeyRequest setStep={setStep} />}
+      {stepLoaded && step === WELCOME && <PubkeyRequest setStep={setStep} onGitHub={onGitHub} />}
 
       {/* 2. Setup encryption key */}
       {step === SETUP_ENCRYPTION_KEY && (
@@ -245,10 +257,15 @@ export const Root = () => {
         <>
           <Header />
           {cacheFailure && <p role="alert">Unable to open automatic sync settings.</p>}
+          {view === "Sync" && <div className="px-4 pt-5 pb-4 space-y-1">
+            <h1>Sync</h1>
+            <p className="hint">Your edits save locally first.</p>
+          </div>}
           {cacheLoaded && keys && pubkey && pendingCredsLoaded && encryptedsLoaded &&
             <AutomaticSync keys={keys} wallet={pubkey} chainId={sourceChainId} history={encrypteds}
               pending={pendingCreds} connection={connection} visible={view === "Sync"}
               refresh={discoverSourceChain} report={setBlocked} />}
+          {view === "Sync" && cacheLoaded && (!connection || !blocked) && <Sync cryptoKey={cryptoKey} />}
           {decryptionErrors.length > 0 && (
             <div className="bg-red-900/20 border border-red-500 p-2 rounded-md text-sm text-red-400 mx-4 mt-2">
               {decryptionErrors.length} credential(s) failed to decrypt.
@@ -262,8 +279,7 @@ export const Root = () => {
           )}
           {view === "All Credentials" && <Credentials />}
           {view === "Current Page" && <Credentials />}
-          {view === "Settings" && <Settings />}
-          {view === "Sync" && cacheLoaded && (!connection || !blocked) && <Sync cryptoKey={cryptoKey} />}
+          {view === "Settings" && <Settings onGitHub={onGitHub} canMove={cacheLoaded && !cacheFailure && !connection} />}
           {view === "New Credential" && <AddCred />}
           {view === "Edit Credential" && <EditCred />}
           {view === "Generate Keypair" && <GenerateKeypair />}

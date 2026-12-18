@@ -1,3 +1,5 @@
+import { isOtp, type Otp } from "./otp";
+import { isPasskeyList, type Passkey } from "./passkeys";
 import { Encrypted, decrypt, encrypt } from "@/utils/encryption";
 import { logger } from "@/utils/logger";
 import { createKeyShortener } from "@/utils/utility";
@@ -30,6 +32,8 @@ export const passwordIndex = [
   "username",
   "password",
   "description",
+  "otp",
+  "passkeys",
 ];
 export const keypairIndex = [...baseIndex, "publicKey", "privateKey"];
 export const secretShareIndex = [
@@ -110,6 +114,8 @@ export type PasswordAdditionCred = PasswordBaseCred & {
   username: string;
   password: string;
   description: string;
+  otp?: Otp;
+  passkeys?: Passkey[];
 };
 
 export type PasswordDeletionCred = PasswordBaseCred & {
@@ -173,7 +179,7 @@ export const isBaseCred = (obj: any): obj is BaseCred => {
 
 const isPasswordBaseCred = (obj: any): obj is PasswordBaseCred => {
   if (!isBaseCred(obj)) return false;
-  return "isDeleted" in obj && typeof obj.isDeleted === "boolean";
+  return obj.type === PASSWORD_TYPE && "isDeleted" in obj && typeof obj.isDeleted === "boolean";
 };
 
 export const isPasswordAdditionCred = (
@@ -182,6 +188,9 @@ export const isPasswordAdditionCred = (
   if (!isPasswordBaseCred(obj)) return false;
 
   return (
+    !obj.isDeleted &&
+    (!("otp" in obj) || isOtp(obj.otp)) &&
+    (!("passkeys" in obj) || isPasskeyList(obj.passkeys)) &&
     "url" in obj &&
     typeof obj.url === "string" &&
     "username" in obj &&
@@ -195,7 +204,9 @@ export const isPasswordAdditionCred = (
 
 export const isPasswordCred = (obj: any): obj is PasswordCred => {
   if (!isPasswordBaseCred(obj)) return false;
-  return obj.isDeleted || isPasswordAdditionCred(obj);
+  return obj.isDeleted
+    ? "url" in obj && typeof obj.url === "string" && !("otp" in obj) && !("passkeys" in obj)
+    : isPasswordAdditionCred(obj);
 };
 
 export const basePasswordCred: PasswordAdditionCred = {
@@ -258,8 +269,10 @@ export const createNewPasswordCred = (params: {
   username: string;
   password: string;
   description: string;
-}): PasswordCred => {
-  const result: PasswordCred = {
+  otp?: Otp;
+  passkeys?: Passkey[];
+}): PasswordAdditionCred => {
+  const result: PasswordAdditionCred = {
     version: CURRENT_VERSION,
     type: PASSWORD_TYPE,
     isDeleted: false,
@@ -267,6 +280,8 @@ export const createNewPasswordCred = (params: {
     timestamp: Date.now(),
     ...params,
   };
+  if (result.otp === undefined) delete result.otp;
+  if (result.passkeys === undefined) delete result.passkeys;
   return result;
 };
 
@@ -288,9 +303,15 @@ export const updatePasswordCred = (
     username?: string;
     password?: string;
     description?: string;
+    otp?: Otp;
+    passkeys?: Passkey[];
   }
 ): PasswordCred => {
-  return { ...cred, ...params, timestamp: Date.now() };
+  const next = { ...cred, ...params, timestamp: Math.max(Date.now(), cred.timestamp + 1) };
+  // Keep removed factors absent even before JSON or MessagePack serialization.
+  if (!next.otp) delete next.otp;
+  if (!next.passkeys?.length) delete next.passkeys;
+  return next;
 };
 
 /**
@@ -307,7 +328,7 @@ export const deletePasswordCred = (
     type: PASSWORD_TYPE,
     id: cred.id,
     url: cred.url,
-    timestamp: Date.now(),
+    timestamp: Math.max(Date.now(), cred.timestamp + 1),
     isDeleted: true,
   };
 };
@@ -376,11 +397,14 @@ export const encryptEntries = async (
   creds: Cred[]
 ): Promise<Encrypted> => {
   const shortened = creds.map((u: Cred) => {
-    if (u.type === PASSWORD_TYPE) return shortPw.shorten(u);
+    if (u.type === PASSWORD_TYPE) {
+      if (!isPasswordCred(u)) throw new Error("Invalid login credential");
+      return shortPw.shorten(u);
+    }
     if (u.type === KEYPAIR_TYPE) return shortKeypair.shorten(u);
     if (u.type === SECRET_SHARE_TYPE) return shortSecretShare.shorten(u);
     if (u.type === CONTACT_TYPE) return shortContact.shorten(u);
-    throw new Error(`Unrecognized type: '${JSON.stringify(u)}'`);
+    throw new Error("Unrecognized type");
   });
   return encrypt(cryptoKey, shortened as object[]);
 };
@@ -556,14 +580,18 @@ export const credentialRevisionKey = (cred: Cred): string =>
     return value;
   });
 
+export function assertLoginRevision(current: Cred | undefined, base: PasswordAdditionCred, next: PasswordCred) {
+  if (!current || next.id !== base.id || credentialRevisionKey(current) !== credentialRevisionKey(base))
+    throw new Error("Credential changed during editing");
+}
+
 // Recheck the form's base while holding the pending queue write lock.
 export function appendPasswordChange(previous: Cred[], base: PasswordAdditionCred, next: PasswordCred,
   confirmed: CredsByUrl): Cred[] {
   const same = [...Object.values(confirmed).flat(2), ...previous]
     .filter(row => row.type === PASSWORD_TYPE && row.id === base.id);
   const latest = same.sort(byTimestamp).pop();
-  if (latest && credentialRevisionKey(latest) !== credentialRevisionKey(base))
-    throw new Error("Credential changed during editing");
+  assertLoginRevision(latest, base, next);
   return [...previous, next];
 }
 
@@ -702,7 +730,7 @@ export const decryptAndCategorizeEntries = async (
  */
 export const getCredsByUrl = (creds: Cred[]): CredsByUrl => {
   const chains: Record<string, PasswordCred[]> = {};
-  const credsByUrl: CredsByUrl = {};
+  const credsByUrl: CredsByUrl = Object.create(null);
 
   // group by `id` into `chains`
   for (let i = 0; i < creds.length; i++) {
@@ -810,11 +838,7 @@ export const updateOrAddPasswordCred = (
   record: CredsByUrl
 ): CredsByUrl => {
   if (!isPasswordCred(cred))
-    throw new Error(
-      `[updateWithNewPasswordCred] Invalid Password Cred: ${JSON.stringify(
-        cred
-      )}`
-    );
+    throw new Error("[updateWithNewPasswordCred] Invalid Password Cred");
   const result = structuredClone(record);
   const map = getMappingFromCredsByUrl(record);
 
@@ -841,11 +865,7 @@ export const updateWithNewPasswordCred = (
   mapping: CredsMapping;
 } => {
   if (!isPasswordCred(cred))
-    throw new Error(
-      `[updateWithNewPasswordCred] Invalid Password Cred: ${JSON.stringify(
-        cred
-      )}`
-    );
+    throw new Error("[updateWithNewPasswordCred] Invalid Password Cred");
   const result = structuredClone(record);
   const map = structuredClone(mapping);
 
@@ -859,11 +879,7 @@ export const updateWithNewPasswordCredInPlace = (
   mapping: CredsMapping
 ) => {
   if (!isPasswordCred(cred))
-    throw new Error(
-      `[updateWithNewPasswordCredInPlace] Invalid Password Cred: ${JSON.stringify(
-        cred
-      )}`
-    );
+    throw new Error("[updateWithNewPasswordCredInPlace] Invalid Password Cred");
 
   const { id, url } = cred;
   if (!(url in record)) record[url] = [];

@@ -1,0 +1,207 @@
+// Run after building browser-extension in Chrome mode. No wallet, real
+// accounts, external site or network connection required.
+import assert from "node:assert/strict";
+import { createHash, createPublicKey, verify } from "node:crypto";
+import { resolve } from "node:path";
+import { chromium } from "playwright-core";
+
+const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
+const context = await chromium.launchPersistentContext("", {
+  channel: "chromium", headless: true,
+  args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
+});
+context.setDefaultTimeout(10000);
+const passphrase = "synthetic local passphrase";
+const origin = "https://login.example.test";
+const bytes = data => Buffer.from(data, "base64url");
+const hash = data => createHash("sha256").update(data).digest();
+
+try {
+  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+  const manifest = await worker.evaluate(() => chrome.runtime.getManifest());
+  assert.deepEqual(manifest.permissions.sort(), ["sidePanel", "storage"]);
+  assert.deepEqual(manifest.host_permissions, ["https://api.github.com/*"]);
+  assert.equal(manifest.externally_connectable, undefined);
+  for (const script of manifest.content_scripts) {
+    assert.deepEqual(script.matches, ["https://*/*"]);
+    assert(!script.all_frames);
+  }
+  await worker.evaluate(() => chrome.storage.local.set({ step: "3" }));
+  const panel = context.pages()[0];
+  panel.on("pageerror", e => console.error("Panel", e.message));
+  await panel.setViewportSize({ width: 390, height: 800 });
+  await panel.goto("chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html");
+  const policy = panel.getByRole("link", { name: "Privacy policy" });
+  assert.equal(await policy.getAttribute("href"), "https://github.com/lousydropout/keyvault/blob/main/PRIVACY.md");
+  const button = name => panel.getByRole("button", { name, exact: true });
+  const password = panel.locator('[name="password"]');
+  await panel.getByRole("checkbox").check();
+  await password.fill(passphrase);
+  await panel.locator('[name="confirm"]').fill(passphrase);
+  await button("Encrypt local vault").click();
+  await panel.getByRole("heading", { name: "Credentials", exact: true }).waitFor();
+
+  const site = await context.newPage();
+  site.on("pageerror", e => console.error("Site", e.message));
+  await site.route("**/*", route => route.fulfill({ contentType: "text/html",
+    body: '<title>Test RP</title><input autocomplete="username"><input type="password">' }));
+  await site.goto(origin + "/login?private=never-forward#secret");
+  await site.bringToFront();
+  const observed = await panel.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    return [typeof tab.url, await chrome.tabs.sendMessage(tab.id,
+      { type: "FROM_EXTENSION", action: "readOrigin" }, { frameId: 0 })];
+  });
+  assert.deepEqual(observed, ["undefined", origin]);
+  await site.evaluate(() => { window.before = navigator.credentials.get; });
+  await button("Use passkeys on this tab").click();
+  await panel.getByText(/Ready\. Create/).waitFor();
+  const request = (kind, id, rpId = "example.test") => site.evaluate(({ kind, id, rpId }) => {
+    const challenge = new Uint8Array(32).fill(kind === "create" ? 1 : 2);
+    const list = id ? [{ type: "public-key", id: Uint8Array.fromBase64(id, { alphabet: "base64url" }) }] : [];
+    const publicKey = kind === "create" ? {
+      challenge, rp: { id: rpId, name: "Test" }, excludeCredentials: list,
+      user: { id: new Uint8Array([1, 2]), name: "alice", displayName: "Alice" },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }], extensions: { credProps: true },
+    } : {
+      challenge, rpId, userVerification: "required",
+      allowCredentials: list,
+    };
+    window.abort = new AbortController();
+    window.result = navigator.credentials[kind]({ publicKey, signal: window.abort.signal }).then(credential => {
+      if (!(credential instanceof PublicKeyCredential) || !(credential.rawId instanceof ArrayBuffer))
+        throw new Error("Invalid WebAuthn response");
+      if (kind === "create" && credential.response.getPublicKeyAlgorithm() !== -7)
+        throw new Error("Invalid algorithm");
+      return credential.toJSON();
+    }, error => error.name);
+  }, { kind, id, rpId });
+  const result = () => site.evaluate(() => window.result);
+  const approve = async (label, value = passphrase) => {
+    const field = panel.getByLabel("Local vault passphrase", { exact: true });
+    await field.fill(value);
+    assert.equal(await field.getAttribute("type"), "password");
+    await button("Show local vault passphrase").click();
+    assert.equal(await field.getAttribute("type"), "text");
+    assert.equal(await field.inputValue(), value);
+    await button("Hide local vault passphrase").click();
+    await button(label).click();
+  };
+  await request("get", null, "example.org");
+  assert.equal(await result(), "NotAllowedError");
+  await request("create");
+  await button("Save passkey").waitFor();
+  if (process.env.PANEL_SCREENSHOTS) {
+    await panel.setViewportSize({ width: 360, height: 900 });
+    await panel.screenshot({ path: resolve(process.env.PANEL_SCREENSHOTS, "passkey.png"), fullPage: true });
+  }
+  await approve("Save passkey", "wrong passphrase");
+  await panel.getByRole("alert").filter({ hasText: /Could not verify or complete/ }).waitFor();
+  assert.equal(await worker.evaluate(async () => (await chrome.storage.local.get("pendingCreds")).pendingCreds), undefined);
+  await approve("Save passkey");
+  const created = await result();
+  assert.equal(created.clientExtensionResults.credProps.rk, true);
+  const key = createPublicKey({ key: bytes(created.response.publicKey), format: "der", type: "spki" });
+  await panel.getByText(/Passkey · example.test/).waitFor();
+  await request("create", created.id);
+  await panel.getByText("This passkey is already registered.").waitFor();
+  await button("Cancel").click();
+  assert.equal(await result(), "NotAllowedError");
+  await request("get", created.id);
+  await button("Sign in").waitFor();
+  await site.evaluate(() => window.abort.abort());
+  assert.equal(await result(), "AbortError");
+  await button("Sign in").waitFor({ state: "hidden" });
+
+  await button("Lock vault").click();
+  await site.waitForFunction(() => navigator.credentials.get === window.before);
+  await password.fill(passphrase);
+  await button("Unlock").click();
+  await button("Use passkeys on this tab").click();
+  await panel.getByText(/Ready\. Create/).waitFor();
+  await request("get", created.id);
+  await approve("Sign in");
+  const signed = await result();
+  assert.equal(signed.id, created.id);
+  const authData = bytes(signed.response.authenticatorData);
+  const clientData = bytes(signed.response.clientDataJSON);
+  assert.equal(JSON.parse(clientData).origin, origin);
+  assert.deepEqual(authData.subarray(0, 32), hash("example.test"));
+  assert.equal(authData[32], 0x0d);
+  assert(verify("sha256", Buffer.concat([authData, hash(clientData)]), key, bytes(signed.response.signature)));
+  // Add OTP to the passkey-only login, then verify editing preserves both.
+  const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+  await button("Edit login").click();
+  const setup = panel.getByLabel("Authenticator", { exact: true });
+  await setup.fill("bad key 123");
+  assert(await button("Update credential").isDisabled());
+  await setup.fill("otpauth://hotp/alice?secret=" + secret + "&counter=0");
+  assert.equal(await panel.locator("#password-input").inputValue(), "");
+  await button("Update credential").click();
+  await button("Generate code").click();
+  await panel.getByText("755224", { exact: true }).waitFor();
+  await button("Next code").click();
+  await panel.getByText("287082", { exact: true }).waitFor();
+  await button("Edit login").click();
+  await panel.getByText(/Next counter 2/).waitFor();
+  await setup.fill(secret);
+  await button("Update credential").click();
+  await panel.getByText(/TOTP · /).waitFor();
+  await button("Copy one-time code").waitFor();
+  assert.match(await button("Copy one-time code").innerText(), /^\d{6}$/);
+  await panel.getByText(/Passkey · example.test/).waitFor();
+  const disk = await worker.evaluate(() => chrome.storage.local.get(null));
+  assert.equal(disk.pendingCreds.sealed, 1);
+  assert(!JSON.stringify(disk).includes("alice"));
+  assert(!JSON.stringify(disk).includes(secret));
+  await button("Edit login").click();
+  await button("Remove").first().click();
+  await button("Update credential").click();
+  await panel.getByText(/Passkey · example.test/).waitFor();
+  assert.equal(await button("Copy one-time code").count(), 0);
+  // Delete the login and ensure that its old private key is no longer offered.
+  await button("Delete login").click();
+  await button("Confirm delete").click();
+  await button("Edit login").waitFor({ state: "hidden" });
+  await button("Use passkeys on this tab").click();
+  await panel.getByText(/Ready\. Create/).waitFor();
+  await request("get", created.id);
+  await panel.getByText("No matching passkeys in this vault.").waitFor();
+  await button("Cancel").click();
+  assert.equal(await result(), "NotAllowedError");
+  await button("New login").click();
+  await panel.locator("#username").fill("alice");
+  await setup.fill(secret);
+  await panel.getByLabel("Code type").selectOption("hotp");
+  await panel.getByLabel("Next counter").fill("1");
+  await button("Add credential").click();
+  await button("Generate code").click();
+  await panel.getByText("287082", { exact: true }).waitFor();
+  await button("Use passkeys on this tab").click();
+  await panel.getByText(/Ready\. Create/).waitFor();
+  await request("create");
+  await approve("Save passkey");
+  const linked = await result();
+  assert.notEqual(linked.id, created.id);
+  await panel.getByText(/Passkey · example.test/).waitFor();
+  assert.equal(await button("Edit login").count(), 1);
+  await panel.getByText("HOTP", { exact: true }).waitFor();
+  console.log("Verified OTP setup, HOTP advancement, replacement with TOTP and removal.");
+  console.log("Verified registration, cancellation, lock, encrypted persistence and ES256 assertion.");
+  await button("Edit login").click();
+  await panel.locator("#password-input").fill("example only");
+  await button("Update credential").click();
+  await button("Fill").click();
+  await site.waitForFunction(() => document.querySelector("input[type=password]").value === "example only");
+  assert.equal(await site.locator("[autocomplete=username]").inputValue(), "alice");
+  for (const destination of ["https://other.example.test", "http://login.example.test"]) {
+    await site.goto(destination);
+    await button("Fill").waitFor({ state: "hidden" });
+    assert.equal(await site.locator("input[type=password]").inputValue(), "");
+  }
+  await site.goto(origin);
+  await button("Fill").waitFor();
+  console.log("Verified release permissions, origin-only matching and HTTPS fill after navigation.");
+} finally {
+  await context.close();
+}

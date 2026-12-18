@@ -37,11 +37,11 @@ export function PublicationRecovery({ cryptoKey }: { cryptoKey: CryptoKey | null
       setError(cause instanceof Error ? cause.message : "Unable to check publication.");
     } finally { setBusy(false); }
   }
-  return <section className="m-4 space-y-2 rounded-lg bg-slate-700 p-4 text-white">
+  return <section className="surface space-y-2">
     <h2 className="font-semibold">Saved publication · {getChainConfig(job.chainId).name}</h2>
     <p className="text-sm">{count} {count === 1 ? "entry" : "entries"} starting at index {job.startIndex}</p>
     {!matches ? <p>Switch back to the original wallet to continue.</p> :
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {!job.hash && <Button size="sm" onClick={() => chrome.tabs.create({ url: getDappUrlWithChain(job.chainId) })}>Open website</Button>}
         <Button size="sm" disabled={busy} onClick={resume}>{busy ? "Checking…" : job.hash ? "Check confirmation" : "Resume"}</Button>
       </div>}

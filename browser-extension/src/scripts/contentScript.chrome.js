@@ -147,10 +147,26 @@ function handleMessage(msg, sender, sendResponse) {
     return;
   }
 
+  if (message.action === "readOrigin") {
+    if (sender.id !== chrome.runtime.id || window !== window.top) return;
+    // The isolated world supplies only the origin. Never forward page messages,
+    // paths, queries, titles, or embedded URL credentials to the vault.
+    const url = new URL(location.href);
+    if (!url.username && !url.password) sendResponse(location.origin);
+    return;
+  }
   if (message.action === "fillCredentials") {
     handlefillCredential(message);
   } else if ("data" in message) {
     if (window !== window.top || message.origin !== location.origin) return;
+    if (message.action === "sharePublicKey") {
+      if (location.pathname !== "/updatePublicKey") return;
+      const { pubkey, address, chainId } = message.data ?? {};
+      if (typeof pubkey !== "string" || typeof address !== "string" || !Number.isInteger(chainId)) return;
+      window.postMessage({ type: "FROM_EXTENSION", data: { pubkey, address, chainId } }, location.origin);
+      sendResponse({ delivered: true });
+      return;
+    }
     const publicationId = message.data?.publicationId;
     if (!publicationId) return;
     const probe = message.action === "publicationProbe";
@@ -179,12 +195,16 @@ function handleMessage(msg, sender, sendResponse) {
 // Listen for messages from background script
 chrome.runtime.onMessage.addListener(handleMessage);
 
+// Reattach after a back/forward-cache restore.
+window.addEventListener("pageshow", event => {
+  if (event.persisted) chrome.runtime.onMessage.addListener(handleMessage);
+});
 // Remove the listener when the page is unloaded
 // Use pagehide instead of unload for better compatibility (unload can be blocked by Permissions Policy)
 try {
   window.addEventListener("pagehide", () => {
     chrome.runtime.onMessage.removeListener(handleMessage);
-  }, { once: true });
+  });
 } catch (error) {
   // Silently fail if event listener is blocked by Permissions Policy
   // Chrome will automatically clean up listeners when the page unloads anyway
