@@ -99,11 +99,15 @@ Read the [technical paper](../docs/papers/technical-paper.md) for local field pr
 
 ## How Chrome pages and the side panel communicate
 
-Vault cards start collapsed. Current-site matches show the account name and a direct **Fill** button for passwords. Select the website to expand a login for copying, viewing an authenticator, editing or deleting. Searching by username still works when it is hidden.
+**Vault** opens on **This site**. It keeps unrelated site names out of view, including while checking the tab and on pages where Keyvault cannot connect. Choose **All sites** to browse everything. Opening another tab or reloading a page resets the filter and search.
+
+Vault groups logins by saved host. Sites with multiple matching entries show a count. Expand a site to choose an account, then expand the account to copy, view an authenticator, edit or delete. Current-site matches show their account names and a direct **Fill** button for passwords. Each login keeps its own linked sites and fill checks. Search still finds hidden usernames.
+
+If the panel can’t connect, allow Keyvault access to the HTTPS sign-in page and choose **Refresh page**. This reloads the active tab and can clear unsaved form entries.
 
 The Vault tab ranks exact HTTPS matches first, followed by eligible hostname matches. A saved base domain such as `example.com` can be filled on `login.example.com` with one click. A saved subdomain stays limited to that host. Keyvault shows the destination on the button for hostname matches and keeps the stored website unchanged. A username-only step receives no password. Choose **Fill** again when the password field appears. Keyvault never submits the form.
 
-To use a password on another HTTPS site, open **Vault → All → ⋯** on the login and check the address. **Fill on this site** fills once. **Add this site** remembers that exact HTTPS origin for the same login and leaves the page untouched. Remove it in **Edit login → Additional websites**. These entries sync with the encrypted credential and survive encrypted JSON transfers. Plain CSV exports only the primary website. Passkey matching stays separate.
+To use a password on another HTTPS site, open **Vault → All sites → ⋯** on the login and check the address. **Fill on this site** fills once. **Add this site** remembers that exact HTTPS origin for the same login and leaves the page untouched. Remove it in **Edit login → Additional websites**. These entries sync with the encrypted credential and survive encrypted JSON transfers. Plain CSV exports only the primary website. Passkey matching stays separate.
 
 The active tab supplies its origin through an isolated top-frame script. The panel uses the tab ID and origin to decide whether a login matches. **Fill** checks the active site again and the receiving script checks the expected HTTPS origin before writing to fields. Site matching does not require the full tab URL, title or a list of visited pages.
 

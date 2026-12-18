@@ -19,8 +19,42 @@ import { AuthenticatorCode } from "./otp";
 const colors = ["bg-violet-400/15 text-violet-300", "bg-sky-400/15 text-sky-300",
   "bg-teal-400/15 text-teal-300", "bg-orange-400/15 text-orange-300"];
 
-export function CredentialCard({ cred, tab }: {
+function SiteIcon({ site }: { site: string }) {
+  return <span aria-hidden="true" className={"shrink-0 grid place-items-center rounded-lg w-8 h-8 font-semibold " +
+    colors[site.charCodeAt(0) % colors.length]}>{site[0].toUpperCase()}</span>;
+}
+
+export function CredentialGroup({ site, accounts, tab, autoOpen }: {
+  site: string;
+  accounts: LoginSummary[];
+  tab: ActiveSite | undefined;
+  autoOpen: boolean;
+}) {
+  const [opened, setOpened] = useState<boolean>();
+  if (accounts.length === 1) return <CredentialCard key={accounts[0].id} cred={accounts[0]} site={site} tab={tab} />;
+  const expanded = opened ?? autoOpen;
+  return <section className={"surface px-3 py-2.5" + (autoOpen ? " border-violet-400/50" : "")}>
+    <h2>
+      <button type="button" className="w-full flex items-center gap-2.5 text-left rounded-lg pr-1 hover:text-violet-200"
+        aria-expanded={expanded} onClick={() => setOpened(!expanded)}>
+        <SiteIcon site={site} />
+        <bdi className="flex-1 min-w-0 [overflow-wrap:anywhere]">{site}</bdi>
+        <span className="shrink-0 rounded-full bg-violet-400/15 text-violet-200 text-xs font-medium px-2 py-1">
+          {accounts.length} logins
+        </span>
+        <ChevronDown size={16} aria-hidden="true" className={"text-muted-foreground transition-transform " + (expanded ? "rotate-180" : "")} />
+      </button>
+    </h2>
+    {expanded && accounts.map((cred, index) =>
+      <CredentialCard key={cred.id} cred={cred} site={site} tab={tab} account={index + 1} showName={opened} />)}
+  </section>;
+}
+
+function CredentialCard({ cred, tab, site, account, showName }: {
   cred: LoginSummary;
+  site: string;
+  account?: number;
+  showName?: boolean;
   tab: ActiveSite | undefined;
 }) {
   const [, setView] = useBrowserStore<View>(VIEW, "Current Page");
@@ -29,8 +63,6 @@ export function CredentialCard({ cred, tab }: {
   const [expanded, setExpanded] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const origin = credentialOrigin(cred.url);
-  const site = origin ? new URL(origin).host : cred.url || "Login";
   const target = credentialOrigin(tab?.origin);
   const match = tab?.id !== undefined ? loginMatch(cred.url, target, cred.linkedSites) : "none";
   const current = match === "exact" || (match === "host" && cred.hasPassword);
@@ -112,22 +144,25 @@ export function CredentialCard({ cred, tab }: {
 
   const fill = (event: React.MouseEvent<HTMLButtonElement>) => runSiteAction("fill", event.currentTarget);
 
-  return <article className={"surface px-3 py-2.5" + (current ? " border-violet-400/50" : "")}>
-    <div className="flex items-center gap-1 -mr-1">
-      <h2 className="flex-1 min-w-0">
+  // Only one account in an automatically opened group may be linked to this tab.
+  const name = (current || expanded || showName) && cred.username ? cred.username : "Account " + account;
+  const Heading = account ? "h3" : "h2";
+  return <article className={account ? "border-t mt-2 pt-2" : "surface px-3 py-2.5" + (current ? " border-violet-400/50" : "")}>
+    <div className="flex items-center gap-1">
+      <Heading className="flex-1 min-w-0">
         <button type="button" className="w-full flex items-center gap-2.5 text-left rounded-lg pr-1 hover:text-violet-200"
           aria-expanded={expanded} onClick={() => {
             setExpanded(!expanded);
             setConfirm(false);
           }}>
-          <span aria-hidden="true" className={"shrink-0 grid place-items-center rounded-lg w-8 h-8 font-semibold " +
-            colors[site.charCodeAt(0) % colors.length]}>{site[0].toUpperCase()}</span>
-          <bdi className="flex-1 min-w-0 [overflow-wrap:anywhere]">{site}</bdi>
+          {account ? <UserRound size={15} className="text-muted-foreground" /> : <SiteIcon site={site} />}
+          <bdi className="flex-1 min-w-0 [overflow-wrap:anywhere]">{account ? name : site}</bdi>
           {cred.otp && <Timer size={15} className="text-violet-300" aria-label="Authenticator" />}
           {!!cred.passkeys?.length && <Fingerprint size={15} className="text-violet-300" aria-label="Passkey" />}
           <ChevronDown size={16} aria-hidden="true" className={"text-muted-foreground transition-transform " + (expanded ? "rotate-180" : "")} />
         </button>
-      </h2>
+      </Heading>
+      {account && expanded && cred.username && <CopyButton value={cred.username} label="Copy username" />}
       {cred.hasPassword && <DropdownMenu key={actionKey}>
         <DropdownMenuTrigger ref={menuButton} className="icon-button" title="Use on another site"
           aria-label="Login actions" disabled={busy || deleting}><Ellipsis size={18} /></DropdownMenuTrigger>
@@ -149,13 +184,13 @@ export function CredentialCard({ cred, tab }: {
         </DropdownMenuContent>
       </DropdownMenu>}
     </div>
-    {(current || expanded) && <div className="mt-2">
-      <div className="row -mr-1">
+    {(account ? expanded && cred.hasPassword : current || expanded) && <div className="mt-2">
+      {!account && <div className="row">
         <UserRound size={15} className="text-muted-foreground" />
         <bdi className="flex-1 min-w-0">{cred.username || "No username"}</bdi>
         {expanded && cred.username && <CopyButton value={cred.username} label="Copy username" />}
-      </div>
-      {expanded && cred.hasPassword && <div className="row -mr-1">
+      </div>}
+      {expanded && cred.hasPassword && <div className="row">
         <LockKeyhole size={15} className="text-muted-foreground" />
         <span className="flex-1 tracking-[.16em] text-muted-foreground">••••••••</span>
         <CopyButton value={async () => (await openLogin(cred)).password} label="Copy password" />

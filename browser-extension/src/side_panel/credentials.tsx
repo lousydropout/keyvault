@@ -7,25 +7,38 @@ import { Input } from "@/components/ui/input";
 import { NUM_ENTRIES, PUBKEY, VIEW } from "@/constants/hookVariables";
 import { useBrowserStore, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import { useCurrentTab } from "@/hooks/useCurrentTab";
-import { loginMatch } from "@/utils/credentialOrigin";
+import type { ActiveSite } from "@/utils/activeSite";
+import { groupLogins, loginMatch } from "@/utils/credentialOrigin";
 import { useLoginIndex, useNoteMatches } from "@/hooks/useLoginIndex";
 import { getNumEntries } from "@/utils/getNumEntries";
 import { useChainInfo } from "./chain";
-import { CredentialCard } from "./credentialCard";
+import { CredentialGroup } from "./credentialCard";
 import { ManualPasskeys } from "./passkeys";
 
 export const Credentials = ({github = false}: {github?: boolean}) => {
-  const { logins: entries, error: loadError } = useLoginIndex();
+  const index = useLoginIndex();
+  const [tab, origin] = useCurrentTab(true);
+  // Reset the search and visibility before rendering a different tab or document.
+  // Keep the encrypted index mounted across navigation.
+  return <VaultList key={`${tab?.id}:${origin}`} github={github} index={index} tab={tab} origin={origin} />;
+};
+
+function VaultList({ github, index, tab, origin }: {
+  github: boolean;
+  index: ReturnType<typeof useLoginIndex>;
+  tab: ActiveSite | undefined;
+  origin: string | null;
+}) {
+  const { logins: entries, error: loadError } = index;
   const logins = entries ?? [];
   const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
   const [, setNumEntries] = useBrowserStoreLocal<number>(NUM_ENTRIES, -1);
-  const [view, setView] = useBrowserStore<View>(VIEW, github ? "All Credentials" : "Current Page");
+  const [, setView] = useBrowserStore<View>(VIEW, "Current Page");
   const { chainId } = useChainInfo();
-  const [tab, origin, retry] = useCurrentTab(true);
   const [search, setSearch] = useState("");
   const [refresh, setRefresh] = useState("");
-  const [scope, setScope] = useState<"all" | "site">();
-  const { site, all } = useMemo(() => {
+  const [thisSite, setThisSite] = useState(true);
+  const { site, all, current } = useMemo(() => {
     const exact: typeof logins = [], related: typeof logins = [], other: typeof logins = [];
     for (const login of entries ?? []) {
       const match = loginMatch(login.url, origin, login.linkedSites);
@@ -34,14 +47,13 @@ export const Credentials = ({github = false}: {github?: boolean}) => {
       else other.push(login);
     }
     const site = [...exact, ...related];
-    return { site, all: [...site, ...other] };
+    return { site, current: new Set(site), all: [...site, ...other] };
   }, [entries, origin]);
   useEffect(() => {
-    if (origin) window.scrollTo(0, 0);
-  }, [tab?.id, origin]);
+    window.scrollTo(0, 0);
+  }, []);
   const query = search.trim().toLowerCase();
   const notes = useNoteMatches(entries, query);
-  const thisSite = !!origin && (scope ? scope === "site" : view !== "All Credentials");
   const matches = (thisSite ? site : all).filter(login =>
     notes?.has(login.id) || [login.url, login.username, ...(login.linkedSites ?? [])].some(text => text?.toLowerCase().includes(query)));
 
@@ -63,16 +75,16 @@ export const Credentials = ({github = false}: {github?: boolean}) => {
     </div>
     <div className="relative">
       <Search size={17} className="absolute top-3 left-3 text-muted-foreground" />
-      <Input aria-label="Search credentials" value={search} onChange={event => setSearch(event.target.value)}
-        className="px-9" placeholder="Search sites, usernames or notes" />
+      <Input aria-label="Search credentials" value={search} disabled={!tab || (thisSite && !origin)} onChange={event => setSearch(event.target.value)}
+        className="px-9" placeholder={thisSite ? "Search this site" : "Search all logins"} />
       {search && <button className="icon-button absolute top-1 right-1" aria-label="Clear search"
         onClick={() => setSearch("")}><X size={16} /></button>}
     </div>
     <div className="row">
       <div className="segments" role="group" aria-label="Filter credentials">
-        <button aria-pressed={!thisSite} onClick={() => setScope("all")}>All ({logins.length})</button>
-        <button aria-pressed={thisSite} onClick={() => setScope("site")} disabled={!origin}
+        <button aria-pressed={thisSite} onClick={() => setThisSite(true)}
           title={origin ?? "Open an HTTPS page to match logins and use passkeys"}>This site ({site.length})</button>
+        <button aria-pressed={!thisSite} onClick={() => setThisSite(false)} disabled={!tab}>All sites ({logins.length})</button>
       </div>
       {!github && pubkey && <button className="icon-button" onClick={refreshVault} disabled={refresh === "Checking chain…"}
         title="Refresh from chain" aria-label="Refresh from chain"><RefreshCw size={16} /></button>}
@@ -80,26 +92,41 @@ export const Credentials = ({github = false}: {github?: boolean}) => {
     {origin && site.length > 0 && !query && <p className="hint">
       Logins for <bdi className="font-medium text-foreground">{new URL(origin).host}</bdi>
     </p>}
-    {tab?.id !== undefined && !origin && logins.length > 0 && <div className="surface space-y-2">
-      <div className="row">
-        <strong>Can’t connect to this tab</strong>
-        <button className="text-action inline-flex items-center gap-1 shrink-0" onClick={retry}>
-          <RefreshCw size={14} />Retry
-        </button>
-      </div>
-      <p className="hint">On an HTTPS sign-in page, open Keyvault from the toolbar. If needed, allow site access for this page and refresh it.</p>
-    </div>}
     {refresh && <p role="status" className="hint">{refresh}</p>}
-    {thisSite && tab?.id !== undefined && <ManualPasskeys key={tab.id + origin} tabId={tab.id} origin={origin} />}
+    {thisSite && origin && tab?.id !== undefined && <ManualPasskeys key={tab.id + origin} tabId={tab.id} origin={origin} />}
     {loadError ? <p role="alert">Could not read saved logins. Reopen the vault to retry.</p> :
-      !entries ? <p role="status">Loading logins…</p> :
-      matches.length ? <div className="space-y-2" key={origin ? `${tab?.id}:${origin}` : "unmatched"}>
-        {matches.map(cred => <CredentialCard key={cred.id} cred={cred} tab={tab} />)}
+      !entries || !tab ? <p role="status">Loading logins…</p> :
+      thisSite && !origin && logins.length > 0 && tab.id !== undefined ? <DisconnectedTab tabId={tab.id} /> :
+      matches.length ? <div className="space-y-2">
+        {Array.from(groupLogins(matches), ([key, group]) =>
+          <CredentialGroup key={key} {...group} tab={tab} autoOpen={group.accounts.some(login => current.has(login))} />)}
       </div> : <div className="text-center py-7 px-4 space-y-2">
         <KeyRound size={26} className="text-violet-300 mx-auto mb-3" />
-        <h2>{query ? "No matching logins" : thisSite ? "No logins for this site" : "Your vault is empty"}</h2>
-        {thisSite && logins.length ? <button className="text-action" onClick={() => setScope("all")}>Search all logins</button> :
+        <h2>{query ? "No matching logins" : !logins.length ? "Your vault is empty" : "No logins for this site"}</h2>
+        {thisSite && logins.length ? <button className="text-action" onClick={() => setThisSite(false)}>Search all sites</button> :
           <p className="hint">{query ? "Try another site or username." : "Use New login to save a password or authenticator. Open an HTTPS site to use passkeys."}</p>}
       </div>}
   </main>;
-};
+}
+
+function DisconnectedTab({ tabId }: { tabId: number }) {
+  const [state, setState] = useState<"ready" | "busy" | "failed">("ready");
+  async function reload() {
+    setState("busy");
+    try {
+      const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
+      if (active?.id !== tabId) throw new Error("Tab changed");
+      await chrome.tabs.reload(tabId);
+      // useCurrentTab checks the new document on navigation.
+      setState("ready");
+    } catch { setState("failed"); }
+  }
+  return <div className="surface space-y-2">
+    <strong>Can’t connect to this tab</strong>
+    <p className="hint">On an HTTPS sign-in page, allow Keyvault access to the site, then refresh. Unsaved changes on the page may be lost.</p>
+    <Button variant="outline" size="sm" className="w-full" disabled={state === "busy"} onClick={reload}>
+      <RefreshCw size={14} />{state === "busy" ? "Refreshing…" : "Refresh page"}
+    </Button>
+    {state === "failed" && <p role="alert">Couldn’t refresh this tab. Use the browser’s reload button.</p>}
+  </div>;
+}

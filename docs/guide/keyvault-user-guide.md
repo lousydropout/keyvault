@@ -33,7 +33,7 @@ Open **Extensions → Keyvault Password Manager**. Check for **0.5.0** beside th
 
 In the development build, you can also [use a private bucket or Google Drive](#use-s3-or-google-drive). For a fresh GitHub vault, choose **Use GitHub → New vault**. If your vault is already on GitHub, choose **Use GitHub → Restore** and follow [Restore access](#restore-access). For a wallet, see [Publish to a blockchain](#publish-to-a-blockchain).
 
-> **Upgrading from 0.2.0?** Save the key and an encrypted export first if possible. Keep the existing installation. After protecting the browser, check **Vault → All**. Existing logins and GitHub settings stay in place. Avoid downgrading encrypted storage.
+> **Upgrading from 0.2.0?** Save the key and an encrypted export first if possible. Keep the existing installation. After protecting the browser, check **Vault → All sites** (**All** in older versions). Existing logins and GitHub settings stay in place. Avoid downgrading encrypted storage.
 
 ## Connect a private repository
 
@@ -130,25 +130,29 @@ Open the sign-in page and verify the address before working with a password. The
 
 1. Open **Vault → New login**. Check **Website**, including the HTTPS address and exact sign-in hostname. Enter the username.
 2. For an existing account, replace the generated password with the current one. For a new account, use the same generated password on the website and in Keyvault. Expand **Generator options** to adjust length and characters.
-3. Add notes or an authenticator if desired. Choose **Add credential** and check **Vault → All**.
+3. Add notes or an authenticator if desired. Choose **Add credential** and check **Vault → All sites**.
 
 ### Fill or edit a login
 
 The development build skips ambiguous password fields, plain-text password inputs and password creation fields. If Fill cannot identify a sign-in field, check the HTTPS site and sign-in form. Only copy a password manually if you trust that site. Clipboard history may retain the password.
 
-In the development build, login cards start collapsed. Only matches for the current site show the account name. Expand a card by selecting its website or chevron. The username, copy buttons, authenticator codes, passkey details, **Edit** and **Delete** are inside. Collapse it again to hide those details.
+The development build opens **Vault** on **This site**. When you switch tabs or reload the page, Keyvault clears the search and returns to **This site**. If Keyvault cannot identify the page, your list stays hidden. Choose **All sites** to browse the full vault, with matches first.
 
-1. Open **Vault**. Matching logins appear first in **All**. Choose **This site** to see only matches. Check the address and account, then click **‹ Fill** or **‹ Fill on …**. One click fills the visible sign-in step. For email-first sign-ins, continue on the site and click **Fill** again when the password appears. Keyvault never submits the form. The site can read filled values immediately.
-2. To find any login, select **All** and search by site, username or notes. Expand the website, choose **Edit**, make your changes and select **Update credential**. Editing the vault does not change the password on the site.
-3. Expand the website and select **Delete → Confirm delete** to remove a login and its saved sign-in methods. Check that you can still sign in first.
+**Vault** groups accounts saved for the same site. A badge such as **3 logins** counts the accounts in the current results. Select the site to see the accounts. Groups with a match for the current tab open automatically. Only matching accounts show their usernames and **Fill** buttons by default.
+
+Select an account, or the site for a single login, to see copy buttons, authenticator codes, passkey details, **Edit** and **Delete**. Select it again to hide the details.
+
+1. Open **Vault**. **This site** shows only matches for the active HTTPS tab. Check the address and account, then click **‹ Fill** or **‹ Fill on …**. One click fills the visible sign-in step. For email-first sign-ins, continue on the site and click **Fill** again when the password appears. Keyvault never submits the form. The site can read filled values immediately.
+2. To find any login, select **All sites** and search by site, username or notes. Expand the website and, if grouped, the account. Choose **Edit**, make your changes and select **Update credential**. Editing the vault does not change the password on the site.
+3. Expand the website and, if grouped, the account. Select **Delete → Confirm delete** to remove a login and its saved sign-in methods. Check that you can still sign in first.
 
 In the development build, saving `example.com` or `https://example.com` allows manual filling on HTTPS subdomains such as `login.example.com`. Check the destination shown on the button. A subdomain can be run by someone else. Saving `https://login.example.com` limits filling to that host. A nonstandard port must match exactly.
 
-> **Fill unavailable?** After reloading the extension, click its toolbar icon on the sign-in tab and open **Vault**. The development build can reconnect to an open HTTPS page without restarting sign-in. If **Can’t connect to this tab** appears, check that the browser allows Keyvault on this site and choose **Retry**. Refresh the page if needed. If the saved website is a label such as “Apple”, select **All**, find the login and choose **⋯ → Add this site**. Embedded sign-in forms may require manual entry.
+> **Fill unavailable?** After reloading the extension, click its toolbar icon on the sign-in tab and open **Vault**. The development build can reconnect to an open HTTPS page without restarting sign-in. If **Can’t connect to this tab** appears, check that the browser allows Keyvault on this site and choose **Refresh page**. This reloads the sign-in tab. You may lose unsaved entries or need to restart sign-in. If the saved website is a label such as “Apple”, select **All sites**, find the login and choose **⋯ → Add this site**. Embedded sign-in forms may require manual entry.
 
 ### Use one login on another website
 
-In the development build, open the sign-in page, choose **Vault → All**, find your password login and select **⋯**. Check the HTTPS address shown at the top of the menu. The page can read the information you fill immediately.
+In the development build, open the sign-in page, choose **Vault → All sites**, find your password login and select **⋯**. Check the HTTPS address shown at the top of the menu. The page can read the information you fill immediately.
 
 - **Fill on this site** fills the current step once. It saves no association. If the site asks for the password on a second page, check the address and repeat the action there.
 - **Add this site** saves the current HTTPS address alongside the original website. It does not fill the page. Keyvault will suggest the same login when you visit that exact host and port again. For example, a login for `outlook.com` can also appear on `https://login.live.com`. One entry holds the password for both.
@@ -175,7 +179,7 @@ The Chrome and Brave password CSV leaves out authenticators. The following trans
 1. On your phone, open [Google Authenticator](https://support.google.com/accounts/answer/1066447). Choose **Transfer accounts → Export accounts**, unlock the app and select accounts. Keep the QR codes private.
 2. In Keyvault, open **Settings → Import and export → Transfer authenticators → Camera**. Allow camera access and hold one QR in view. For multiple codes, select **Camera** again for each remaining code from that export. Keyvault waits for all parts before showing a preview. **Start over** discards an incomplete batch.
 3. Check each account. Choose **Save separately** for a code-only entry, select a login under **Attach to login**, or choose **Skip**. Only logins without an authenticator are available. The same secret is skipped even if the counter or label differs. Check the current HOTP counter before switching apps.
-4. Click **Save**, then find the accounts under **Vault → All**. Test a code on each site. Changes follow the vault’s usual sync settings.
+4. Click **Save**, then find the accounts under **Vault → All sites**. Test a code on each site. Changes follow the vault’s usual sync settings.
 
 ![Reviewing a sample TOTP account before attaching it to an existing login](images/authenticator-review.png)
 
@@ -273,7 +277,7 @@ A file export captures the counter at the time you export. After generating more
 
 ### Import records
 
-To recover an encrypted Keyvault export, open the vault with its matching key. Choose **Settings → Import encrypted JSON** and select the dated export. Check the imported and skipped counts. Existing website and username pairs are skipped. Use **Vault → All** to verify your records.
+To recover an encrypted Keyvault export, open the vault with its matching key. Choose **Settings → Import encrypted JSON** and select the dated export. Check the imported and skipped counts. Existing website and username pairs are skipped. Use **Vault → All sites** to verify your records.
 
 ### Import passwords from Chrome or Brave
 
@@ -296,7 +300,7 @@ An update requires a matching full URL and username. Different paths on the same
 
 Use a UTF-8 CSV up to 4 MiB and 10,000 records with `url`, `username` and `password` columns. The username may be empty. The `name` and `note` columns are optional. HTTP logins are available for manual use. The Fill button requires a matching HTTPS site.
 
-**Delete the plaintext CSV and empty the trash** after checking your logins in **Vault → All**. Keep the original browser logins until you have verified the transfer. The CSV does not transfer [passkeys](#use-a-passkey) or [authenticators](#move-from-google-authenticator-or-authy). Keep independent access to your GitHub account outside the vault.
+**Delete the plaintext CSV and empty the trash** after checking your logins in **Vault → All sites**. Keep the original browser logins until you have verified the transfer. The CSV does not transfer [passkeys](#use-a-passkey) or [authenticators](#move-from-google-authenticator-or-authy). Keep independent access to your GitHub account outside the vault.
 
 ## Sync between browsers
 
@@ -323,7 +327,7 @@ The upgrade replaces `keyvault-v1.json` on the default branch with a signed, enc
 
 1. Open **Sync** and check the repository name. Choose **Sync now** and wait for **Verified on GitHub**. If you were offline, keep the panel open until pending changes finish.
 2. On the second browser, follow [Restore access](#restore-access) once. On later visits, unlock the panel and select **Sync now**.
-3. Check the newest login in **Vault → All**. When **Needs review** appears, compare the two versions. Choose **Keep this device** or **Keep GitHub version** for each conflict, then **Resolve and sync**.
+3. Check the newest login in **Vault → All sites**. When **Needs review** appears, compare the two versions. Choose **Keep this device** or **Keep GitHub version** for each conflict, then **Resolve and sync**.
 
 **Before you resolve a conflict in the updated 0.6.1 source build**, check the warnings under each version. Choosing a login can remove a passkey or replace an authenticator. Check that you can still sign in before continuing.
 
@@ -389,7 +393,7 @@ If you see [Unlock Keyvault](https://github.com/lousydropout/keyvault/blob/main/
 3. Check the account, enter the repository name alone and select **Check repository**. For a legacy backup with numbered .enc files only, select the older backup option before checking.
 4. Select the original **keyvault_backup.json** or **encryption_key.json**. If another browser still opens the vault, use **Settings → Download vault backup** there.
 5. In the updated 0.6.1 build, choose your latest **Checkpoint receipt**. If it fails, stop and check the repository, branch and other browser before proceeding. If you never saved one, acknowledge **Restore without a checkpoint**. A valid signature alone cannot establish that you received the latest records.
-6. Choose **Restore from GitHub**. For the older numbered-file import use **Import and start sync**. The receipt check is available for signed GitHub vaults. Check recent logins under **Vault → All** and verify the status in **Sync**.
+6. Choose **Restore from GitHub**. For the older numbered-file import use **Import and start sync**. The receipt check is available for signed GitHub vaults. Check recent logins under **Vault → All sites** and verify the status in **Sync**.
 
 ### If the file does not work
 
@@ -407,7 +411,7 @@ Choose this route for wallet-approved publication of encrypted records. You can 
 
 1. Under **Blockchain**, enter your public wallet address. Choose **Confirm**, verify it and select **Continue**. Never enter a seed phrase or private wallet key.
 2. For a new vault choose **Generate new vault key**, **Download vault backup** and **Done with setup**. For an existing vault choose **Import vault backup** or **Import existing backup**, even if network discovery fails. Select the original key file.
-3. Check **Settings → Enabled chains**. Select **Vault → All** and verify recent entries.
+3. Check **Settings → Enabled chains**. Select **Vault → All sites** and verify recent entries.
 
 ### Publish pending edits
 

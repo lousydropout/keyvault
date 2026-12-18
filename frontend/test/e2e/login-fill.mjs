@@ -19,10 +19,10 @@ try {
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   await worker.evaluate(() => {
     const urls = ["Apple", "apple.com", "https://browserbase.com/sign-in", "https://other.apple.com",
-      "https://api.github.com", "https://b.example", "https://c.example", "https://d.example"];
+      "https://api.github.com", "https://b.example", "https://studio.example", "https://studio.example/work"];
     return chrome.storage.local.set({ step: "3", pendingCreds: JSON.stringify(urls.map((url, id) => ({
       id: id + 1, type: 0, timestamp: 1000, url, username: "alex" + id + "@example.org",
-      password: "synthetic" + id, description: "", version: 1, isDeleted: false,
+      password: "synthetic" + id, linkedSites: id === 6 ? ["https://studio-alt.example"] : undefined, description: "", version: 1, isDeleted: false,
     }))) });
   });
   const panel = context.pages()[0];
@@ -32,7 +32,7 @@ try {
   await button("No passphrase").click();
   await panel.getByRole("checkbox").check();
   await button("Continue without passphrase").click();
-  await button("All (8)").click();
+  await button("All sites (8)").waitFor();
   await panel.evaluate(() => {
     const send = chrome.tabs.sendMessage.bind(chrome.tabs);
     window.passwordSent = [];
@@ -86,6 +86,8 @@ try {
     await panel.getByText(/Could not identify a sign-in field/).waitFor();
   }
   assert.deepEqual(await panel.evaluate(() => window.passwordSent), [false, true]);
+  assert.equal(await button("This site (1)").getAttribute("aria-pressed"), "true");
+  assert.equal(await panel.getByText("b.example", { exact: true }).count(), 0);
   await expandLogin(panel, "b.example");
   await panel.getByText("alex5@example.org", { exact: true }).waitFor();
   await button("Copy username").waitFor();
@@ -98,7 +100,8 @@ try {
   assert.equal(await panel.getByText("alex5@example.org").count(), 0);
   assert.equal(await button("Copy username").count(), 0);
   assert.equal(await panel.evaluate(() => scrollY), 0);
-  await button("This site (1)").click();
+  assert.equal(await button("This site (1)").getAttribute("aria-pressed"), "true");
+  assert.equal(await panel.getByText("b.example", { exact: true }).count(), 0);
   assert.equal(await input.inputValue(), "");
   assert(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   if (process.env.PANEL_SCREENSHOTS) await panel.screenshot({path: resolve(process.env.PANEL_SCREENSHOTS, "fill-card.png"), fullPage: true});
@@ -120,7 +123,7 @@ try {
   // The menu permits a single explicit fill on another HTTPS site. Saving
   // that site is separate and must never release a login by itself.
   await site.goto("https://secondary.example.org/sign-in?ignored=1");
-  await button("All (8)").click();
+  await button("All sites (8)").click();
   const account = panel.locator("article").filter({ hasText: "browserbase.com" });
   assert.equal(await account.getByText("alex2@example.org").count(), 0);
   const actions = account.getByRole("button", { name: "Login actions" });
@@ -157,6 +160,29 @@ try {
   assert.equal(await account.locator("h2 bdi").innerText(), "browserbase.com");
   console.log("PASS one-time fill, separate site linking, duplicate protection and exact linked host");
 
+  await site.goto("https://studio.example/login");
+  await button("This site (2)").waitFor();
+  const group = panel.getByRole("button", { name: /studio\.example.*2 logins/ });
+  assert.deepEqual(await panel.getByRole("group", { name: "Filter credentials" }).locator("button").allTextContents(),
+    ["This site (2)", "All sites (8)"]);
+  assert.equal(await button("This site (2)").getAttribute("aria-pressed"), "true");
+  assert.equal(await group.getAttribute("aria-expanded"), "true");
+  assert.equal(await button("Fill").count(), 2);
+  assert.equal(await button("Copy username").count(), 0);
+  if (process.env.PANEL_SCREENSHOTS) await panel.screenshot({path: resolve(process.env.PANEL_SCREENSHOTS, "grouped-current.png"), animations: "disabled"});
+  await panel.locator("article").filter({ hasText: "alex7@example.org" }).getByRole("button", { name: "Fill", exact: true }).click();
+  await panel.getByText(/Username filled/).waitFor();
+  assert.equal(await input.inputValue(), "alex7@example.org");
+  await site.goto("https://studio-alt.example/login");
+  await button("Fill on studio-alt.example").waitFor();
+  await button("All sites (8)").click();
+  assert.equal(await button("Fill").count(), 0);
+  assert.equal(await panel.getByText("alex7@example.org").count(), 0);
+  await button("Account 2").click();
+  await button("alex7@example.org").waitFor();
+  assert.equal(await button("Fill on studio-alt.example").count(), 1);
+  console.log("PASS grouped accounts keep independent Fill targets and hide unrelated usernames");
+
   // Reproduce an extension reload while the user is on step two. This
   // synthetic origin already has host access, like a toolbar-granted tab.
   await site.goto("https://api.github.com/sign-in");
@@ -189,13 +215,21 @@ try {
   console.log("PASS reconnected the existing password step after an extension reload without refreshing the site");
 
   await ungranted.bringToFront();
-  const retry = reopened.getByRole("button", { name: "Retry", exact: true });
-  await retry.waitFor();
+  const refresh = reopened.getByRole("button", { name: "Refresh page", exact: true });
+  await refresh.waitFor();
   assert.equal(await fill.count(), 0);
-  await retry.click();
-  await retry.waitFor();
-  assert.equal(await ungranted.locator("input").inputValue(), "");
-  await ungranted.reload();
+  await reopened.evaluate(() => {
+    const reload = chrome.tabs.reload.bind(chrome.tabs);
+    chrome.tabs.reload = () => {
+      chrome.tabs.reload = reload;
+      return Promise.reject(new Error("Tab unavailable"));
+    };
+  });
+  await refresh.click();
+  await reopened.getByText(/Couldn’t refresh this tab/).waitFor();
+  await Promise.all([ungranted.waitForEvent("load"), refresh.click()]);
+  assert.equal(await ungranted.evaluate(() => performance.getEntriesByType("navigation")[0].type), "reload");
+  assert(await site.evaluate(() => window.stillOnPasswordStep));
   await fill.waitFor();
   assert.equal(await ungranted.locator("input").inputValue(), "");
   await ungranted.goto("https://secondary.example.org/login");

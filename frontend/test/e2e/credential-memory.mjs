@@ -27,7 +27,12 @@ try {
   await button("No passphrase").click();
   await panel.getByRole("checkbox").check();
   await button("Continue without passphrase").click();
-  await panel.locator("article h2 button").nth(rows.length - 1).waitFor();
+  await button("All sites (40)").click();
+  const group = panel.getByRole("button", { name: /studio\.example.*40 logins/ });
+  await group.waitFor();
+  assert.equal(await panel.locator("article").count(), 0);
+  await group.click();
+  await panel.locator("article h3 button").nth(rows.length - 1).waitFor();
   assert.equal(await button("Copy password").count(), 0);
   const session = await context.newCDPSession(panel);
   await session.send("HeapProfiler.enable");

@@ -69,7 +69,7 @@ In the **updated 0.6.1 source build**, downloading an existing key or exporting 
 
 ### Upgrading an unpacked extension
 
-Save both files first. Back up the current extension folder, then replace its build files at the same path and click **Reload** on the existing extension. Keep the original profile and installation. A separate installation may have a different ID and empty storage. Check **Vault → All** and **Sync** before retiring the old copy. Avoid downgrading encrypted profile data.
+Save both files first. Back up the current extension folder, then replace its build files at the same path and click **Reload** on the existing extension. Keep the original profile and installation. A separate installation may have a different ID and empty storage. Check **Vault → All sites** (**All** in earlier builds) and **Sync** before retiring the old copy. Avoid downgrading encrypted profile data.
 
 ## GitHub vault
 

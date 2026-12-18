@@ -9,7 +9,7 @@ import { useBrowserStoreLocal } from "../../../browser-extension/src/hooks/useBr
 import { useCryptoKeyManager } from "../../../browser-extension/src/hooks/useCryptoKey";
 import { Sync } from "../../../browser-extension/src/side_panel/sync";
 import { ENCRYPTEDS, PENDING_CREDS } from "../../../browser-extension/src/constants/hookVariables";
-import { CredentialCard } from "../../../browser-extension/src/side_panel/credentialCard";
+import { CredentialGroup } from "../../../browser-extension/src/side_panel/credentialCard";
 import { withCurrentLogins } from "../../../browser-extension/src/utils/loginStore";
 import { advanceHotp, parseOtp } from "../../../browser-extension/src/utils/otp";
 import { updatePasswordCred, PasswordAdditionCred } from "../../../browser-extension/src/utils/credentials";
@@ -234,7 +234,7 @@ describe("mounted extension persistence", () => {
     };
     storage.values[PENDING_CREDS] = JSON.stringify([edit]);
     await migrate();
-    const { getByRole } = render(createElement(CredentialCard, { cred: await indexLogin(edit), tab: undefined }));
+    const { getByRole } = render(createElement(CredentialGroup, { site: "example.com", accounts: [await indexLogin(edit)], tab: undefined, autoOpen: false }));
     fireEvent.click(getByRole("button", { name: "example.com" }));
     const button = getByRole("button", { name: "Delete login" });
     await waitFor(() => expect(button).not.toBeDisabled());

@@ -33,3 +33,19 @@ export function loginMatch(url: string, origin: string | null, linkedSites?: rea
   return (base.isIcann || base.isPrivate) && base.domain === host &&
     parse(site.hostname, options).domain === host ? "host" : "none";
 }
+
+// Display only. Group after filtering and ranking so the first matching login
+// determines the position of the group. Never use a group to authorize a fill.
+export function groupLogins<T extends { url: string }>(logins: T[]) {
+  const groups = new Map<string, { site: string; accounts: T[] }>();
+  for (const login of logins) {
+    const origin = credentialOrigin(login.url);
+    const bare = /^[a-z0-9.-]+\.[a-z0-9-]+$/i.test(login.url);
+    const host = origin ? new URL(origin).host : bare ? login.url.toLowerCase() : null;
+    const key = host ? "host:" + host : "label:" + login.url;
+    const group = groups.get(key);
+    if (group) group.accounts.push(login);
+    else groups.set(key, { site: host || login.url || "Login", accounts: [login] });
+  }
+  return groups;
+}

@@ -118,7 +118,7 @@ try {
   assert.equal(await result(), "NotAllowedError");
   await mode.waitFor();
   await button("Vault").click();
-  await panel.getByRole("button", { name: /^All \(/ }).click();
+  await panel.getByRole("button", { name: /^All sites \(/ }).click();
   await request("create");
   await button("Save passkey").waitFor();
   if (process.env.PANEL_SCREENSHOTS) {

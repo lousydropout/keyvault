@@ -1,15 +1,19 @@
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useState } from "react";
 import { activeSite, type ActiveSite } from "@/utils/activeSite";
 import { credentialOrigin } from "@/utils/credentialOrigin";
 
-export function useCurrentTab(reconnect = false): [ActiveSite | undefined, string | null, () => void] {
+export function useCurrentTab(reconnect = false): [ActiveSite | undefined, string | null] {
   const [tab, setTab] = useState<ActiveSite>();
-  const [attempt, retry] = useReducer((n: number) => n + 1, 0);
 
   useEffect(() => {
     let revision = 0;
     let currentId: number | undefined;
     let timer: number | undefined;
+    function checking() {
+      // Clear the previous site immediately. Keep mounted login forms alive
+      // across navigation, but let the vault wait for a stable tab ID.
+      setTab(previous => reconnect ? undefined : previous && {});
+    }
     function refresh(retried = false) {
       window.clearTimeout(timer);
       const request = ++revision;
@@ -19,7 +23,7 @@ export function useCurrentTab(reconnect = false): [ActiveSite | undefined, strin
         // Activation can beat document_start. Retry once, also covering
         // pages that keep loading subresources long after the form appears.
         if (!site.origin && !retried) {
-          setTab({});
+          checking();
           timer = window.setTimeout(() => refresh(true), 350);
           return;
         }
@@ -28,7 +32,7 @@ export function useCurrentTab(reconnect = false): [ActiveSite | undefined, strin
     }
     function activated() {
       currentId = undefined;
-      setTab(previous => previous && {});
+      checking();
       refresh();
     }
     function updated(id: number, change: chrome.tabs.TabChangeInfo, info: chrome.tabs.Tab) {
@@ -36,7 +40,7 @@ export function useCurrentTab(reconnect = false): [ActiveSite | undefined, strin
       if (change.status === "loading") {
         ++revision;
         window.clearTimeout(timer);
-        setTab(previous => previous && {});
+        checking();
         timer = window.setTimeout(refresh, 250);
       } else if (change.status === "complete" || change.url) refresh();
     }
@@ -49,7 +53,7 @@ export function useCurrentTab(reconnect = false): [ActiveSite | undefined, strin
       chrome.tabs.onActivated.removeListener(activated);
       chrome.tabs.onUpdated.removeListener(updated);
     };
-  }, [attempt, reconnect]);
+  }, [reconnect]);
 
-  return [tab, credentialOrigin(tab?.origin), retry];
+  return [tab, credentialOrigin(tab?.origin)];
 }

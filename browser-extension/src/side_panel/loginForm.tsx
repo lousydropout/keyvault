@@ -1,4 +1,3 @@
-import { activeSite } from "../utils/activeSite";
 import { SecretInput } from "@/components/SecretInput";
 import { Fingerprint, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { FormEvent, useState } from "react";
@@ -58,8 +57,7 @@ function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; 
       return;
     }
     try {
-      const tab = await activeSite();
-      await setView(credentialOrigin(tab?.origin) === credentialOrigin(data.url) ? "Current Page" : "All Credentials");
+      await setView("Current Page");
     }
     catch { setError("Saved. Open Vault to return to your logins."); }
   }

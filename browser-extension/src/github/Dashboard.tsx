@@ -56,7 +56,7 @@ export function GitHubDashboard() {
   const [config, , ready, failureReading] = useBrowserStoreLocal<Primary | null>(primaryField, null);
   const [rows, , loaded, rowsError] = useStoreSelection(PENDING_CREDS, [], summary);
   const [, , , , , keys] = useCryptoKeyManager();
-  const [view, setView] = useBrowserStore<View>(VIEW, "All Credentials");
+  const [view, setView] = useBrowserStore<View>(VIEW, "Current Page");
   const [error, setError] = useState("");
   const [checked, setChecked] = useState(0);
   const [busy, setBusy] = useState(false);

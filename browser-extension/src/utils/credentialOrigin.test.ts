@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { credentialOrigin, loginMatch, validLinkedSites } from "./credentialOrigin";
+import { credentialOrigin, groupLogins, loginMatch, validLinkedSites } from "./credentialOrigin";
 
 it("keeps the full origin across shared domains, ports and IP addresses", () => {
   expect(credentialOrigin("https://Bank.co.uk/login")).toBe("https://bank.co.uk");
@@ -94,3 +94,27 @@ for (const browser of ["chrome", "firefox"]) {
     expect(queries).toBeGreaterThan(0);
   });
 }
+
+it("groups HTTPS paths and bare hosts in first-match order without merging accounts", () => {
+  const logins = ["https://EXAMPLE.com:443/login", "https://other.example", "example.COM", "https://example.com/b"]
+    .map((url, id) => ({ id, url }));
+  expect([...groupLogins(logins).values()]).toEqual([
+    { site: "example.com", accounts: [logins[0], logins[2], logins[3]] },
+    { site: "other.example", accounts: [logins[1]] },
+  ]);
+  expect(groupLogins([]).size).toBe(0);
+});
+
+it("keeps subdomains, nonstandard ports, unsafe URLs and arbitrary labels separate", () => {
+  const urls = ["example.com", "https://www.example.com", "https://example.com:8443",
+    "http://example.com", "https://foo@example.com", "Example", "__proto__", ""];
+  expect(groupLogins(urls.map(url => ({ url }))).size).toBe(urls.length);
+});
+
+it("groups by saved site even when an additional site matches only one account", () => {
+  const linked = { url: "example.com", linkedSites: ["https://other.example"] };
+  const second = { url: "example.com" };
+  const groups = groupLogins([linked, second, { url: "https://other.example" }]);
+  expect([...groups.values()].map(group => group.accounts.length)).toEqual([2, 1]);
+  expect(loginMatch(second.url, linked.linkedSites[0])).toBe("none");
+});
