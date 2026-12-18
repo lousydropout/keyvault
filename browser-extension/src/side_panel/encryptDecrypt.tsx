@@ -8,7 +8,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { View } from "@/components/header";
 import { KEYPAIRS, VIEW } from "@/constants/hookVariables";
 import { useBrowserStore, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
-import { KeypairCred } from "@/utils/credentials";
+import { localContacts, phonebook } from "@/utils/contacts";
+import { protectedStore } from "@/sync/browserJournal";
+import { Cred, KeypairCred } from "@/utils/credentials";
 import { getPublicKey } from "@/utils/getPublicKey";
 import { decryptMessage, encryptMessage, importPrivateKey, importPublicKey } from "@/utils/openpgp";
 import { useChain } from "./chain";
@@ -52,17 +54,28 @@ function MessageForm({ encrypt, pair }: { encrypt: boolean; pair: KeypairCred })
     setBusy(true);
     setResult("");
     setError("");
+    const store = protectedStore<Cred[]>(localContacts, []);
     try {
       const key = await getPublicKey(address, chainId);
       if (!key) return setError("No public key found for this address on " + chainConfig.name + ".");
       const publicKey = await importPublicKey(key);
+      if (publicKey.isPrivate()) throw new Error();
       const privateKey = await importPrivateKey(pair.privateKey);
+      const fingerprint = publicKey.getFingerprint();
+      const release = (output: string) => store.update(rows => {
+        const matches = phonebook(rows).filter(c => c.row.address === fingerprint);
+        if (matches.length > 1 || matches.some(c => c.trust !== "verified")) {
+          setError("This key is not trusted. Open Contacts to review the fingerprint or check a previous signature.");
+          return;
+        }
+        setResult(output);
+      });
       if (encrypt) {
-        setResult(await encryptMessage({ message, receviersPublicKey: publicKey, privateKey }));
+        await release(await encryptMessage({ message, receviersPublicKey: publicKey, privateKey }));
       } else {
         const verified = await decryptMessage({ ciphertext: message, sendersPublicKey: publicKey, privateKey });
         if (!verified.isValid) return setError("Could not verify the sender’s signature.");
-        setResult(verified.plaintext);
+        await release(verified.plaintext);
       }
     } catch { setError("Could not process this message. Check the address, network and message."); }
     finally { setBusy(false); }
@@ -81,7 +94,7 @@ function MessageForm({ encrypt, pair }: { encrypt: boolean; pair: KeypairCred })
     </Button>
     {error && <p role="alert">{error}</p>}
     {result && <div className="surface">
-      <div className="row"><h2>{encrypt ? "Encrypted message" : "Verified message"}</h2>
+      <div className="row"><h2>{encrypt ? "Encrypted message" : "Signature matches wallet key"}</h2>
         <CopyButton label="Copy message" value={result} /></div>
       <p className="whitespace-pre-wrap mt-2">{result}</p>
     </div>}

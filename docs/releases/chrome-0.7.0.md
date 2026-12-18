@@ -1,0 +1,29 @@
+# Keyvault 0.7.0 release checklist
+
+**Planning · Release on hold.** Track work here until the candidate passes review. Keep the public download and version labels accurate while review is pending.
+
+## Product
+
+- [ ] Complete the [encrypted phonebook and OpenPGP messaging](../plans/openpgp-and-recovery.md), including key changes, withdrawal of trust, interoperable backups and optional discovery.
+- [ ] Add per-site, opt-in detection of encrypted messages. Keep plaintext and key availability out of the page.
+- [ ] Complete Shamir recovery, including independent offline restoration, loss-of-device rehearsals and recovery guidance.
+
+## Settings and usability
+
+- [ ] Simplify **Settings**. Group related controls into expandable sections with brief status summaries. Show essential state and actionable errors while collapsed. Keep advanced options and setup instructions closed until needed. Make keyboard navigation, focus, screen reader labels and deep links work when a section opens.
+- [ ] Audit the full UI and fix findings. Walk through setup, vault search and editing, imports, sync conflicts, browser protection, passkey prompts, contacts and trust changes, messaging, recovery and logout in Chrome and Brave. Cover narrow panels, zoom, keyboard-only use, contrast, loading, empty states and failure recovery. Check for unintended disclosure in previews, copy actions and confirmations.
+- [ ] Repeat the walkthrough after fixes. Record remaining issues, regression results and screenshots with synthetic data only.
+
+## Verification
+
+- [ ] Review credential exposure in the unlocked panel. Assess loading fewer decrypted records, check lock and navigation races, and test clipboard, export and fill boundaries. Repeat `bun run test:protection` on the release build and verify the [credential security explanation](../papers/white-paper.md#who-can-read-a-saved-password) against the results.
+
+- [ ] Run unit and integration tests, dependency checks and production builds. Review extension permissions, threat model, key handling and privacy disclosures.
+- [ ] Pass the [three end-to-end suites](../plans/openpgp-and-recovery.md#4-end-to-end-tests-required-before-release) for GitHub, Hardhat and both together, including the isolated live GitHub checks. Record fixture runs separately.
+- [ ] Audit the final candidate, remediate findings and rerun affected tests before tagging.
+
+## Landing site and release materials
+
+- [ ] Prepare the landing site for 0.7.0 after UI fixes. Refresh the feature overview, storage choices, messaging and recovery explanations, screenshots, installation links and upgrade steps. Distinguish preview availability from the version actually in the store.
+- [ ] Update the README, illustrated guide, privacy policy, store listing and release notes. Verify links, mobile layouts, production site build and deployment preview.
+- [ ] Confirm the version and package digest against the tested commit. After release approval, tag that commit, attach the matching ZIP and verify public installation links before switching the site to the released version.

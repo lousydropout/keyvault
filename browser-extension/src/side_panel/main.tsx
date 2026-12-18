@@ -1,3 +1,4 @@
+import { Contacts } from "./contacts";
 import { GitHubSetup } from "../github/Setup";
 import { GitHubDashboard } from "../github/Dashboard";
 import { GITHUB_DASHBOARD } from "../constants/steps";
@@ -285,6 +286,7 @@ const WalletRoot = ({ onGitHub }: { onGitHub: () => void }) => {
           {view === "Settings" && <Settings onGitHub={onGitHub} canMove={cacheLoaded && !cacheFailure && !connection} />}
           {view === "New Credential" && <AddCred />}
           {view === "Edit Credential" && <EditCred />}
+          {view === "Contacts" && <Contacts />}
           {view === "Generate Keypair" && <GenerateKeypair />}
           {view === "Encrypt message" && <EncryptDecrypt />}
         </>

@@ -485,7 +485,7 @@ async function restore(fileName) {
   return b;
 }
 
-try {
+async function runVaultScenario() {
   const a = await profile();
   await preview(a.panel, "github-new");
   const ready = "My private repo is ready";
@@ -538,6 +538,29 @@ try {
   await a.click("Create GitHub vault");
   await a.visible("Credentials");
   await checkDisk(a);
+  if (process.argv.includes("--hardhat")) {
+    const { hardhatContacts } = await import("./hardhat-contacts.mjs");
+    await hardhatContacts(a);
+    await a.panel.getByText(/Verified on GitHub/).first().waitFor();
+    const restored = await restore(backup);
+    await restored.click("Tools");
+    await restored.panel.getByRole("menuitem", { name: "Contacts", exact: true }).click();
+    await restored.visible("Private Bob");
+    assert.deepEqual(errors, []);
+    console.log("PASS GitHub contact restore with the local chain offline");
+    return;
+  }
+  if (process.argv.includes("--contacts")) {
+    const { githubContacts } = await import("./contact-scenarios.mjs");
+    await githubContacts({ a, restore, backup,
+      stored: () => [...writes, ...[...parts.values()].map(part => Buffer.from(part.content, "base64").toString())].join(""),
+      sync: async p => {
+        await p.panel.getByText(/Verified on GitHub/).first().waitFor();
+      },
+    });
+    assert.deepEqual(errors, []);
+    return;
+  }
   const site = await a.panel.context().newPage();
   await site.route("https://demo.test/**", route => route.fulfill({ contentType: "text/html", body: "<title>Demo</title>" }));
   await site.goto("https://demo.test/");
@@ -786,6 +809,10 @@ try {
   assert.equal(writes.length, 10);
   assert.deepEqual(errors, []);
   console.log("PASS preview and cancel did not write, confirmed CSV synced encrypted and restored on another profile");
+}
+
+try {
+  await runVaultScenario();
 } catch (error) {
   for (const ctx of profiles) {
     const panel = ctx.pages()[0];

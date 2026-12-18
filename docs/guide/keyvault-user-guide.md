@@ -151,6 +151,17 @@ For an existing device-bound passkey, add another passkey on the site.
 
 > **Removing a sign-in method?** Register an alternative first. Revoke the old method on the website, then use **Edit login → Remove → Update credential**. Earlier encrypted revisions may remain.
 
+## Use encrypted contacts
+
+**Development build only.** Use **Tools → Message keys** to choose a public alias and generate an OpenPGP keypair. Send your public key to your contact and ask for theirs. Anyone with a public certificate can read the alias.
+
+1. Open **Tools → Contacts → Add contact**. Enter a private label. Paste one armored public key or select its text file. Choose **Review key** and **Save contact**.
+2. Compare every group of the fingerprint with your contact in person or on a call you trust. If they match, choose **Verify fingerprint**, check the confirmation and select **Trust this key**. A name alone cannot confirm identity.
+3. Enter a message and select **Sign and encrypt**. Copy the encrypted block into your mail or chat app. Only the recipient can open this copy. To read a reply, open the sender’s entry, choose **Decrypt**, paste the signed encrypted block and select **Decrypt and check signature**.
+4. If you stop trusting the key, select **Remove trust**. This keeps the contact and blocks sending. A signature can still match a usable key without proving the sender’s identity. Verify again before resuming. Removing trust cannot recall earlier messages or revoke someone else’s key.
+
+**What survives logout?** GitHub sync includes the encrypted address book and message keys. Wait for verified sync on each browser after changing trust. Offline devices still have the old decision. With wallet storage, contacts exist only in that browser and disappear on logout. They do not transfer when you switch to GitHub. Save public certificates separately and verify them again. The login export omits contacts and message keys.
+
 ## Back up your passwords
 
 Keep the key and the records separately. A new browser needs the original key file even if you remember your previous passphrase and recovery code.

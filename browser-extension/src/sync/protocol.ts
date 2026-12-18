@@ -1,5 +1,6 @@
 import { credentialRevisionKey, CURRENT_VERSION, isContactCred, isKeypairCred, isPasswordCred, isSecretShareCred, type Cred } from "../utils/credentials";
 import { readHistory } from "./migration";
+import { contactData, contactMethod } from "../utils/contacts";
 import { hash, encrypt, decrypt, type Encrypted } from "../utils/encryption";
 
 export type Scope = { vault: string; epoch: number };
@@ -81,6 +82,7 @@ export function validateCredential(value: unknown): asserts value is Cred {
     (isContactCred(value) && value.type === 3)) &&
     value.version === CURRENT_VERSION && Number.isSafeInteger(value.id) &&
     Number.isSafeInteger(value.timestamp), "Invalid credential");
+  if (isContactCred(value) && value.method === contactMethod) contactData(value);
 }
 
 async function authenticate(key: CryptoKey, scope: Scope, row: Envelope): Promise<Cred> {

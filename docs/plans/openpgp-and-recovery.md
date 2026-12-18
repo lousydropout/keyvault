@@ -1,6 +1,8 @@
 # OpenPGP messaging and Shamir vault recovery
 
-**Proposed design · 18 December 2026 · For review before implementation**
+**Design and implementation status · 18 December 2026 · Development build**
+
+The [manual contact workflow](../guide/keyvault-user-guide.md#use-encrypted-contacts) is available for testing. The remaining features below are proposals. Track release gates in the [0.7.0 checklist](../releases/chrome-0.7.0.md).
 
 Keyvault should let someone send a private message through an ordinary mail or chat app and recover a lost vault without giving Keyvault, a provider or one friend a standing copy of the vault key. Each feature should work on its own. Someone with a GitHub vault should be able to do both without connecting a wallet.
 
@@ -21,8 +23,8 @@ The recovery threshold applies to this recovery method only. Anyone who already 
 ## What already exists
 
 - The [contract](../../contract/contracts/Keyvault.sol) lets a wallet publish a public key. The [keypair screen](../../browser-extension/src/side_panel/generateKeypair.tsx) and [message form](../../browser-extension/src/side_panel/encryptDecrypt.tsx) support exchanging signed, encrypted messages using wallet addresses.
-- The [credential model](../../browser-extension/src/utils/credentials.ts) and [sync validator](../../browser-extension/src/sync/protocol.ts) recognize type 3 contact records. The existing fields describe a generic contact. A verified OpenPGP address book still needs a schema, trust rules and restore tests.
-- The [OpenPGP helper](../../browser-extension/src/utils/openpgp.ts) generates keys with a placeholder identity and saves a compact representation. Keep a tested legacy reader. Use the library's native formats for new keys. Never assign trust from that placeholder, a short key ID or a matching email address.
+- The [contact model](../../browser-extension/src/utils/contacts.ts) uses type 3 revisions, a full primary fingerprint, a private label and an encrypted certificate and trust state. **Remove trust** retains the certificate, blocks new encryption and allows matching signatures with a warning. A disputed contact kept during sync requires fresh verification. Deleting a contact hides it from the current list. Historic ciphertext may survive both actions.
+- The [OpenPGP helper](../../browser-extension/src/utils/openpgp.ts) reads compact legacy keys and creates armored keys with a chosen alias. A short key ID, alias or email address cannot establish trust.
 - The [Shamir helper](../../browser-extension/src/utils/shamir.ts) encrypts text with a passphrase before splitting the ciphertext. It reads two legacy formats. A user who loses that passphrase still needs it. Keep legacy decoding separate from the proposed recovery format.
 - The [vault key loader](../../browser-extension/src/sync/vaultKeys.ts) distinguishes a master backup from a legacy AES key. The master secret derives both record encryption and signing keys. Recovery must preserve the exact original backup type. Recovering only the derived AES key would lose signing authority for a master vault.
 
@@ -165,6 +167,8 @@ An on-chain entry linking a wallet, public key and handle creates a durable asso
 Existing directories let Bob advertise his own key without publishing who has saved it. Separate that voluntary publication from Alice's private decision to trust him. Keep recovery participation private even for users who publish a messaging key.
 
 ## 4. End-to-end tests required before release
+
+Run `bun run test:contacts` at the repository root for the implemented messaging subset. This builds the extension and runs disposable Chromium profiles with a GitHub API fixture, a loopback Hardhat deployment, then both. The harness publishes test public keys directly through local RPC. It exercises extension reads and signed messages without a real wallet approval. Live repository checks, discovery, revocation and recovery drills remain separate.
 
 Run three separate browser suites against the same candidate extension in disposable profiles. Use synthetic identities, messages and vaults. Drive contact verification, messaging, recovery and restore through the extension UI. Use the provider APIs and contract reads as independent checks of what was written. These are planned acceptance tests.
 

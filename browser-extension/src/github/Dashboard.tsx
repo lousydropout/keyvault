@@ -1,3 +1,6 @@
+import { Contacts } from "../side_panel/contacts";
+import { GenerateKeypair } from "../side_panel/generateKeypair";
+import { contactData, contactMethod, displayFingerprint, trustLabel } from "../utils/contacts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Github, RefreshCw } from "lucide-react";
 import { Header, type View } from "../components/header";
@@ -18,6 +21,14 @@ import { sessionId, sessionExpired } from "../utils/localVault";
 import { createReceipt, factorWarnings, type Resolution, type Conflict } from "./history";
 
 function Revision({ row }: { row: Cred }) {
+  if (row.type === 3 && row.method === contactMethod) {
+    const contact = contactData(row);
+    return <div className="space-y-1">
+      <p><bdi>{row.name}</bdi> · {trustLabel[contact.trust]}</p>
+      <code className="text-xs">{displayFingerprint(row.address)}</code>
+      <p className="hint">A contact kept after a conflict will be untrusted until you verify it again.</p>
+    </div>;
+  }
   return <div className="space-y-1">
     <p className="hint">{new Date(row.timestamp).toLocaleString()}</p>
     <p>{row.type === 0 ? row.url + (row.isDeleted ? " · Deleted" : " · " + row.username) : "Credential " + row.id}</p>
@@ -175,7 +186,9 @@ export function GitHubDashboard() {
           onClick={saveReceipt}>Download checkpoint</Button>
         <p className="hint">Download your private vault backup in Settings and keep it outside GitHub. In a new browser profile, choose Use GitHub → Restore and select this repository and the backup file.</p>
       </section>
-    </main> : view === "Settings" ? <Settings github={{ repo: name, pending, status }} /> : view === "New Credential" ? <AddCred /> :
+    </main> : view === "Contacts" ? <Contacts github blocked={!!review?.conflicts.some(c => c.local.type === 3 || c.remote.type === 3)} /> :
+      view === "Generate Keypair" ? <GenerateKeypair github /> :
+      view === "Settings" ? <Settings github={{ repo: name, pending, status }} /> : view === "New Credential" ? <AddCred /> :
       view === "Edit Credential" ? <EditCred /> : <Credentials github />}
   </>;
 }

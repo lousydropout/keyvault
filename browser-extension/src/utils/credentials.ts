@@ -934,7 +934,6 @@ export const updateWithNewPasswordCredInPlace = (
  * };
  ******************************************************************************/
 export const createKeypairCred = async ({
-  keyId,
   privateKey,
   publicKey,
 }: {
@@ -945,7 +944,8 @@ export const createKeypairCred = async ({
   const timestamp = Date.now();
 
   return {
-    id: parseInt(keyId, 16),
+    // A 64-bit OpenPGP key ID cannot be stored safely as a JS number.
+    id: generateId(),
     version: CURRENT_VERSION,
     type: KEYPAIR_TYPE,
     timestamp,

@@ -97,7 +97,8 @@ function LogoutSection({ github, pending, download }: {
       <AlertDialogContent className="w-[calc(100%-2rem)] max-w-sm max-h-[90vh] overflow-y-auto rounded-xl p-4">
         <AlertDialogTitle>Log out of this browser?</AlertDialogTitle>
         <AlertDialogDescription>
-          This clears Keyvault’s logins, authenticator keys, passkeys, vault keys, tokens and settings from this browser profile. Remote copies stay in place.
+          This clears Keyvault’s logins, authenticator keys, passkeys, contacts, message keys, vault keys, tokens and settings from this browser profile. Remote copies stay in place.
+          {!github && " Wallet contacts exist only here. Logging out permanently removes this address book."}
         </AlertDialogDescription>
         <div className="rounded-lg bg-card p-3 space-y-2">
           {github && <div>

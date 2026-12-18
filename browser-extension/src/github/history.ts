@@ -1,3 +1,4 @@
+import { resolveContact } from "../utils/contacts";
 import { verify } from "../../../shared/signing";
 import { parseVersioned } from "../../../shared/wire";
 import type { Otp } from "../utils/otp";
@@ -264,7 +265,7 @@ export async function synchronize(api: Api, repo: Repository, keys: Keys,
       const timestamp = Math.max(Date.now(), c.local.timestamp + 1, c.remote.timestamp + 1);
       if (counter && selected.type === 0 && !selected.isDeleted && selected.otp?.type === "hotp")
         merged.push({ ...selected, timestamp, otp: { ...selected.otp, counter } });
-      else merged.push({ ...selected, timestamp });
+      else merged.push({ ...resolveContact(selected), timestamp });
     }
   }
   return upload(api, repo, keys, head, previous, merged.slice(previous.rows.length));

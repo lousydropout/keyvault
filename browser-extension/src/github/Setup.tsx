@@ -113,7 +113,7 @@ export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () =>
     <div className="space-y-2">
       <div className="row"><h1>{title}</h1><Github className="text-violet-300" size={23}/></div>
       <p className="hint">{moving
-        ? "Copy the vault on this browser to GitHub. This profile will stop using the wallet and blockchain. Existing remote copies stay in place."
+        ? "Copy the vault on this browser to GitHub. This profile will stop using the wallet and blockchain. Existing remote copies stay in place. Local wallet contacts won’t transfer. Save their public keys before switching."
         : "Store encrypted logins, authenticator keys and passkeys in a private GitHub repository. No wallet required."}</p>
     </div>
     {!moving && !account && !repo && !created && <div className="segments" role="group" aria-label="GitHub vault">

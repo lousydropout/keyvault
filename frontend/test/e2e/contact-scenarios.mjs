@@ -1,0 +1,118 @@
+// Synthetic profiles only. No OS clipboard, provider login or real keys.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+const pgp = createRequire(resolve("browser-extension/package.json"))("openpgp");
+
+async function menu(profile, action) {
+  await profile.click("Tools");
+  await profile.panel.getByRole("menuitem", { name: action, exact: true }).click();
+}
+
+export async function identity(p, alias) {
+  await menu(p, "Message keys");
+  await p.panel.getByLabel("Public alias").fill(alias);
+  await p.click("Generate keypair");
+  await p.panel.getByText("View public key").click();
+  const key = await p.panel.locator("pre").textContent();
+  assert.match(key, /^-----BEGIN PGP PUBLIC KEY BLOCK-----/);
+  await p.click("Open contacts");
+  return key;
+}
+
+async function verify(p) {
+  await p.click("Verify fingerprint");
+  assert(await p.button("Trust this key").isDisabled());
+  await p.panel.getByRole("checkbox", { name: /compared the full fingerprint/ }).check();
+  await p.click("Trust this key");
+  await p.visible("Verified");
+}
+
+export async function addContact(p, name, publicKey) {
+  await p.click("Add contact");
+  await p.panel.getByLabel("Contact name").fill(name);
+  await p.panel.getByLabel("Public key", { exact: true }).fill(publicKey);
+  await p.click("Review key");
+  await p.click("Save contact");
+  await p.visible("Unverified");
+  assert.equal(await p.button("Sign and encrypt").count(), 0);
+  await verify(p);
+  assert(await p.panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+}
+
+export async function send(p, text) {
+  await p.panel.getByLabel("Private message").fill(text);
+  await p.click("Sign and encrypt");
+  const output = await p.panel.locator("pre").textContent();
+  assert.match(output, /^-----BEGIN PGP MESSAGE-----/);
+  assert(!output.includes(text));
+  return output;
+}
+
+export async function receive(p, ciphertext, text, trusted = true) {
+  if (trusted) await p.click("Decrypt");
+  await p.panel.getByLabel("Encrypted message", { exact: true }).fill(ciphertext);
+  await p.click("Decrypt and check signature");
+  await p.visible(trusted ? "Verified message" : "Signature matches this key");
+  assert.equal(await p.panel.locator("pre").textContent(), text);
+  if (!trusted) await p.panel.getByText(/Sender identity is not trusted/).waitFor();
+}
+
+async function openContact(p, name) {
+  await menu(p, "Contacts");
+  await p.panel.getByLabel("Search contacts").fill(name.slice(0, 6));
+  await p.panel.getByText(name, { exact: true }).click();
+}
+
+export async function removeTrust(p) {
+  await p.click("Remove trust");
+  await p.click("Confirm removal of trust");
+  await p.visible("Untrusted");
+  assert.equal(await p.button("Sign and encrypt").count(), 0);
+  assert.equal(await p.button("Encrypt").count(), 0);
+}
+
+export async function githubContacts({ a, restore, backup, stored, sync }) {
+  const alias = "Alice-test-sender";
+  const name = "Private-contact-847";
+  const text = "Private text 32975";
+  const bob = await pgp.generateKey({ type: "ecc", curve: "curve25519Legacy", userIDs: [{ name: "Bob-private-test" }], format: "object" });
+  const alice = await pgp.readKey({ armoredKey: await identity(a, alias) });
+  await sync(a);
+  await addContact(a, name, bob.publicKey.armor());
+  await sync(a);
+  const sent = await send(a, text);
+  const opened = await pgp.decrypt({
+    message: await pgp.readMessage({ armoredMessage: sent }), verificationKeys: alice,
+    decryptionKeys: bob.privateKey, expectSigned: true,
+  });
+  await opened.signatures[0].verified;
+  assert.equal(opened.data, text);
+  const reply = await pgp.encrypt({ message: await pgp.createMessage({ text }), encryptionKeys: alice, signingKeys: bob.privateKey });
+  await receive(a, reply, text);
+  const b = await restore(backup);
+  await openContact(b, name);
+  await b.visible("Verified");
+  await receive(b, reply, text);
+  await removeTrust(b);
+  await sync(b);
+  await receive(b, reply, text, false);
+  await a.click("Sync");
+  await a.click("Sync now");
+  await openContact(a, name);
+  await a.visible("Untrusted");
+  assert.equal(await a.button("Encrypt").count(), 0);
+  await verify(a);
+  await sync(a);
+  await a.click("Delete contact");
+  await a.click("Confirm delete");
+  await a.visible("Your private address book");
+  await sync(a);
+  const c = await restore(backup);
+  await menu(c, "Contacts");
+  await c.visible("Your private address book");
+  const data = stored() + JSON.stringify(await a.worker.evaluate(() => chrome.storage.local.get(null)));
+  for (const marker of [alias, name, text, "Bob-private-test", bob.publicKey.getFingerprint(), "BEGIN PGP", reply])
+    assert(!data.includes(marker));
+  console.log("PASS encrypted GitHub contact sync, signed exchange, restore, withdrawal of trust, historical signature checks, re-verification and deletion");
+}

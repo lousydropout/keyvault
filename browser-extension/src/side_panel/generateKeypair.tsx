@@ -1,3 +1,7 @@
+import { CopyButton } from "@/components/CopyButton";
+import { Input } from "@/components/ui/input";
+import { displayFingerprint, labelValid } from "@/utils/contacts";
+import { importPublicKey } from "@/utils/openpgp";
 import { ExternalLink, KeySquare } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Hex } from "viem";
@@ -10,23 +14,34 @@ import { getPublicKey } from "@/utils/getPublicKey";
 import { genKey } from "@/utils/openpgp";
 import { useChain } from "./chain";
 
-export function GenerateKeypair() {
+export function GenerateKeypair({ github = false }: { github?: boolean }) {
   const { chainId, chainConfig } = useChain();
   const [, setPending] = useBrowserStoreLocal<Cred[]>(PENDING_CREDS, []);
   const [pairs, setPairs, loaded, failure] = useBrowserStoreLocal<KeypairCred[]>(KEYPAIRS, []);
   const [wallet] = useBrowserStoreLocal<string>(PUBKEY, "");
   const [, setView] = useBrowserStore<View>(VIEW, "Generate Keypair");
+  const [alias, setAlias] = useState("Keyvault");
+  const [publicInfo, setPublicInfo] = useState<{ fingerprint: string; armor: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [published, setPublished] = useState("");
   const [tabId, setTabId] = useState<number>();
   const [sent, setSent] = useState(false);
   const pair = pairs[pairs.length - 1];
+  useEffect(() => {
+    setPublicInfo(undefined);
+    if (!pair) return;
+    let active = true;
+    void importPublicKey(pair.publicKey).then(key => {
+      if (active && !key.isPrivate()) setPublicInfo({ fingerprint: key.getFingerprint(), armor: key.toPublic().armor() });
+    }).catch(() => { if (active) setError("Could not read the public key."); });
+    return () => { active = false; };
+  }, [pair]);
   const matches = pair && published === pair.publicKey;
   const url = new URL("/updatePublicKey", chainConfig.dappUrl);
 
   useEffect(() => {
-    if (!wallet || !pair || matches) return;
+    if (github || !wallet || !pair || matches) return;
     let active = true;
     function check() {
       void getPublicKey(wallet as Hex, chainId).then(key => {
@@ -36,15 +51,18 @@ export function GenerateKeypair() {
     check();
     const timer = sent ? setInterval(check, 10000) : undefined;
     return () => { active = false; clearInterval(timer); };
-  }, [wallet, chainId, pair, sent, matches]);
+  }, [wallet, chainId, pair, sent, matches, github]);
 
   async function generate() {
-    if (busy || pair) return;
+    if (busy || pair || !labelValid(alias)) return;
     setBusy(true);
     setError("");
     try {
-      const next = await createKeypairCred(await genKey());
-      await setPending(prev => [...prev, next]);
+      const next = await createKeypairCred(await genKey(alias.trim()));
+      await setPending(prev => {
+        if (prev.some(row => row.type === 1)) throw new Error("Message key already exists");
+        return [...prev, next];
+      });
       await setPairs(prev => prev.some(key => key.id === next.id) ? prev : [...prev, next]);
     } catch { setError("Could not save a keypair. Reopen the vault to check your keys."); }
     finally { setBusy(false); }
@@ -72,13 +90,27 @@ export function GenerateKeypair() {
     <section className="surface space-y-3">
       <KeySquare size={24} className="text-violet-300" />
       <h2>{pair ? "OpenPGP keypair saved" : "Create an OpenPGP keypair"}</h2>
-      <p className="hint">Use this keypair to exchange signed, encrypted messages with other wallets. Your private key stays in the vault.</p>
+      <p className="hint">Share your public key with contacts. Your private key is encrypted with your vault and included in vault sync. The login export omits message keys.</p>
       {failure ? <p role="alert">Could not read stored keys.</p> :
         !loaded ? <p role="status">Loading keypair…</p> :
-        !pair ? <Button className="w-full" onClick={generate} disabled={busy}>{busy ? "Generating…" : "Generate keypair"}</Button> :
-        <Button className="w-full" onClick={() => setView("Encrypt message")}>Open secure messages</Button>}
+        !pair ? <>
+          <label className="field">Public alias<Input value={alias} maxLength={100} onChange={e => setAlias(e.target.value)} /></label>
+          <p className="hint">Anyone who receives this key can see the alias.</p>
+          <Button className="w-full" onClick={generate} disabled={busy || !labelValid(alias)}>{busy ? "Generating…" : "Generate keypair"}</Button>
+        </> : <>
+          {publicInfo && <>
+            <p className="hint">Your fingerprint</p>
+            <code className="block text-sm">{displayFingerprint(publicInfo.fingerprint)}</code>
+            <CopyButton value={publicInfo.armor} label="Copy public key" text="Copy public key" />
+            <details><summary className="text-action">View public key</summary>
+              <pre className="text-xs whitespace-pre-wrap break-all mt-2">{publicInfo.armor}</pre>
+            </details>
+          </>}
+          <Button className="w-full" onClick={() => setView("Contacts")}>Open contacts</Button>
+          {!github && <Button variant="outline" className="w-full" onClick={() => setView("Encrypt message")}>Open secure messages</Button>}
+        </>}
     </section>
-    {pair && wallet && <section className="surface space-y-3">
+    {!github && pair && wallet && <section className="surface space-y-3">
       <h2>Public key on {chainConfig.name}</h2>
       {matches ? <p className="text-emerald-300">Published and verified</p> : <>
         <p className="hint">Open the wallet page, send your public key and review the transaction in your wallet.</p>

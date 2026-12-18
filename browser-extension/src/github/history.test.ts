@@ -459,3 +459,21 @@ it("warns about lost factors and keeps explicit replacement, removal and deletio
     expect(winner).toEqual({ ...selected, timestamp: winner.timestamp });
   }
 });
+
+it("requires fingerprint verification after resolving concurrent contact trust and deletion", async () => {
+  const { newContact, changeTrust, phonebook } = await import("../utils/contacts");
+  const contact = newContact("Private contact", "f".repeat(40), "-----BEGIN PGP PUBLIC KEY BLOCK-----\nsynthetic");
+  const { api, files } = server();
+  const key = await keys();
+  const { point } = await initialize(api, repo, key, [contact]);
+  const local = [contact, changeTrust(contact, "verified")];
+  await synchronize(api, repo, key, [contact, changeTrust(contact, "deleted")], point);
+  const result = await synchronize(api, repo, key, local, point);
+  if (!("conflicts" in result)) throw new Error("Expected conflict");
+  await synchronize(api, repo, key, local, point, { version: result.version, keep: { [result.conflicts[0].id]: "local" } });
+  const restored = phonebook((await restore(api, repo, key)).rows);
+  expect(restored).toHaveLength(1);
+  expect(restored[0].trust).toBe("untrusted");
+  for (const marker of [contact.name, contact.address, contact.additionalInfo])
+    expect([...files.values()].join("")).not.toContain(marker);
+});

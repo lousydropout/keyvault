@@ -16,7 +16,6 @@ import {
   verify,
   type VerifyMessageResult,
 } from "openpgp";
-import { logger } from "@/utils/logger";
 
 const publicKeyHeader = "-----BEGIN PGP PUBLIC KEY BLOCK-----" as const;
 const publicKeyFooter = "-----END PGP PUBLIC KEY BLOCK-----" as const;
@@ -30,11 +29,11 @@ const reformatKey = (key: string): string =>
     return prev + line;
   }, "");
 
-const genKey = async () => {
+const genKey = async (alias = "Keyvault") => {
   const { privateKey, publicKey } = await generateKey({
     type: "ecc",
     curve: "nistP384",
-    userIDs: [{ name: "anon", email: "anon@abc.xyz" }],
+    userIDs: [{ name: alias }],
     format: "armored",
   });
   const _publicKey = await readKey({ armoredKey: publicKey });
@@ -43,8 +42,8 @@ const genKey = async () => {
 
   return {
     keyId,
-    privateKey: reformatKey(privateKey),
-    publicKey: reformatKey(publicKey),
+    privateKey,
+    publicKey,
   };
 };
 
@@ -62,8 +61,6 @@ const armorKey = (
 
 const importPublicKey = (key: string): Promise<Key> => {
   if (key.includes("\n")) {
-    logger.debug("reformat key: ", reformatKey(key));
-    logger.debug("armored key: ", armorKey(reformatKey(key), "public"));
     return readKey({
       armoredKey: key.startsWith(publicKeyHeader)
         ? key
@@ -198,14 +195,18 @@ const decryptMessage = async ({
   plaintext: string;
   signedBy: string;
 }> => {
-  const message = await readMessage({ armoredMessage: ciphertext });
+  if (ciphertext.length > 512 * 1024) throw new Error("Message too large");
+  const config = { maxDecompressedMessageSize: 512 * 1024, allowUnauthenticatedMessages: false };
+  const message = await readMessage({ armoredMessage: ciphertext, config });
   const { data: plaintext, signatures } = await decrypt({
     message,
     verificationKeys: sendersPublicKey,
     decryptionKeys: privateKey,
     expectSigned: true,
+    config,
   });
 
+  if (signatures.length !== 1) throw new Error("Expected one signer");
   const signedBy = signatures[0].keyID.toHex();
   try {
     await signatures[0].verified;
@@ -213,7 +214,7 @@ const decryptMessage = async ({
   } catch {
     return {
       isValid: false,
-      plaintext,
+      plaintext: "",
       signedBy: signedBy || "missing signature",
     };
   }
