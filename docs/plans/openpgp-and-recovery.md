@@ -8,7 +8,8 @@ Keyvault should let someone send a private message through an ordinary mail or c
 
 | Decision | Proposed default | Reason |
 | --- | --- | --- |
-| Find a recipient | Exchange a public key directly and verify its full fingerprint | No public list of email addresses, wallets, contacts or recovery relationships |
+| Find a recipient | Search locally and import directly by default. Online lookup is off | A directory can see the identifier used for a lookup. Enable it only for a deliberate search |
+| Save a contact | Encrypt it inside the user's existing private GitHub vault, or keep it local | A recipient needs no access to the sender's repository |
 | Read a message | Paste it into Keyvault, with optional detection on specific sites | The provider gets ciphertext. Plaintext stays in the extension unless the user takes it out |
 | Recover a vault | Any two of three independently held shares | One holder cannot recover alone. Losing one share is survivable |
 | Store shares | One offline copy, one separately protected device, one trusted person | No single inbox, device, administrator or reset path should control two |
@@ -20,6 +21,7 @@ The recovery threshold applies to this recovery method only. Anyone who already 
 ## What already exists
 
 - The [contract](../../contract/contracts/Keyvault.sol) lets a wallet publish a public key. The [keypair screen](../../browser-extension/src/side_panel/generateKeypair.tsx) and [message form](../../browser-extension/src/side_panel/encryptDecrypt.tsx) support exchanging signed, encrypted messages using wallet addresses.
+- The [credential model](../../browser-extension/src/utils/credentials.ts) and [sync validator](../../browser-extension/src/sync/protocol.ts) recognize type 3 contact records. The existing fields describe a generic contact. A verified OpenPGP address book still needs a schema, trust rules and restore tests.
 - The [OpenPGP helper](../../browser-extension/src/utils/openpgp.ts) generates keys with a placeholder identity and saves a compact representation. Keep a tested legacy reader. Use the library's native formats for new keys. Never assign trust from that placeholder, a short key ID or a matching email address.
 - The [Shamir helper](../../browser-extension/src/utils/shamir.ts) encrypts text with a passphrase before splitting the ciphertext. It reads two legacy formats. A user who loses that passphrase still needs it. Keep legacy decoding separate from the proposed recovery format.
 - The [vault key loader](../../browser-extension/src/sync/vaultKeys.ts) distinguishes a master backup from a legacy AES key. The master secret derives both record encryption and signing keys. Recovery must preserve the exact original backup type. Recovering only the derived AES key would lose signing authority for a master vault.
@@ -34,7 +36,51 @@ Keep messaging keys separate from the vault root, history signer, wallet and pas
 
 Save a contact's local label, full primary-key fingerprint, public certificate, verification method and date. Verify by comparing the full fingerprint in person or on an independently authenticated call. Scanning a QR from the same untrusted message does not establish identity. Check the certificate, encryption subkey binding, expiry and known revocations. Show **Unverified**, **Verified**, **Key changed**, **Expired** or **Revoked**. A changed primary key blocks sending until explicitly reverified. Keep prior keys for reading history. Offline verification can miss a newer revocation.
 
-Keep optional lookup by chain and wallet address as an import source. Show the network and address before querying. The RPC provider can see the lookup. A successful publication proves which wallet set the value, without proving whose email account it is. Never automatically replace a pinned key. See [RFC 9580 on fingerprints and key IDs](https://www.rfc-editor.org/rfc/rfc9580.html#section-3.3).
+### What leaves the extension
+
+**Encrypt the entire contact, including the public key.** Bob may publish his key, but Alice's decision to save it is private. Only the unlocked extension needs to read the phonebook in normal use. GitHub provides storage and transport. It never receives the decryption key.
+
+| Action | Inside Alice's extension | Outside Alice's extension |
+| --- | --- | --- |
+| Add Bob from a QR or file | Validate the certificate, verify the fingerprint with Bob, save an encrypted contact | No directory request. Normal vault sync carries an encrypted edit |
+| Search for Bob or compose a message | Search a local index held in memory and use the saved certificate | No search, recipient lookup or message sent to GitHub. Ordinary background vault sync can still run |
+| Restore on another computer | Authenticate the downloaded history and decrypt contacts using the restored vault key | GitHub serves encrypted vault files. It never resolves a contact |
+| Explicitly look up a **new** contact online | Show the identifier and chosen service before sending | That service learns the individual query. If Alice selects GitHub, GitHub learns the handle she searched for |
+
+No plaintext phonebook, searchable email hashes, per-contact filenames, external search index or synced lookup history. Keep any local persistent index encrypted, and discard the in-memory index on lock. Exclude contacts from diagnostics, plaintext password CSV and decrypted web page content. Anyone who obtains the vault key and ciphertext could also read the contacts. Repository encryption cannot hide commit timing, sizes or repository membership.
+
+### Optional public-key discovery
+
+Alice wants to write to Bob. She enters his email or GitHub handle in **Contacts → Add contact**. Keyvault searches locally as she types. If Bob is new, she can import a key he gave her. Alternatively, she can select **Look up online** for this one search. She compares the fingerprint with Bob on a known call, then saves it. The next time she writes to Bob, Keyvault can encrypt offline. Bob can read the message with a compatible OpenPGP client, even if he has never used Keyvault or GitHub.
+
+| Source Alice chooses | What it provides | Limits |
+| --- | --- | --- |
+| File, paste or QR | A certificate copied directly from Bob | Works offline. Verify the source and fingerprint |
+| [Web Key Directory (WKD)](https://gnupg.org/faq/wkd.html) | A certificate for an email address served over HTTPS by its domain | The domain must support WKD and can observe the lookup. A domain administrator can supply a different key |
+| [keys.openpgp.org](https://keys.openpgp.org/about/api/) | Exact email lookup after the owner opts in, or lookup by full fingerprint | The service sees the query. A fingerprint lookup can return a certificate with identity information withheld |
+| [GitHub GPG keys](https://docs.github.com/en/rest/users/gpg-keys) | Public key candidates associated with a GitHub handle | A commit-signing key may have no usable encryption subkey. The REST `public_key` field alone is unsuitable for import |
+| Wallet address and chain | The public key that wallet published to the contract | The RPC provider sees the lookup. Wallet control alone cannot establish email ownership |
+
+**Lookup rules**
+
+- In the online lookup dialog, offer WKD first for email, with a separate button for keys.openpgp.org. Never silently forward a failed lookup elsewhere. Do not send partial queries, upload contacts, crawl a user's inbox or refresh the whole address book in the background.
+- For GitHub, use the public [list keys endpoint](https://docs.github.com/en/rest/users/gpg-keys#list-gpg-keys-for-a-user) without the vault token. Accept only a complete parseable OpenPGP public certificate. If the listing lacks one, support importing a public `.asc` file Bob explicitly shares. A user can publish a dedicated messaging certificate separately from their signing keys. Never make the vault repository public.
+- Use separate unauthenticated requests for discovery. Omit cookies and vault credentials. Request the minimum origin access needed for each source. If permission is denied, leave direct import available. Reject untrusted redirects, oversized responses, private-key packets and invalid certificates. Do not follow URLs embedded in certificates.
+- Show each usable candidate, its source, claimed identities, expiry and full fingerprint. Never pick the first key automatically. Verify requested fingerprint matches and validate the encryption subkey. A provider's verification badge is separate from **Verified by you**. See [RFC 9580 on fingerprints and key IDs](https://www.rfc-editor.org/rfc/rfc9580.html#section-3.3).
+- **Check for updates** queries only the chosen source. Preserve the pinned primary fingerprint. Accept validated updates to that certificate, including verified revocations. Quarantine a different primary key until the user verifies it. A missing result or network outage does not revoke a saved key. Display the last successful check and warn that offline status can be stale.
+
+**Making your own key discoverable** is a separate opt-in. Show the exact public certificate, including all user IDs, before the user exports or publishes it. Start with manual publication instructions for WKD, keys.openpgp.org or a public GitHub file. Never upload contacts, private keys or recovery information. A user can receive messages through direct exchange without publishing anything.
+
+### Private GitHub sync
+
+Use **one personal address book per vault**. Alice and Bob each control their own contacts. A common private repository with every user as a collaborator would expose membership, complicate removal and give its administrators control over everyone's directory. A shared team directory would need a separate trust model.
+
+- In GitHub mode, store contact edits as ordinary encrypted records in the existing [numbered batches](../../browser-extension/src/github/batches.ts) and [authenticated history](../../browser-extension/src/github/history.ts). Reuse the existing repository-scoped token. No second repository or additional GitHub scope is needed for this design. Keep identifiers, fingerprints and verification details out of filenames, commit messages and public indexes. GitHub can still observe repository ownership, update times and sizes.
+- Define a versioned contact payload with a stable local ID, label, optional identifiers, public certificate, pinned fingerprint, verification state and method, source, last check, prior fingerprints and deletion marker. Preserve generic legacy contacts as unverified. Never infer verification from an address match. Keep recovery destinations and share packets out of this payload.
+- Implement contact loading, editing, deletion and restoration explicitly in [GitHub storage](../../browser-extension/src/github/storage.ts). A concurrent key replacement, deletion or trust downgrade requires review. Keep sending blocked for disputed keys. Never select a trusted fingerprint by newest timestamp alone. A restore should check the saved checkpoint when available and warn when it cannot establish freshness. An old snapshot could predate a known revocation.
+- In wallet mode, keep the address book encrypted locally by default and offer a separate encrypted export for transfer. Do not publish the phonebook on-chain. Explain the local-only choice before logout. A separate portable contact backup must support independent restore and preserve trust only when its provenance is authenticated.
+
+GitHub is required for GitHub sync alone. An outage should leave the last verified local contacts usable. The phonebook must never be required to recover the vault that contains it.
 
 ### Sending and reading
 
@@ -116,11 +162,11 @@ Issuing a fresh set for the same backup prevents mixing old and new shares. **An
 
 An on-chain entry linking a wallet, public key and handle creates a durable association. Hashing predictable email addresses or phone numbers still allows guesses. Publishing guardian lists or recovery requests reveals whom to target. A registry also cannot verify that the person who controls a wallet owns a claimed mailbox. Public keys are intended to be shared. The sensitive data here is the association between people, accounts and their recovery arrangements.
 
-Direct exchange costs a verification step. In return, each user chooses who learns that association. If discovery becomes a frequent obstacle, evaluate voluntary publication of a minimal public certificate separately. Keep recovery participation private even for users who publish a messaging key.
+Existing directories let Bob advertise his own key without publishing who has saved it. Separate that voluntary publication from Alice's private decision to trust him. Keep recovery participation private even for users who publish a messaging key.
 
 ## Delivery and review gates
 
-1. **Messaging.** Test legacy-key import, standard armored key and message exchange with an independent OpenPGP client, key changes and revocation, wrong recipients, malformed and unsigned messages, and loss of a device. Verify backup coverage before advertising recoverability.
+1. **Messaging and contacts.** Start with direct import and private sync, then add directory adapters. Test legacy-key import, independent OpenPGP clients, signing-only keys, multiple candidates, key changes and revocation, wrong recipients, malformed and unsigned messages, and loss of a device. Verify offline use, contact restore and concurrent key conflicts. Add a synthetic contact with unique marker values. Inspect outbound requests, Git paths, commit metadata, file contents and local storage for leaked markers. Confirm a second unlocked profile restores the contact and its verification state. With normal sync paused, assert zero network requests during local import, search and encryption. Assert that discovery never sends the vault token, an unrelated contact or a request to a fallback provider without approval.
 2. **Page detection.** Test hostile pages, edited blocks, multiple tabs, navigation, decompression limits, lock races, disabled sites and network isolation. Verify that neither decrypted text nor key availability crosses into the page.
 3. **Recovery.** Freeze the packet specification and publish synthetic vectors plus a separately usable offline restore tool. Test every 2-of-3 and 3-of-5 combination, too few shares, duplicates, damaged and substituted sets, both backup types and clean-device restore without access to the lost vault. Check that recovered history and signing identity match and no remote writes occur.
 4. **Before release.** Review cryptographic dependencies, randomness, private-key handling, clipboard and log exposure, storage permissions and recovery UX independently. Update the privacy notice and guide. Keep the features out of release builds until review and recovery drills pass.
