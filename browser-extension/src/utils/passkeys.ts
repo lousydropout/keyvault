@@ -14,7 +14,7 @@ export type Passkey = {
   createdAt: number;
 };
 
-type RequestBase = { origin: string; rpId: string; challenge: string; ids: string[] };
+type RequestBase = { origin: string; rpId: string; challenge: string; ids: string[]; requireVerification?: boolean };
 type CreateRequest = RequestBase & { kind: "create"; userHandle: string; username: string; credProps: boolean };
 type GetRequest = RequestBase & { kind: "get" };
 export type PasskeyRequest = CreateRequest | GetRequest;
@@ -57,7 +57,7 @@ export function parsePasskeyRequest(input: unknown, origin: string): PasskeyRequ
   const { kind, challenge, ids, userHandle, username } = data;
   if (!encoded(challenge, 16, 4096) || !Array.isArray(ids) || ids.length > 256 ||
       !ids.every(id => encoded(id, 1, 1023))) throw new Error("Invalid challenge or credential list");
-  const base = { origin, rpId, challenge, ids };
+  const base = { origin, rpId, challenge, ids, requireVerification: data.requireVerification === true };
   if (kind === "get") return { ...base, kind };
   if (kind !== "create" || !encoded(userHandle, 1, 64) ||
       typeof username !== "string" || !username || username.length > 256 ||
@@ -82,15 +82,16 @@ function clientData(request: PasskeyRequest) {
   }));
 }
 
-// Called only after fresh local user verification. UP, UV and BE are set.
+// A confirmed click establishes presence. Only fresh verification sets UV.
 // No claim of completed backup. Multi-device keys use a zero signature counter.
-async function authenticatorData(request: PasskeyRequest) {
+async function authenticatorData(request: PasskeyRequest, verified: boolean) {
+  if (request.requireVerification && !verified) throw new Error("User verification required");
   const rpHash = await hash(encoder.encode(request.rpId));
-  const flags = 0x01 | 0x04 | 0x08 | (request.kind === "create" ? 0x40 : 0);
+  const flags = 0x01 | (verified ? 0x04 : 0) | 0x08 | (request.kind === "create" ? 0x40 : 0);
   return new Uint8Array([...rpHash, flags, 0, 0, 0, 0]);
 }
 
-export async function createPasskey(request: CreateRequest) {
+export async function createPasskey(request: CreateRequest, verified = false) {
   const pair = await crypto.subtle.generateKey(ecdsa, true, ["sign", "verify"]);
   const raw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
   // COSE_Key: EC2, ES256, P-256, x, y.
@@ -99,7 +100,7 @@ export async function createPasskey(request: CreateRequest) {
   ]));
   const id = crypto.getRandomValues(new Uint8Array(32));
   const authData = new Uint8Array([
-    ...await authenticatorData(request), ...new Uint8Array(16), // anonymous AAGUID
+    ...await authenticatorData(request, verified), ...new Uint8Array(16), // anonymous AAGUID
     0, id.length, ...id, ...cose,
   ]);
   const passkey: Passkey = {
@@ -126,12 +127,12 @@ function derInteger(bytes: Uint8Array) {
   return [0x02, value.length, ...value];
 }
 
-export async function signPasskey(request: GetRequest, passkey: Passkey) {
+export async function signPasskey(request: GetRequest, passkey: Passkey, verified = false) {
   if (!isPasskey(passkey) || !matchesRequest(request, passkey)) throw new Error("No matching passkey");
   const key = await crypto.subtle.importKey("pkcs8", new Uint8Array(base64url.decode(passkey.privateKey)),
     ecdsa, false, ["sign"]);
   const client = clientData(request);
-  const authData = await authenticatorData(request);
+  const authData = await authenticatorData(request, verified);
   const signed = new Uint8Array([...authData, ...await hash(client)]);
   const raw = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, signed));
   const sequence = [...derInteger(raw.slice(0, 32)), ...derInteger(raw.slice(32))];

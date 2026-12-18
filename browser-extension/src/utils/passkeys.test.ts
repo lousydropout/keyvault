@@ -19,7 +19,7 @@ const hash = (data: string | Buffer) => createHash("sha256").update(data).digest
 async function register() {
   const request = parsePasskeyRequest(input, origin);
   if (request.kind !== "create") throw new Error();
-  return createPasskey(request);
+  return createPasskey(request, true);
 }
 
 it("enforces an HTTPS RP boundary, public and private suffixes and canonical binary inputs", () => {
@@ -62,7 +62,10 @@ it("produces a discoverable ES256 registration and a verifiable, challenge-bound
 
   const get = parsePasskeyRequest({ ...input, kind: "get" }, origin);
   if (get.kind !== "get") throw new Error();
-  const signed = await signPasskey(get, passkey);
+  const signed = await signPasskey(get, passkey, true);
+  const presence = await signPasskey(get, passkey);
+  expect(bytes(presence.authenticatorData)[32]).toBe(0x09);
+  await expect(signPasskey({ ...get, requireVerification: true }, passkey)).rejects.toThrow();
   expect(signed.id).toBe(response.id);
   expect(signed.userHandle).toBe(input.userHandle);
   expect(JSON.stringify(signed)).not.toContain(passkey.privateKey);

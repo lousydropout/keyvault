@@ -1,11 +1,12 @@
 import { createContext, FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import browser from "webextension-polyfill";
-import { closeVault, hasVault, HEADER, logoutVault, newRecoveryCode, unlockVault } from "@/utils/localVault";
-import { Lock, ShieldCheck, KeyRound } from "lucide-react";
-import { CopyButton } from "@/components/CopyButton";
+import { closeVault, HEADER, TIMED_ACCESS, lockVault, logoutVault, newRecoveryCode, remainingTime, resumeVault, sameVault, sessionExpired, unlockVault, vaultFrequency } from "@/utils/localVault";
+import { Lock, LockOpen, ShieldCheck } from "lucide-react";
+import { NewProtection, ProtectionChoice, releaseLockAccess, requestLockAccess } from "@/components/Protection";
+import { duration, idleTimeout, sessionField, type Frequency } from "@/utils/unlockPolicy";
 import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { Button } from "@/components/ui/button";
-import { SecretInput, useSecretVisibility } from "@/components/SecretInput";
+import { SecretInput } from "@/components/SecretInput";
 
 export const LogoutContext = createContext<(() => void) | null>(null);
 
@@ -16,64 +17,116 @@ export function VaultGate({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const [loggedOut, setLoggedOut] = useState(false);
   const creatingHere = useRef(false);
-  const recovery = useSecretVisibility("recovery code", busy || mode !== "create");
+  const [generation, setGeneration] = useState(0);
+  const [updated, setUpdated] = useState(false);
+  const [frequency, setFrequency] = useState<Frequency>("idle");
   function startSetup() {
     closeVault();
     setCode(newRecoveryCode());
+    setFrequency("idle");
     setError("");
     setBusy(false);
     setMode("create");
   }
   useEffect(() => {
-    let initializing = true;
-    function headerChanged(changes: Record<string, browser.Storage.StorageChange>, area: string) {
-      if (area !== "local" || !changes[HEADER]) return;
-      initializing = false;
-      if (changes[HEADER].newValue === undefined) {
-        // Logout in any panel ends this session, including an open recovery form.
-        setLoggedOut(true);
-        startSetup();
-      } else if (!creatingHere.current) {
-        // Another panel may have finished setup while this one was still open.
-        setMode(previous => previous === "create" || previous === "loading" ? "unlock" : previous);
-        setCode("");
-      }
-    }
-    browser.storage.onChanged.addListener(headerChanged);
-    hasVault().then(exists => {
-      if (!initializing) return;
-      if (exists) setMode("unlock");
-      else startSetup();
-    }).catch(() => setError("Unable to read this vault. Reopen the panel to retry."));
-    const channel = new BroadcastChannel("keyvault-lock");
+    let live = true;
     let timer: ReturnType<typeof setTimeout>;
-    function lock() {
+    let notice: ReturnType<typeof setTimeout>;
+    const channel = new BroadcastChannel("keyvault-lock");
+    function close() {
       clearTimeout(timer);
       closeVault();
       setMode(previous => previous === "open" ? "unlock" : previous);
     }
-    function activity() {
+    function lock(expired = false) {
       clearTimeout(timer);
-      timer = setTimeout(lock, 5 * 60_000);
+      void lockVault(expired).catch(() => setError("Could not clear remembered access. Reopen Settings to check protection."));
+      setMode(previous => previous === "open" ? "unlock" : previous);
+      if (!expired) channel.postMessage("lock");
     }
-    function lockAll() { lock(); channel.postMessage("lock"); }
-    channel.onmessage = lock;
+    function schedule() {
+      clearTimeout(timer);
+      const policy = vaultFrequency();
+      if (policy === "idle") timer = setTimeout(() => lock(true), idleTimeout);
+      else if (duration(policy)) {
+        if (sessionExpired()) return lock(true);
+        // Check wall time on wake and avoid the browser's ~24 day timer limit.
+        timer = setTimeout(schedule, Math.min(remainingTime(), 86_400_000));
+      }
+    }
+    function activity() {
+      if (vaultFrequency() === "idle" || sessionExpired()) schedule();
+    }
+    function wake() { if (sessionExpired()) schedule(); }
+    function lockAll() { lock(); }
+    function opened() { setGeneration(n => n + 1); schedule(); }
+    function protectionChanged() {
+      opened();
+      setUpdated(true);
+      clearTimeout(notice);
+      notice = setTimeout(() => setUpdated(false), 4000);
+    }
+    function headerChanged(changes: Record<string, browser.Storage.StorageChange>, area: string) {
+      const field = sessionField(vaultFrequency());
+      if (area === "session" && field && changes[field]?.oldValue && !changes[field].newValue) close();
+      if (area === "local" && duration(vaultFrequency()) && changes[TIMED_ACCESS]?.oldValue && !changes[TIMED_ACCESS].newValue) close();
+      if (area !== "local" || !changes[HEADER]) return;
+      const next = changes[HEADER].newValue;
+      if (next === undefined) {
+        clearTimeout(timer);
+        setLoggedOut(true);
+        startSetup();
+      } else if (!creatingHere.current) {
+        // Wait for the writer to finish installing its header before comparing
+        // identities. Invalidate panels holding a previous local data key.
+        void navigator.locks.request("keyvault:local-vault", () => {
+          if (!live || sameVault(next)) return;
+          close();
+          setCode("");
+          if ((next as { version: number }).version === 2) initialize();
+          else setMode("unlock");
+        });
+      }
+    }
+    function initialize() {
+      setMode("loading");
+      void resumeVault().then(result => {
+        if (!live) return;
+        if (result === "create") startSetup();
+        else {
+          setMode(result);
+          if (result === "open") schedule();
+        }
+      }).catch(() => {
+        if (live) setError("Unable to open the local vault. Check this profile’s storage and keep your backup files.");
+      });
+    }
+    browser.storage.onChanged.addListener(headerChanged);
+    initialize();
+    channel.onmessage = close;
     window.addEventListener("keyvault-lock", lockAll);
-    window.addEventListener("pagehide", lock);
+    window.addEventListener("pagehide", close);
     window.addEventListener("pointerdown", activity);
     window.addEventListener("keydown", activity);
-    window.addEventListener("keyvault-open", activity);
+    window.addEventListener("focus", wake);
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("keyvault-open", opened);
+    window.addEventListener("keyvault-protection-changed", protectionChanged);
     return () => {
-      initializing = false;
+      live = false;
       browser.storage.onChanged.removeListener(headerChanged);
       clearTimeout(timer);
       channel.close();
       closeVault();
       window.removeEventListener("keyvault-lock", lockAll);
-      window.removeEventListener("pagehide", lock);
+      window.removeEventListener("pagehide", close);
       window.removeEventListener("pointerdown", activity);
       window.removeEventListener("keydown", activity);
-      window.removeEventListener("keyvault-open", activity);
+      window.removeEventListener("focus", wake);
+      document.removeEventListener("visibilitychange", wake);
+      clearTimeout(notice);
+      window.removeEventListener("keyvault-protection-changed", protectionChanged);
+      window.removeEventListener("keyvault-open", opened);
     };
   }, []);
   async function logout() {
@@ -82,6 +135,7 @@ export function VaultGate({ children }: { children: ReactNode }) {
     setMode("clearing");
     try {
       await logoutVault();
+      void releaseLockAccess();
     } catch {
       closeVault();
       setMode("unlock");
@@ -94,65 +148,66 @@ export function VaultGate({ children }: { children: ReactNode }) {
       <strong className="text-base tracking-tight">Keyvault</strong>
       <span className="text-xs text-muted-foreground">v{globalThis.chrome?.runtime?.getManifest?.().version}</span>
     </div>
-    {mode === "open" && <button className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground p-2 -mr-2"
+    {mode === "open" && vaultFrequency() !== "device" && <button className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground p-2 -mr-2"
       onClick={() => window.dispatchEvent(new Event("keyvault-lock"))}><Lock size={14} />Lock vault</button>}
   </header>;
-  if (mode === "open") return <LogoutContext.Provider value={logout}>{brand}{children}</LogoutContext.Provider>;
+  if (mode === "open") return <LogoutContext.Provider key={generation} value={logout}>
+    {brand}{children}
+    {updated && <p role="status" className="fixed bottom-4 inset-x-4 z-50 pointer-events-none text-center bg-accent text-sm rounded-lg shadow-lg p-3">Browser protection updated.</p>}
+  </LogoutContext.Provider>;
   if (mode === "clearing") return <p role="status" className="p-6">Clearing this browser’s vault…</p>;
   if (mode === "loading") return <p className="p-6">{error || "Opening local storage…"}</p>;
   const creating = mode === "create";
   const changing = mode !== "unlock";
+  const device = creating && frequency === "device";
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || mode === "loading" || mode === "open" || mode === "clearing") return;
     const data = new FormData(event.currentTarget);
-    const password = String(data.get("password"));
-    if (changing && password !== data.get("confirm")) return setError("Passphrases do not match.");
-    creatingHere.current = creating;
+    const password = String(data.get("password") ?? "");
+    if (!device && changing && password !== data.get("confirm")) return setError("Passphrases do not match.");
+    creatingHere.current = true;
     setBusy(true);
     setError("");
     try {
-      await unlockVault(mode, password, creating ? code : String(data.get("code")).trim());
+      if (creating && !await requestLockAccess(frequency)) return setError("Allow computer lock detection or choose a different interval.");
+      await unlockVault(mode, password, creating ? code : String(data.get("code")).trim(), frequency);
       setCode("");
       setMode("open");
       window.dispatchEvent(new Event("keyvault-open"));
     } catch {
       setError(creating ? "Setup failed. Reopen the panel and check available browser storage." :
         "Could not open this vault. Check your passphrase or recovery code and the stored data.");
-    } finally { creatingHere.current = false; setBusy(false); }
+    } finally {
+      if (mode !== "unlock") void releaseLockAccess();
+      creatingHere.current = false;
+      setBusy(false);
+    }
   }
   return <>{brand}<form key={mode} onSubmit={submit} className="page mx-auto max-w-sm mt-4">
     <div className="bg-accent text-violet-300 p-3 rounded-xl w-fit"><ShieldCheck size={26} /></div>
     <div className="space-y-2">
       <h1>{creating ? "Protect this browser" : changing ? "Recover local vault" : "Unlock Keyvault"}</h1>
-      <p className="hint">{creating && loggedOut ? "Local vault cleared. Choose a passphrase and save the new recovery code. To restore from GitHub, choose Use GitHub → Restore after setup." :
-        creating ? "Your passphrase protects logins and sync tokens stored in this browser. Your existing logins and GitHub settings stay in place." :
-        changing ? "Enter the recovery code you saved when you set up this browser." : "Enter your local passphrase to access your vault."}</p>
+      <p className="hint">{creating && loggedOut ? "Local vault cleared. Choose how to open it here, then select Use GitHub → Restore." :
+        creating ? "Choose how to open Keyvault in this profile. Your existing logins and GitHub settings stay in place." :
+        changing ? "Enter this browser’s recovery code. Resetting restores the five-minute lock." : "Enter your local passphrase to access your vault."}</p>
     </div>
-    {mode === "recover" && <SecretInput id="recovery-code" label="Local recovery code" name="code" required disabled={busy} />}
-    <SecretInput id="vault-password" label={changing ? "New passphrase" : "Passphrase"}
-      name="password" required disabled={busy} minLength={changing ? 15 : 1}
-      placeholder={changing ? "At least 15 characters" : ""} autoComplete={changing ? "new-password" : "current-password"} />
-    {changing && <SecretInput id="vault-confirm" label="Confirm passphrase" name="confirm"
-      required disabled={busy} autoComplete="new-password" />}
-    {creating && <section className="surface space-y-3">
-      <div className="row">
-        <h2 className="flex items-center gap-2"><KeyRound size={16} className="text-violet-300" />Recovery code</h2>
-        <div className="flex">
-          {recovery.toggle}
-          <CopyButton value={code} label="Copy recovery code" />
-        </div>
-      </div>
-      {recovery.visible && <code className="block break-all select-all rounded-lg bg-background p-3 text-violet-200">{code}</code>}
-      <p className="hint">Show or copy this code and save it separately. It resets a forgotten passphrase only while this browser’s data exists. Keep a vault backup for other devices.</p>
-      <label className="flex items-center gap-2 cursor-pointer"><input className="w-4 h-4" required type="checkbox" /> I saved my recovery code</label>
-    </section>}
+    {creating ? <>
+      <ProtectionChoice value={frequency} change={v => { setFrequency(v); setError(""); }} disabled={busy} />
+      {!device && <NewProtection code={code} busy={busy} />}
+    </> : <>
+      {mode === "recover" && <SecretInput id="recovery-code" label="Local recovery code" name="code" required disabled={busy} />}
+      <SecretInput id="vault-password" label={changing ? "New passphrase" : "Passphrase"}
+        name="password" required disabled={busy} minLength={changing ? 15 : 1}
+        placeholder={changing ? "At least 15 characters" : ""} autoComplete={changing ? "new-password" : "current-password"} />
+      {changing && <SecretInput id="vault-confirm" label="Confirm passphrase" name="confirm" required disabled={busy} autoComplete="new-password" />}
+    </>}
     {error && <p role="alert">{error}</p>}
     {creating && <PrivacyNotice />}
-    <Button disabled={busy} type="submit"><Lock size={16} />{busy ? "Working…" : creating ? "Encrypt local vault" : changing ? "Reset passphrase" : "Unlock"}</Button>
+    <Button disabled={busy} type="submit">{device ? <LockOpen size={16} /> : <Lock size={16} />}{busy ? "Working…" : device ? "Continue without passphrase" : creating ? "Encrypt local vault" : changing ? "Reset passphrase" : "Unlock"}</Button>
     {!creating && <Button type="button" variant="outline" disabled={busy} onClick={() => {
       setError(""); setMode(changing ? "unlock" : "recover");
     }}>{changing ? "Back to unlock" : "Use recovery code"}</Button>}
-    <p className="hint text-center">Locks after five minutes of inactivity.</p>
+
   </form></>;
 }

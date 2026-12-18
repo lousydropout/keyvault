@@ -1,0 +1,34 @@
+Keep passwords, one-time codes and passkeys together in Chrome’s side panel. Sync an encrypted vault through a private GitHub repository you own, or use a wallet to publish encrypted records on Astar or Base.
+
+USE A PRIVATE GITHUB REPOSITORY
+
+Create a private repository, then give Keyvault a fine-grained GitHub token with Contents read and write access to that repository only. Keyvault encrypts your vault before upload. No wallet, blockchain transaction or separate sync server is needed for GitHub storage.
+
+Changes save locally first. While the panel is open and unlocked, Keyvault syncs after edits and checks for updates every minute. Open Sync to check the last verified copy or resolve competing edits from two devices.
+
+SIGN IN FROM THE SIDE PANEL
+
+• Search your vault by website, username or notes. Generate a password or save the one you already use.
+• Keyvault uses the active HTTPS site’s origin to show matching logins. Choose Fill to put your selected username and password into the page. You decide when to submit.
+• Add a manual setup key or an otpauth link for time-based or counter-based codes. Use one device at a time for counter-based codes.
+• On compatible HTTPS sites, enable Keyvault passkeys for the current tab. Check the account and enter your local passphrase if prompted. Keyvault supports software passkeys using WebAuthn ES256. Some sites and security keys still use the browser’s own prompt.
+
+PROTECT AND RESTORE YOUR VAULT
+
+By default, the vault locks after five minutes of inactivity or when you close the panel. Save the local recovery code outside the browser. You can ask for your passphrase hourly, daily, weekly, every 30 days, after a browser restart or on screen lock. The screen-lock option requires Chrome’s optional idle permission.
+
+Fixed intervals remember a key on disk across restarts. Anyone using this profile can open the vault until it locks. Choosing No passphrase keeps access open indefinitely and turns off the local recovery code.
+
+For GitHub restore, keep your private vault backup file separate from the repository. You need that key file and access to the repository on a new device or after logout. A recovery code only works while the original local vault exists. Keep a separate encrypted export of your logins as well.
+
+UPGRADING FROM 0.2.0
+
+Before updating, save your current encryption key and an encrypted login export if possible. Keep the existing installation. Complete Protect this browser to encrypt local data, then check Vault → All. Existing blockchain users can keep their storage or move their vault to GitHub from Settings.
+
+Blockchain publication requires wallet approval and network fees. Your wallet address, encrypted entries and transaction details become public. In blockchain mode, a separate HTTPS sync server can share pending encrypted edits between browsers if you enable it.
+
+User guide
+https://github.com/lousydropout/keyvault/blob/main/docs/guide/keyvault-user-guide.md
+
+Privacy policy
+https://github.com/lousydropout/keyvault/blob/main/PRIVACY.md

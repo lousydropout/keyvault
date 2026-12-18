@@ -56,7 +56,7 @@ try {
   await site.evaluate(() => { window.before = navigator.credentials.get; });
   await button("Use passkeys on this tab").click();
   await panel.getByText(/Ready\. Create/).waitFor();
-  const request = (kind, id, rpId = "example.test") => site.evaluate(({ kind, id, rpId }) => {
+  const request = (kind, id, rpId = "example.test", userVerification = "required") => site.evaluate(({ kind, id, rpId, userVerification }) => {
     const challenge = new Uint8Array(32).fill(kind === "create" ? 1 : 2);
     const list = id ? [{ type: "public-key", id: Uint8Array.fromBase64(id, { alphabet: "base64url" }) }] : [];
     const publicKey = kind === "create" ? {
@@ -64,7 +64,7 @@ try {
       user: { id: new Uint8Array([1, 2]), name: "alice", displayName: "Alice" },
       pubKeyCredParams: [{ type: "public-key", alg: -7 }], extensions: { credProps: true },
     } : {
-      challenge, rpId, userVerification: "required",
+      challenge, rpId, userVerification,
       allowCredentials: list,
     };
     window.abort = new AbortController();
@@ -75,7 +75,7 @@ try {
         throw new Error("Invalid algorithm");
       return credential.toJSON();
     }, error => error.name);
-  }, { kind, id, rpId });
+  }, { kind, id, rpId, userVerification });
   const result = () => site.evaluate(() => window.result);
   const approve = async (label, value = passphrase) => {
     const field = panel.getByLabel("Local vault passphrase", { exact: true });
@@ -97,7 +97,7 @@ try {
   }
   await approve("Save passkey", "wrong passphrase");
   await panel.getByRole("alert").filter({ hasText: /Could not verify or complete/ }).waitFor();
-  assert.equal(await worker.evaluate(async () => (await chrome.storage.local.get("pendingCreds")).pendingCreds), undefined);
+  assert.equal(await panel.evaluate(async () => (await chrome.storage.local.get("pendingCreds")).pendingCreds), undefined);
   await approve("Save passkey");
   const created = await result();
   assert.equal(created.clientExtensionResults.credProps.rk, true);
@@ -150,7 +150,7 @@ try {
   await button("Copy one-time code").waitFor();
   assert.match(await button("Copy one-time code").innerText(), /^\d{6}$/);
   await panel.getByText(/Passkey · example.test/).waitFor();
-  const disk = await worker.evaluate(() => chrome.storage.local.get(null));
+  const disk = await panel.evaluate(() => chrome.storage.local.get(null));
   assert.equal(disk.pendingCreds.sealed, 1);
   assert(!JSON.stringify(disk).includes("alice"));
   assert(!JSON.stringify(disk).includes(secret));
@@ -202,6 +202,30 @@ try {
   await site.goto(origin);
   await button("Fill").waitFor();
   console.log("Verified release permissions, origin-only matching and HTTPS fill after navigation.");
+  await button("Settings").click();
+  await button("Change protection").click();
+  await button("No passphrase").click();
+  await panel.getByRole("checkbox", { name: /I understand this browser/ }).check();
+  await password.fill(passphrase);
+  await button("Remove passphrase").click();
+  await button("Add passphrase").waitFor();
+  await button("Vault").click();
+  await button("Use passkeys on this tab").click();
+  await panel.getByText(/Ready\. Create/).waitFor();
+  await request("get", linked.id);
+  await panel.getByText(/This site requires verification/).waitFor();
+  assert.equal(await button("Sign in").count(), 0);
+  await button("Cancel").click();
+  assert.equal(await result(), "NotAllowedError");
+  await request("get", linked.id, "example.test", "preferred");
+  await button("Sign in").click();
+  const presence = await result();
+  assert.equal(presence.id, linked.id);
+  assert.equal(bytes(presence.response.authenticatorData)[32], 0x09);
+  await button("Edit login").click();
+  await panel.locator("#password-input").waitFor();
+  assert.equal(await panel.locator("#password-input").inputValue(), "example only");
+  console.log("Verified passphrase-free confirmation and required-verification fallback.");
 } finally {
   await context.close();
 }

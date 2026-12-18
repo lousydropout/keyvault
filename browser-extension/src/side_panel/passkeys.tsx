@@ -8,7 +8,7 @@ import {
   createNewPasswordCred, flattenCredsByUrl, isPasswordAdditionCred, updatePasswordCred,
   type CredsByUrl, type PasswordAdditionCred,
 } from "@/utils/credentials";
-import { sessionId, verifyPassphrase } from "@/utils/localVault";
+import { sessionId, sessionExpired, vaultFrequency, verifyPassphrase } from "@/utils/localVault";
 import { withCurrentLogins } from "@/utils/loginStore";
 import { createPasskey, matchesRequest, parsePasskeyRequest, signPasskey, type PasskeyRequest } from "@/utils/passkeys";
 
@@ -85,17 +85,18 @@ export function PasskeyControl({ tabId, origin, credsUrl }: Props) {
     const { request } = target;
     const session = sessionId();
     function check() {
-      if (session !== sessionId() || current.current !== target) throw new Error("Cancelled");
+      if (sessionExpired() || session !== sessionId() || current.current !== target) throw new Error("Cancelled");
     }
     async function checkTab() {
       const active = await activeSite();
       if (active?.id !== tabId || credentialOrigin(active.origin) !== origin) throw new Error("Wrong site");
       check();
     }
-    await verifyPassphrase(password);
+    const verified = vaultFrequency() === "idle" || request.requireVerification === true;
+    if (verified) await verifyPassphrase(password);
     await checkTab();
     if (request.kind === "create") {
-      const { passkey, response } = await createPasskey(request);
+      const { passkey, response } = await createPasskey(request, verified);
       await withCurrentLogins((logins, append) => {
         check();
         if (matchingKeys(logins, request).length) throw new Error("Excluded passkey");
@@ -114,7 +115,7 @@ export function PasskeyControl({ tabId, origin, credsUrl }: Props) {
         matchingKeys(logins, request).find(key => key.id === selection));
       check();
       if (!key) throw new Error("Passkey removed");
-      const response = await signPasskey(request, key);
+      const response = await signPasskey(request, key, verified);
       await checkTab();
       finish(target, { response });
     }
@@ -155,15 +156,17 @@ function PasskeyPrompt({ request, logins, approve, cancel }: PromptProps) {
     ? String(candidates.find(login => login.username === request.username)?.id ?? "new")
     : keys[0]?.id ?? "");
   const base = candidates.find(login => String(login.id) === selection);
+  const blocked = request.requireVerification && vaultFrequency() === "device";
+  const verify = vaultFrequency() === "idle" || request.requireVerification;
   const unavailable = create ? keys.length > 0 : !keys.length;
   const valid = create ? selection === "new" || !!base : keys.some(key => key.id === selection);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || unavailable || !valid) return;
+    if (busy || blocked || unavailable || !valid) return;
     const input = event.currentTarget.elements.namedItem("passphrase") as HTMLInputElement;
-    const password = input.value;
-    input.value = "";
+    const password = input?.value ?? "";
+    if (input) input.value = "";
     setBusy(true);
     setError(false);
     try { await approve(password, selection, base); }
@@ -173,7 +176,8 @@ function PasskeyPrompt({ request, logins, approve, cancel }: PromptProps) {
     <h3 className="font-semibold text-base flex gap-2 items-center"><Fingerprint size={18} className="text-violet-300" />{create ? "Create a passkey" : "Sign in with a passkey"}</h3>
     <p className="break-all">{request.origin}</p>
     <p className="break-all">Passkey for <strong>{request.rpId}</strong>{create && <> · <bdi>{request.username}</bdi></>}</p>
-    {unavailable ? <p role="alert">{create ? "This passkey is already registered." : "No matching passkeys in this vault."}</p> : <>
+    {blocked ? <p role="alert">This site requires verification. Add a passphrase in Settings or use the browser instead.</p> :
+      unavailable ? <p role="alert">{create ? "This passkey is already registered." : "No matching passkeys in this vault."}</p> : <>
       <label className="field">{create ? "Save to" : "Account"}
         <select className="w-full rounded-lg border border-input bg-background p-2 h-10" value={selection} disabled={busy}
           onChange={event => setSelection(event.target.value)}>
@@ -183,8 +187,9 @@ function PasskeyPrompt({ request, logins, approve, cancel }: PromptProps) {
           </> : keys.map(key => <option key={key.id} value={key.id}>{key.username} · {new Date(key.createdAt).toLocaleDateString()}</option>)}
         </select>
       </label>
-      <SecretInput id="passkey-passphrase" label="Local vault passphrase" className="bg-background text-white"
-        name="passphrase" required disabled={busy} />
+      {verify ? <SecretInput id="passkey-passphrase" label="Local vault passphrase" className="bg-background text-white"
+        name="passphrase" required disabled={busy} /> :
+        <p className="hint">Check the site and account before you confirm.</p>}
       {error && <p role="alert" className="text-red-300">Could not verify or complete this request. Check the passphrase and login.</p>}
       <Button type="submit" className="w-full" disabled={!valid || busy}>{busy ? "Verifying…" : create ? "Save passkey" : "Sign in"}</Button>
     </>}

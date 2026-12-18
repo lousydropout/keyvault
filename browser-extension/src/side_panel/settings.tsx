@@ -1,3 +1,5 @@
+import { ProtectionSettings } from "@/components/Protection";
+import { vaultFrequency } from "@/utils/localVault";
 import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -80,7 +82,7 @@ function LogoutSection({ github, pending, download }: {
   if (!logout) return null;
   return <section className="surface space-y-3">
     <h2 className="flex items-center gap-2"><LogOut size={16} className="text-rose-300" />This browser</h2>
-    <p className="hint">Log out to clear the local vault and return to setup. Use <strong>Lock vault</strong> to keep your data here.</p>
+    <p className="hint">Log out to clear the local vault and return to setup. {vaultFrequency() !== "device" && <>Use <strong>Lock vault</strong> to keep your data here.</>}</p>
     <AlertDialog onOpenChange={() => setAccepted(undefined)}>
       <AlertDialogTrigger asChild>
         <Button variant="outline" className="w-full text-rose-300">Log out</Button>
@@ -99,8 +101,8 @@ function LogoutSection({ github, pending, download }: {
             {pending === 1 ? "1 pending change" : pending + " pending changes"}. Cancel and sync first to keep your latest edits.
           </p>}
           <p className="hint">{github
-            ? "To restore, you’ll need the vault backup file and a GitHub token for this repository. Your local recovery code won’t work after logout."
-            : "Save your vault backup file and export your logins before logging out. Your local recovery code won’t work afterward."}</p>
+            ? "To restore, you’ll need the vault backup file and a GitHub token for this repository. A local recovery code cannot restore cleared data."
+            : "Save your vault backup file and export your logins before logging out. A local recovery code cannot restore cleared data."}</p>
           {download && <Button variant="secondary" className="w-full" onClick={download}>
             <Download size={15} />Download vault backup
           </Button>}
@@ -348,6 +350,7 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
       </div>
       <Switch id="dev-mode" checked={devMode} onCheckedChange={handleDevModeChange} />
     </section>}
+    <ProtectionSettings />
     <PrivacyNotice />
     <LogoutSection github={github} pending={github?.pending ?? pendingCreds.length} download={downloadBackup} />
   </main>;

@@ -4,6 +4,10 @@
 
 Use `bun run build` for the Chrome release. Use `bun run local:chrome` for the localhost wallet, SQLite test server or optional OAuth device flow. Both write to `dist/`. Rebuild the release after running development tests.
 
+## Local unlock options
+
+**Protect this browser** and **Settings → Browser protection** let each profile use a passphrase (default) or open automatically. [Local vault and recovery](../README.md#local-vault-and-recovery) explains key storage, fixed intervals, browser restart and Chrome screen lock. The latter requests the optional `idle` permission only when selected. Run `bun run test:protection` from the repository root to build and test these choices in a disposable Chrome profile.
+
 ## Authenticator codes and passkeys
 
 See the [setup, sign-in and backup guide](../README.md#authenticator-codes-and-passkeys) for step-by-step instructions.
@@ -11,7 +15,7 @@ See the [setup, sign-in and backup guide](../README.md#authenticator-codes-and-p
 - To attach [TOTP](https://www.rfc-editor.org/rfc/rfc6238) or [HOTP](https://www.rfc-editor.org/rfc/rfc4226) to a login, paste a manual key or an `otpauth://` link into **Authenticator** under **Vault → New login** or **Edit login** (the pencil).
 - For [WebAuthn](https://www.w3.org/TR/webauthn-3/) registration and sign-in, select **Use passkeys on this tab** in **Vault → This site** before starting the request on the website. This needs browser support for main-world content scripts.
 
-The panel binds each request to the active top-level HTTPS origin, checks the relying party domain against public and private suffixes and requires fresh local passphrase verification. Registration saves the encrypted login before returning the public key. The content scripts relay public WebAuthn inputs and responses. Signing happens in the unlocked extension panel.
+The panel binds each request to the active top-level HTTPS origin, checks the relying party domain against public and private suffixes and asks for approval. Only a fresh passphrase check sets the WebAuthn user verification flag. With no passphrase, requests that require verification are blocked and offer browser fallback. Registration saves the encrypted login before returning the public key. The content scripts relay public WebAuthn inputs and responses. Signing happens in the unlocked extension panel.
 
 ## GitHub primary storage
 
@@ -126,7 +130,7 @@ Then, to install the add-on,
 2. Ensure that `Developer mode` is `enabled`.
 3. Click on `Load unpacked` and select the `keyvault/browser-extension/dist/` directory.
 
-For an existing installation, [upgrade the same unpacked folder](../README.md#upgrading-an-unpacked-extension) and use **Reload**. Verify **v0.4.6** in the panel before setting up a passphrase. Keep your recovery code and vault backup separately. A previous build cannot read migrated storage.
+For an existing installation, [upgrade the same unpacked folder](../README.md#upgrading-an-unpacked-extension) and use **Reload**. Verify **v0.5.0** in the panel before choosing protection. Keep any local recovery code and your vault backup separately. A previous build cannot read migrated storage.
 
 ## Credential Storage Architecture
 
@@ -237,6 +241,6 @@ When user clicks "Push":
 
 The active tab supplies its origin through an isolated top-frame script. The panel uses the tab ID and origin to decide whether a login matches. **Fill** checks the active site again and the receiving script checks the expected HTTPS origin before writing to fields. Site matching does not require the full tab URL, title or a list of visited pages.
 
-Passkey messages use a port opened for the selected top frame. The panel verifies the origin, request and local passphrase. The wallet bridge checks the configured origin and correlates replies with the pending publication ID. The extension checks chain confirmation separately.
+Passkey messages use a port opened for the selected top frame. The panel verifies the origin and request. The default policy requires a fresh passphrase. With remembered access, requests that require verification still prompt for it. The wallet bridge checks the configured origin and correlates replies with the pending publication ID. The extension checks chain confirmation separately.
 
-The Chrome service worker enables the side panel and restricts local storage access to trusted extension contexts. Content scripts cannot read the vault directly. See [Chrome release verification](../docs/releases/chrome-0.4.6.md) for the permission inventory and review steps.
+The Chrome service worker enables the side panel and restricts local storage access to trusted extension contexts. Content scripts cannot read the vault directly. See [Chrome release verification](../docs/releases/chrome-0.5.0.md) for the permission inventory and review steps.

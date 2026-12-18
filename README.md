@@ -6,15 +6,27 @@ Keyvault encrypts your logins in the browser. Choose a [private GitHub repositor
 
 ## What Chrome can access
 
-The v0.4.6 release uses `storage` for local and session data, `sidePanel` for the vault and `https://api.github.com/*` for repository operations. It has no `tabs`, `activeTab`, externally connectable pages or HTTP matches. Chrome may still warn that Keyvault can read and change data on websites. Its packaged scripts run on top-level HTTPS pages so the unlocked panel can match the active origin, fill a login you select and handle passkeys when enabled for that tab. The extension does not save a browsing history.
+The v0.5.0 build uses `storage` for local and session data, `sidePanel` for the vault and `https://api.github.com/*` for repository operations. Only the screen-lock option requests Chrome’s optional `idle` permission. It has no `tabs`, `activeTab`, externally connectable pages or HTTP matches. Chrome may still warn that Keyvault can read and change data on websites. Its packaged scripts run on top-level HTTPS pages so the unlocked panel can match the active origin, fill a login you select and handle passkeys when enabled for that tab. The extension does not save a browsing history.
 
 The host permission list is not a list of all network destinations. Blockchain mode contacts network providers and can use an HTTPS sync server you choose. See the [privacy policy](PRIVACY.md) for what is sent, retained and deleted. The Chrome release excludes developer-only localhost access and optional GitHub OAuth device sign-in.
 
 ## Local vault and recovery
 
-The passphrase unlocks the local copy of your vault. On first setup, Keyvault encrypts your saved logins, pending changes, vault key and GitHub settings (including the access token) in this browser. It retains the key used for existing encrypted backups. Protecting this browser alone does not upload anything. Your existing storage choice stays in place until you explicitly switch.
+On first setup, Keyvault encrypts saved logins, pending changes, vault keys and GitHub settings (including the access token) in this browser. Choosing how to unlock the local copy leaves your storage provider, sync keys and existing backups in place. Nothing is uploaded by this step.
 
-Save the recovery code separately. If you forget your passphrase, select **Use recovery code** on the unlock screen to set a replacement. The code still works after a passphrase reset. It needs the original browser data. Losing both unlock methods can leave unsynced changes inaccessible.
+Select **Passphrase** (recommended) or **No passphrase** on **Protect this browser**. To change it later, open **Settings → Browser protection**. Choose **Change protection** and confirm your current passphrase, or **Add passphrase** to start protecting an automatically opening vault. Each browser profile has its own setting. Existing protected profiles keep the five-minute default.
+
+| Ask for passphrase | When the vault locks |
+| --- | --- |
+| After 5 minutes of inactivity (default) | After five minutes without typing or clicking in the panel, or when you close it. |
+| Hourly, Daily, Weekly, Monthly (30 days) | After 1 hour, 24 hours, 7 days or 30 days from the last unlock. Activity does not extend the deadline. These choices survive browser restarts. |
+| After browser restart | When the browser fully exits or the extension reloads or updates. Closing the last window may leave the browser running. |
+| On screen lock or browser restart (Chrome) | Also locks when Chrome reports a locked screen or screensaver. Allow the optional `idle` permission when prompted. If you revoke it, the next unlock returns to the five-minute default. Chrome has no general OS login trigger. |
+| No passphrase | Opens automatically. Anyone using this profile can access the vault. There is no local recovery code or **Lock vault** button. |
+
+**Lock vault** ends remembered access early. Restart and screen-lock modes keep a key in browser session memory. Timed modes and **No passphrase** keep a non-exportable key in this profile’s IndexedDB. The extension enforces elapsed time and clears an expired key on the next check, including when you reopen the panel. The key has no hardware-enforced expiry. Use the default on shared devices.
+
+For passphrase protection, enter at least 15 characters twice. Reveal or copy the recovery code and save it privately outside the profile before choosing **Encrypt local vault**. If you restart setup, save the new code. **Use recovery code** resets a forgotten passphrase and restores the five-minute default. The code still works after a reset. Removing the passphrase invalidates it. Recovery needs the original browser data. Losing both unlock methods can leave unsynced changes inaccessible.
 
 For a new device, keep your [vault backup](docs/reviews/2026-12-13-vault-secret.md) and an encrypted login export. Existing AES key files still work. Read the [migration, recovery and autofill guide](docs/reviews/2026-12-12-local-vault.md) before upgrading a profile. The Chrome panel test covers an upgrade with synthetic data in a disposable browser profile.
 
@@ -22,8 +34,8 @@ For a new device, keep your [vault backup](docs/reviews/2026-12-13-vault-secret.
 
 1. Keep a current copy of your vault key and an encrypted credential export. A backup of the extension folder contains program files only.
 2. In Chrome, check **Extensions → Keyvault → Details → Loaded from**. Rebuild or copy the Chrome build into that same folder. Close other Keyvault panels, click **Reload** on the existing extension and refresh any open sign-in pages. Loading a separate worktree as a new extension can open a separate vault.
-3. Look for **Keyvault v0.4.6** in the panel. When upgrading from unprotected storage, **Protect this browser** asks for a local passphrase of at least 15 characters. Use the eye beside each field to check what you typed. Reveal or copy the recovery code, save it privately and select **Encrypt local vault**. If you close setup before submitting, save the new code shown the next time you open the panel. Older builds cannot open this encrypted storage. Avoid downgrading in place.
-4. Open **Vault → All** to find your logins. Search checks sites, usernames and notes. **This site** and **Fill** require an exact HTTPS origin. If you have older entries saved as hostnames, use the pencil to edit the website to its full, verified HTTPS address. The panel locks after five minutes of inactivity or when you select **Lock vault**.
+3. Look for **Keyvault v0.5.0**. Unlock your existing protected vault as usual. When upgrading from unprotected storage, complete **Protect this browser** using [the options above](#local-vault-and-recovery). Older builds cannot read every new storage format. Avoid downgrading in place.
+4. Open **Vault → All** to find your logins. Search checks sites, usernames and notes. **This site** and **Fill** require an exact HTTPS origin. If you have older entries saved as hostnames, use the pencil to edit the website to its full, verified HTTPS address.
 
 ## GitHub vault
 
@@ -70,7 +82,7 @@ Choose **Copy link** beside the GitHub action, open a browser tab with Ctrl+T (�
 1. Check **Sync → Verified on GitHub** and note the repository name. If changes are pending or sync is paused, resolve them first. Unsynced changes are lost on logout.
 2. Choose **Settings → Download vault backup**. Keep the JSON key file somewhere private outside the repository. Earlier vaults may download as `encryption_key.json`. Keep an independent **Export encrypted JSON** copy of your logins as well. You need the original key file for GitHub restore, even if you remember your passphrase and recovery code.
 3. Make sure you can access your GitHub account independently and have a valid token for this repository, or can create another. Choose **Settings → Log out**, review the warning, check the acknowledgment and choose **Log out and clear local vault**.
-4. At **Protect this browser**, choose a passphrase and save the new recovery code. The old code can no longer recover the cleared vault. Choose **Encrypt local vault**, then follow the restore instructions below starting at step 2.
+4. At **Protect this browser**, choose local protection again. The old recovery code can no longer recover the cleared vault. Follow the restore instructions below starting at step 2.
 
 For a temporary lock, choose **Lock vault**. To stop syncing and keep the local vault, choose **Sync → Disconnect or replace token → Disconnect GitHub**.
 
@@ -78,7 +90,7 @@ For a temporary lock, choose **Lock vault**. To stop syncing and keep the local 
 
 Use these steps after **Log out** or on a new device. If the panel says **Unlock Keyvault**, your local vault still exists. Unlock it with that browser’s passphrase or use its recovery code.
 
-1. On **Protect this browser**, set a local passphrase of at least 15 characters and save the new recovery code. Check the box and select **Encrypt local vault**. Skip this step if you already see **Choose your storage**.
+1. On **Protect this browser**, choose [how to open this profile](#local-vault-and-recovery). With a passphrase, save the new recovery code. Skip this step if you already see **Choose your storage**.
 2. Choose **Use GitHub → Restore**. Leave the existing private repository in place. Use a valid token for that repo or [make a new fine-grained token](#set-up-or-move-a-vault) with **Contents → Read and write** for that repo alone.
 3. Paste the token in **Repository token** and choose **Connect GitHub**. Verify the owner, enter the repository name alone (for example `keyvault`) and select **Check repository**.
 4. Under **Choose your vault backup**, select the original `keyvault_backup.json` or legacy `encryption_key.json`. If another browser still opens the vault, get a fresh copy there via **Settings → Download vault backup**. Keep that browser intact.
@@ -126,7 +138,9 @@ An `otpauth://totp/` or `otpauth://hotp/` link supplies its own settings. Keyvau
 1. Open the site's HTTPS sign-in or security page. Unlock the extension and select **Vault → This site → Use passkeys on this tab**. Wait until the panel says **Ready**.
 2. Start the action on the website. To register, choose the site's option to add a passkey. To sign in, choose its passkey sign-in option.
 3. Check the site address, passkey domain and account shown by Keyvault. When registering, choose an existing login for that site or **New login**. When signing in, select the matching account.
-4. Enter your local vault passphrase **only in the extension panel** and choose **Save passkey** or **Sign in**. Wait for the website to confirm success.
+4. Check the account, enter your local passphrase **only in the extension panel** if prompted and choose **Save passkey** or **Sign in**. Wait for the website to confirm success.
+
+The default five-minute setting verifies the passphrase for each passkey request. With remembered access, Keyvault asks again when the website requires user verification. With **No passphrase**, choose **Use browser instead** for sites that require verification, or add a passphrase first. A click alone only confirms user presence.
 
 Choose **Use browser instead** to use a different provider. **Stop**, locking the vault, changing tabs, leaving **This site** or loading another document ends the connection. If the browser prompt appears first, cancel it, enable Keyvault for the current page and retry the site's action.
 

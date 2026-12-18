@@ -260,7 +260,7 @@ async function waitForWrites(n) {
   assert.equal(writes.length, n, errors.join(", "));
 }
 async function checkDisk(p) {
-  const stored = await p.worker.evaluate(() => chrome.storage.local.get(null));
+  const stored = await p.panel.evaluate(() => chrome.storage.local.get(null));
   assert.equal(stored.step, "4");
   assert.equal(stored.pubkey, undefined);
   for (const field of ["jwk", "pendingCreds", "githubPrimaryV1"]) assert.equal(stored[field].sealed, 1);
@@ -465,7 +465,20 @@ try {
   await a.click("Unlock");
   await a.visible("second device");
   console.log("PASS restored into another profile, synced back and reopened the local vault");
+  await a.click("Settings");
+  await a.click("Change protection");
+  await a.click("No passphrase");
+  await a.panel.getByRole("checkbox", { name: /I understand this browser/ }).check();
+  await a.panel.locator("[name=password]").fill(passphrase + " new");
+  await a.click("Remove passphrase");
+  await a.button("Add passphrase").waitFor();
+  await a.panel.reload();
+  await a.button("Add passphrase").waitFor();
+  await checkDisk(a);
   await a.click("Sync");
+  await a.click("Sync now");
+  await a.visible("Verified on GitHub");
+  console.log("PASS changed local protection and reopened the same GitHub vault and token");
   await a.panel.getByText("Disconnect or replace token").click();
   await a.click("Disconnect GitHub");
   await a.visible("Disconnected");

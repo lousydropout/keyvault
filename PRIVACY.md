@@ -1,15 +1,16 @@
 # Keyvault Password Manager privacy policy
 
-Chrome extension 0.4.6 · Updated December 17, 2026
+Chrome extension 0.5.0 · Updated December 17, 2026
 
 Keyvault helps you store, fill, sync and recover sign-in credentials. You choose where your encrypted vault goes. You can use a private GitHub repository without a wallet. Blockchain storage and a separate sync server are optional.
 
 ## What stays in your browser
 
 - **Vault data.** Keyvault processes the websites, usernames, email addresses, passwords, notes, authenticator keys, counters, passkeys and files you enter, generate or import. It encrypts saved credentials, vault keys, sync tokens and pending edits in Chrome extension storage. It decrypts them locally while the panel is unlocked. Public wallet addresses, network preferences, setup progress and counts can be stored outside that encrypted data.
-- **Local protection.** The passphrase and recovery code protect the key for this browser profile. Keyvault stores wrapped copies of the key. It does not send the passphrase, recovery code or private vault backup to a storage provider. When upgrading an older installation, complete **Protect this browser** to encrypt existing local data.
+- **Local protection.** By default a passphrase and recovery code protect the local encryption key. Keyvault stores wrapped copies of the key. It does not send your passphrase, recovery code or private vault backup to a storage provider. Removing passphrase protection invalidates the local recovery code.
+- **Remembered access.** The browser restart and screen-lock settings keep a key in Chrome session memory. Hourly, daily, weekly and 30-day settings store a non-exportable key and unlock time in extension IndexedDB. Keyvault enforces the deadline and deletes the key on the next expiry check, which may be when the panel reopens. **No passphrase** stores a key there without an expiry. Anyone with access to this browser profile can open a remembered vault while the key is valid.
 - **Site matching.** Keyvault loads scripts in the top frame of permitted HTTPS pages. While you work with logins, the panel asks the active page for its origin (scheme, host and port). It uses that locally to match logins and suggest a website for a new entry. It does not build a browsing history or send a list of visited pages to a server. Websites you save are part of your encrypted vault.
-- **Activity.** Keyboard and pointer events in the panel reset a five-minute inactivity timer. Keyvault does not record keystrokes or track clicks across websites. The extension includes no advertising or analytics service.
+- **Activity.** With the default setting, keyboard and pointer events inside the panel reset a five-minute timer. Only **On screen lock or browser restart** asks for Chrome’s optional `idle` permission. Keyvault uses Chrome’s lock signal to end remembered access, ignores ordinary idle and active signals and does not log or transmit them. Keyvault does not record keystrokes or track clicks across websites. It includes no advertising or analytics service.
 
 ## What you share with a website
 
@@ -39,7 +40,7 @@ Primary GitHub sync writes a signed, encrypted revision history to your private 
 
 Edit or remove logins in **Vault**. Earlier versions, including deleted entries, may remain in encrypted history, repository commits, other devices and backups. Revoke credentials on the issuing website when necessary.
 
-**Lock vault** closes access in the panel and keeps the local copy. **Disconnect GitHub** removes the primary sync token from this browser. **Settings → Log out** clears Keyvault’s local and session storage for this Chrome profile, including unsynced changes. These actions leave downloaded files, other browsers and remote records in place.
+With a passphrase, **Lock vault** ends remembered access and keeps the local copy. **Disconnect GitHub** removes the primary sync token from this browser. **Settings → Log out** clears Keyvault’s local and session storage and remembered keys in IndexedDB for this Chrome profile, including unsynced changes. These actions leave downloaded files, other browsers and remote records in place.
 
 Manage tokens and repositories on GitHub. Contact your sync server operator about deleting server copies. Public blockchain records cannot be removed by Keyvault. Store the unencrypted vault backup separately from encrypted records. Anyone with both can read the vault. CSV exports expose passwords in plain text.
 

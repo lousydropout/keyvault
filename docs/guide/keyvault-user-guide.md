@@ -1,6 +1,6 @@
 # Keyvault user guide
 
-Chrome extension 0.4.6 · December 2026
+Chrome extension 0.5.0 · December 2026
 
 [Setup](#set-up-your-vault) · [GitHub](#connect-a-private-repository) · [Logins](#save-and-fill-logins) · [Codes](#add-an-authenticator) · [Passkeys](#use-a-passkey) · [Backups](#back-up-your-passwords) · [Sync](#sync-between-browsers) · [Logout](#lock-or-log-out) · [Restore](#restore-access) · [Blockchain](#publish-to-a-blockchain)
 
@@ -13,8 +13,8 @@ Keyvault keeps your logins in Chrome’s side panel. You can sync them through y
 ### Open the side panel
 
 1. Open Chrome’s Extensions menu and choose **Keyvault Password Manager**. Check the version beside the logo. The [Chrome Web Store](https://chromewebstore.google.com/detail/keyvault-password-manager/mgdcnfdccekpbegddnhalbibogjohfoo) may show an earlier release. For an unpacked build, follow the [installation instructions](https://github.com/lousydropout/keyvault#quick-start).
-2. On **Protect this browser**, enter a unique passphrase of at least 15 characters twice. The eye beside each field shows what you typed.
-3. Reveal or copy the recovery code. Save it privately outside this profile, check **I saved my recovery code** and select **Encrypt local vault**. If you restart setup, save the new code.
+2. On **Protect this browser**, keep **Passphrase** (recommended) and choose [when to ask](#lock-or-log-out). Enter at least 15 characters twice. Save your recovery code outside this profile, check the box and select **Encrypt local vault**.
+3. To skip the passphrase, select **No passphrase**, read the warning, check the box and choose **Continue without passphrase**. Anyone using this profile can open the vault. There’s no local recovery code.
 
 ### Choose your next step
 
@@ -95,7 +95,7 @@ Keyvault can create and use software passkeys on compatible HTTPS pages. You can
 1. Open the site’s security or sign-in page. Unlock Keyvault and choose **Vault → This site → Use passkeys on this tab**. Wait for **Ready**.
 2. On the website, choose the option to add a passkey or sign in with one. Verify the site, passkey domain and account shown in the panel.
 3. To register, select a matching login or **New login**. To sign in, select the saved account.
-4. Enter your local vault passphrase only in the extension panel. Choose **Save passkey** or **Sign in**. Wait for confirmation on the website.
+4. Enter your passphrase only in the panel if asked. Choose **Save passkey** or **Sign in**. Wait for site confirmation. If verification is required and you have no passphrase, add one in Settings or choose **Use browser instead**.
 
 ### If the browser prompt appears
 
@@ -149,13 +149,17 @@ GitHub can see repository metadata, file sizes and update times. Keep an indepen
 
 ## Lock or log out
 
-For everyday use, choose **Lock vault**. Choose **Log out** when you intend to erase this profile’s copy and return to setup.
+**Lock vault** ends remembered access and keeps your data. It’s available with a passphrase. **Log out** erases this profile’s copy and returns to setup.
 
 ![Logout confirmation with a reminder to save the vault backup](images/logout.png)
 
-### Keep this browser
+### Choose when to unlock
 
-**Lock vault** keeps saved data and stops access until you unlock. The panel also locks after five minutes without keyboard or pointer activity. If you only want to pause GitHub sync, disconnect the token in **Sync**.
+In **Settings → Browser protection**, choose **Change protection** and enter your current passphrase, or **Add passphrase**. Removing a passphrase cancels its recovery code.
+
+The default locks after five minutes of inactivity or when you close the panel. **Hourly**, **Daily**, **Weekly** and **Monthly (30 days)** count from your last unlock. A key stays on disk across restarts. Anyone using this profile can open the vault until it locks.
+
+**After browser restart** locks when Chrome fully exits or the extension reloads. **On screen lock or browser restart** also locks on a screensaver or screen lock. Allow Chrome’s optional idle permission for that choice.
 
 ### Clear this browser
 
@@ -168,13 +172,13 @@ For everyday use, choose **Lock vault**. Choose **Log out** when you intend to e
 
 ## Restore access
 
-If you see [Unlock Keyvault](https://github.com/lousydropout/keyvault/blob/main/docs/guide/images/unlock.png), use your local passphrase. If you forgot it, choose **Use recovery code**, enter this browser’s code, type a new passphrase twice and select **Reset passphrase**. A cleared profile needs a restore instead.
+If you see [Unlock Keyvault](https://github.com/lousydropout/keyvault/blob/main/docs/guide/images/unlock.png), use your local passphrase. If you forgot it, choose **Use recovery code**, enter this browser’s code, type a new passphrase twice and select **Reset passphrase**. This restores the five-minute lock. A cleared profile needs a restore instead.
 
 ![Restore from GitHub asks for the original private vault key file](images/restore.png)
 
 ### After logout or on a new device
 
-1. On **Protect this browser**, choose a local passphrase of at least 15 characters. Save the new recovery code, check the box and select **Encrypt local vault**.
+1. Complete **Protect this browser**. If you use a passphrase, save the new recovery code.
 2. Choose **Use GitHub → Restore**. Paste a valid repository token or [create a replacement](#connect-a-private-repository). Choose **Connect GitHub**.
 3. Check the account, enter the repository name alone and select **Check repository**. For a legacy backup with numbered .enc files only, select the older backup option before checking.
 4. Select the original **keyvault_backup.json** or **encryption_key.json**. If another browser still opens the vault, use **Settings → Download vault backup** there.

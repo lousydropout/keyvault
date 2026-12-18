@@ -12,6 +12,7 @@
     "sync:local": "bun cache/serve.ts --local-test",
     "test:cache": "bun test ./cache",
     "test:authenticators": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/authenticators.mjs",
+    "test:protection": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/protection.mjs",
     "test:github-vault": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/github-vault.mjs",
     "test:automatic-sync": "cd browser-extension && bun run local:chrome && cd .. && node frontend/test/e2e/automatic-sync.mjs",
     "test:publication": "node frontend/test/e2e/publication.mjs",

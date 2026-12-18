@@ -23,6 +23,7 @@
     const options = {
       kind, challenge: encode(pk.challenge), rpId: create ? pk.rp.id : pk.rpId,
       ids: list.map(item => encode(item.id)),
+      requireVerification: (create ? pk.authenticatorSelection?.userVerification : pk.userVerification) === "required",
     };
     if (create) {
       options.userHandle = encode(pk.user.id);

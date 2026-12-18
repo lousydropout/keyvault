@@ -8,6 +8,7 @@ const manifest = json("dist/manifest.json");
 assert.deepEqual(manifest, json("manifests/manifest.chrome.json"), "Expected the Chrome release manifest");
 assert.equal(manifest.version, json("package.json").version);
 assert.deepEqual(manifest.permissions, ["storage", "sidePanel"]);
+assert.deepEqual(manifest.optional_permissions, ["idle"]);
 assert.deepEqual(manifest.host_permissions, ["https://api.github.com/*"]);
 assert(!manifest.externally_connectable);
 for (const script of manifest.content_scripts) {
