@@ -128,11 +128,25 @@ async function preview(panel, label) {
 async function checkManualLink(panel, name, kind, blocked, repoName = "keyvault") {
   const link = panel.getByRole("link", { name, exact: true });
   const url = await link.getAttribute("href");
-  const expected =
-    kind === "repository"
-      ? "https://github.com/new?owner=@me&visibility=private&name=" + repoName
-      : "https://github.com/settings/personal-access-tokens/new?name=Keyvault+sync";
-  assert.equal(url, expected);
+  if (kind === "repository") {
+    assert.equal(url, "https://github.com/new?owner=@me&visibility=private&name=" + repoName);
+  } else {
+    const form = new URL(url);
+    assert.equal(form.origin + form.pathname, "https://github.com/settings/personal-access-tokens/new");
+    assert.deepEqual([...form.searchParams.keys()], ["name", "description"]);
+    assert.equal(form.searchParams.get("name"), "Keyvault sync");
+    assert.match(form.searchParams.get("description"), /Add permissions.*Contents.*Read and write/);
+    const steps = await panel.getByRole("list", { name: "GitHub token setup" }).innerText();
+    assert.match(steps, /Only select repositories/);
+    assert.match(steps, /Add permissions.*Search for Contents and check it/);
+    assert.match(steps, /Close the menu.*Contents.*Access.*Read and write/);
+    const permissions = panel.getByRole("group", { name: "Expected GitHub permissions" });
+    assert(await permissions.isVisible());
+    const summary = (await permissions.innerText()).replace(/\s+/g, " ");
+    assert.match(summary, /Repositories 2 Account 0 Contents Read and write Metadata Read-only/);
+    assert.match(summary, /GitHub adds Metadata automatically/);
+    await panel.getByText(/Leave All repositories and Administration off/).waitFor();
+  }
   await panel.evaluate((block) => {
     window.openAttempt = null;
     window.copiedLink = "";
@@ -147,21 +161,19 @@ async function checkManualLink(panel, name, kind, blocked, repoName = "keyvault"
   }, blocked);
   await link.click();
   assert.deepEqual(await panel.evaluate(() => window.openAttempt), { url, active: true });
-  const guide = panel.locator("details[open]").filter({ hasText: expected });
+  const guide = panel.locator("details[open]").filter({ hasText: url });
   await guide.locator("code").waitFor();
-  assert.equal(await guide.locator("code").textContent(), expected);
+  assert.equal(await guide.locator("code").textContent(), url);
   if (blocked) await guide.getByText(/couldn’t open a new tab/).waitFor();
   if (kind !== "repository") {
     assert.match(await guide.textContent(), /Developer settings.*Fine-grained tokens/);
-    const steps = await panel.getByRole("list").textContent();
-    assert.match(steps, /Only select repositories.*Contents → Read and write/);
-    assert.match(steps, /All repositories is off and Administration is absent/);
+    assert(await panel.getByRole("group", { name: "Expected GitHub permissions" }).isVisible());
   }
   await preview(panel, "github-manual-" + kind);
   await panel
     .getByRole("button", { name: kind === "repository" ? "Copy repository link" : "Copy token link" })
     .click();
-  assert.equal(await panel.evaluate(() => window.copiedLink), expected);
+  assert.equal(await panel.evaluate(() => window.copiedLink), url);
   await guide.locator("summary").click();
 }
 

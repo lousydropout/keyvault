@@ -4,7 +4,7 @@ import { SecretInput } from "../components/SecretInput";
 import { CopyButton } from "../components/CopyButton";
 import { Button } from "../components/ui/button";
 import { failure, github } from "./api";
-import { GitHubLink } from "./GitHubLink";
+import { GitHubLink, GitHubTokenGuide } from "./GitHubLink";
 import { authorize } from "./device";
 
 type Account = { owner: string; token: string };
@@ -40,17 +40,7 @@ export function Connect({ setup, name, onConnect }: Props) {
       Use an existing short-lived token with <strong>Repository creation</strong> write access only.
       It can create repositories on your account before you can select one. Keyvault discards it after creation.
       If you don’t have one, go back and create the repo on GitHub.
-    </p> : <>
-      <ol className="hint list-decimal pl-4 space-y-2 [&_strong]:text-foreground">
-        <li>On GitHub, choose your personal account as the resource owner and set an expiration.</li>
-        <li>Change <strong>Repository access</strong> to <strong>Only select repositories</strong>.
-          Select just <strong className="break-all">{name || "your private vault repository"}</strong>.</li>
-        <li>Under <strong>Add permissions</strong>, set <strong>Contents → Read and write</strong>.
-          Leave Metadata read-only.</li>
-        <li>Check that <strong>All repositories</strong> is off and <strong>Administration</strong> is absent. Choose <strong>Generate token</strong> and paste it below.</li>
-      </ol>
-      <GitHubLink page="sync" />
-    </>}
+    </p> : <GitHubTokenGuide name={name} />}
     <SecretInput id="github-access" label={setup ? "One-time setup token" : "Repository token"}
       value={token} disabled={busy} onChange={e => setToken(e.target.value)} />
     <Button className="w-full" disabled={busy || !token.trim()} onClick={() => connect()}>

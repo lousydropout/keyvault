@@ -148,6 +148,8 @@ try {
   await panel.getByText(repo).waitFor();
   await panel.getByText("Base", { exact: true }).waitFor();
   await panel.getByText("How to set up a GitHub backup").click();
+  await panel.getByRole("group", { name: "Expected GitHub permissions" }).waitFor();
+  await panel.getByText(/Search for Contents and check it/).waitFor();
   await check("settings");
   await button("Add repository").click();
   await panel.getByLabel("Repository URL").fill("https://github.com/demo/vault?invalid");
