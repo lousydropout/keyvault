@@ -31,6 +31,8 @@ A manual GitHub upload from wallet mode is a one-way backup. Use **Settings → 
 
 ## Local vault and recovery
 
+**Who can read a password?** Keyvault uses [Chrome’s extension storage](https://developer.chrome.com/docs/extensions/reference/api/storage), separate from a website’s local storage. The Chrome worker restricts local access to trusted extension contexts. Keyvault also encrypts credentials under a profile key. An unlocked panel can read them, and a site can read the login you fill even before you submit it. Use a passphrase and a short inactivity lock on shared computers. See the [credential walkthrough](docs/papers/white-paper.md#who-can-read-a-saved-password) and [technical controls](docs/papers/technical-paper.md#what-isolates-a-saved-password).
+
 On **Protect this browser**, choose a passphrase of at least 15 characters and save the recovery code separately, or explicitly opt into **No passphrase**. This protects the local copy, including existing credentials and repository tokens. It does not upload anything. Change the choice in **Settings → Browser protection**.
 
 | Ask for passphrase | When the vault locks |
@@ -146,7 +148,9 @@ See the [automatic sync guide](docs/reviews/2026-12-13-automatic-sync.md) for ho
 
 ## Design papers
 
-The [OpenPGP messaging and Shamir recovery proposal](docs/plans/openpgp-and-recovery.md) describes private contact verification, optional detection of encrypted messages and recovery through independent locations or trusted people. These are proposed changes.
+The [2024 design](docs/papers/white-paper.md#the-idea-behind-the-first-vault) explains why encrypted revisions fit a chain or a private repository. The technical paper shows [how numbered files and group checkpoints work](docs/papers/technical-paper.md#numbered-batches-and-checkpoints) and [what the browser reveals during fill](docs/papers/technical-paper.md#from-the-side-panel-to-a-sign-in-form).
+
+**Development build only.** [Tools → Contacts](docs/guide/keyvault-user-guide.md#use-encrypted-contacts) supports manual OpenPGP exchange, full fingerprint verification and removal of trust. GitHub vaults sync contacts encrypted. Wallet contacts stay in this browser. Automatic message detection and Shamir recovery remain [planned](docs/plans/openpgp-and-recovery.md). See the [0.7.0 checklist](docs/releases/chrome-0.7.0.md).
 
 [Compare AES-256 search times](https://www.blockchainkeyvault.com/home#key-search) for classical and hypothetical quantum machines. Sections 10–12 of the mathematics paper explain the model and its limits.
 
