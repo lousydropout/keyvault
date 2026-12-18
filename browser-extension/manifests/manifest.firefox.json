@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Keyvault Password Manager",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "An encrypted password manager with GitHub or blockchain storage.",
   "permissions": ["storage", "activeTab", "tabs", "browserSettings"],
   "host_permissions": [

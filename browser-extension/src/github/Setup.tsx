@@ -10,12 +10,16 @@ import { failure, github, GitHubError, sameRepository, validName, type Repositor
 import { Connect } from "./Connect";
 import { install, type SetupMode } from "./storage";
 
+function formatRepoName(value: string) {
+  return value.trimStart().replace(/-?\s+/g, "-");
+}
+
 export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () => void }) {
   const [stored] = useCryptoKeyManager();
   const [mode, setMode] = useState<SetupMode>(moving ? "move" : "create");
   const [step, setStep] = useState<"repository" | "provision" | "connect">("repository");
   const [created, setCreated] = useState<Repository>();
-  const [name, setName] = useState("keyvault");
+  const [repoName, setRepoName] = useState("keyvault");
   const [account, setAccount] = useState<{owner: string; token: string}>();
   const [repo, setRepo] = useState<Repository>();
   const [candidate, setCandidate] = useState<VaultBackup>();
@@ -28,7 +32,29 @@ export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () =>
   const backup = moving ? stored : candidate;
   const creating = mode === "create" || moving;
   const provision = step === "provision";
-  const repoName = name.trim();
+  const nameValid = validName(repoName);
+  const nameField = <div className="space-y-1">
+    <label className="field">Repository name
+      <Input value={repoName} disabled={busy || !!created} autoComplete="off" maxLength={100} spellCheck={false}
+        aria-describedby="repo-name-hint" aria-invalid={!nameValid}
+        onChange={event => {
+          const input = event.currentTarget;
+          const raw = input.value;
+          // A typed space starts the next word. Ignore padding around a pasted name.
+          const typedSpace = event.nativeEvent instanceof InputEvent && event.nativeEvent.data === " ";
+          const next = formatRepoName(typedSpace ? raw : raw.trimEnd());
+          if (raw !== next) {
+            // Keep the insertion point when editing the middle of a name.
+            const caret = formatRepoName(raw.slice(0, input.selectionStart ?? raw.length)).length;
+            input.value = next;
+            input.setSelectionRange(caret, caret);
+          }
+          setRepoName(next);
+        }} />
+    </label>
+    <p id="repo-name-hint" className="hint">{nameValid ? "Spaces become hyphens." :
+      "Enter the name only, using letters, numbers, dots, underscores or hyphens."}</p>
+  </div>;
   function reset(next: SetupMode) {
     setMode(next); setStep(next === "create" || next === "move" ? "repository" : "connect");
     setCreated(undefined); setAccount(undefined);
@@ -56,7 +82,7 @@ export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () =>
       const made = await api.create(account.owner, repoName);
       setAccount(undefined);
       setCreated(made);
-      setName(made.name);
+      setRepoName(made.name);
       setStep("connect");
       return;
     }
@@ -91,20 +117,18 @@ export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () =>
     {step === "repository" && <section className="surface space-y-3">
       <h2>1. Prepare a private repository</h2>
       <p className="hint">GitHub can only limit a token to a repo that already exists. Create one first or enter the name of a private repo you own.</p>
-      <label className="field">Repository name
-        <Input value={name} onChange={event => setName(event.target.value)} autoComplete="off" maxLength={100} spellCheck={false} />
-      </label>
-      {validName(repoName) ? <>
+      {nameField}
+      {nameValid && <>
         <p className="hint">On GitHub, confirm your personal account and <strong>Private</strong> visibility. Turn on <strong>Add README</strong>, click <strong>Create repository</strong> and return here.</p>
         <GitHubLink page="repository" name={repoName} />
-      </> : <p className="hint">Enter the name only, using letters, numbers, dots, underscores or hyphens.</p>}
-      <Button variant="outline" className="w-full" disabled={!validName(repoName)} onClick={() => setStep("connect")}>
+      </>}
+      <Button variant="outline" className="w-full" disabled={!nameValid} onClick={() => setStep("connect")}>
         My private repo is ready <ArrowRight size={15}/>
       </Button>
       <details className="hint space-y-2">
         <summary className="text-action">Advanced · Create via API</summary>
         <p>Only use this option if you already have a short-lived token for repository creation. The new repo can’t be selected until it exists.</p>
-        <Button variant="outline" className="w-full" disabled={!validName(repoName)} onClick={() => setStep("provision")}>Use a creation token</Button>
+        <Button variant="outline" className="w-full" disabled={!nameValid} onClick={() => setStep("provision")}>Use a creation token</Button>
       </details>
     </section>}
     {step !== "repository" && !repo && <section className="surface space-y-3">
@@ -113,12 +137,10 @@ export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () =>
       {!creating && !account && <p className="hint">Use the GitHub account that owns your vault and have your private backup file ready.</p>}
       {!account ? <Connect key={mode + step} setup={provision} name={creating ? repoName : undefined} onConnect={setAccount} /> : <>
         <p className="flex items-center gap-1 text-emerald-300"><Check size={16}/>Connected as {account.owner}</p>
-        <label className="field">Repository name
-          <Input value={name} disabled={busy || !!created} onChange={event => setName(event.target.value)} autoComplete="off" spellCheck={false} />
-        </label>
+        {nameField}
         {!creating && <label className="flex gap-2 items-start hint"><input type="checkbox" className="mt-1" checked={mode === "legacy"}
           onChange={e => setMode(e.target.checked ? "legacy" : "restore")} />Import an older backup with numbered .enc files</label>}
-        <Button className="w-full" disabled={busy || !repoName} onClick={() => run(selectRepository)}>
+        <Button className="w-full" disabled={busy || !nameValid} onClick={() => run(selectRepository)}>
           <LockKeyhole size={15}/>{busy ? "Working…" : provision ? "Create private repository" : "Check repository"}
         </Button>
       </>}
