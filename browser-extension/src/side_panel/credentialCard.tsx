@@ -9,6 +9,7 @@ import { useBrowserStore } from "@/hooks/useBrowserStore";
 import { credentialOrigin } from "@/utils/credentialOrigin";
 import { basePasswordCred, deletePasswordCred, type PasswordAdditionCred } from "@/utils/credentials";
 import { withCurrentLogins } from "@/utils/loginStore";
+import { AuthenticatorQr } from "@/components/AuthenticatorQr";
 import { AuthenticatorCode } from "./otp";
 
 const colors = ["bg-violet-400/15 text-violet-300", "bg-sky-400/15 text-sky-300",
@@ -81,6 +82,7 @@ export function CredentialCard({ cred, tab }: {
     </div>)}
     {cred.otp && <div className="mt-2 pt-2 border-t text-[13px] text-violet-200">
       <AuthenticatorCode cred={cred} />
+      <AuthenticatorQr key={cred.id + ":" + cred.timestamp} login={cred} />
     </div>}
     {confirm && <div className="border-t pt-3 mt-2 space-y-2" role="group" aria-label="Delete this login?">
       <strong>Delete this login?</strong>

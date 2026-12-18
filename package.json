@@ -16,6 +16,7 @@
     "sync:local": "bun cache/serve.ts --local-test",
     "test:cache": "bun test ./cache",
     "test:authenticators": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/authenticators.mjs",
+    "test:otp-transfer": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/otp-transfer.mjs",
     "test:browser-import": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/browser-import.mjs",
     "test:passkey-popup": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/passkey-popup.mjs",
     "test:protection": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/protection.mjs",

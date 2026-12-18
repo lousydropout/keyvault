@@ -80,16 +80,37 @@ A login can store one authenticator setup key. Keep the website’s recovery cod
 
 ### Link the site
 
-1. In the website’s security settings, choose the authenticator app option. If you see a QR code, look for a manual setup key.
-2. Edit the login in **Vault**, or choose **New login**. Paste the Base32 setup key or full **otpauth://** link into **Authenticator**. A temporary code will not work as a setup key.
+1. In the website’s security settings, choose the authenticator app option. Keep the setup QR or manual key visible.
+2. Edit the login in **Vault**, or choose **New login**. In the updated 0.6.1 source build, choose **Authenticator → Scan setup QR → Scan tab**. Share only the setup tab and keep one QR visible. You can also use **Camera**, choose a **QR image**, or paste the Base32 setup key or full `otpauth://` link into **Authenticator**. A temporary code will not work as a setup key.
 3. Check the type and settings. For a code-only entry, clear the generated password. Choose **Update credential** or **Add credential**.
 4. Copy the code from the login card and enter it on the website to finish enrollment.
 
 ### Move from Google Authenticator or Authy
 
-The password CSV from Chrome or Brave does not include authenticator setup keys. [Google Authenticator](https://support.google.com/accounts/answer/1066447) can generate transfer QR codes. This Keyvault build cannot read those codes. [Authy](https://help.twilio.com/articles/19753420684059) does not support exporting tokens.
+The Chrome and Brave password CSV leaves out authenticators. The following transfer tools are available in the **updated 0.6.1 source build**. Keep your old app and independent recovery codes until you have tested each account.
 
-If you have the original TOTP setup key or standard `otpauth://` link, use it in **Edit login → Authenticator** and check a fresh code. Otherwise, sign in with your current authenticator and save the site's recovery codes somewhere independent. Add another authenticator in the site's security settings if possible, or follow its replacement instructions. Use the manual key as described above. Verify a Keyvault code before removing the old entry. Keep QR codes and setup keys private.
+1. On your phone, open [Google Authenticator](https://support.google.com/accounts/answer/1066447). Choose **Transfer accounts → Export accounts**, unlock the app and select accounts. Keep the QR codes private.
+2. In Keyvault, open **Settings → Transfer authenticators → Camera**. Allow camera access and hold one QR in view. For multiple codes, select **Camera** again for each remaining code from that export. Keyvault waits for all parts before showing a preview. **Start over** discards an incomplete batch.
+3. Check each account. Choose **Save separately** for a code-only entry, select a login under **Attach to login**, or choose **Skip**. Only logins without an authenticator are available. The same secret is skipped even if the counter or label differs. Check the current HOTP counter before switching apps.
+4. Click **Save**, then find the accounts under **Vault → All**. Test a code on each site. Changes follow the vault’s usual sync settings.
+
+![Reviewing a sample TOTP account before attaching it to an existing login](images/authenticator-review.png)
+
+If camera or tab capture is unavailable, choose **QR image** and select a tightly cropped PNG, JPEG, WebP or GIF up to 8 MiB. Delete the image and empty the trash afterward. Scans run locally. Each live scan ends when it reads one QR, when you cancel or leave, or after 45 seconds.
+
+[Authy](https://help.twilio.com/articles/19753420684059) does not support exporting tokens. If you have the original setup key, use it under **Edit login → Authenticator**. Otherwise, sign in with Authy and follow each site’s steps to add or replace an authenticator. Verify the new code before removing the old entry.
+
+### Move a code out of Keyvault
+
+On the login card, select **Show setup QR**. Stop screen sharing, then enter your local vault passphrase. A profile without a passphrase asks for confirmation only. Choose **Reveal for 30 seconds** and scan the QR with the other app. Press **Escape** or **Hide QR** when finished. The QR also disappears when the panel loses focus. Anyone who copies it can generate codes.
+
+Keyvault rebuilds a standard `otpauth://` QR from the saved settings and current account label. Verify that the receiving app supports the algorithm, digit count and time period or counter. Use only one app to generate HOTP codes.
+
+### Back up just the authenticators
+
+Choose **Settings → Transfer authenticators → Export authenticators**. Keep the encrypted `keyvault-authenticators.json` separate from your vault key file. It contains account labels and code settings, including the secret and next HOTP counter. It excludes login passwords, notes and passkeys.
+
+In a browser using the same vault key, choose **Settings → Transfer authenticators → Restore authenticators**. Review the accounts and select where to save them. A local passphrase or recovery code alone cannot open this file. The backup supports up to 1,000 authenticators and 8 MiB. For a full vault, use [the encrypted login export](#what-happens-to-my-authenticator).
 
 ### Use the right kind of code
 

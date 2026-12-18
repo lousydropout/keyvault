@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { BrowserImport } from "../components/BrowserImport";
 import { SensitiveExport } from "../components/SensitiveExport";
 import { PasskeySettings } from "./passkeys";
@@ -45,6 +46,10 @@ import { discoverAccounts, ChainStatus } from "@/utils/discoverAccounts";
 import { Hex } from "viem";
 import { hardhat } from "viem/chains";
 import { ChangeEvent, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+
+const AuthenticatorTransfer = lazy(async () => ({
+  default: (await import("../components/AuthenticatorTransfer")).AuthenticatorTransfer,
+}));
 
 const downloadJSON = (data: Record<string, any>, filename: string) => {
   const jsonString = JSON.stringify(data, null, 2);
@@ -152,7 +157,7 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
     [setDevMode, removeChain]
   );
 
-  const [wizard, setWizard] = useState(false);
+  const [wizard, setWizard] = useState<"passwords" | "authenticators">();
   const [importStatus, setImportStatus] = useState<ImportStatus>({
     type: "idle",
   });
@@ -278,8 +283,11 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
   const downloadBackup = backup && cryptoKey
     ? () => downloadJSON(backup, "format" in backup ? "keyvault_backup.json" : "encryption_key.json")
     : undefined;
+  if (wizard === "authenticators") return <Suspense fallback={<p role="status">Loading authenticators…</p>}><AuthenticatorTransfer logins={allCreds.filter(isPasswordAdditionCred)}
+    repo={github?.repo} vaultKey={cryptoKey} download={downloadJSON}
+    close={() => { setWizard(undefined); window.scrollTo(0, 0); }} /></Suspense>;
   if (wizard) return <BrowserImport logins={allCreds.filter(isPasswordAdditionCred)} github={github}
-    close={() => { setWizard(false); window.scrollTo(0, 0); }} />;
+    close={() => { setWizard(undefined); window.scrollTo(0, 0); }} />;
   return <main className="page">
     <h1>Settings</h1>
     <PasskeySettings />
@@ -306,8 +314,11 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
     <section className="surface space-y-3">
       <h2 className="flex items-center gap-2"><Database size={16} className="text-violet-300" />Import and export</h2>
       <Button className="w-full" disabled={!loaded || isImporting}
-        onClick={() => { setImportStatus({type: "idle"}); setWizard(true); }}>Import from Chrome or Brave</Button>
+        onClick={() => { setImportStatus({type: "idle"}); setWizard("passwords"); }}>Import from Chrome or Brave</Button>
       <p className="hint">Preview a password CSV and choose which logins to save.</p>
+      <Button variant="outline" className="w-full" disabled={!loaded || isImporting}
+        onClick={() => setWizard("authenticators")}>Transfer authenticators</Button>
+      <p className="hint">Scan a setup QR, move accounts from Google Authenticator or back up just your codes.</p>
       <p className="hint">Encrypted JSON includes passwords, authenticator keys and passkeys. Keep your vault backup separately to decrypt it.</p>
       <Button variant="secondary" className="w-full" disabled={!cryptoKey || !loaded}
         onClick={() => { setExportError(false); void handleExportEncryptedJSON().catch(() => setExportError(true)); }}>

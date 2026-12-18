@@ -192,6 +192,7 @@ export default defineConfig(({ mode }) => ({
           return `assets/[name].js`;
         },
         manualChunks(id) {
+          if (id.includes("/node_modules/qr/")) return "qr";
           if (id.includes("/node_modules/openpgp/")) return "openpgp";
           if (id.includes("/node_modules/@radix-ui/") || id.includes("/node_modules/lucide-react/")) return "ui";
           if (id.includes("/node_modules/viem/")) return "viem";

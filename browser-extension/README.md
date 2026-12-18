@@ -16,7 +16,9 @@ Use **Settings → Import from Chrome or Brave** to [preview a browser CSV](../d
 
 See the [setup, sign-in and backup guide](../README.md#authenticator-codes-and-passkeys) for step-by-step instructions.
 
-- To attach [TOTP](https://www.rfc-editor.org/rfc/rfc6238) or [HOTP](https://www.rfc-editor.org/rfc/rfc4226) to a login, paste a manual key or an `otpauth://` link into **Authenticator** under **Vault → New login** or **Edit login** (the pencil).
+- To attach [TOTP](https://www.rfc-editor.org/rfc/rfc6238) or [HOTP](https://www.rfc-editor.org/rfc/rfc4226) to a login, choose **Scan setup QR** or paste a manual key or an `otpauth://` link into **Authenticator** under **Vault → New login** or **Edit login** (the pencil).
+- In the updated source build, open [Settings → Transfer authenticators](../docs/guide/keyvault-user-guide.md#move-from-google-authenticator-or-authy) for Google transfer QR codes or encrypted authenticator-only backups. Scanning uses the local QR library and the browser’s camera or screen picker. No additional manifest permissions are needed.
+- Use **Show setup QR** on a login to share the setup key with another authenticator app. Confirm each reveal. The QR hides after 30 seconds or on focus loss.
 - For [WebAuthn](https://www.w3.org/TR/webauthn-3/) registration and sign-in, **Settings → Passkeys** defaults to Automatic in the source build. The unlocked panel handles requests first. In the Chrome build, **Show passkey requests when the panel is closed** is on by default. Turning it off keeps Automatic prompts in the unlocked panel only. A recent interaction on the active HTTPS page is required for the popup. Manual keeps the 0.5.0 workflow under **Vault → This site → Use passkeys on this tab**. Disabled leaves requests to the browser. This needs browser support for main-world content scripts.
 
 The panel binds each request to the active top-level HTTPS origin, checks the relying party domain against public and private suffixes and asks for approval. Only a fresh passphrase check sets the WebAuthn user verification flag. With no passphrase, requests that require verification are blocked and offer browser fallback. Registration saves the encrypted login before returning the public key. The content scripts relay public WebAuthn inputs and responses. Signing happens in the unlocked extension panel.
@@ -74,6 +76,7 @@ Run these commands from the repository root. The browser test builds the Chrome 
 bunx playwright-core install chromium
 bun run test:protection
 bun run test:authenticators
+bun run test:otp-transfer
 bun run test:passkey-popup
 bun run test:browser-import
 bun run test:automatic-sync
