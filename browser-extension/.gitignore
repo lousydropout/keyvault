@@ -29,4 +29,5 @@ icons.zip
 coverage/
 vite.config.?s.timestamp*
 keyvault*.zip
-
+/packages/*.crx
+/dist.pem

@@ -5,9 +5,33 @@ Use the existing **Keyvault Password Manager** item, ID `mgdcnfdccekpbegddnhalbi
 ## Package and listing
 
 1. From the repository root run `bun install --frozen-lockfile`. In `browser-extension` run `bun run package:chrome` with Node and zip installed. The command builds the production manifest and writes `packages/keyvault-chrome-0.5.0.zip`. Never upload a signing key, local test build, credential export, vault backup or repository checkout.
-2. In **Package**, upload just the versioned Chrome ZIP. Check the version and changes in permissions.
+2. This listing requires [Verified CRX Uploads](https://developer.chrome.com/docs/webstore/update#protect-your-package-updates). Sign the contents of the tested ZIP with the existing upload key using the steps below. In **Package → Upload New Package**, select **keyvault-chrome-0.5.0.crx**. Check the version and changes in permissions.
 3. In **Store listing**, use the [description](chrome-store-0.5.0.txt) and the new 1280 × 800 PNG screenshots in numeric order. Keep the Privacy & Security category. Use the [user guide](https://github.com/lousydropout/keyvault/blob/main/docs/guide/keyvault-user-guide.md) for help.
 4. In **Privacy practices**, replace the previous no-data declaration. Use the field text below. Check that the public policy in a signed-out window includes the 0.5.0 unlock options and optional idle permission. Save a draft and review the preview before submitting. To control release timing, choose deferred publication when submitting for review.
+
+## Sign an update
+
+Use the existing private upload key. Keep it outside the package and source control. Creating a new key or renaming a ZIP cannot sign an update with the registered key. If the dashboard rejects the signature, check the public upload key under **Package** before trying another build.
+
+From `browser-extension`, set `KEYVAULT_UPLOAD_KEY` to the absolute path of that key. Run the following in Bash to sign only the files in the reviewed ZIP.
+
+```bash
+(
+  set -eu
+  : "${KEYVAULT_UPLOAD_KEY:?Set the path to the existing Chrome upload key}"
+  name=keyvault-chrome-0.5.0
+  stage=$(mktemp -d)
+  unzip -q "packages/$name.zip" -d "$stage/$name"
+  google-chrome --user-data-dir="$stage/profile" \
+    --pack-extension="$stage/$name" --pack-extension-key="$KEYVAULT_UPLOAD_KEY"
+  test ! -e "packages/$name.crx"
+  mv "$stage/$name.crx" packages/
+  sha256sum "packages/$name.crx"
+  printf 'Temporary build directory: %s\n' "$stage"
+)
+```
+
+Verify the new CRX signature against the previous upload key and compare its files with the reviewed ZIP before uploading. Remove the temporary build directory when finished. Never upload the private key.
 
 ## Single purpose
 
