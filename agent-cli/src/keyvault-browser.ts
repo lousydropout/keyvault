@@ -59,6 +59,16 @@ function installed(browser: string) {
   return match[1];
 }
 
+// Each browser runs a standalone copy, so rebuilding the owner CLI does not
+// update an existing installation. Never run the host to check its version.
+function needsUpdate(browser: string) {
+  const file = join(root(), browser + ".cjs");
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (!stat?.isFile() || stat.uid !== process.getuid!() || stat.mode & 0o077) return true;
+  const current = readFileSync(process.argv[1]);
+  return stat.size !== current.length || !readFileSync(file).equals(current);
+}
+
 function install(browser: string, id?: string) {
   const manifest = manifestPath(browser);
   const program = join(root(), browser + ".cjs");
@@ -250,7 +260,7 @@ function main(args: string[]) {
       process.exitCode = 1;
       return;
     }
-    return interactive({ browsers: Object.keys(browsers), extensionId: idPattern, installed, install,
+    return interactive({ browsers: Object.keys(browsers), extensionId: idPattern, installed, install, needsUpdate,
       root, setups, setupPath, sessions, relay, checks, verify }, cleanup);
   }
   if (command === "github" && a === "setup") {

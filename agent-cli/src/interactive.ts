@@ -11,6 +11,7 @@ type Host = {
   browsers: string[];
   extensionId: RegExp;
   installed: (browser: string) => string | undefined;
+  needsUpdate: (browser: string) => boolean;
   install: (browser: string, id?: string) => void;
   checks: () => HealthEndpoint[];
   verify: (session: HealthEndpoint, mode: Check) => void;
@@ -24,7 +25,7 @@ async function browserHost(host: Host) {
   const names = host.browsers;
   const ids = names.map(host.installed);
   const i = await choose("Browser connection · Linux", names.map((name, i) =>
-    name + (ids[i] ? " · " + ids[i] : " · not linked")));
+    name + (ids[i] ? " · " + ids[i] + (host.needsUpdate(name) ? " · update available" : "") : " · not linked")));
   const browser = names[i], id = ids[i];
   if (id) {
     const action = await choose(browser + " · " + id, ["Update helper", "Link a different extension ID", "Remove helper"]);
@@ -226,6 +227,11 @@ async function verification(host: Host) {
     "Recovery rehearsal · test your vault key and sync connections files",
   ])];
   for (;;) {
+    const stale = host.browsers.filter(name => host.installed(name) && host.needsUpdate(name));
+    if (stale.length) {
+      console.log("\nHelper update available for " + stale.join(", ") + ". Older helpers can disconnect immediately.");
+      console.log("Choose Install or update the browser helper → your browser → Update helper before connecting.");
+    }
     console.log("\nIn the unlocked extension open Settings → Verify backups → Connect to CLI.");
     console.log("Allow the helper, keep the panel open and match the connection ID here.");
     if (mode === "recovery") console.log("Select both files in the extension only. No credentials go to this terminal.");

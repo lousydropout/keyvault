@@ -136,3 +136,18 @@ test("a stale verification ID cannot trigger cloud access", linux, t => {
   assert.equal(run.status, 1);
   assert.match(run.stderr, /Connect to CLI/);
 });
+
+test("verification identifies a stale browser helper and clears the warning after updating it", linux, async t => {
+  const home = fixture(t), id = "g".repeat(32);
+  const install = [[top, "1\r"], ["Browser connection", "1\r"], ["Keyvault extension ID", id + "\r"]];
+  await runMenu(home, [...install, ["Install the helper for chrome?", "y\r"], exit]);
+  const file = join(home, ".keyvault-browser", "chrome.cjs");
+  const bundle = readFileSync(file);
+  writeFileSync(file, Buffer.alloc(bundle.length));
+  const { stdout } = await runMenu(home, [[top, "6\r"], ["Verify backups · read only", "2\r"],
+    ["Waiting for the extension", "2\r"], ["Browser connection", "1\r"], ["Update helper", "1\r"],
+    ["Update the helper for chrome?", "y\r"], ["Waiting for the extension", "3\r"], exit]);
+  assert.equal(stdout.match(/Helper update available for chrome/g)?.length, 1);
+  assert.match(stdout, /chrome · g{32} · update available/);
+  assert.deepEqual(readFileSync(file), bundle);
+});
