@@ -8,6 +8,10 @@ Use `bun run build` for the Chrome release. Use `bun run local:chrome` for the l
 
 **Protect this browser** and **Settings → Browser protection** let each profile use a passphrase (default) or open automatically. [Local vault and recovery](../README.md#local-vault-and-recovery) explains key storage, fixed intervals, browser restart and Chrome screen lock. The latter requests the optional `idle` permission only when selected. Run `bun run test:protection` from the repository root to build and test these choices in a disposable Chrome profile.
 
+## Owner CLI storage setup
+
+The Linux development build supports [encrypted S3 setup](../docs/guide/keyvault-user-guide.md#create-s3-storage-with-the-owner-cli) in the new primary, move and additional backup forms. Install the current native host using the commands in **Set up with AWS CLI**. Run `bun run test:s3-setup` from the repository root to test with an isolated Chromium profile, fake AWS CLI and intercepted S3 requests. The [GitHub CLI shortcut](../docs/guide/keyvault-user-guide.md#prepare-the-repository) creates a private repository and leaves token selection to the owner.
+
 ## Local browser transfer
 
 On Linux, the development build supports [one-time transfers between unlocked panels](../docs/guide/keyvault-user-guide.md#transfer-a-secret-between-browser-profiles). Install the owner CLI host for each browser, then use **Settings → Browser transfer**. Native messaging is optional. Received secrets stay encrypted in that browser profile and are deleted on logout. The coding-agent CLI has no transfer tools.
@@ -114,7 +118,7 @@ Keep passphrases, recovery codes, private keys, storage tokens, and imported pas
 
 ### Solid 2 migration
 
-The [Chrome and Brave password import wizard](src/components/BrowserImport.solid.tsx) is the first Solid 2 screen. Settings loads it on demand. The rest of the panel still uses React. Both renderers use XState 5.
+The [Chrome and Brave password import wizard](src/components/BrowserImport.solid.tsx) and [S3 owner setup](src/storage/S3Setup.solid.tsx) use Solid 2. Both load on demand. The rest of the panel still uses React. Both renderers use XState 5.
 
 - Use `.solid.tsx` and `/** @jsxImportSource @solidjs/web */` for Solid views. Vite and Vitest use the same [compiler configuration](solid-plugin.ts). Other TSX files continue to use React.
 - Keep machines independent of the view. [createActorSnapshot](src/components/solidActor.ts) subscribes to an XState actor when the Solid component mounts, then unsubscribes and stops it on disposal. Check the actor directly before starting a write because signal updates can arrive after the event handler returns.

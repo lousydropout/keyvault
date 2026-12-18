@@ -1,6 +1,6 @@
 import { useMachine } from "@xstate/react";
 import { cloudSetupMachine } from "../machines/cloudSetup.machine";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Cloud, Download } from "lucide-react";
 import { SecretInput } from "../components/SecretInput";
 import { SensitiveExport } from "../components/SensitiveExport";
@@ -17,10 +17,14 @@ import { grant } from "./provider";
 import { bucket } from "./s3";
 import { StorageError, type CloudAccess, type Destination } from "./types";
 
-export function CloudAccessForm({ kind, target, label, disabled, onConnect }: {
+const S3Setup = lazy(() => import("./S3Setup"));
+
+export function CloudAccessForm({ kind, target, label, disabled, onConnect, allowSetup }: {
+  allowSetup?: boolean;
   kind: Destination["kind"]; target?: Destination; label: string; disabled?: boolean;
   onConnect: (destination: Destination, access: CloudAccess, active: () => boolean) => Promise<void>;
 }) {
+  const [cli, setCli] = useState(false);
   const [url, setUrl] = useState(target?.kind === "s3" ? target.url : "");
   const [region, setRegion] = useState(target?.kind === "s3" ? target.region : "us-east-1");
   const [manual, setManual] = useState(kind === "drive" && !hasDriveClient());
@@ -29,6 +33,10 @@ export function CloudAccessForm({ kind, target, label, disabled, onConnect }: {
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const s3 = kind === "s3";
+  const canProvision = s3 && allowSetup && !target && import.meta.env.MODE !== "firefox";
+  if (canProvision && cli) return <Suspense fallback={<p role="status">Opening S3 setup…</p>}>
+    <S3Setup close={() => setCli(false)} disabled={disabled} label={label} onConnect={onConnect}/>
+  </Suspense>;
   return <form className="space-y-3" onSubmit={async event => {
     event.preventDefault();
     if (busy || disabled) return;
@@ -53,7 +61,9 @@ export function CloudAccessForm({ kind, target, label, disabled, onConnect }: {
     finally { setBusy(false); }
   }}>
     {s3 ? <>
-      <p className="hint">Create a private bucket first. Use a dedicated path and keys limited to it.</p>
+      {canProvision && <Button className="w-full" type="button" variant="secondary" disabled={busy || disabled}
+        onClick={() => setCli(true)}>Set up with AWS CLI</Button>}
+      <p className="hint">{canProvision ? "Or enter a private bucket manually." : "Use a private bucket."} Use a dedicated path and keys limited to it.</p>
       <details className="hint space-y-2"><summary className="text-action">Required permissions</summary>
         <p>Allow GetObject and PutObject under keyvault-v1/ in that path. S3 may need ListBucket to recognize a new vault. The service must enforce If-Match and If-None-Match and return ETags.</p>
       </details>
@@ -160,7 +170,7 @@ export function CloudSetup({ moving, cancel }: { moving: boolean; cancel: () => 
     </section>
     <section className="surface space-y-3">
       <h2>2. Connect {name}</h2>
-      <CloudAccessForm key={kind + restore} kind={kind} disabled={!backup || !state.can({ type: "CONNECT" })}
+      <CloudAccessForm allowSetup={!restore} key={kind + restore} kind={kind} disabled={!backup || !state.can({ type: "CONNECT" })}
         label={moving ? "Move to " + name : restore ? "Restore from " + name : "Create " + name + " vault"}
         onConnect={async (target, access, active) => {
           if (!backup || !active()) return;

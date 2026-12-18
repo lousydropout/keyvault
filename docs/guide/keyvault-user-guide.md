@@ -47,6 +47,15 @@ Create the repository before requesting a token. GitHub can only limit the token
 2. Enter a name such as **keyvault**. Spaces become hyphens. Choose **Create on GitHub**. On [GitHub](https://github.com/new), select your personal account, **Private** and **Add README**, then **Create repository**. You can also use a dedicated private repo you own.
 3. Return to Keyvault, confirm the name and choose **My private repo is ready**.
 
+**Optional GitHub CLI shortcut on Linux.** With `gh` signed into your personal GitHub.com account, run these commands from a trusted Keyvault checkout. Replace `my-vault` with the name you entered in Keyvault.
+
+```sh
+bun run build:agent
+node agent-cli/dist/keyvault-browser.cjs github setup --repo my-vault
+```
+
+The plan shows the owner. Run its printed `--apply --owner LOGIN` command to create a private repository with a README. Return to **My private repo is ready** and follow the steps below. Keyvault leaves the general GitHub CLI token with `gh`.
+
 ### Give access to one repository
 
 1. Select **Create a token on GitHub**. On the [fine-grained token form](https://github.com/settings/personal-access-tokens/new), set a name, owner and expiration. Choose **Only select repositories** and select just the vault repo.
@@ -73,6 +82,30 @@ These options are in the development extension. The 0.5.0 ZIP does not include t
 4. Check the host. Enter the access key ID and secret. For temporary credentials also supply the session token. Select **Create S3 vault**.
 
 The service must support Signature V4, strong ETags and [conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html). Setup writes a small test object under `checks/` and expects HTTP 412 on conflicting writes. If this check fails, use another location. Keep `manifest.enc` and the entire `objects/` directory together. Deleting older batches can break restore.
+
+### Create S3 storage with the owner CLI
+
+The Linux development build can create an AWS S3 bucket and a dedicated IAM user, then send the new access key directly to the extension. For existing buckets, temporary credentials, other S3 providers or a restore, use the manual setup above. You can run the CLI on a trusted computer with Node.js 22.19+, Bun, a desktop Chromium browser and the AWS CLI.
+
+1. Configure a non-root AWS profile. Use your usual AWS sign-in method. The setup identity needs permission to create the bucket, set ownership controls, block public access and enable versioning. It also needs IAM permissions to create a user, attach an inline policy, issue a key and undo those IAM changes. Keep AWS CLI history disabled. The owner CLI checks this setting before creating a key.
+2. Choose where to put the copy.
+   - To keep GitHub or another provider as primary, open **Sync → Additional backups → Add S3 backup** after primary sync finishes.
+   - To create an S3 primary, select **Use S3 or Google Drive → S3 compatible → Create**. To move an existing primary, use **Sync → Change primary storage → Move to S3 or Google Drive**. Download and protect your vault backup before proceeding.
+3. Select **Set up with AWS CLI**. From the repository root run the two commands shown in the panel. They build the owner program and install the native host for this extension ID. Use `chrome`, `brave` or `chromium` as appropriate. Reinstall after a helper update. See [native host installation and removal](#transfer-a-secret-between-browser-profiles).
+4. Click **Start connection** and allow native messaging. Copy the plan command into a trusted terminal in the repository root. The example below uses a named profile. Omit `--profile personal` to use normal AWS CLI credential selection. Replace `SETUP_ID` with the full value from this panel. It expires after five minutes.
+
+   ```sh
+   node agent-cli/dist/keyvault-browser.cjs s3 setup --region us-west-2 --profile personal --to SETUP_ID
+   ```
+
+5. Check the account, region and costs. The plan reads caller identity. Only the printed `--apply --account ACCOUNT_ID` command creates resources. Run it once and keep both the terminal and panel open.
+6. Match the account, bucket, region and eight-character code in both places. If any differ, cancel. Otherwise choose **Save and back up**, **Create S3 vault** or **Move to S3**, then allow access to that bucket. Wait for CLI confirmation and check **Sync**. If AWS permissions are still propagating, retry the same button. Save the bucket URL, region, vault key file and signed checkpoint separately.
+
+**What gets created.** A randomly named private bucket has public access blocked, ACLs disabled and versioning enabled. The dedicated IAM user has the same name. Its policy allows listing only this bucket, reading and writing `keyvault-v1/manifest.enc` and `keyvault-v1/objects/*`, and writing `keyvault-v1/checks/*`. Listing lets Keyvault distinguish an empty bucket from an access error. The policy grants no delete or administrative actions. AWS can charge for requests, stored objects and retained versions.
+
+**Access and recovery.** The new key is long-lived. The AWS CLI returns it once to the owner process. Keyvault encrypts the handoff to this panel's temporary public key and stores the access details under local vault protection. Your AWS setup credentials stay with the AWS CLI. For another browser or key rotation, issue a separate key for the same IAM user and use the manual S3 form with the original URL and region. Verify the new connection before revoking the old key. Logging out or disconnecting leaves AWS resources and keys in place.
+
+**If setup stops.** Before confirmation, cancellation or a lost connection triggers an attempt to remove only the newly created key, inline policy and IAM user. The CLI never deletes the bucket. Check IAM and S3 after interruptions, especially if the terminal was killed or cleanup failed. If the browser saved a connection but the CLI didn't receive confirmation, verify access and replace a revoked key before syncing. Avoid creating a second bucket for a restore.
 
 ### Google Drive
 

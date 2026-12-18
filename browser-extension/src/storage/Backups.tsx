@@ -73,7 +73,7 @@ export default function Backups({ config, keys, ready }: { config: Primary; keys
     {kind ? <>
       <h3 className="font-medium">{kind === "s3" ? "Add S3 backup" : "Add Google Drive backup"}</h3>
       <p className="hint">Use a separate location for this encrypted history, including deleted records. Keep the original vault key file.</p>
-      <CloudAccessForm kind={kind} label="Save and back up" disabled={!ready}
+      <CloudAccessForm allowSetup kind={kind} label="Save and back up" disabled={!ready}
         onConnect={async (target, access, active) => {
           await backUp(keys, { kind: "add", target, access }, active);
           setKind(undefined);

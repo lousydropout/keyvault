@@ -1,0 +1,129 @@
+// Real native host and browser, private temp HOME, fake aws executable and S3.
+// The owner process has no real PATH, AWS config, credentials or network setup.
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { promisify } from "node:util";
+import { chromium } from "playwright-core";
+
+const home = mkdtempSync("/tmp/kv-s3-");
+const env = { HOME: home, XDG_CONFIG_HOME: join(home, ".config"), PATH: home };
+const dist = join(home, "dist");
+const cli = (...args) => promisify(execFile)(process.execPath,
+  [resolve("agent-cli/dist/keyvault-browser.cjs"), ...args], { env, timeout: 25000 });
+const secret = "Q".repeat(40);
+const key = "AKIA" + "T".repeat(16);
+const account = "123456789012";
+const log = join(home, "aws.log");
+const calls = () => readFileSync(log, "utf8").trim().split("\n").map(line => JSON.parse(line));
+let ctx;
+try {
+  writeFileSync(join(home, "aws"), `#!${process.execPath}
+const args = process.argv.slice(2);
+require("node:fs").appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + "\\n");
+if (args[0] === "sts") console.log(JSON.stringify({ Account: "${account}", Arn: "arn:aws:iam::${account}:user/test" }));
+else if (args[1] === "create-access-key") console.log(JSON.stringify({
+  AccessKey: {UserName: args[args.indexOf("--user-name")+1], AccessKeyId: "${key}", SecretAccessKey: "${secret}"}
+}));`, { mode: 0o700 });
+  cpSync(resolve(process.env.KEYVAULT_DIST || "browser-extension/dist"), dist, { recursive: true });
+  const manifestPath = join(dist, "manifest.json");
+  const manifest = JSON.parse(readFileSync(manifestPath));
+  manifest.optional_permissions = manifest.optional_permissions.filter(p => p !== "nativeMessaging");
+  manifest.permissions.push("nativeMessaging");
+  manifest.host_permissions.push("https://*.amazonaws.com/*");
+  writeFileSync(manifestPath, JSON.stringify(manifest));
+  ctx = await chromium.launchPersistentContext(join(home, "profile"), {
+    channel: "chromium", headless: true, executablePath: process.env.KEYVAULT_BROWSER,
+    env: { ...process.env, HOME: home, XDG_CONFIG_HOME: env.XDG_CONFIG_HOME },
+    args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
+  });
+  ctx.setDefaultTimeout(10000);
+  const worker = ctx.serviceWorkers()[0] ?? await ctx.waitForEvent("serviceworker");
+  const id = new URL(worker.url()).host;
+  await cli("install", "chromium", id);
+  cpSync(join(env.XDG_CONFIG_HOME, "chromium", "NativeMessagingHosts"),
+    join(home, "profile", "NativeMessagingHosts"), { recursive: true });
+  const errors = [];
+  const objects = new Map();
+  ctx.on("weberror", e => errors.push(e.error().message));
+  await ctx.route(/^https?:/, async route => {
+    const req = route.request(), url = new URL(req.url());
+    try {
+      assert.match(url.hostname, /^keyvault-[a-f0-9]{24}\.s3\.us-west-2\.amazonaws\.com$/);
+      assert.match(url.pathname, /^\/keyvault-v1\//);
+      assert(req.headers().authorization.includes("Credential=" + key + "/"));
+      const object = url.href;
+      if (req.method() === "PUT") {
+        if (objects.has(object)) return route.fulfill({ status: 412 });
+        objects.set(object, req.postData());
+      }
+      const body = objects.get(object);
+      await route.fulfill({ status: body ? 200 : 404, headers: { etag: '"example"' }, body: body || "" });
+    } catch (error) { errors.push(error.message); await route.abort(); }
+  });
+  const page = ctx.pages()[0];
+  const click = name => page.getByRole("button", { name, exact: true }).click();
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("chrome-extension://" + id + "/side_panel/index.html");
+  await click("No passphrase");
+  await page.getByRole("checkbox").check();
+  await click("Continue without passphrase");
+  await click("Use S3 or Google Drive");
+  await click("Download vault backup");
+  const run = async () => {
+    const before = objects.size;
+    await click("Set up with AWS CLI");
+    await click("Start connection");
+    const plan = await page.locator("code").filter({ hasText: "--to" }).innerText();
+    const args = plan.replace("us-east-1", "us-west-2").split(" ").slice(2);
+    const preview = await cli(...args);
+    assert.match(preview.stdout, /Plan only/);
+    assert.equal(calls().at(-1)[0], "sts");
+    const apply = preview.stdout.trim().split("\n").at(-1).split(" ").slice(2);
+    const result = cli(...apply).then(value => value, error => error);
+    await page.getByText("Compare with the terminal.", { exact: false }).waitFor();
+    assert.equal(objects.size, before);
+    assert(!((await page.textContent("body")).includes(secret)));
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    return { result };
+  };
+  const canceled = await run();
+  await click("Cancel CLI setup");
+  const failure = await canceled.result;
+  assert.equal(failure.code, 1);
+  assert.deepEqual(calls().slice(-3).map(args => args[1]), ["delete-access-key", "delete-user-policy", "delete-user"]);
+  assert(!JSON.stringify(failure).includes(secret));
+  console.log("PASS cancel removes IAM setup without writing to S3");
+  const approved = await run();
+  const code = await page.locator("strong.font-mono").innerText();
+  await click("Create S3 vault");
+  const result = await approved.result;
+  assert.deepEqual(errors, []);
+  assert.match(result.stdout, /confirmed S3 setup/);
+  assert(result.stdout.includes(code));
+  await click("Sync");
+  await page.getByText("Verified on S3", { exact: false }).first().waitFor();
+  const manifests = () => [...objects.keys()].filter(url => url.endsWith("/keyvault-v1/manifest.enc"));
+  assert.equal(manifests().length, 1);
+  const original = objects.get(manifests()[0]);
+  await click("Additional backups");
+  await click("Add S3 backup");
+  const backup = await run();
+  await click("Save and back up");
+  assert.match((await backup.result).stdout, /confirmed S3 setup/);
+  await page.getByRole("article", { name: "S3 backup" }).getByText("Up to date").waitFor();
+  assert.equal(manifests().length, 2);
+  assert.equal(objects.get(manifests()[0]), original);
+  assert.deepEqual(errors, []);
+  console.log("PASS adding a separate S3 destination preserves the original primary");
+  const saved = await worker.evaluate(() => chrome.storage.local.get(null));
+  for (const data of [JSON.stringify(saved), JSON.stringify([...objects]), result.stdout, result.stderr]) {
+    assert(!data.includes(secret) && !data.includes(key));
+  }
+  assert(!JSON.stringify(calls()).includes(secret));
+  console.log("PASS owner CLI plan, encrypted native handoff, explicit approval and signed S3 setup");
+} finally {
+  await ctx?.close();
+  rmSync(home, { recursive: true, force: true });
+}

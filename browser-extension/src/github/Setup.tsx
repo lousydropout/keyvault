@@ -127,6 +127,12 @@ export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () =>
       {nameValid && <>
         <p className="hint">On GitHub, confirm your personal account and <strong>Private</strong> visibility. Turn on <strong>Add README</strong>, click <strong>Create repository</strong> and return here.</p>
         <GitHubLink page="repository" name={repoName} />
+        <details className="hint space-y-2">
+          <summary className="text-action">Create with the GitHub CLI on Linux</summary>
+          <p>With gh signed in, run these commands from the Keyvault repository. Review the account, then run the printed --apply command.</p>
+          <code className="block break-all">bun run build:agent<br/>node agent-cli/dist/keyvault-browser.cjs github setup --repo {repoName}</code>
+          <p>Return here to continue with a token limited to the new repository.</p>
+        </details>
       </>}
       <Button variant="outline" className="w-full" disabled={!nameValid} onClick={() => setStep("connect")}>
         My private repo is ready <ArrowRight size={15}/>

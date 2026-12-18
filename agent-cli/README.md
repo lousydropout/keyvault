@@ -1,5 +1,14 @@
 # Keyvault for coding agents
 
+**Owner-only storage setup on Linux.** Build with `bun run build:agent` at the repository root. The commands below preview changes. The CLI prints the apply command after checking the signed-in account.
+
+```sh
+node agent-cli/dist/keyvault-browser.cjs s3 setup --region us-east-1
+node agent-cli/dist/keyvault-browser.cjs github setup --repo my-vault
+```
+
+For [S3 setup](../docs/guide/keyvault-user-guide.md#create-s3-storage-with-the-owner-cli), copy the full command with the temporary setup ID from the extension. For [GitHub setup](../docs/guide/keyvault-user-guide.md#prepare-the-repository), issue a separate fine-grained token after creating the repository. Provisioning is unavailable to the coding-agent client and MCP server. Keep the provider CLIs and their profiles outside the agent sandbox.
+
 Looking for **browser-to-browser transfers**? Follow the [owner CLI guide](../docs/guide/keyvault-user-guide.md#transfer-a-secret-between-browser-profiles). The build also produces `dist/keyvault-browser.cjs`. Keep this executable, its native host and `~/.keyvault-browser` outside agent environments. It has no MCP interface or agent grant commands.
 
 **User guide** · [Markdown](USER_GUIDE.md) · [PDF](../output/pdf/keyvault-agent-user-guide.pdf) · [CLI review and proposed improvements](docs/cli-review.md)

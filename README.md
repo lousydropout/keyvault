@@ -14,6 +14,7 @@ Check the version in **Extensions → Manage extensions → Keyvault → Details
 | Chrome / Brave 0.5.0 preview | Choose GitHub or wallet storage, save passwords, OTPs and passkeys | [Illustrated guide](docs/guide/keyvault-user-guide.md) · [PDF](output/pdf/keyvault-user-guide.pdf) |
 | Chrome / Brave 0.2.0 | Use a wallet and save a key before upgrading | [Desktop guide](https://www.blockchainkeyvault.com/docs) |
 | Mobile preview | Save and fill passwords offline, transfer encrypted files | [Mobile guide](mobile/docs/user-guide.md) · [PDF](output/pdf/keyvault-mobile-user-guide.pdf) |
+| Storage setup CLI (Linux source build) | Preview or create a [private GitHub repo](docs/guide/keyvault-user-guide.md#prepare-the-repository) or a dedicated S3 bucket and IAM key | [Send S3 settings to the extension](docs/guide/keyvault-user-guide.md#create-s3-storage-with-the-owner-cli) |
 | Local browser transfer (Linux source build) | Send one token, API key or saved password between profiles using the same vault key | [Set up the owner CLI](docs/guide/keyvault-user-guide.md#transfer-a-secret-between-browser-profiles) |
 | Coding agent preview | Approve limited GitHub checks and Vercel status reads | [Agent guide](agent-cli/USER_GUIDE.md) · [PDF](output/pdf/keyvault-agent-user-guide.pdf) |
 

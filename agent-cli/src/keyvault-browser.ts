@@ -5,14 +5,20 @@ import { join } from "node:path";
 import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { checkPair, endpoint, hostName, lifetime, packet, shortId, type Endpoint } from "../../shared/browserTransfer.ts";
+import { setupEndpoint, type SetupEndpoint } from "../../shared/s3Setup.ts";
+import { githubHelp, githubSetup } from "./githubSetup.ts";
+import { s3Setup, setupHelp } from "./s3Setup.ts";
 import { frame, listenFrames, send } from "./nativeFrames.ts";
 import { privateDirectory } from "./vault.ts";
 
-const help = `Keyvault browser transfer · Linux
+const help = `Keyvault browser setup and transfer · Linux
   keyvault-browser install chrome|brave|chromium EXTENSION_ID
   keyvault-browser uninstall chrome|brave|chromium
   keyvault-browser browsers
   keyvault-browser send --from SOURCE_ID --to DESTINATION_ID
+
+${githubHelp}
+${setupHelp}
 
 Install for each browser. In both unlocked panels open Settings → Browser transfer.
 Choose Send and Receive, then use the temporary IDs shown there. Leave this
@@ -22,6 +28,12 @@ const idPattern = /^[a-p]{32}$/;
 const root = () => privateDirectory(join(homedir(), ".keyvault-browser"));
 const socketPath = (e: Endpoint) => {
   const path = join(root(), `${e.role}-${e.id}-${e.until}.sock`);
+  if (Buffer.byteLength(path) > 103) throw Error("Home path too long");
+  return path;
+};
+
+const setupPath = (id: string) => {
+  const path = join(root(), "s3-" + id + ".sock");
   if (Buffer.byteLength(path) > 103) throw Error("Home path too long");
   return path;
 };
@@ -61,7 +73,7 @@ exec ${quote(process.execPath)} ${quote(program)} native ${id} "$@"
 // listener, credential store or connection to the separate coding-agent host.
 function native(id: string, origin: string) {
   if (!idPattern.test(id) || origin !== "chrome-extension://" + id + "/") throw Error("Wrong origin");
-  let self: Endpoint | undefined;
+  let self: Endpoint | SetupEndpoint | undefined;
   let client: Socket | undefined;
   let paired = false;
   let closed = false;
@@ -69,9 +81,15 @@ function native(id: string, origin: string) {
   const server = createServer(socket => {
     if (closed || client || !self) return socket.destroy();
     client = socket;
+    if (self.role === "s3") send(socket, self);
     listenFrames(socket, value => {
       if (!self || closed) throw Error();
-      if (!paired) {
+      if (self.role === "s3") {
+        const cipher = (value as { cipher: string }).cipher;
+        if (paired || typeof cipher !== "string" || !/^[A-Za-z0-9+/]{512}$/.test(cipher)) throw Error();
+        paired = true;
+        send(process.stdout, { cipher });
+      } else if (!paired) {
         const pair = checkPair(value, self);
         paired = true;
         send(process.stdout, { type: "pair", ...pair });
@@ -95,10 +113,15 @@ function native(id: string, origin: string) {
   listenFrames(process.stdin, value => {
     if (closed) return;
     if (!self) {
-      self = endpoint(value);
+      self = (value as { role: string }).role === "s3" ? setupEndpoint(value) : endpoint(value);
       clearTimeout(timer);
       timer = setTimeout(stop, self.until - Date.now());
-      server.listen(socketPath(self), () => send(process.stdout, { type: "listening" }));
+      server.listen(self.role === "s3" ? setupPath(self.id) : socketPath(self), () => send(process.stdout, { type: "listening" }));
+    } else if (paired && client && self.role === "s3") {
+      const proof = (value as { proof: string }).proof;
+      if (typeof proof !== "string" || !/^[a-f0-9]{32}$/.test(proof)) return stop();
+      client.end(frame({ proof }));
+      paired = false;
     } else if (paired && client) send(client, value);
     else stop();
   }, stop);
@@ -164,6 +187,20 @@ function main(args: string[]) {
   if (process.platform !== "linux") throw Error("Linux required");
   process.umask(0o077);
   const [command, a, b, c, d] = args;
+  if (command === "github" && a === "setup") {
+    void githubSetup(args.slice(2)).catch(() => {
+      console.error("Check gh authentication, owner and repository name. Check GitHub before retrying.\n" + githubHelp);
+      process.exitCode = 1;
+    });
+    return;
+  }
+  if (command === "s3" && a === "setup") {
+    void s3Setup(args.slice(2), setupPath).catch(() => {
+      console.error("Check your AWS CLI, permissions and setup ID. Reinstall the latest native host if necessary.");
+      process.exitCode = 1;
+    });
+    return;
+  }
   if (command === "native") return native(a, b);
   if (command === "install" && args.length === 3) return install(a, b);
   if (command === "uninstall" && args.length === 2) return install(a);
