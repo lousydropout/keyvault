@@ -1,6 +1,7 @@
 import { useMachine } from "@xstate/react";
 import { vaultAccessMachine } from "@/machines/vaultAccess.machine";
-import { createContext, FormEvent, ReactNode, useEffect, useState } from "react";
+import { LogoutContext } from "./logoutContext";
+import { FormEvent, ReactNode, useEffect, useState } from "react";
 import browser from "webextension-polyfill";
 import { closeVault, HEADER, TIMED_ACCESS, lockVault, logoutVault, newRecoveryCode, remainingTime, resumeVault, sameVault, sessionExpired, sessionId, unlockVault, vaultFrequency } from "@/utils/localVault";
 import { Lock, LockOpen, ShieldCheck } from "lucide-react";
@@ -10,8 +11,6 @@ import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { Button } from "@/components/ui/button";
 import { SecretInput } from "@/components/SecretInput";
 
-export const LogoutContext = createContext<(() => void) | null>(null);
-
 type Approval = { origin: string; unlock: () => void; cancel: (native: boolean) => void };
 export function VaultGate({ children, approval }: { children: ReactNode; approval?: Approval }) {
   const [state, send, actor] = useMachine(vaultAccessMachine);
@@ -19,13 +18,14 @@ export function VaultGate({ children, approval }: { children: ReactNode; approva
   const busy = state.matches("submitting");
   const open = state.matches("open");
   const [code, setCode] = useState("");
-  function startSetup(loggedOut = false) {
-    closeVault();
-    if (approval) return approval.cancel(false);
-    setCode(newRecoveryCode());
-    send({ type: "SETUP", loggedOut });
-  }
+  const cancelApproval = approval?.cancel;
   useEffect(() => {
+    function startSetup(loggedOut = false) {
+      closeVault();
+      if (cancelApproval) return cancelApproval(false);
+      setCode(newRecoveryCode());
+      send({ type: "SETUP", loggedOut });
+    }
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
 
@@ -34,7 +34,7 @@ export function VaultGate({ children, approval }: { children: ReactNode; approva
       clearTimeout(timer);
       closeVault();
       send({ type: "LOCK" });
-      approval?.cancel(false);
+      cancelApproval?.(false);
       if (actor.getSnapshot().context.form !== "create") setCode("");
     }
     function lock(expired = false) {
@@ -43,7 +43,7 @@ export function VaultGate({ children, approval }: { children: ReactNode; approva
       send({ type: "LOCK" });
       if (actor.getSnapshot().context.form !== "create") setCode("");
       if (!expired) channel.postMessage("lock");
-      approval?.cancel(false);
+      cancelApproval?.(false);
     }
     function schedule() {
       clearTimeout(timer);
@@ -127,7 +127,7 @@ export function VaultGate({ children, approval }: { children: ReactNode; approva
       window.removeEventListener("keyvault-protection-changed", protectionChanged);
       window.removeEventListener("keyvault-open", schedule);
     };
-  }, []);
+  }, [actor, cancelApproval, send]);
   async function logout() {
     // Unmount the dashboard before clearing its persisted navigation and data.
     // The header removal event returns every panel to setup on success.

@@ -112,6 +112,14 @@ The extension uses XState 5 for multi-step workflows. The [machines](src/machine
 
 Keep passphrases, recovery codes, private keys, storage tokens, and imported passwords out of machine events and context. Run `bun test src/machines/__tests__` from `browser-extension/` for transition tests. These include a simulated clock for timeouts and tests for duplicate, canceled, and out-of-order events. Run `bun run test:extension-hooks` at the repository root for UI integration tests.
 
+### Solid 2 migration
+
+The [Chrome and Brave password import wizard](src/components/BrowserImport.solid.tsx) is the first Solid 2 screen. Settings loads it on demand. The rest of the panel still uses React. Both renderers use XState 5.
+
+- Use `.solid.tsx` and `/** @jsxImportSource @solidjs/web */` for Solid views. Vite and Vitest use the same [compiler configuration](solid-plugin.ts). Other TSX files continue to use React.
+- Keep machines independent of the view. [createActorSnapshot](src/components/solidActor.ts) subscribes to an XState actor when the Solid component mounts, then unsubscribes and stops it on disposal. Check the actor directly before starting a write because signal updates can arrive after the event handler returns.
+- The [React wrapper](src/components/BrowserImport.tsx) forwards new vault data without restarting the wizard. Verify that updates preserve choices, closing cancels pending reads, and locking clears the preview. Run `bun run test:extension-hooks` and `bun run test:browser-import` from the repository root.
+
 ## Credential storage
 
 Read the [technical paper](../docs/papers/technical-paper.md) for local field protection, GitHub replication and wallet publication. The [mathematics](../docs/papers/mathematics.md) covers key derivation and authentication.

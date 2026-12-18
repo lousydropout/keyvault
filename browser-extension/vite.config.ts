@@ -1,3 +1,4 @@
+import { solidComponents, solidFiles } from "./solid-plugin";
 import react from "@vitejs/plugin-react";
 import { readFileSync, writeFileSync, existsSync } from "fs";
 import path from "path";
@@ -146,7 +147,8 @@ export default defineConfig(({ mode }) => ({
     },
   },
   plugins: [
-    react(),
+    solidComponents(),
+    react({ exclude: solidFiles }),
     {
       name: "extension-manifest",
       generateBundle() {

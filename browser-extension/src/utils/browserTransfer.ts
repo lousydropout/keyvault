@@ -16,6 +16,7 @@ export const inbox = () => protectedStore<Received[]>(inboxField, []);
 function validate(input: unknown): Secret {
   const item = input as Secret;
   if (!item || typeof item.label !== "string" || !item.label.trim() || item.label.length > 100 ||
+      // eslint-disable-next-line no-control-regex -- Reject control characters in user-visible transfer labels.
       /[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(item.label) ||
       typeof item.value !== "string" || !item.value || item.value.length > 4096)
     throw Error("Invalid secret");

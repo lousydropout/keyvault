@@ -2,7 +2,6 @@ import { BrowserTransfer } from "./BrowserTransfer";
 import { SiteIconSettings } from "./siteIcons";
 import { SettingsGroup } from "@/components/SettingsGroup";
 import { lazy, Suspense } from "react";
-import { BrowserImport } from "../components/BrowserImport";
 import { SensitiveExport } from "../components/SensitiveExport";
 import { PasskeySettings } from "./passkeys";
 import { ProtectionSettings } from "@/components/Protection";
@@ -17,7 +16,7 @@ import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { LogoutContext } from "./VaultGate";
+import { LogoutContext } from "./logoutContext";
 import { GitHubReposSection } from "@/components/GitHubReposSection";
 import { useGitHubRepos } from "@/hooks/useGitHubRepos";
 import { Switch } from "@/components/ui/switch";
@@ -51,11 +50,12 @@ import { Hex } from "viem";
 import { hardhat } from "viem/chains";
 import { ChangeEvent, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
+const BrowserImport = lazy(() => import("../components/BrowserImport"));
 const AuthenticatorTransfer = lazy(async () => ({
   default: (await import("../components/AuthenticatorTransfer")).AuthenticatorTransfer,
 }));
 
-const downloadJSON = (data: Record<string, any>, filename: string) => {
+const downloadJSON = (data: unknown, filename: string) => {
   const jsonString = JSON.stringify(data, null, 2);
   const blob = new Blob([jsonString], { type: "application/json" });
   const url = URL.createObjectURL(blob);
@@ -177,9 +177,10 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
   const [chainStatuses, setChainStatuses] = useState<ChainStatus[]>([]);
   const [isDiscovering, setIsDiscovering] = useState(false);
 
+  const walletMode = !github;
   // Only contact RPC providers when the wallet section is requested.
   useEffect(() => {
-    if (github || !pubkey || !walletOpen) {
+    if (!walletMode || !pubkey || !walletOpen) {
       setChainStatuses([]);
       return;
     }
@@ -199,7 +200,7 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
 
     discover();
     return () => { active = false; };
-  }, [github?.repo, pubkey, walletOpen]);
+  }, [walletMode, pubkey, walletOpen]);
 
   const prepareCSV = async () => {
     const csv = credentialsToCSV(await readLatest());
@@ -304,8 +305,9 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
   if (wizard) return <ImportLogins>{logins => wizard === "authenticators" ? <Suspense fallback={<p role="status">Loading authenticators…</p>}><AuthenticatorTransfer logins={logins}
     repo={github?.repo} vaultKey={cryptoKey} download={downloadJSON}
     close={closeWizard} /></Suspense> :
-    <BrowserImport logins={logins} github={github}
-    close={closeWizard} />}</ImportLogins>;
+    <Suspense fallback={<p role="status">Loading password import…</p>}>
+      <BrowserImport logins={logins} github={github} close={closeWizard} />
+    </Suspense>}</ImportLogins>;
   return <main className="page">
     <div>
       <h1>Settings</h1>

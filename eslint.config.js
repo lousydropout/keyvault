@@ -9,6 +9,10 @@ export default defineConfig(
   {
     files: ["{browser-extension,frontend}/**/*.{ts,tsx}"],
     extends: [js.configs.recommended, tseslint.configs.recommended],
+  },
+  {
+    files: ["{browser-extension,frontend}/**/*.{ts,tsx}"],
+    ignores: ["**/*.solid.tsx"],
     plugins: { "react-hooks": hooks, "react-refresh": refresh },
     rules: {
       "react-hooks/rules-of-hooks": "error",

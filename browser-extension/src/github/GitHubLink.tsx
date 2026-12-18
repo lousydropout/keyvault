@@ -1,7 +1,7 @@
 import { useRef, useState, type MouseEvent } from "react";
 import { ExternalLink } from "lucide-react";
 import { CopyButton } from "../components/CopyButton";
-import { buttonVariants } from "../components/ui/button";
+import { buttonVariants } from "../components/ui/buttonVariants";
 
 // Keep a reminder on GitHub even if switching tabs hides the panel. GitHub
 // can't preselect one repo via URL, so never prefill write permissions here.
