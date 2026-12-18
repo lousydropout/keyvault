@@ -66,6 +66,7 @@ try {
         assert(!text.includes(secret));
     await click("Settings");
     await click("Log out");
+    await click("Review logout");
     await panel.getByRole("alertdialog").getByRole("checkbox").check();
     await click("Log out and clear local vault");
     await visible("Protect this browser");
@@ -95,6 +96,7 @@ try {
     }
     await click("Settings");
     await click("Log out");
+    await click("Review logout");
     await panel.getByRole("alertdialog").getByRole("checkbox").check();
     await click("Log out and clear local vault");
     await visible("Protect this browser");

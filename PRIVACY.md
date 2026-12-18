@@ -77,7 +77,7 @@ Primary GitHub sync writes a signed, encrypted revision history to your private 
 
 Edit or remove logins in **Vault**. Earlier versions, including deleted entries, may remain in encrypted history, repository commits, other devices and backups. Revoke credentials on the issuing website when necessary.
 
-With a passphrase, **Lock vault** ends remembered access and keeps the local copy. **Disconnect GitHub** removes the primary sync token from this browser. **Settings → Log out** clears Keyvault’s local and session storage and remembered keys in IndexedDB for this Chrome profile, including unsynced changes. These actions leave downloaded files, other browsers and remote records in place.
+With a passphrase, **Lock vault** ends remembered access and keeps the local copy. **Disconnect GitHub** removes the primary sync token from this browser. Confirming logout under **Settings → Log out** clears Keyvault’s local and session storage and remembered keys in IndexedDB for this Chrome profile, including unsynced changes. These actions leave downloaded files, other browsers and remote records in place.
 
 Manage tokens and repositories on GitHub. Contact your sync server operator about deleting server copies. Public blockchain records cannot be removed by Keyvault. Store the unencrypted vault backup separately from encrypted records. Anyone with both can read the vault. CSV exports expose passwords in plain text.
 

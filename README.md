@@ -94,7 +94,7 @@ The **0.6.1 source build** saves changes in numbered encrypted batches under `ke
 
 ### Log out and test a GitHub restore
 
-Prefer a second profile for testing. **Lock vault** keeps local data. **Settings → Log out** clears the profile, including unsynced edits, tokens and local recovery data. Verify sync, save both files and confirm independent GitHub access before [logging out](docs/guide/keyvault-user-guide.md#lock-or-log-out).
+Prefer a second profile for testing. **Lock vault** keeps local data. In the development build, expand **Settings → Log out** and choose **Review logout**. Confirming clears the profile, including unsynced edits, tokens and local recovery data. Verify sync, save both files and confirm independent GitHub access before [logging out](docs/guide/keyvault-user-guide.md#lock-or-log-out).
 
 ### Restore on another device
 

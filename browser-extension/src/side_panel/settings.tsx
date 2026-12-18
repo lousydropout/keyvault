@@ -89,12 +89,11 @@ function LogoutSection({ github, pending, download }: {
   const logout = useContext(LogoutContext);
   const [accepted, setAccepted] = useState<number>();
   if (!logout) return null;
-  return <section className="surface space-y-3">
-    <h2 className="flex items-center gap-2"><LogOut size={16} className="text-rose-300" />This browser</h2>
-    <p className="hint">Log out to clear the local vault and return to setup. {vaultFrequency() !== "device" && <>Use <strong>Lock vault</strong> to keep your data here.</>}</p>
+  return <SettingsGroup title="Log out" icon={LogOut} detail="Clears the vault from this browser">
+    <p className="hint">Logging out removes local data, including unsynced changes, and returns you to setup. {vaultFrequency() !== "device" && <>To keep your data here, use <strong>Lock vault</strong> instead.</>}</p>
     <AlertDialog onOpenChange={() => setAccepted(undefined)}>
       <AlertDialogTrigger asChild>
-        <Button variant="outline" className="w-full text-rose-300">Log out</Button>
+        <Button variant="outline" className="w-full text-rose-300">Review logout</Button>
       </AlertDialogTrigger>
       <AlertDialogContent className="w-[calc(100%-2rem)] max-w-sm max-h-[90vh] overflow-y-auto rounded-xl p-4">
         <AlertDialogTitle>Log out of this browser?</AlertDialogTitle>
@@ -126,7 +125,7 @@ function LogoutSection({ github, pending, download }: {
         </div>
       </AlertDialogContent>
     </AlertDialog>
-  </section>;
+  </SettingsGroup>;
 }
 
 const rowCount = (rows: Cred[]) => rows.length;

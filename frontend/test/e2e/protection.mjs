@@ -312,6 +312,7 @@ try {
   await text("alex@studio.example");
   await settings();
   await click("Log out");
+  await click("Review logout");
   await panel.getByRole("alertdialog").getByRole("checkbox").check();
   await click("Log out and clear local vault");
   await text("Protect this browser");

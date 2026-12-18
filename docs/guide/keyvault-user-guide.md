@@ -4,7 +4,7 @@ Chrome extension **0.5.0 preview** · [Download the ZIP](https://github.com/lous
 
 > **Using the 0.6.1 source build?** This guide also covers automatic passkey prompts and the [GitHub storage upgrade](#upgrade-github-storage). The 0.5.0 ZIP uses the earlier storage format.
 
-> **Settings in the development build.** Browser protection appears first. Expand **Passkeys** for approval options, **Wallet and storage** for chains and GitHub backups, **Import and export** for transfers and login files, or **Vault backup** for the separate key file. Use Enter or Space to open or close a section. **Log out** clears this browser’s local vault. **Lock vault** keeps it.
+> **Settings in the development build.** Browser protection appears first. Expand **Passkeys** for approval options, **Wallet and storage** for chains and GitHub backups, **Import and export** for transfers and login files, or **Vault backup** for the separate key file. Use Enter or Space to open or close a section. Expand **Log out** to review what clearing the local vault would remove. **Lock vault** keeps your data here.
 >
 > In wallet mode, opening **Wallet and storage** checks network status. Manual GitHub backups require a private repository that is not a fork. The manual format accepts up to 999 files. If a push would exceed this, export encrypted JSON and save the key file separately. Primary GitHub vaults use a different format.
 
@@ -354,7 +354,7 @@ The default locks after five minutes of inactivity or when you close the panel. 
 
 1. Check **Sync** for pending changes. In GitHub mode, wait for **Verified on GitHub**. Note the owner and repository name. If you want to test a restore, keep another working browser intact.
 2. In **Settings**, choose **Download vault backup** and **Export encrypted JSON**. Check both files. Make sure you can access GitHub independently and create a new token if needed.
-3. Choose **Log out**, review the warning, check the acknowledgment and choose **Log out and clear local vault**. Unsynced edits will be lost.
+3. In the development build, expand **Settings → Log out** and choose **Review logout**. In 0.5.0, select **Log out** directly. Read the warning, check the acknowledgment and choose **Log out and clear local vault**. Unsynced edits will be lost.
 4. When **Protect this browser** appears, follow [Restore access](#restore-access) to return to your vault.
 
 > **What gets cleared?** All Keyvault panels in this profile lose local keys, logins, tokens, settings and session data. Downloaded files, other profiles, GitHub files and blockchain records stay in place. Logging out does not revoke a token on GitHub.

@@ -395,6 +395,7 @@ async function logoutAndRestore(p, backupFile = backup) {
   await click("Settings");
   const before = await worker.evaluate(() => chrome.storage.local.get(null));
   await click("Log out");
+  await click("Review logout");
   const dialog = panel.getByRole("alertdialog");
   await dialog.getByText(repo.full_name).waitFor();
   const confirm = "Log out and clear local vault";
@@ -402,7 +403,7 @@ async function logoutAndRestore(p, backupFile = backup) {
   await dialog.getByRole("checkbox").check();
   await click("Cancel");
   assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get(null)), before);
-  await click("Log out");
+  await click("Review logout");
   assert(await button(confirm).isDisabled());
   await preview(panel, "github-logout");
   const path = join(temp, "before-logout.json");
@@ -588,6 +589,7 @@ async function runVaultScenario() {
     await copy("Google Drive").waitFor({ state: "detached" });
     await click("Settings");
     await click("Log out");
+    await click("Review logout");
     await panel.getByRole("alertdialog").getByRole("checkbox").check();
     await click("Log out and clear local vault");
     await visible("Protect this browser");
@@ -713,6 +715,7 @@ async function runVaultScenario() {
   await a.click("Update credential");
   await a.click("Settings");
   await a.click("Log out");
+  await a.click("Review logout");
   await a.panel.getByText(/1 pending change/).waitFor();
   await preview(a.panel, "github-logout-pending");
   await a.click("Cancel");
