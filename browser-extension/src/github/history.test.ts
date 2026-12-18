@@ -1,6 +1,6 @@
 import { githubFixture } from "./__tests__/githubFixture";
 import { expect, it } from "bun:test";
-import { basePasswordCred, deletePasswordCred, encryptEntries, updatePasswordCred } from "../utils/credentials";
+import { basePasswordCred, deletePasswordCred, encryptEntries, flattenCredsByUrl, getCredsByUrl, isPasswordAdditionCred, updatePasswordCred } from "../utils/credentials";
 import { createVaultBackup, openVaultKeys } from "../sync/vaultKeys";
 import { createPasskey, parsePasskeyRequest } from "../utils/passkeys";
 import { readHistory } from "../sync/migration";
@@ -164,6 +164,30 @@ it("appends only new batches and reuses verified local rows while the file is un
   expect(await synchronize(api, repo, k, next.rows, next.point)).toEqual(next);
   expect(reads).toEqual([vaultFile]);
   expect(writes()).toBe(2);
+});
+
+it("restores the same history after bulk and individual deletions across a five-entry checkpoint", async () => {
+  const k = await keys();
+  const bulk = server(), individual = server();
+  const logins = Array.from({ length: 7 }, (_, i) => ({ ...first, id: i + 1, username: "user" + i }));
+  const removals = [0, 2, 3, 5, 6].map(i => deletePasswordCred(logins[i]));
+  const base = await initialize(bulk.api, repo, k, logins);
+  let state = await initialize(individual.api, repo, k, logins);
+  const original = individual.files.get("keyvault-entries/1.enc");
+  const expected = [...logins, ...removals];
+  await synchronize(bulk.api, repo, k, expected, base.point);
+  for (const deletion of removals) {
+    const result = await synchronize(individual.api, repo, k, [...state.rows, deletion], state.point);
+    if ("conflicts" in result) throw new Error("Unexpected conflict");
+    state = result;
+  }
+  expect(individual.files.get("keyvault-entries/1.enc")).toBe(original);
+  expect(individual.files.has("keyvault-entries/1-5.group.enc")).toBe(true);
+  for (const { api } of [bulk, individual]) {
+    const { rows } = await restore(api, repo, k);
+    expect(rows).toEqual(expected);
+    expect(flattenCredsByUrl(getCredsByUrl(rows)).filter(isPasswordAdditionCred)).toEqual([logins[1], logins[4]]);
+  }
 });
 
 it("packs immutable ranges of five and twenty-five and catches up from an offline edit", async () => {
