@@ -10,6 +10,12 @@ export function credentialOrigin(url?: string): string | null {
   } catch { return null; }
 }
 
+// Maps belong only to the saved HTTPS origin. A legacy bare hostname
+// represents its own default HTTPS port, regardless of broader suggestions.
+export function mappingOrigin(url: string) {
+  return credentialOrigin(url) ?? (/^[a-z0-9.-]+\.[a-z0-9-]+$/i.test(url) ? credentialOrigin("https://" + url) : null);
+}
+
 // Linked addresses are exact origins, even when a linked host is a base domain.
 export function validLinkedSites(value: unknown): value is string[] {
   return Array.isArray(value) && value.length > 0 && new Set(value).size === value.length &&

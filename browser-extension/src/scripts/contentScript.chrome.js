@@ -1,8 +1,11 @@
+import { installPicker, mappedAction } from "./formMapping";
 // A toolbar invocation can restore this script in an already-open document.
 // Keep its bindings local and install at most one listener per live runtime.
 (function installKeyvault() {
 const runtime = globalThis.chrome?.runtime;
 if (!runtime?.onMessage || !runtime.id || globalThis.keyvaultFillRuntime === runtime) return;
+
+installPicker(runtime);
 
 // Inject CSS style for visual feedback (only once)
 let styleInjected = false;
@@ -210,6 +213,13 @@ function handleMessage(msg, sender, sendResponse) {
     // paths, queries, titles, or embedded URL credentials to the vault.
     const url = new URL(location.href);
     if (!url.username && !url.password) sendResponse(location.origin);
+    return;
+  }
+  if (["detectFields", "checkMappedFields", "fillMappedFields"].includes(message.action)) {
+    if (sender.url !== chrome.runtime.getURL("side_panel/index.html") || window !== window.top ||
+        location.protocol !== "https:" || location.origin !== message.expectedOrigin ||
+        document.visibilityState !== "visible") return;
+    try { sendResponse(mappedAction(message, addVisualFeedback)); } catch { sendResponse(null); }
     return;
   }
   if (message.action === "checkLoginFields") {

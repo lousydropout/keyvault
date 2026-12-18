@@ -132,6 +132,20 @@ Open the sign-in page and verify the address before working with a password. The
 2. For an existing account, replace the generated password with the current one. For a new account, use the same generated password on the website and in Keyvault. Expand **Generator options** to adjust length and characters.
 3. Add notes or an authenticator if desired. Choose **Add credential** and check **Vault → All sites**.
 
+### Map additional sign-in fields
+
+In the development build, save an account ID, tenant or other field with a login. For AWS IAM, open the regional sign-in page and check that **Website** matches its HTTPS address. Enter the IAM username and password in the usual places. Open **Additional fields** in **New login** or **Edit login**.
+
+- **Detect fields on this page** previews the field names and suggested roles. Choose **Apply detected fields**, check that **IAM username** and **Password** use the right roles, then enter your account ID or alias as the **Field value** for the extra text field. Remove any rows you don't need. Keyvault leaves your existing mappings in place.
+- **Pick on page** lets you choose a target visually. Use **Add field**, **Map username** or **Map password**, then choose **Pick on page** and click the highlighted input on the website. You can also pick again to correct an existing row. Press Escape on the page to cancel.
+- **Match by** lets you enter an exact HTML ID or name, label, placeholder or autocomplete token. Enter the ID itself without a leading `#`. Editing a detected identifier replaces the other matching hints.
+
+You can save up to 16 mappings per login. For a dropdown, enter the option's HTML value, which may differ from its visible text. For a checkbox, select the desired state. **Masked text** hides the value in the vault. A page can still read anything you fill. Turn off **Include when filling** for a value you only want to copy from the expanded login.
+
+Save the login and choose **Fill**. Keyvault fills matching visible fields in the top-level page and leaves submission to you. It skips unclear targets. If the page changes, check the results and edit the mappings or copy individual values.
+
+Mappings apply only to the primary HTTPS hostname and port. Other subdomains, added sites and one-time fills use the usual username and password rules. When you add another login for the same origin, **Use site mapping** copies the latest mapped login's labels, types and targets. Enter the new account's values separately. Each login retains its own copy. Removing the last mapped login also removes the template.
+
 ### Fill or edit a login
 
 The development build skips ambiguous password fields, plain-text password inputs and password creation fields. If Fill cannot identify a sign-in field, check the HTTPS site and sign-in form. Only copy a password manually if you trust that site. Clipboard history may retain the password.
@@ -296,7 +310,7 @@ If you chose **No passphrase**, read the warning and select **Confirm download**
 
 ### Save the records
 
-Select **Settings → Export encrypted JSON**. The dated file contains current logins, authenticator settings, HOTP counters and passkey private keys. Refresh it after important changes. GitHub sync manages its own encrypted files in the repository.
+Select **Settings → Export encrypted JSON**. The dated file contains current logins, additional field values and mappings, authenticator settings, HOTP counters and passkey private keys. Plain CSV excludes additional fields and mappings. Refresh the encrypted export after important changes. GitHub sync manages its own encrypted files in the repository.
 
 ### What happens to my authenticator?
 

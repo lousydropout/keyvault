@@ -1,9 +1,10 @@
+import { contentScriptSource } from "../scripts/contentScriptFixture";
 import { expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 for (const browser of ["chrome", "firefox"]) {
-  const source = readFileSync(new URL("./contentScript." + browser + ".js", import.meta.url), "utf8");
+  const source = await contentScriptSource(browser);
 
   it(browser + " tolerates a missing extension runtime at injection", () => {
     for (const chrome of [undefined, {}, { runtime: {} }]) {

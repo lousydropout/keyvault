@@ -1,3 +1,4 @@
+import { contentScriptSource } from "../scripts/contentScriptFixture";
 import { expect, it } from "bun:test";
 import { credentialOrigin, groupLogins, loginMatch, validLinkedSites } from "./credentialOrigin";
 
@@ -64,12 +65,11 @@ it("keeps a saved subdomain narrow and rejects lookalikes, tenants and insecure 
   ]) expect(loginMatch(url, origin)).toBe("none");
 });
 
-import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 for (const browser of ["chrome", "firefox"]) {
-  it(browser + " checks the live origin again before touching the page", () => {
-    const source = readFileSync(new URL("../scripts/contentScript." + browser + ".js", import.meta.url), "utf8");
+  it(browser + " checks the live origin again before touching the page", async () => {
+    const source = await contentScriptSource(browser);
     let receive!: (message: object, sender: { id: string }, reply: (value: unknown) => void) => void;
     const sender = { id: "keyvault" };
     let queries = 0;

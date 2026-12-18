@@ -1,3 +1,4 @@
+import { mappingKey } from "../../../shared/formFields";
 import { decrypt, encrypt, Encrypted } from "@/utils/encryption";
 import {
   createNewPasswordCred,
@@ -138,9 +139,9 @@ export const decryptAndParseCSV = async (
         return { success: false, error: "Invalid login backup" };
       // Import creates new items just like CSV. Do not let an old backup
       // choose a revision ID or overwrite an existing HOTP counter.
-      const credentials = decrypted.logins.map(({ url, username, password, description, otp, passkeys, linkedSites }) =>
+      const credentials = decrypted.logins.map(({ url, username, password, description, otp, passkeys, linkedSites, formFields }) =>
         createNewPasswordCred({ url, username, password, description,
-          ...(otp && { otp }), ...(passkeys && { passkeys }), ...(linkedSites && { linkedSites }),
+          ...(otp && { otp }), ...(passkeys && { passkeys }), ...(linkedSites && { linkedSites }), ...(formFields && { formFields }),
         }));
       return { success: true, credentials };
     }
@@ -196,7 +197,7 @@ export const credentialsToCSV = (credentials: Cred[]): string => {
 export async function encryptLoginBackup(cryptoKey: CryptoKey, credentials: Cred[]) {
   // Resolve pending edits and deletion markers before dropping revision IDs.
   const logins = flattenCredsByUrl(getCredsByUrl(credentials)).filter(isPasswordAdditionCred);
-  if (!logins.some(login => login.otp || login.passkeys?.length || login.linkedSites?.length))
+  if (!logins.some(login => login.otp || login.passkeys?.length || login.linkedSites?.length || login.formFields?.length))
     return encryptCSV(cryptoKey, credentialsToCSV(logins));
   return encrypt(cryptoKey, { format: "keyvault-logins-v1", logins, csv: credentialsToCSV(logins) });
 }
@@ -246,13 +247,13 @@ export const mergeImportedCredentials = (
 
   for (const cred of existing) {
     if (isPasswordAdditionCred(cred) && !cred.isDeleted) {
-      const key = JSON.stringify([cred.url, cred.username]);
+      const key = JSON.stringify([cred.url, cred.username, mappingKey(cred.formFields)]);
       existingKeys.add(key);
     }
   }
 
   return imported.filter((cred) => {
-    const key = JSON.stringify([cred.url, cred.username]);
+    const key = JSON.stringify([cred.url, cred.username, mappingKey(cred.formFields)]);
     return !existingKeys.has(key);
   });
 };

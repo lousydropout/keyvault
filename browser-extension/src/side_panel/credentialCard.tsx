@@ -1,3 +1,5 @@
+import { fillMapped } from "@/utils/fieldMappings";
+import { builtin, type FormField } from "../../../shared/formFields";
 import { useSiteIcon } from "./siteIcons";
 import { activeSite, type ActiveSite } from "../utils/activeSite";
 import { openLogin, type LoginSummary } from "../utils/loginIndex";
@@ -11,7 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { Button } from "@/components/ui/button";
 import { CRED_TO_BE_EDITED, VIEW } from "@/constants/hookVariables";
 import { useBrowserStore, useStoreWriter } from "@/hooks/useBrowserStore";
-import { credentialOrigin, loginMatch } from "@/utils/credentialOrigin";
+import { credentialOrigin, loginMatch, mappingOrigin } from "@/utils/credentialOrigin";
 import { basePasswordCred, deletePasswordCred, updatePasswordCred, type PasswordAdditionCred } from "@/utils/credentials";
 import { withCurrentLogins } from "@/utils/loginStore";
 import { AuthenticatorQr } from "@/components/AuthenticatorQr";
@@ -112,7 +114,7 @@ function CredentialCard({ cred, tab, site, account, showName }: {
     setStatus("");
     async function stillActive() {
       const current = await activeSite();
-      return button?.isConnected && session === sessionId() && !sessionExpired() &&
+      return !!button?.isConnected && session === sessionId() && !sessionExpired() &&
         current.id === tab?.id && current.origin === target;
     }
     try {
@@ -126,6 +128,14 @@ function CredentialCard({ cred, tab, site, account, showName }: {
           append(updatePasswordCred(login, { linkedSites }), login);
         });
         setStatus("Added " + new URL(target).host + ". Manage additional websites in Edit login.");
+        return;
+      }
+      if (cred.hasMappings && mappingOrigin(cred.url) === target) {
+        const result = await fillMapped(await openLogin(cred), target, tab.id, usernameOnly, stillActive);
+        if (result === 0) setError("No unique field matched. Edit the login to check its mappings.");
+        else if (result < 0) setStatus("Some fields were skipped. Check the form and your mappings.");
+        else setStatus(usernameOnly ? "Username filled. Choose passkey sign-in on the site, then approve the request." :
+          "Login filled. Check the fields before signing in.");
         return;
       }
       const request = { type: "FROM_EXTENSION", expectedOrigin: target, ...(usernameOnly && { usernameOnly: true }) };
@@ -223,6 +233,7 @@ function CredentialCard({ cred, tab, site, account, showName }: {
     {passkeySite && !status && !error && <p className="hint mt-2">Start passkey sign-in on the site, then approve the request.</p>}
     {status && <p role="status" className="hint mt-2">{status}</p>}
     {expanded && <>
+      {cred.hasFields && <ExtraFields key={cred.timestamp} cred={cred}/>}
       {cred.passkeys?.map(key => <div className="flex gap-2 items-center text-violet-200 text-[13px] py-1" key={key.id}>
         <Fingerprint size={16} /><span>Passkey · {key.rpId} · <bdi>{key.username}</bdi></span>
       </div>)}
@@ -250,4 +261,27 @@ function CredentialCard({ cred, tab, site, account, showName }: {
     </>}
     {error && <p role="alert">{error}</p>}
   </article>;
+}
+
+function ExtraFields({ cred }: { cred: LoginSummary }) {
+  const [fields, setFields] = useState<FormField[]>();
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void openLogin(cred).then(login => {
+      if (live) setFields(login.formFields?.filter(row => !builtin(row.role))
+        .map(row => row.role === "hidden" ? { ...row, value: "" } : row));
+    }).catch(() => { if (live) setError(true); });
+    return () => { live = false; };
+  }, [cred]);
+  if (error) return <p role="alert">Unable to read additional fields.</p>;
+  return <>{fields?.map((row, i) => <div className="row mt-2" key={i}>
+    <span className="min-w-0 [overflow-wrap:anywhere]"><bdi className="hint block">{row.label}</bdi>
+      <bdi>{row.role === "hidden" ? "••••••••" : row.value}</bdi></span>
+    <CopyButton label={"Copy " + row.label} value={async () => {
+      const value = (await openLogin(cred)).formFields?.filter(field => !builtin(field.role))[i]?.value;
+      if (!value) throw Error();
+      return value;
+    }}/>
+  </div>)}</>;
 }

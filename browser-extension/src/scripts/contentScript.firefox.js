@@ -1,3 +1,6 @@
+import { installPicker, mappedAction } from "./formMapping";
+if (globalThis.chrome?.runtime?.id) installPicker(chrome.runtime);
+
 // Inject CSS style for visual feedback (only once)
 let styleInjected = false;
 function injectVisualFeedbackStyle() {
@@ -129,6 +132,13 @@ function handleMessage(msg, sender, sendResponse) {
     return;
   }
 
+  if (["detectFields", "checkMappedFields", "fillMappedFields"].includes(message.action)) {
+    if (sender.url !== chrome.runtime.getURL("side_panel/index.html") || window !== window.top ||
+        location.protocol !== "https:" || location.origin !== message.expectedOrigin ||
+        document.visibilityState !== "visible") return;
+    try { sendResponse(mappedAction(message, addVisualFeedback)); } catch { sendResponse(null); }
+    return;
+  }
   if (message.action === "checkLoginFields") {
     const fields = loginFields(message);
     sendResponse(fields ? (fields.password ? "password" : "username") : null);

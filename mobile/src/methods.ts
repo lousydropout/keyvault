@@ -1,6 +1,7 @@
 // The phone can preserve Chrome sign-in material but never signs or advances counters.
 // Keep the wire checks compatible with the extension's otp and passkeys modules.
 import { base32nopad, base64urlnopad as base64url } from '@scure/base'
+import { validFields, mappingKey, type FormField } from '../../shared/formFields'
 import { parse } from 'tldts'
 
 const algorithms = { SHA1: 'SHA-1', SHA256: 'SHA-256', SHA512: 'SHA-512' }
@@ -94,9 +95,10 @@ export function isPasskeyList(value: unknown): value is Passkey[] {
 
 // Keep extension-only links for encrypted transfers. They do not grant
 // additional native autofill matches.
-export type Methods = { otp?: Otp; passkeys?: Passkey[]; linkedSites?: string[] }
+export type Methods = { otp?: Otp; passkeys?: Passkey[]; linkedSites?: string[]; formFields?: FormField[] }
 
 export function checkMethods(item: Methods) {
+  if ('formFields' in item && !validFields(item.formFields)) throw new Error('Invalid sign-in fields')
   if ('linkedSites' in item) {
     const sites = item.linkedSites
     if (!Array.isArray(sites) || !sites.length || new Set(sites).size !== sites.length ||
@@ -115,6 +117,7 @@ export function methodsLabel(item: Methods) {
 
 // Property and passkey order can change between JSON and MessagePack writers.
 export function sameMethods(left: Methods, right: Methods) {
+  if (JSON.stringify(mappingKey(left.formFields)) !== JSON.stringify(mappingKey(right.formFields))) return false
   const sites = new Set(left.linkedSites)
   if (sites.size !== (right.linkedSites?.length ?? 0) || right.linkedSites?.some((site) => !sites.has(site)))
     return false

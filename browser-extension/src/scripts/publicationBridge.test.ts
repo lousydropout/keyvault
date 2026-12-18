@@ -1,9 +1,9 @@
+import { contentScriptSource } from "../scripts/contentScriptFixture";
 import { expect, it } from "bun:test";
-import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 for (const name of ["chrome", "firefox"]) {
-  it(name + " binds publication replies to the top frame, origin and outstanding request", () => {
+  it(name + " binds publication replies to the top frame, origin and outstanding request", async () => {
     const origin = "https://example.test";
     const publicationId = crypto.randomUUID();
     const hash = "0x" + "a".repeat(64);
@@ -20,7 +20,7 @@ for (const name of ["chrome", "firefox"]) {
       postMessage(_data: unknown, target: string) { posts.push(target); },
     };
     const chrome = { runtime: { id: "keyvault", onMessage: { addListener(fn: typeof receive) { receive = fn; } } } };
-    runInNewContext(readFileSync(new URL("./contentScript." + name + ".js", import.meta.url), "utf8"),
+    runInNewContext(await contentScriptSource(name),
       { chrome, window, location: { origin }, setTimeout: () => 1, clearTimeout: () => {} });
     const send = (target: string, action?: string) => receive({
       type: "FROM_EXTENSION", origin: target, action, data: { publicationId },
@@ -44,7 +44,7 @@ for (const name of ["chrome", "firefox"]) {
 }
 
 for (const name of ["chrome", "firefox"]) {
-  it(name + " sends only public message-key fields to the selected wallet page", () => {
+  it(name + " sends only public message-key fields to the selected wallet page", async () => {
     const origin = "https://wallet.example.test";
     const location = { origin, pathname: "/other" };
     const posts: unknown[] = [];
@@ -55,7 +55,7 @@ for (const name of ["chrome", "firefox"]) {
     };
     let receive!: (message: unknown, sender: unknown, reply: (value: unknown) => void) => void;
     const chrome = { runtime: { id: "keyvault", onMessage: { addListener(fn: typeof receive) { receive = fn; } } } };
-    runInNewContext(readFileSync(new URL("./contentScript." + name + ".js", import.meta.url), "utf8"),
+    runInNewContext(await contentScriptSource(name),
       { chrome, window, location });
     const data = { address: "0xabc", pubkey: "synthetic", chainId: 8453 };
     const send = (origin: string) => receive({ origin, type: "FROM_EXTENSION", action: "sharePublicKey",

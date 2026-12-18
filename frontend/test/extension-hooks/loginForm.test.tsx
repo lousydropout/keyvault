@@ -147,3 +147,48 @@ it("does not offer an empty edit form for a missing session record", async () =>
   expect(await screen.findByRole("alert")).toHaveTextContent(/Open this login again/);
   expect(screen.queryByLabelText("Password")).toBeNull();
 });
+
+it("offers the latest exact-origin template with empty values and guards changes to its destination", async () => {
+  await startVault([{ ...alice, formFields: [
+    { role: "text", label: "Tenant", value: "private-tenant", target: { name: "org" }, fill: true },
+  ] }]);
+  render(<AddCred />);
+  fireEvent.click(await screen.findByRole("button", { name: "Use site mapping" }));
+  expect(screen.getByLabelText("Field value")).toHaveValue("");
+  expect(screen.getByLabelText("Target for Tenant")).toHaveValue("org");
+  expect(screen.queryByDisplayValue("private-tenant")).toBeNull();
+  change("Username", "bob");
+  expect(button("Add credential")).toBeDisabled();
+  change("Field value", "different");
+  expect(button("Add credential")).toBeEnabled();
+  change(/^Website/, origin + ":8443");
+  expect(button("Add credential")).toBeDisabled();
+  click(/Move fields to/);
+  click("Add credential");
+  await saved();
+  expect((await readPending()).at(-1)).toMatchObject({
+    url: origin + ":8443", username: "bob", formFields: [{ value: "different", target: { name: "org" } }],
+  });
+});
+
+it("saves copy-only values without a target and removes unused mappings", async () => {
+  await startVault();
+  render(<AddCred />);
+  change("Username", "test");
+  click("Additional fields");
+  click("Add field");
+  change("Field label", "Reference");
+  change("Field value", "copy me");
+  change("Match by", "name");
+  expect(button("Add credential")).toBeDisabled();
+  fireEvent.click(screen.getByLabelText("Include when filling"));
+  expect(screen.queryByLabelText("Target for Reference")).toBeNull();
+  click("Map password");
+  expect(button("Add credential")).toBeDisabled();
+  click("Remove Password");
+  click("Add credential");
+  await saved();
+  expect((await readPending()).at(-1)).toMatchObject({
+    formFields: [{ label: "Reference", value: "copy me", fill: false, target: {} }],
+  });
+});

@@ -1,3 +1,4 @@
+import { useFormFields } from "./FormFields";
 import { useLoginIcon } from "./siteIcons";
 import { sessionId, sessionExpired } from "@/utils/localVault";
 import { SecretInput } from "@/components/SecretInput";
@@ -20,9 +21,10 @@ import { generatePassword } from "@/utils/generatePassword";
 const groups = { Lowercase: "abcdefghijklmnopqrstuvwxyz", Uppercase: "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
   Numbers: "0123456789", Symbols: "!@#$%^&*()-+_?" };
 
-function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; defaultUrl: string }) {
+function LoginForm({ original, defaultUrl, tabId }: { tabId?: number; original?: PasswordAdditionCred; defaultUrl: string }) {
   const [, setView] = useBrowserStore<View>(VIEW, "Current Page");
   const [url, setUrl] = useState(original?.url ?? defaultUrl);
+  const mappings = useFormFields(url, tabId, defaultUrl, original?.formFields, !original);
   const icon = useLoginIcon(url, !original, defaultUrl);
   const [linkedSites, setLinkedSites] = useState(original?.linkedSites ?? []);
   const [username, setUsername] = useState(original?.username ?? "");
@@ -39,7 +41,7 @@ function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; 
   const passkeys = original?.passkeys?.filter(key => !removed.includes(key.id));
   // Some browser exports contain password-only accounts.
   const usernameOptional = original?.username === "";
-  const valid = url.trim() && (username.trim() || (usernameOptional && !username)) && otp.valid && !!(password || otp.value || passkeys?.length);
+  const valid = mappings.valid && url.trim() && (username.trim() || (usernameOptional && !username)) && otp.valid && !!(password || otp.value || passkeys?.length);
   const sets = Object.entries({ ...groups, Symbols: symbols })
     .filter(([name]) => enabled.includes(name)).map(([, set]) => set);
   const canGenerate = sets.length > 0 && sets.every(Boolean);
@@ -50,7 +52,7 @@ function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; 
     const form = event.currentTarget;
     setSaving(true);
     setError("");
-    const data = { url: url.trim(), username, password, description, otp: otp.value, passkeys,
+    const data = { url: url.trim(), username, password, description, otp: otp.value, passkeys, formFields: mappings.fields,
       linkedSites: linkedSites.filter(site => site !== credentialOrigin(url.trim())) };
     try {
       const session = sessionId();
@@ -123,6 +125,7 @@ function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; 
         <p className="hint">{canGenerate ? "Select Generate to replace the current password." : "Choose at least one nonempty character set."}</p>
       </section>}
     </div>
+    {mappings.editor}
     {otp.field}
     {!!original?.passkeys?.length && <section className="surface space-y-2">
       <h2 className="flex items-center gap-2"><Fingerprint size={16} />Passkeys</h2>
@@ -154,12 +157,12 @@ function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; 
 
 export function AddCred() {
   const [tab, origin] = useCurrentTab();
-  return tab ? <LoginForm defaultUrl={origin ?? ""} /> : <p className="page">Loading site…</p>;
+  return tab ? <LoginForm tabId={tab.id} defaultUrl={origin ?? ""} /> : <p className="page">Loading site…</p>;
 }
 
 export function EditCred() {
-  const [, origin] = useCurrentTab();
+  const [tab, origin] = useCurrentTab();
   const [cred, , loaded, error] = useBrowserStore<PasswordAdditionCred>(CRED_TO_BE_EDITED, basePasswordCred);
   if (error || (loaded && cred.id === -1)) return <p role="alert" className="page">Open this login again from Vault.</p>;
-  return loaded ? <LoginForm key={cred.id} original={cred} defaultUrl={origin ?? ""} /> : <p className="page">Loading login…</p>;
+  return loaded ? <LoginForm tabId={tab?.id} key={cred.id} original={cred} defaultUrl={origin ?? ""} /> : <p className="page">Loading login…</p>;
 }

@@ -81,6 +81,7 @@ Run these commands from the repository root. The browser test builds the Chrome 
 bunx playwright-core install chromium
 bun run test:protection
 bun run test:login-fill
+bun run test:form-fields
 bun run test:authenticators
 bun run test:otp-transfer
 bun run test:browser-transfer  # Linux, disposable profiles and native hosts
@@ -110,6 +111,8 @@ Read the [technical paper](../docs/papers/technical-paper.md) for local field pr
 Vault groups logins by saved host. Sites with multiple matching entries show a count. Expand a site to choose an account, then expand the account to copy, view an authenticator, edit or delete. Current-site matches show their account names and a direct **Fill** button for passwords. Each login keeps its own linked sites and fill checks. Search still finds hidden usernames.
 
 If the panel can’t connect, allow Keyvault access to the HTTPS sign-in page. **Refresh page** appears only when Keyvault can verify an eligible HTTPS address. If the browser hides the address, reload the sign-in page from the browser toolbar. Reloading can clear unsaved form entries. Browser settings pages stay quiet and **All sites** remains available.
+
+Use [Additional fields](../docs/guide/keyvault-user-guide.md#map-additional-sign-in-fields) in the login editor to detect controls, pick a field on the page or enter an HTML identifier. Each encrypted login can store username and password targets, text, masked text, checkboxes and dropdowns. The latest mapping is reusable on the same primary HTTPS origin. Keyvault copies only the setup. Additional values stay with their account and are excluded from plaintext CSV. Mobile preserves them in encrypted transfers.
 
 The Vault tab ranks exact HTTPS matches first, followed by eligible hostname matches. A saved base domain such as `example.com` can be filled on `login.example.com` with one click. A saved subdomain stays limited to that host. Keyvault shows the destination on the button for hostname matches and keeps the stored website unchanged. A username-only step receives no password. Choose **Fill** again when the password field appears. Keyvault never submits the form.
 

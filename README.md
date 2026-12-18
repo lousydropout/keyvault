@@ -107,6 +107,10 @@ Complete local setup, choose **Use GitHub → Restore**, connect a valid token a
 
 In the updated 0.6.1 source build, open **Settings → Import and export → Import from Chrome or Brave**. Follow the [import guide](docs/guide/keyvault-user-guide.md#import-passwords-from-chrome-or-brave) to export a password CSV, preview it locally and resolve conflicts. Keyvault skips duplicates and leaves conflicting accounts unchanged unless you choose otherwise. **Confirm import** queues your selections for encrypted storage. Verify the result, then delete the plaintext file. Passkeys and authenticator keys require separate setup.
 
+## Additional sign-in fields
+
+In the development extension, use **Vault → New login → Additional fields** for forms such as AWS IAM. [Detect, pick or manually map fields](docs/guide/keyvault-user-guide.md#map-additional-sign-in-fields), including the account ID, username and password. **Use site mapping** reuses the latest setup on the same HTTPS origin with blank additional values. Encrypted sync and encrypted login exports preserve the mappings. Plain CSV omits them.
+
 ## Authenticator codes and passkeys
 
 - [TOTP and HOTP](docs/guide/keyvault-user-guide.md#add-an-authenticator) accept a manual key or `otpauth://` link in **Authenticator**. The updated 0.6.1 source build also scans website setup QR codes. Use HOTP on one device at a time. Sync before switching to avoid reusing counters.

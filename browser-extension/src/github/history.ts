@@ -1,3 +1,4 @@
+import { mappingKey } from "../../../shared/formFields";
 import { resolveContact } from "../utils/contacts";
 import { verify } from "../../../shared/signing";
 import { parseVersioned } from "../../../shared/wire";
@@ -122,6 +123,8 @@ export function factorWarnings(conflict: Conflict, side: Side) {
     if (!chosen?.otp) warnings.push("Removes the other version’s " + type + " authenticator.");
     else if (!sameFactor(other.otp, chosen.otp)) warnings.push("Replaces the other version’s " + type + " authenticator. The keys or settings differ.");
   }
+  if (other?.formFields && JSON.stringify(mappingKey(chosen?.formFields)) !== JSON.stringify(mappingKey(other.formFields)))
+    warnings.push("Changes or removes the other version’s sign-in fields.");
   for (const site of other?.linkedSites ?? []) {
     if (!chosen?.linkedSites?.includes(site)) warnings.push("Removes additional website " + site + ".");
   }
