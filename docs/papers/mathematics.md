@@ -2,7 +2,7 @@
 
 **Chrome 0.5.0** · Cryptographic construction notes · December 2026
 
-[White paper](white-paper.md) · [Technical paper](technical-paper.md)
+[Read online](https://www.blockchainkeyvault.com/papers/mathematics) · [PDF](../../output/pdf/keyvault-mathematics.pdf) · [White paper](white-paper.md) · [Technical paper](technical-paper.md)
 
 The browser passphrase, vault secret and website passkeys serve three different purposes. This note follows each value from its source to the operation it authorizes. It describes existing protocols and their assumptions. It is neither a security proof nor an implementation specification for a new cipher.
 
@@ -13,10 +13,20 @@ Throughout, $x \parallel y$ means byte concatenation, $H$ means SHA-256, and $J(
 [Local vault protection](../../browser-extension/src/utils/localVault.ts) generates a random 256-bit data key $L$. With a passphrase, [key wrapping](../../shared/vaultCrypto.ts) runs twice. Each invocation takes a fresh 16-byte salt $s$. The input $p$ is either the passphrase or the Base64 text of a separate random 32-byte recovery value.
 
 ```math
-W_p = \operatorname{PBKDF2}_{\text{HMAC-SHA-512}}(p,s,10^6,32)
+W_p = \mathrm{PBKDF2}_{\text{HMAC-SHA-512}}(p,s,10^6,32)
 ```
 
-The last argument is the number of output bytes. With $F(x)=\operatorname{HMAC}_{\text{SHA-512}}(p,x)$, one block suffices. Compute $U_1=F(s\parallel\text{00000001}_{16})$, using four big-endian bytes, then $U_i=F(U_{i-1})$. Take the first 32 bytes of the XOR of all one million values. See [RFC 8018 section 5.2](https://www.rfc-editor.org/rfc/rfc8018.html#section-5.2).
+The final argument specifies 32 output bytes. One HMAC-SHA-512 block is enough. The first input appends the four bytes `00 00 00 01` to the salt. Each later step uses the previous result.
+
+```math
+\begin{aligned}
+F(x) &= \mathrm{HMAC}_{\text{SHA-512}}(p,x) \\
+U_1 &= F(s \parallel \text{00000001}_{16}) \\
+U_i &= F(U_{i-1}) \quad (2 \leq i \leq 10^6)
+\end{aligned}
+```
+
+Take the first 32 bytes of the XOR of all one million values. See [RFC 8018 section 5.2](https://www.rfc-editor.org/rfc/rfc8018.html#section-5.2).
 
 Each header slot holds `Base64(s || AES-KW(W_p, L))`. Wrapping 32 bytes adds eight bytes, so the decoded slot is 56 bytes. Either slot can recover the same local key. Losing the entire header removes both routes. PBKDF2 increases the work per offline guess. A predictable passphrase remains guessable. See [RFC 3394](https://www.rfc-editor.org/rfc/rfc3394.html).
 
@@ -28,8 +38,8 @@ For a new master backup, $M$ is a random 32-byte secret. [Vault key derivation](
 
 ```math
 \begin{aligned}
-P &= \operatorname{HMAC}_{\text{SHA-256}}(\text{keyvault/v1}, M) \\
-D(t) &= \operatorname{HMAC}_{\text{SHA-256}}(P,t \parallel \text{01}_{16})
+P &= \mathrm{HMAC}_{\text{SHA-256}}(\text{keyvault/v1}, M) \\
+D(t) &= \mathrm{HMAC}_{\text{SHA-256}}(P,t \parallel \text{01}_{16})
 \end{aligned}
 ```
 
@@ -46,12 +56,12 @@ The client recomputes the Ed25519 public key and compares it with the master bac
 
 ## 3. Authenticated encryption
 
-For a 96-bit IV $N$, AES-GCM forms $J_0=N\parallel 0^{31}\parallel 1$. Let $B=\operatorname{AES}_K(0^{128})$. Omitting standard padding and length encodings in the notation, ciphertext $C$ and the 128-bit tag $T$ are
+For a 96-bit IV $N$, AES-GCM forms $J_0=N\parallel 0^{31}\parallel 1$. Let $B=\mathrm{AES}_K(0^{128})$. Omitting standard padding and length encodings in the notation, ciphertext $C$ and the 128-bit tag $T$ are
 
 ```math
 \begin{aligned}
-C &= \operatorname{GCTR}_K(\operatorname{inc}_{32}(J_0),P_{\rm plain}) \\
-T &= \operatorname{AES}_K(J_0)\oplus \operatorname{GHASH}_B(A,C).
+C &= \mathrm{GCTR}_K(\mathrm{inc}_{32}(J_0),P_{\mathrm{plain}}) \\
+T &= \mathrm{AES}_K(J_0)\oplus \mathrm{GHASH}_B(A,C).
 \end{aligned}
 ```
 
@@ -66,7 +76,7 @@ GHASH folds padded blocks $X_i$ including the final length block via $Y_0=0$, $Y
 \Pr[\text{any repeat}] \leq \binom{q}{2}2^{-96}=\frac{q(q-1)}{2^{97}}.
 ```
 
-At one million encryptions this is about $6.31\times10^{-18}$. Count all devices using the same key. This is a collision estimate under the stated assumptions, not a complete security bound or a guarantee of uniqueness. Reusing an IV with the same GCM key is unsafe.
+At one million encryptions this is about $6.31\times10^{-18}$. Count all devices using the same key. This estimates only the risk of an IV collision under the stated assumptions. Reusing an IV with the same GCM key is unsafe.
 
 ## 4. Authenticity and freshness on GitHub
 
@@ -87,10 +97,13 @@ For example, after confirming `[a,b]` the client accepts the prefix in `[a,b,c]`
 [Keyvault’s OTP generator](../../browser-extension/src/utils/otp.ts) decodes a Base32 secret $S$ and encodes counter $c$ as eight big-endian bytes. With HMAC digest $h$, let $o$ be the low four bits of the final digest byte.
 
 ```math
-\mathrm{code}=\big(\operatorname{BE32}(h[o:o+4])\bmod 2^{31}\big)\bmod 10^d.
+\begin{aligned}
+v &= \mathrm{BE32}(h[o:o+4]) \bmod 2^{31} \\
+\mathrm{code} &= v \bmod 10^d
+\end{aligned}
 ```
 
-Pad on the left to $d$ digits. HOTP uses the stored counter. TOTP uses $c=\lfloor t/\Delta\rfloor$ for Unix seconds $t$ and step size $\Delta$. Defaults are SHA-1, six digits and 30 seconds. The implementation also accepts SHA-256, SHA-512 and seven or eight digits. The service must agree on every parameter.
+Read four bytes from offset $o$ as a big-endian integer and clear the top bit to get $v$. Pad the final code on the left with zeros to reach $d$ digits. HOTP uses the stored counter. TOTP uses $c=\lfloor t/\Delta\rfloor$ for Unix seconds $t$ and step size $\Delta$. Defaults are SHA-1, six digits and 30 seconds. The implementation also accepts SHA-256, SHA-512 and seven or eight digits. The service must agree on every parameter.
 
 **Reproducible example.** Using the public ASCII test secret `12345678901234567890`, SHA-1 and $t=59$, the 30-second counter is 1. The eight-digit value is `94287082`. Its final six digits match HOTP counter 1, `287082`. See [RFC 4226 Appendix D](https://www.rfc-editor.org/rfc/rfc4226.html#appendix-D) and [RFC 6238 Appendix B](https://www.rfc-editor.org/rfc/rfc6238.html#appendix-B). Never enroll this test secret.
 

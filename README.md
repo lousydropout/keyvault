@@ -133,9 +133,11 @@ See the [automatic sync guide](docs/reviews/2026-12-13-automatic-sync.md) for ho
 
 ## Design papers
 
-- [White paper](docs/papers/white-paper.md) explains custody, recovery and storage tradeoffs.
-- [Mathematics](docs/papers/mathematics.md) follows the keys and works through the authentication algorithms.
-- [Technical paper](docs/papers/technical-paper.md) covers file formats, conflicts, transaction verification and tests.
+| Paper | Read online | Download | Source |
+| --- | --- | --- | --- |
+| White paper · Custody, recovery and storage choices | [HTML](https://www.blockchainkeyvault.com/papers/white-paper) | [PDF](output/pdf/keyvault-white-paper.pdf) | [Markdown](docs/papers/white-paper.md) |
+| Mathematics · Key derivation, encryption and authentication | [HTML](https://www.blockchainkeyvault.com/papers/mathematics) | [PDF](output/pdf/keyvault-mathematics.pdf) | [Markdown](docs/papers/mathematics.md) |
+| Technical paper · File formats, conflicts and verification | [HTML](https://www.blockchainkeyvault.com/papers/technical-paper) | [PDF](output/pdf/keyvault-technical-paper.pdf) | [Markdown](docs/papers/technical-paper.md) |
 
 ## Deployments
 

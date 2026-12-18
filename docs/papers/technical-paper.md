@@ -2,7 +2,7 @@
 
 **Storage, synchronization and failure recovery** · December 2026
 
-[White paper](white-paper.md) · [Mathematics](mathematics.md) · [User guide](../guide/keyvault-user-guide.md)
+[Read online](https://www.blockchainkeyvault.com/papers/technical-paper) · [PDF](../../output/pdf/keyvault-technical-paper.pdf) · [White paper](white-paper.md) · [Mathematics](mathematics.md) · [User guide](../guide/keyvault-user-guide.md)
 
 ## Abstract and scope
 

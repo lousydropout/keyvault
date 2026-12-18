@@ -2,7 +2,7 @@
 
 **Who controls a portable password vault?** · Chrome 0.5.0 · December 2026
 
-[Interactive demo](https://www.blockchainkeyvault.com/how-it-works) · [Mathematics](mathematics.md) · [Technical paper](technical-paper.md) · [User guide](../guide/keyvault-user-guide.md)
+[Read online](https://www.blockchainkeyvault.com/papers/white-paper) · [PDF](../../output/pdf/keyvault-white-paper.pdf) · [Interactive demo](https://www.blockchainkeyvault.com/how-it-works) · [Mathematics](mathematics.md) · [Technical paper](technical-paper.md) · [User guide](../guide/keyvault-user-guide.md)
 
 ## Abstract
 
