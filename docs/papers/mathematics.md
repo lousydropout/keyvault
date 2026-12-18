@@ -342,3 +342,87 @@ A new browser cannot distinguish a world where B is the latest edit from a world
 The checkpoint uses `JSON.stringify(rows)` in stored order. [Revision comparison](../../browser-extension/src/utils/credentials.ts) instead sorts object entries recursively when comparing individual edits. Two rows with reordered properties can compare equal as edits yet hash differently as a serialized history. A compatible writer must preserve the accepted prefix byte for byte under the client’s serializer. Sorting an entire file before hashing is a protocol change.
 
 An intact prefix also cannot prevent an authorized writer appending a later deletion. The predicate protects continuity, while the application decides which revision to display.
+
+## 10. How long would a key search take?
+
+Imagine a machine that can check a trillion different keys every second. Start it at the beginning of the universe and let it run without interruption. By today it would have checked about $4.35\times10^{29}$ keys. Its chance of having found one particular random AES-256 key would still be only about $3.76\times10^{-48}$.
+
+The [interactive estimate](https://www.blockchainkeyvault.com/home#key-search) lets you change the speed and number of machines. Both estimates ask how long it takes to reach a **50% chance** of recovering one uniformly random key. Assume enough independent evidence to distinguish the original key from every wrong one, perfect coordination and no shortcuts. The rates are thought experiments.
+
+### Count the possible keys
+
+[AES-256](https://csrc.nist.gov/pubs/fips/197/final) has 256 key bits. Each bit doubles the choices. A classical search that avoids repeats covers exactly one more possible key per check. After $q$ distinct checks out of $N$ choices, the chance of success is
+
+```math
+N=2^{256}\approx 1.158\times10^{77},\qquad
+P_{\mathrm{C}}(q)=\frac{q}{N}.
+```
+
+For a small example, imagine a key with eight bits. There are 256 choices. Checking 128 gives a 50% chance. Adding just ten more bits makes the same goal 1,024 times harder. For AES-256, reaching half the space takes $2^{255}$ checks. The expected position of the correct key is $(N+1)/2$. The very last position is possible too.
+
+### Turn checks into years
+
+Use a Julian year of 365.25 days, or $Y=31{,}557{,}600$ seconds. At $r=10^{12}$ checks per second on one machine, the halfway point is
+
+```math
+T_{\mathrm{C}}=\frac{2^{255}}{rY}\approx 1.83\times10^{57}\ \text{years}.
+```
+
+Divide by [NASA’s estimate of the age of the universe](https://science.nasa.gov/exoplanets/what-is-the-universe/), about 13.8 billion years. That gives $1.33\times10^{47}$ times the age of the universe. Even if a trillion machines had each run at that speed since the beginning, their combined success probability would still be only about $3.76\times10^{-36}$.
+
+## 11. What Grover changes
+
+A quantum computer following an ordinary list of guesses still has to cover half the list for a 50% chance. [Grover’s algorithm](https://quantum.cloud.ibm.com/learning/en/modules/computer-science/grovers) changes the computation. In an ideal search with one solution, it amplifies the probability of measuring the right answer. The number of sequential iterations grows with the square root of the search space.
+
+### Compare equal probabilities
+
+Write the initial amplitude of the target as $\sin\theta=1/\sqrt{N}$. In the two-dimensional picture formed by the target and the uniform combination of other states, each iteration rotates by $2\theta$. After $j$ iterations the probability of measuring the target is
+
+```math
+P_{\mathrm{Q}}(j)=\sin^2((2j+1)\theta).
+```
+
+The first halfway point occurs at angle $\pi/4$. For large $N$, the angle $\theta$ is approximately $1/\sqrt{N}$. Solving for $j$ and rounding up to a whole iteration gives
+
+```math
+j_{50}=\left\lceil\frac{\pi}{8\theta}-\frac12\right\rceil
+\approx \frac{\pi}{8}2^{128}\approx 1.34\times10^{38}.
+```
+
+At a hypothetical trillion complete iterations per second, that is **4.23 quintillion years**, about 307 million times the age of the universe. The often quoted factor $\pi/4$ instead of $\pi/8$ targets the first probability peak, close to certainty. At the same assumed rate the peak takes about 8.47 quintillion years.
+
+### Why a quantum step is expensive
+
+One iteration includes a reversible calculation that recognizes a solution, clears temporary work and amplifies the target amplitude. It requires many physical operations. The machine must also control errors throughout the sequence. A trillion iterations per second means an entire iteration every picosecond. This illustrative rate has no basis in a hardware benchmark or forecast.
+
+Each iteration uses the state produced by the preceding one. Splitting the space across a million independent machines shrinks each part by a million but its square root by only a thousand. [NIST’s quantum FAQ](https://csrc.nist.gov/Projects/post-quantum-cryptography/faqs) explains why this matters for practical comparisons.
+
+## 12. A race against the age of the universe
+
+Give each of $m$ machines a disjoint, roughly equal share of the key space. Exactly one share contains the target. Assume the machines run concurrently at $r$ steps per second each, with negligible rounding and verification costs. The 50% times in years are
+
+```math
+T_{\mathrm{C}}=\frac{N}{2mrY},\qquad
+T_{\mathrm{Q}}\approx\frac{\pi}{8rY}\sqrt{\frac{N}{m}}.
+```
+
+| Machines | Steps per second each | Classical years | Grover years |
+|---|---|---|---|
+| One | $10^{12}$ | $1.83\times10^{57}$ | $4.23\times10^{18}$ |
+| One million | $10^{12}$ | $1.83\times10^{51}$ | $4.23\times10^{15}$ |
+| One trillion | $10^{12}$ | $1.83\times10^{45}$ | $4.23\times10^{12}$ |
+| One trillion | $10^{18}$ | $1.83\times10^{39}$ | $4.23\times10^{6}$ |
+
+In the third row, even a trillion ideal quantum machines each completing a full iteration every picosecond need about 307 times the age of the universe. The final row forces the model below that reference by assuming another millionfold speedup per machine. It illustrates how strongly the answer depends on the inputs.
+
+### Why 128 appears in three different places
+
+The [3Blue1Brown lesson](https://www.3blue1brown.com/lessons/256-bit-security/) imagines matching a **particular** SHA-256 digest. A collision lets **any two** distinct inputs match. With $q$ hashes there are $q(q-1)/2$ pairs to compare. For independent uniform outputs the expected number of matching pairs is
+
+```math
+\frac{q(q-1)}{2\cdot 2^{256}}.
+```
+
+That count becomes substantial around $2^{128}$ hashes. [NIST distinguishes](https://csrc.nist.gov/projects/hash-functions) 128-bit collision resistance from 256-bit preimage resistance for SHA-256. Grover reaches a similar exponent for a different reason, quantum amplitude amplification. A hash collision supplies no AES key.
+
+Keyvault’s [GCM authentication tag](https://csrc.nist.gov/pubs/sp/800/38/d/final) is also 128 bits. A single tag alone cannot uniquely identify a 256-bit key in general. Forging a message and recovering a key have different success criteria. Neither estimate covers IV reuse, a stolen backup key, a weak local passphrase or an unlocked device. The elliptic-curve signatures in sections 4 and 6 need their own quantum security assessment.
