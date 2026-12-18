@@ -12,6 +12,7 @@ export const download = (data: Record<string, any>, filename: string): void => {
   a.href = url;
   a.download = filename;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
 /**

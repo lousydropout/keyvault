@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Keyvault Password Manager",
-  "version": "0.3.3",
-  "description": "A blockchain-based password manager.",
+  "version": "0.4.0",
+  "description": "An encrypted password manager with GitHub or blockchain storage.",
   "permissions": ["storage", "activeTab", "tabs", "browserSettings"],
   "host_permissions": [
     "http://localhost:5173/*",

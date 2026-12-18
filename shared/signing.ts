@@ -46,7 +46,7 @@ function signingHandle(publicKey: string, key: CryptoKey, active: () => boolean)
   } };
 }
 
-async function verify(publicKey: string, signature: string, text: string) {
+export async function verify(publicKey: string, signature: string, text: string) {
   const key = await crypto.subtle.importKey("raw", bytes(publicKey, 32), "Ed25519", false, ["verify"]);
   if (!await crypto.subtle.verify("Ed25519", key, bytes(signature, 64), encoder.encode(text)))
     throw new Error("Invalid signature");

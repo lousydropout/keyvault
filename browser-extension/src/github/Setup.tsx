@@ -1,0 +1,128 @@
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Check, Download, Github, LockKeyhole } from "lucide-react";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { useCryptoKeyManager } from "../hooks/useCryptoKey";
+import { createVaultBackup, openVaultKeys, type VaultBackup } from "../sync/vaultKeys";
+import { download } from "../utils/utility";
+import { failure, github, GitHubError, sameRepository, type Repository } from "./api";
+import { Connect } from "./Connect";
+import { install, type SetupMode } from "./storage";
+
+export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () => void }) {
+  const [stored] = useCryptoKeyManager();
+  const [mode, setMode] = useState<SetupMode>(moving ? "move" : "create");
+  const [provision, setProvision] = useState(false);
+  const [created, setCreated] = useState<Repository>();
+  const [name, setName] = useState("keyvault");
+  const [account, setAccount] = useState<{owner: string; token: string}>();
+  const [repo, setRepo] = useState<Repository>();
+  const [candidate, setCandidate] = useState<VaultBackup>();
+  const [downloaded, setDownloaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const active = () => mounted.current;
+  const backup = moving ? stored : candidate;
+  const creating = mode === "create" || moving;
+  function reset(next: SetupMode, createRepo = false) {
+    setMode(next); setProvision(createRepo); setCreated(undefined); setAccount(undefined);
+    setRepo(undefined); setCandidate(undefined); setError(""); setDownloaded(false);
+  }
+  async function run(task: () => Promise<void>) {
+    if (busy) return;
+    setBusy(true); setError("");
+    try { await task(); }
+    catch (error) { setError(failure(error)); }
+    finally { setBusy(false); }
+  }
+  async function selectRepository() {
+    if (!account) return;
+    const api = github(account.token, active);
+    if (provision) {
+      const made = await api.create(account.owner, name.trim());
+      setAccount(undefined);
+      setCreated(made);
+      setName(made.name);
+      setProvision(false);
+      return;
+    }
+    const target = await api.inspect(account.owner, name.trim());
+    if (created) sameRepository(created, target);
+    if (mode === "create") setCandidate(await createVaultBackup());
+    setRepo(target);
+  }
+  async function fileSelected(file: File) {
+    setCandidate(undefined);
+    try {
+      if (file.size > 16384) throw new Error();
+      const parsed = JSON.parse(await file.text());
+      await openVaultKeys(parsed, active);
+      setCandidate(parsed);
+    } catch { throw new GitHubError("Choose your original Keyvault backup or legacy encryption key JSON file."); }
+  }
+  const title = moving ? "Move to GitHub" : mode === "create" ? "Create a vault" : "Restore your vault";
+  return <main className="page mx-auto max-w-md">
+    <button className="flex gap-1 items-center text-action w-fit" disabled={busy}
+      onClick={() => repo || account || provision ? reset(mode) : cancel()}><ArrowLeft size={15} />Back</button>
+    <div className="space-y-2">
+      <div className="row"><h1>{title}</h1><Github className="text-violet-300" size={23}/></div>
+      <p className="hint">{moving
+        ? "Copy the vault on this browser to GitHub. This profile will stop using the wallet and blockchain. Existing remote copies stay in place."
+        : "Store encrypted logins, authenticator keys and passkeys in a private GitHub repository. No wallet required."}</p>
+    </div>
+    {!moving && !account && !repo && !created && <div className="segments" role="group" aria-label="GitHub vault">
+      <button aria-pressed={creating} disabled={busy} onClick={() => reset("create")}>New vault</button>
+      <button aria-pressed={!creating} disabled={busy} onClick={() => reset("restore")}>Restore</button>
+    </div>}
+    {!repo && <section className="surface space-y-3">
+      {created && <p role="status" className="text-emerald-300">Created {created.owner}/{created.name}. Revoke the setup token and connect with a new repository token.</p>}
+      <h2>{provision ? "Create a private repository" : "Connect a private repository"}</h2>
+      {!creating && !account && <p className="hint">Use the GitHub account that owns your vault and have your private backup file ready.</p>}
+      {creating && !created && !account && <>
+        <p className="hint">{provision ? "Keyvault will ask you to confirm the account and name before creation."
+          : "Use a dedicated private repo you own. You can create one on GitHub or here in Keyvault."}</p>
+        <Button variant="outline" className="w-full" onClick={() => reset(mode, !provision)}>
+          {provision ? "Use an existing repository" : "Create a repo in Keyvault"}
+        </Button>
+        {!provision && <a className="text-action block" href="https://github.com/new" target="_blank" rel="noreferrer">Create on GitHub ↗</a>}
+      </>}
+      {!account ? <Connect key={mode + String(provision)} setup={provision} onConnect={setAccount} /> : <>
+        <p className="flex items-center gap-1 text-emerald-300"><Check size={16}/>Connected as {account.owner}</p>
+        <label className="field">Repository name
+          <Input value={name} disabled={busy || !!created} onChange={event => setName(event.target.value)} autoComplete="off" spellCheck={false} />
+        </label>
+        {!creating && <label className="flex gap-2 items-start hint"><input type="checkbox" className="mt-1" checked={mode === "legacy"}
+          onChange={e => setMode(e.target.checked ? "legacy" : "restore")} />Import an older backup with numbered .enc files</label>}
+        <Button className="w-full" disabled={busy || !name.trim()} onClick={() => run(selectRepository)}>
+          <LockKeyhole size={15}/>{busy ? "Working…" : provision ? "Create private repository" : "Check repository"}
+        </Button>
+      </>}
+    </section>}
+    {repo && account && <section className="surface space-y-3">
+      <p className="flex items-center gap-2 text-emerald-300"><LockKeyhole size={16}/>{repo.owner}/{repo.name}</p>
+      {creating ? <>
+        <h2>Save your private vault key</h2>
+        <p className="hint">Keep this file somewhere safe, outside GitHub. You’ll need it to restore on another device. Anyone with the file and the repository can read your vault.</p>
+        <Button variant="secondary" className="w-full" disabled={!backup || busy} onClick={() => {
+          if (backup) { download(backup, "keyvault_backup.json"); setDownloaded(true); }
+        }}><Download size={16}/>Download vault backup</Button>
+      </> : <>
+        <h2>Choose your vault backup</h2>
+        <p className="hint">Use the key file from the original browser. Keyvault verifies and decrypts the vault on this device. Keep a separate trusted copy to check that GitHub has the latest edits.</p>
+        <Input type="file" aria-label="Vault backup" accept=".json,application/json" disabled={busy}
+          onChange={e => { const file = e.target.files?.[0]; if (file) void run(() => fileSelected(file)); }} />
+        {mode === "legacy" && <p className="hint">Import the numbered files and create a new signed vault file. The old files stay in place. A missing final file in a legacy backup cannot be detected.</p>}
+      </>}
+      <p className="hint">{mode === "restore" ? "Restore reads the signed vault file." : "Keyvault will add keyvault-v1.json."} Changes sync while the panel is open and unlocked. GitHub sees update times and sizes.</p>
+      <Button className="w-full" disabled={busy || !backup || (creating && !downloaded)}
+        onClick={() => backup && run(() => install(mode, repo, account.token, backup, active))}>
+        {busy ? "Verifying vault…" : moving ? "Switch to GitHub" : creating ? "Create GitHub vault" :
+          mode === "legacy" ? "Import and start sync" : "Restore from GitHub"}
+      </Button>
+    </section>}
+    {error && <p role="alert">{error}</p>}
+    <Button variant="ghost" disabled={busy} onClick={cancel}>Cancel</Button>
+  </main>;
+}

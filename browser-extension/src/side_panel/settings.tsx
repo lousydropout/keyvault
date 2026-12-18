@@ -62,7 +62,7 @@ type ImportStatus =
   | { type: "success"; count: number; skipped: number }
   | { type: "error"; message: string };
 
-export const Settings = () => {
+export const Settings = ({github = false, onGitHub, canMove}: {github?: boolean; onGitHub?: () => void; canMove?: boolean}) => {
   const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
   const [backup, , cryptoKey] = useCryptoKeyManager();
   const [credsByUrl, , confirmedLoaded] = useBrowserStoreLocal<CredsByUrl>(CREDS_BY_URL, {});
@@ -105,7 +105,7 @@ export const Settings = () => {
 
   // Discover chains when pubkey is available
   useEffect(() => {
-    if (!pubkey) {
+    if (github || !pubkey) {
       setChainStatuses([]);
       return;
     }
@@ -123,7 +123,7 @@ export const Settings = () => {
     };
 
     discover();
-  }, [pubkey]);
+  }, [github, pubkey]);
 
   const handleExportCSV = () => {
     const csv = credentialsToCSV(allCreds);
@@ -231,6 +231,7 @@ export const Settings = () => {
   const [exportError, setExportError] = useState(false);
   return <main className="page">
     <h1>Settings</h1>
+    {!github && <>
     <section className="surface space-y-3">
       <h2 className="flex items-center gap-2"><Wallet size={16} className="text-violet-300" />Wallet address</h2>
       <div className="row">
@@ -243,6 +244,13 @@ export const Settings = () => {
       <EnabledChainsSection chainStatuses={chainStatuses} isLoading={isDiscovering} devMode={devMode} />
     </section>
     <GitHubReposSection {...repositories} />
+    {onGitHub && <section className="surface space-y-3">
+      <h2>Change primary storage</h2>
+      <p className="hint">Use a private GitHub repo for sync and restore. This profile will stop checking blockchains. Existing backups stay in place.</p>
+      {!canMove && <p className="hint text-amber-200">Check Sync and turn off automatic server sync before switching.</p>}
+      <Button className="w-full" variant="secondary" disabled={!canMove} onClick={onGitHub}>Move vault to GitHub</Button>
+    </section>}
+    </>}
     <section className="surface space-y-3">
       <h2 className="flex items-center gap-2"><Database size={16} className="text-violet-300" />Import and export</h2>
       <p className="hint">Encrypted JSON includes passwords, authenticator keys and passkeys. Keep your vault backup separately to decrypt it.</p>
@@ -274,12 +282,12 @@ export const Settings = () => {
         Download vault backup
       </Button>
     </section>
-    <section className="surface row">
+    {!github && <section className="surface row">
       <div>
         <label htmlFor="dev-mode" className="flex items-center gap-2 font-medium"><Globe size={16} />Developer mode</label>
         <p className="hint mt-1">Enable localhost for testing.</p>
       </div>
       <Switch id="dev-mode" checked={devMode} onCheckedChange={handleDevModeChange} />
-    </section>
+    </section>}
   </main>;
 };

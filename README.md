@@ -1,10 +1,10 @@
 # Keyvault
 
-Keyvault is a browser password manager that encrypts logins on your device and stores encrypted revisions through smart contracts. The extension can also [generate TOTP and HOTP codes and create or use passkeys](#authenticator-codes-and-passkeys).
+Keyvault encrypts your logins in the browser. Choose a [private GitHub repository](#github-vault) or a blockchain for storage. GitHub works without a wallet, smart contract, sync server or database account. The extension can also [generate TOTP and HOTP codes and create or use passkeys](#authenticator-codes-and-passkeys).
 
 ## Local vault and recovery
 
-The passphrase unlocks the local copy of your vault. On first setup, Keyvault encrypts your saved logins, pending changes, vault key and GitHub settings (including the access token) in this browser. It retains the key used for existing encrypted backups. Setup does not upload anything to GitHub or change files in your repository. After unlocking, use **Sync** to check the repository and **Push** to send encrypted changes.
+The passphrase unlocks the local copy of your vault. On first setup, Keyvault encrypts your saved logins, pending changes, vault key and GitHub settings (including the access token) in this browser. It retains the key used for existing encrypted backups. Protecting this browser alone does not upload anything. Your existing storage choice stays in place until you explicitly switch.
 
 Save the recovery code separately. If you forget your passphrase, select **Use recovery code** on the unlock screen to set a replacement. The code still works after a passphrase reset. It needs the original browser data. Losing both unlock methods can leave unsynced changes inaccessible.
 
@@ -14,8 +14,41 @@ For a new device, keep your [vault backup](docs/reviews/2026-12-13-vault-secret.
 
 1. Keep a current copy of your vault key and an encrypted credential export. A backup of the extension folder contains program files only.
 2. In Chrome, check **Extensions → Keyvault → Details → Loaded from**. Rebuild or copy the Chrome build into that same folder. Close other Keyvault panels, click **Reload** on the existing extension and refresh any open sign-in pages. Loading a separate worktree as a new extension can open a separate vault.
-3. Look for **Keyvault v0.3.3** in the panel. When upgrading from unprotected storage, **Protect this browser** asks for a local passphrase of at least 15 characters. Use the eye beside each field to check what you typed. Reveal or copy the recovery code, save it privately and select **Encrypt local vault**. If you close setup before submitting, save the new code shown the next time you open the panel. Older builds cannot open this encrypted storage. Avoid downgrading in place.
+3. Look for **Keyvault v0.4.0** in the panel. When upgrading from unprotected storage, **Protect this browser** asks for a local passphrase of at least 15 characters. Use the eye beside each field to check what you typed. Reveal or copy the recovery code, save it privately and select **Encrypt local vault**. If you close setup before submitting, save the new code shown the next time you open the panel. Older builds cannot open this encrypted storage. Avoid downgrading in place.
 4. Open **Vault → All** to find your logins. Search checks sites, usernames and notes. **This site** and **Fill** require an exact HTTPS origin. If you have older entries saved as hostnames, use the pencil to edit the website to its full, verified HTTPS address. The panel locks after five minutes of inactivity or when you select **Lock vault**.
+
+## GitHub vault
+
+Choose this option for automatic sync and restore through a personal, private repository on github.com. No GitHub ruleset is required. This mode works directly from the extension. It never needs a wallet, Vercel or Turso.
+
+### Set up or move a vault
+
+1. In a new browser profile, protect the browser and choose **Use GitHub → New vault**. For a vault already in this browser, use **Settings → Move vault to GitHub**. First, check that the logins you want are present, save an encrypted export and turn off automatic server sync if enabled.
+2. Choose a dedicated private repository that you own. You can use [GitHub’s new repository page](https://github.com/new) and select **Private**, or choose **Create a repo in Keyvault**. The in-extension option uses a separate one-day [setup token with Administration write permission](https://docs.github.com/en/rest/repos/repos#create-a-repository-for-the-authenticated-user). Confirm your account and repository name, choose **Create private repository**, then revoke the setup token. Keyvault discards it after creation. Creating the repo on GitHub yourself avoids granting Keyvault that permission.
+3. Use **Create a token on GitHub** to make a [fine-grained repository token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens). Choose **Only select repositories**, select your vault repo and grant **Contents → Read and write**. Paste this token in **Repository token**, choose **Connect GitHub**, enter the repo name only and select **Check repository**.
+4. Select **Download vault backup** and keep that private key file somewhere safe outside the repo. Choose **Create GitHub vault** or **Switch to GitHub**. The extension writes a signed, encrypted file named `keyvault-v1.json` and checks the uploaded bytes. An existing vault file is never replaced during setup.
+5. Open **Sync** and check for **Verified on GitHub**. Migration copies the vault on this browser, including pending edits. This profile stops using blockchain sync. The original chain records and manual backups stay in place.
+
+### Restore on another device
+
+1. Install Keyvault in a fresh profile and protect the browser with a local passphrase. This can differ from the original browser’s passphrase.
+2. Choose **Use GitHub → Restore**. Connect the GitHub account that owns the repo with a repository token, enter its name and choose **Check repository**.
+3. Select the original vault backup JSON from **Settings → Download vault backup**, then **Restore from GitHub**. The extension downloads, verifies and decrypts the history locally. Check **Vault → All** for your logins.
+
+For an older, manual GitHub backup, select **Import an older backup with numbered .enc files** before checking the repo. Select the matching key file and choose **Import and start sync**. Keyvault keeps the originals and creates the signed vault file. Compare the restored entries with a trusted copy because older backups may be incomplete.
+
+| What to keep | What it does |
+| --- | --- |
+| Vault backup JSON | Supplies the private keys for cross-device restore. Anyone with this file and the encrypted records can read the vault. |
+| Browser passphrase and recovery code | Unlock or recover local storage in that browser profile. They cannot decrypt the GitHub vault by themselves. |
+| GitHub access token | Lets Keyvault read and write the repository. Replace expired tokens from **Sync → Disconnect or replace token**. |
+| Independent encrypted export | Lets you recover logins with your vault key if the repository becomes unavailable. Keep GitHub account recovery methods outside this vault too. |
+
+### How GitHub sync works
+
+The panel saves locally first, syncs after changes and checks every minute while open and unlocked. **Sync now** checks immediately. Offline edits stay on this device. When two devices change the same item, use **Sync → Needs review** to pick a version. Disconnecting removes the stored token and leaves local and remote data intact.
+
+Keep the repo private. GitHub sees file sizes and update times. Keyvault checks the repo identity, branch, visibility, signature and previously verified history. A repository owner can still delete or rewrite history. A brand-new device cannot detect every rollback. Updates rewrite the full encrypted file, currently limited to 6 MiB. See [storage design and limits](docs/plans/github-storage.md).
 
 ## Authenticator codes and passkeys
 
@@ -53,7 +86,7 @@ Keyvault creates software passkeys for top-level HTTPS pages using WebAuthn ES25
 ### Sync, backup and removal
 
 - **Sync** transfers authenticator settings and passkeys with the encrypted login. Each HOTP use adds a pending edit. TOTP refreshes and passkey sign-ins do not create new revisions.
-- **Settings → GitHub repositories** configures a private repository and a fine-grained token with Contents read/write access for that repository. **Sync → GitHub Repositories → Push** appends encrypted copies. The extension only checks the file count. It cannot restore directly from GitHub, verify the contents or confirm a blockchain update. A repeated push of pending edits can create additional copies. [GitHub as primary storage](docs/plans/github-storage.md) is a proposal.
+- In blockchain mode, **Settings → GitHub repositories** configures a private repository and a fine-grained token with Contents read/write access for that repository. **Sync → GitHub Repositories → Push** appends encrypted copies. This older upload view only checks the file count. A repeated push of pending edits can create additional copies. Use [GitHub vault](#github-vault) for verified two-way sync and restore.
 - **Settings → Export encrypted JSON** includes the current OTP settings, HOTP counters and passkey private keys. Keep the file separate from **Download vault backup**, which supplies the keys needed to decrypt it. Use **Import CSV or encrypted JSON** to restore credentials with the same vault key. Import skips existing URL and username pairs.
 - **Export unencrypted CSV** omits OTP secrets and passkeys. It skips entries that only contain authenticators.
 - **Edit login → Remove → Update credential** removes a factor from a login. If it is the only sign-in method, add another method first or delete the login. Revoke the old factor on the website too. Removing it from Keyvault leaves earlier encrypted revisions in the append-only history.
@@ -62,7 +95,7 @@ Anyone with both your vault decryption key and your encrypted records can recove
 
 ## Automatic sync
 
-**Leave it off for normal use.** Keyvault saves edits in this browser first. With automatic sync off, the extension sends no new edits to a sync server or Turso. GitHub backups and blockchain publication are separate actions under **Sync → Manual uploads**.
+**This optional server feature applies to blockchain mode only.** GitHub vaults sync directly with GitHub. Keyvault saves edits in this browser first. With automatic sync off, the extension sends no new edits to a sync server or Turso. GitHub backups and blockchain publication are separate actions under **Sync → Manual uploads**.
 
 Use this optional preview to see a pending login change in a second browser before publishing it on-chain. Each browser needs the same wallet address, the same vault keys and access to the same Keyvault sync server. Each profile can have a different local passphrase.
 
@@ -98,7 +131,7 @@ The [sync protocol and encrypted browser journal](docs/plans/sync-protocol.md) a
 
 ## System Architecture
 
-Keyvault consists of three main components that work together to provide a complete password management solution:
+GitHub mode connects the browser extension directly to the GitHub REST API. The diagram below covers blockchain mode.
 
 ```
 ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────┐
@@ -128,7 +161,19 @@ Keyvault consists of three main components that work together to provide a compl
 
 ## Quick Start
 
-### Prerequisites
+### GitHub only
+
+Install Bun and run these commands from the repository root.
+
+```sh
+bun install --frozen-lockfile
+cd browser-extension
+bun run build
+```
+
+Load `browser-extension/dist` as an unpacked extension and follow [GitHub vault setup](#github-vault). For Firefox, run `bun run build-firefox` and follow the [browser instructions](browser-extension/README.md).
+
+### Blockchain development prerequisites
 - Node.js 18+ and bun
 - [Foundry](https://book.getfoundry.sh/getting-started/installation) for local blockchain
 - MetaMask or compatible Web3 wallet
@@ -185,13 +230,13 @@ Keyvault consists of three main components that work together to provide a compl
 ## Purpose and Security Model
 
 ### Core Purpose
-Keyvault provides a blockchain-based solution for securely storing, managing, and accessing encrypted credentials. It leverages blockchain's inherent security features (transparency, immutability, tamper resistance) while maintaining user privacy through client-side encryption.
+Keyvault encrypts revisions locally and syncs them through the storage provider chosen by the user.
 
 ### Security Approach
 - **Client-Side Encryption**: All encryption/decryption occurs in the browser extension using AES-GCM
-- **Append-Only Storage**: Prevents race conditions and ensures data consistency across devices
+- **Revision history** retains earlier encrypted changes. GitHub mode checks for concurrent edits and rollback against the local checkpoint.
 - **Public Key Infrastructure**: Enables secure sharing of credentials between users
-- **Wallet-Based Authentication**: Uses blockchain wallet signatures for access control
+- **Blockchain publication** requires wallet approval. GitHub mode uses repository authorization instead.
 
 ## Data Structure and Storage
 

@@ -4,7 +4,7 @@ import browser from "webextension-polyfill";
 import { generateKey, unwrapKey, wrapKey, base64ToBuffer, bufferToBase64 } from "./encryption";
 
 export const HEADER = "localVaultV1";
-const fields = ["automaticCacheV1", "syncSigningV1", "publicationV1", "syncJournalV1", "jwk", "pendingCreds", "credsByUrl", "credentials", "keypairs",
+const fields = ["githubPrimaryV1", "automaticCacheV1", "syncSigningV1", "publicationV1", "syncJournalV1", "jwk", "pendingCreds", "credsByUrl", "credentials", "keypairs",
   "secretShares", "private_key", "githubRepos", "credToBeEdited"];
 export const protectedField = (key: string) => fields.includes(key);
 type Header = { version: 1; password: string; recovery: string };

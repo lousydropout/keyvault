@@ -75,7 +75,7 @@ export async function decodeEntry(key: CryptoKey, scope: Scope, entry: string) {
   return { row, credential: await authenticate(key, scope, row) };
 }
 
-function validateCredential(value: unknown): asserts value is Cred {
+export function validateCredential(value: unknown): asserts value is Cred {
   check(value && ((isPasswordCred(value) && value.type === 0 && typeof value.url === "string") ||
     (isKeypairCred(value) && value.type === 1) || (isSecretShareCred(value) && value.type === 2) ||
     (isContactCred(value) && value.type === 3)) &&

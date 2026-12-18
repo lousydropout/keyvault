@@ -136,7 +136,7 @@ export const GitHubSyncView = ({
         </div>
       )}
 
-      <p className="hint mb-2">Push adds encrypted files. Keyvault counts files here. It can’t restore from GitHub or verify the contents.</p>
+      <p className="hint mb-2">Push adds numbered, encrypted files. This list only checks file counts. To import these files, use GitHub → Restore in a new profile.</p>
       <p className="hint mb-3">Changes stay pending for the blockchain. Pushing again can create duplicate copies.</p>
       <div className="space-y-3">
         {repoUrls.map((url) => (

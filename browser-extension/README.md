@@ -9,7 +9,13 @@ See the [setup, sign-in and backup guide](../README.md#authenticator-codes-and-p
 
 The panel binds each request to the active top-level HTTPS origin, checks the relying party domain against public and private suffixes and requires fresh local passphrase verification. Registration saves the encrypted login before returning the public key. The content scripts relay public WebAuthn inputs and responses. Signing happens in the unlocked extension panel.
 
-## Automatic sync
+## GitHub primary storage
+
+After local setup, choose **Use GitHub** for wallet-free creation and restore. To move the current vault, use **Settings → Move vault to GitHub**. Follow the [repository setup, sync and restore instructions](../README.md#github-vault). The default build supports fine-grained tokens. Keep the vault backup JSON outside the repository.
+
+For optional [GitHub OAuth device sign-in](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow), register an OAuth app with device flow enabled. Build with `VITE_GITHUB_CLIENT_ID=YOUR_PUBLIC_CLIENT_ID bun run build` from this directory. Never put a client secret in an extension. The device flow requests the broad `repo` scope. For single-repository access, use a fine-grained token. Reconnect when access expires.
+
+## Automatic sync in blockchain mode
 
 Optional and off by default. Local edits stay in this browser until you choose a destination. **Sync → Set up automatic sync** lets two unlocked panels share pending encrypted edits. The local test uses SQLite. An existing server can use Turso. GitHub pushes and wallet transactions remain manual. See the [setup steps and test with two browser profiles](../README.md#automatic-sync).
 
@@ -48,10 +54,11 @@ bun run test
 bunx playwright-core install chromium
 bun run test:authenticators
 bun run test:automatic-sync
+bun run test:github-vault
 node frontend/test/e2e/panel.mjs
 ```
 
-The panel test seeds synthetic legacy storage, checks in-place encryption and verifies the login editor, search, GitHub settings, sync and message tools at 320, 360 and 480 pixels. Set `PANEL_SCREENSHOTS` to a local directory to save sample previews. The automatic sync test uses two disposable profiles and a temporary SQLite database on loopback port 8787. Stop any local test server before running it. All three browser tests accept `KEYVAULT_DIST` to test a specific unpacked Chrome build in a temporary profile.
+The panel test seeds synthetic legacy storage, checks in-place encryption and verifies the login editor, search, GitHub settings, sync and message tools at 320, 360 and 480 pixels. Set `PANEL_SCREENSHOTS` to a local directory to save sample previews. The automatic sync test uses two disposable profiles and a temporary SQLite database on loopback port 8787. Stop any local test server before running it. The GitHub test uses a mock API and disposable profiles. All four browser tests accept `KEYVAULT_DIST` to test a specific unpacked Chrome build in a temporary profile.
 
 ### Running Tests
 
@@ -113,11 +120,11 @@ Then, to install the add-on,
 2. Ensure that `Developer mode` is `enabled`.
 3. Click on `Load unpacked` and select the `keyvault/browser-extension/dist/` directory.
 
-For an existing installation, [upgrade the same unpacked folder](../README.md#upgrading-an-unpacked-extension) and use **Reload**. Verify **v0.3.3** in the panel before setting up a passphrase. Keep your recovery code and vault backup separately. A previous build cannot read migrated storage.
+For an existing installation, [upgrade the same unpacked folder](../README.md#upgrading-an-unpacked-extension) and use **Reload**. Verify **v0.4.0** in the panel before setting up a passphrase. Keep your recovery code and vault backup separately. A previous build cannot read migrated storage.
 
 ## Credential Storage Architecture
 
-KeyVault uses a dual-storage system to track credentials at different stages of their lifecycle:
+GitHub mode uses a signed encrypted revision log and a local checkpoint. See the [GitHub storage design](../docs/plans/github-storage.md). The sections below describe blockchain mode.
 
 ### Storage Keys
 

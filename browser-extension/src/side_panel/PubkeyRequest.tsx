@@ -1,3 +1,4 @@
+import { Github, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PUBKEY } from "@/constants/hookVariables";
@@ -11,10 +12,11 @@ const isValidPublicKey = (publicKey: string): boolean => {
 };
 
 type PubkeyRequestProps = {
+  onGitHub: () => void;
   setStep: (step: number) => void;
 };
 
-export const PubkeyRequest = ({ setStep }: PubkeyRequestProps) => {
+export const PubkeyRequest = ({ setStep, onGitHub }: PubkeyRequestProps) => {
   const [pubkey, setPubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
   const [errorMessage, setErrorMessage] = useState<string>("");
 
@@ -50,10 +52,17 @@ export const PubkeyRequest = ({ setStep }: PubkeyRequestProps) => {
 
   return (
     <div className="page">
-      <h1>Connect a wallet</h1>
-      <h2 className="hint">
+      <h1>Choose your storage</h1>
+      <section className="surface space-y-3">
+        <h2 className="flex gap-2 items-center"><Github size={18} className="text-violet-300" />GitHub</h2>
+        <p className="hint">Create or restore an encrypted vault in a private repository. No wallet required.</p>
+        <Button className="w-full" onClick={onGitHub}>Use GitHub</Button>
+      </section>
+      <section className="surface space-y-3">
+      <h2 className="flex gap-2 items-center"><Wallet size={18} className="text-violet-300" />Blockchain</h2>
+      <p className="hint">
         Enter the public wallet address for chain sync. Never enter a private key or seed phrase.
-      </h2>
+      </p>
       <Input
         type="text"
         placeholder="0x..."
@@ -62,10 +71,11 @@ export const PubkeyRequest = ({ setStep }: PubkeyRequestProps) => {
           if (event.key === "Enter") handleSetPubkey();
         }}
       />
-      <Button onClick={handleSetPubkey}>
+      <Button variant="secondary" className="w-full" onClick={handleSetPubkey}>
         Confirm
       </Button>
       {errorMessage && <p role="alert">{errorMessage}</p>}
+      </section>
     </div>
   );
 };

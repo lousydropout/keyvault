@@ -1,3 +1,6 @@
+import { GitHubSetup } from "../github/Setup";
+import { GitHubDashboard } from "../github/Dashboard";
+import { GITHUB_DASHBOARD } from "../constants/steps";
 import { AutomaticSync } from "../components/AutomaticSync";
 import { cacheField, type Connection } from "../sync/browserSync";
 import { VaultGate } from "./VaultGate";
@@ -48,7 +51,17 @@ import { Hex } from "viem";
 import { hardhat } from "viem/chains";
 
 export const Root = () => {
-  const [step, setStep] = useBrowserStoreLocal<number>(STEP, WELCOME);
+  const [step, , loaded, error] = useBrowserStoreLocal<number>(STEP, WELCOME);
+  const [github, setGitHub] = useState(false);
+  if (error) return <p role="alert">Could not read local vault settings.</p>;
+  if (!loaded) return null;
+  if (step === GITHUB_DASHBOARD) return <GitHubDashboard />;
+  if (github) return <GitHubSetup moving={step === DASHBOARD} cancel={() => setGitHub(false)} />;
+  return <WalletRoot onGitHub={() => setGitHub(true)} />;
+};
+
+const WalletRoot = ({ onGitHub }: { onGitHub: () => void }) => {
+  const [step, setStep, stepLoaded] = useBrowserStoreLocal<number>(STEP, WELCOME);
   const [view] = useBrowserStore<View>(VIEW, "Current Page");
   const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
   const [_jwk, _setJwk, cryptoKey, , , keys] = useCryptoKeyManager();
@@ -232,7 +245,7 @@ export const Root = () => {
   return (
     <>
       {/* 1. Enter pubkey */}
-      {step === WELCOME && <PubkeyRequest setStep={setStep} />}
+      {stepLoaded && step === WELCOME && <PubkeyRequest setStep={setStep} onGitHub={onGitHub} />}
 
       {/* 2. Setup encryption key */}
       {step === SETUP_ENCRYPTION_KEY && (
@@ -266,7 +279,7 @@ export const Root = () => {
           )}
           {view === "All Credentials" && <Credentials />}
           {view === "Current Page" && <Credentials />}
-          {view === "Settings" && <Settings />}
+          {view === "Settings" && <Settings onGitHub={onGitHub} canMove={cacheLoaded && !cacheFailure && !connection} />}
           {view === "New Credential" && <AddCred />}
           {view === "Edit Credential" && <EditCred />}
           {view === "Generate Keypair" && <GenerateKeypair />}

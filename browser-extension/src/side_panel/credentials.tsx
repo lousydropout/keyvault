@@ -16,12 +16,12 @@ import { useChain } from "./chain";
 import { CredentialCard } from "./credentialCard";
 import { PasskeyControl } from "./passkeys";
 
-export const Credentials = () => {
+export const Credentials = ({github = false}: {github?: boolean}) => {
   const [confirmed, , loaded, loadError] = useBrowserStoreLocal<CredsByUrl>(CREDS_BY_URL, {});
   const [pending, , pendingLoaded, pendingError] = useBrowserStoreLocal<Cred[]>(PENDING_CREDS, []);
   const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
   const [, setNumEntries] = useBrowserStoreLocal<number>(NUM_ENTRIES, -1);
-  const [view, setView] = useBrowserStore<View>(VIEW, "Current Page");
+  const [view, setView] = useBrowserStore<View>(VIEW, github ? "All Credentials" : "Current Page");
   const { chainId } = useChain();
   const [tab, origin] = useCurrentTab();
   const [search, setSearch] = useState("");
@@ -65,7 +65,7 @@ export const Credentials = () => {
         <button aria-pressed={thisSite} onClick={() => setScope("site")} disabled={!origin}
           title={origin ?? "Open an HTTPS page to match logins and use passkeys"}>This site ({site.length})</button>
       </div>
-      {pubkey && <button className="icon-button" onClick={refreshVault} disabled={refresh === "Checking chain…"}
+      {!github && pubkey && <button className="icon-button" onClick={refreshVault} disabled={refresh === "Checking chain…"}
         title="Refresh from chain" aria-label="Refresh from chain"><RefreshCw size={16} /></button>}
     </div>
     {refresh && <p role="status" className="hint">{refresh}</p>}

@@ -25,7 +25,7 @@ const tools = [
   ["Encrypt / decrypt", Mail, "Encrypt message"],
 ] as const;
 
-export const Header = () => {
+export const Header = ({github = false}: {github?: boolean}) => {
   const [view, setView] = useBrowserStore<View>(VIEW, "Current Page");
   const active = view === "Settings" || view === "Sync" ? view :
     view === "Encrypt message" || view === "Generate Keypair" ? "Tools" : "Vault";
@@ -33,12 +33,12 @@ export const Header = () => {
     "flex flex-col gap-1 py-2 items-center text-xs font-medium border-b-2 hover:text-violet-200 " +
     (label === active ? "border-violet-400 text-violet-300" : "border-transparent text-muted-foreground");
   useEffect(() => { window.scrollTo(0, 0); }, [view]);
-  return <nav aria-label="Main" className="sticky top-0 z-10 grid grid-cols-4 bg-background border-b px-3">
+  return <nav aria-label="Main" className="sticky top-0 z-10 grid bg-background border-b px-3" style={{gridTemplateColumns: github ? "repeat(3,1fr)" : "repeat(4,1fr)"}}>
     {tabs.map(([label, Icon, target]) => <button key={label} className={style(label)}
       aria-current={active === label ? "page" : undefined} onClick={() => setView(target)}>
       <Icon size={18} />{label}
     </button>)}
-    <DropdownMenu>
+    {!github && <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button className={style("Tools")} aria-current={active === "Tools" ? "page" : undefined}>
           <Wrench size={18} />Tools
@@ -50,6 +50,6 @@ export const Header = () => {
           <Icon size={16} />{label}
         </DropdownMenuItem>)}
       </DropdownMenuContent>
-    </DropdownMenu>
+    </DropdownMenu>}
   </nav>;
 };

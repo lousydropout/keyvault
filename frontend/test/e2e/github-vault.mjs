@@ -1,0 +1,421 @@
+// Run against a built extension. All GitHub calls go to the in-memory fixture.
+// Never obtain a real token, create a remote repo or contact a wallet.
+import { chromium } from "playwright-core";
+import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { mkdir, mkdtemp, rm, readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import assert from "node:assert/strict";
+
+const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
+const { encode } = createRequire(resolve("browser-extension/package.json"))("@msgpack/msgpack");
+let legacyFile;
+const temp = await mkdtemp(join(tmpdir(), "keyvault-github-"));
+const profiles = [],
+  errors = [],
+  writes = [];
+const device = process.env.GITHUB_TEST_DEVICE === "1";
+let polls = 0;
+const setupToken = "synthetic-one-time";
+const repoToken = "synthetic-repo-token";
+const otp = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+const passphrase = "synthetic passphrase for tests";
+const owner = "demo-user";
+const repo = {
+  id: 143,
+  full_name: owner + "/keyvault",
+  default_branch: "main",
+  private: true,
+  visibility: "private",
+};
+const base = "/repos/" + repo.full_name;
+const path = "keyvault-v1.json";
+const backup = join(temp, "backup.json");
+let exists = false,
+  file,
+  offline = false;
+
+async function routeGitHub(route) {
+  const request = route.request(),
+    url = new URL(request.url());
+  if (url.origin === "https://github.com" && device) {
+    const params = new URLSearchParams(request.postData());
+    assert.equal(params.get("client_id"), "synthetic-client");
+    assert.equal(params.has("client_secret"), false);
+    if (url.pathname === "/login/device/code") {
+      assert.equal(params.get("scope"), "repo");
+      return route.fulfill({
+        json: {
+          user_code: "DEMO-CODE",
+          device_code: "test-device",
+          verification_uri: "https://github.com/login/device",
+          interval: 5,
+          expires_in: 120,
+        },
+      });
+    }
+    assert.equal(url.pathname, "/login/oauth/access_token");
+    assert.equal(params.get("device_code"), "test-device");
+    return route.fulfill({
+      json: ++polls === 1 ? { error: "authorization_pending" } : { access_token: repoToken },
+    });
+  }
+  if (url.origin !== "https://api.github.com") {
+    errors.push("Unexpected network access to " + url.host);
+    return route.abort();
+  }
+  if (offline) return route.abort();
+  const token = request.headers().authorization;
+  const send = (json, status = 200) => route.fulfill({ status, json });
+  const action = request.method() + " " + url.pathname;
+  if (action === "GET /user") return send({ login: owner });
+  if (action === "POST /user/repos") {
+    assert(!exists);
+    assert.equal(token, "Bearer " + setupToken);
+    assert.deepEqual(request.postDataJSON(), { name: "keyvault", private: true, auto_init: true });
+    exists = true;
+    return send(repo, 201);
+  }
+  assert.equal(token, "Bearer " + repoToken);
+  if (!exists) return send({}, 404);
+  if (action === "GET " + base) return send(repo);
+  if (action === "GET " + base + "/commits/main") return send({ sha: "a".repeat(40) });
+  if (action === "GET " + base + "/contents/entries") {
+    assert.equal(url.searchParams.get("ref"), "a".repeat(40));
+    return send([{ name: "0.enc", type: "file" }]);
+  }
+  if (action === "GET " + base + "/contents/entries/0.enc") {
+    assert.equal(url.searchParams.get("ref"), "a".repeat(40));
+    return send(legacyFile);
+  }
+  if (action === "GET " + base + "/contents/" + path) {
+    assert.equal(request.headers().accept, "application/vnd.github.object+json");
+    assert.equal(url.searchParams.get("ref"), "main");
+    return file ? send(file) : send({}, 404);
+  }
+  if (action === "PUT " + base + "/contents/" + path) {
+    assert(repo.private);
+    const body = request.postDataJSON();
+    assert.equal(body.branch, "main");
+    if (body.sha !== file?.sha) return send({}, 409);
+    const bytes = Buffer.from(body.content, "base64");
+    const sha = createHash("sha1").update(bytes).digest("hex");
+    assert.deepEqual(Object.keys(JSON.parse(bytes)).sort(), ["ciphertext", "format", "iv", "signature"]);
+    file = { sha, content: body.content, type: "file", path, size: bytes.length, encoding: "base64" };
+    writes.push(bytes.toString());
+    return send({ content: { sha } }, 201);
+  }
+  throw Error("Unexpected route " + action);
+}
+
+async function preview(panel, label) {
+  for (const width of [320, 480, 360]) {
+    await panel.setViewportSize({ width, height: 850 });
+    assert(
+      await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      label + " overflow at " + width,
+    );
+  }
+  if (process.env.PANEL_SCREENSHOTS) {
+    await mkdir(process.env.PANEL_SCREENSHOTS, { recursive: true });
+    await panel.screenshot({ path: join(process.env.PANEL_SCREENSHOTS, label + ".png"), fullPage: true });
+  }
+}
+
+async function profile(moving = false) {
+  const ctx = await chromium.launchPersistentContext("", {
+    channel: "chromium",
+    headless: true,
+    args: [
+      "--disable-extensions-except=" + dist,
+      "--load-extension=" + dist,
+      "--host-resolver-rules=MAP * ~NOTFOUND",
+    ],
+  });
+  profiles.push(ctx);
+  ctx.setDefaultTimeout(10500);
+  const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+  const panel = ctx.pages()[0];
+  panel.on("pageerror", (e) => errors.push(e.message));
+  await ctx.route(/^https?:/, async (route) => {
+    try {
+      await routeGitHub(route);
+    } catch (error) {
+      errors.push(error.message);
+      await route.abort();
+    }
+  });
+  if (moving)
+    await worker.evaluate(async () => {
+      const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, [
+        "encrypt",
+        "decrypt",
+      ]);
+      const old = {
+        id: 101,
+        url: "previous.test",
+        username: "prior login",
+        password: "prior password",
+        description: "",
+        version: 1,
+        type: 0,
+        timestamp: 1500,
+        isDeleted: false,
+      };
+      await chrome.storage.local.set({
+        step: "3",
+        jwk: JSON.stringify(await crypto.subtle.exportKey("jwk", key)),
+        credsByUrl: JSON.stringify({ "previous.test": [[old]] }),
+        pendingCreds: JSON.stringify([{ ...old, id: 102, url: "queued.test", username: "pending login" }]),
+      });
+    });
+  await panel.setViewportSize({ width: 360, height: 850 });
+  await panel.goto("chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html");
+  const button = (name) => panel.getByRole("button", { name, exact: true });
+  const click = (name) => button(name).click();
+  const visible = (text) => panel.getByText(text, { exact: true }).first().waitFor();
+  await panel.getByRole("checkbox").check();
+  await panel.locator("[name=password]").fill(passphrase);
+  await panel.locator("[name=confirm]").fill(passphrase);
+  await click("Encrypt local vault");
+  if (moving) {
+    await click("Settings");
+    await click("Move vault to GitHub");
+  } else {
+    await button("Use GitHub").waitFor();
+    await preview(panel, "storage-choice");
+    await click("Use GitHub");
+  }
+  async function connect(creating = false) {
+    await panel
+      .getByLabel(creating ? "One-time setup token" : "Repository token", { exact: true })
+      .fill(creating ? setupToken : repoToken);
+    await click("Connect GitHub");
+    await button(creating ? "Create private repository" : "Check repository").waitFor();
+  }
+  async function download(file) {
+    const wait = panel.waitForEvent("download");
+    await click("Download vault backup");
+    await (await wait).saveAs(file);
+  }
+  return { worker, panel, click, visible, connect, download, button };
+}
+async function waitForWrites(n) {
+  for (let i = 0; i < 80 && writes.length < n; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(writes.length, n, errors.join(", "));
+}
+async function checkDisk(p) {
+  const stored = await p.worker.evaluate(() => chrome.storage.local.get(null));
+  assert.equal(stored.step, "4");
+  assert.equal(stored.pubkey, undefined);
+  for (const field of ["jwk", "pendingCreds", "githubPrimaryV1"]) assert.equal(stored[field].sealed, 1);
+  for (const secret of [setupToken, repoToken, otp, passphrase, "demo-login", "synthetic-password"])
+    assert(!JSON.stringify(stored).includes(secret));
+}
+async function restore(fileName) {
+  const b = await profile();
+  await b.click("Restore");
+  await b.connect();
+  await b.click("Check repository");
+  if (fileName === backup) {
+    const valid = file;
+    const tampered = JSON.parse(Buffer.from(valid.content, "base64").toString());
+    tampered.signature = "00".repeat(64);
+    file = { ...valid, content: Buffer.from(JSON.stringify(tampered)).toString("base64") };
+    await b.panel.getByLabel("Vault backup").setInputFiles(fileName);
+    await b.click("Restore from GitHub");
+    await b.panel.getByText(/Could not verify this GitHub vault/).waitFor();
+    const before = await b.worker.evaluate(() =>
+      chrome.storage.local.get(["jwk", "githubPrimaryV1", "pendingCreds"]),
+    );
+    assert.deepEqual(before, {});
+    file = valid;
+    console.log("PASS rejected a tampered restore before saving the key, token or credentials");
+  } else await b.panel.getByLabel("Vault backup").setInputFiles(fileName);
+  await b.click("Restore from GitHub");
+  await b.visible("Credentials");
+  return b;
+}
+
+try {
+  const a = await profile();
+  await preview(a.panel, "github-new");
+  await a.click("Create a repo in Keyvault");
+  await a.connect(true);
+  await preview(a.panel, "github-create");
+  await a.click("Create private repository");
+  if (device) {
+    await a.panel.getByText("Sign in with a GitHub device code").click();
+    await a.click("Get device code");
+    await a.visible("DEMO-CODE");
+    await a.button("Check repository").waitFor({ timeout: 18000 });
+    assert.equal(polls, 2);
+    console.log("PASS device approval with a public OAuth client ID");
+  } else await a.connect();
+  await a.click("Check repository");
+  await a.download(backup);
+  await a.click("Create GitHub vault");
+  await a.visible("Credentials");
+  await checkDisk(a);
+  await a.click("New login");
+  await a.panel.locator("#URL").fill("https://demo.test");
+  await a.panel.locator("#username").fill("demo-login");
+  await a.panel.locator("#password-input").fill("synthetic-password");
+  await a.panel.getByLabel("Authenticator", { exact: true }).fill(otp);
+  await a.click("Add credential");
+  await waitForWrites(2);
+  await a.click("Sync");
+  await a.visible("Verified on GitHub");
+  await preview(a.panel, "github-sync");
+  const saved = JSON.parse(await readFile(backup, "utf8"));
+  for (const secret of [
+    otp,
+    passphrase,
+    repoToken,
+    setupToken,
+    saved.secret,
+    "demo-login",
+    "synthetic-password",
+  ])
+    assert(!writes.join("").includes(secret));
+  console.log("PASS created a private repository, signed and uploaded a login and OTP without a wallet");
+  const b = await restore(backup);
+  await b.visible("demo-login");
+  await b.button("Copy one-time code").waitFor();
+  await checkDisk(b);
+  await b.click("Edit login");
+  assert.equal(await b.panel.locator("#password-input").inputValue(), "synthetic-password");
+  await b.panel.locator("#username").fill("second device");
+  await b.click("Update credential");
+  await waitForWrites(3);
+  await a.click("Sync now");
+  await a.visible("Verified on GitHub");
+  await a.click("Vault");
+  await a.visible("second device");
+  await a.click("Lock vault");
+  await a.panel.locator("[name=password]").fill(passphrase);
+  await a.click("Unlock");
+  await a.visible("second device");
+  console.log("PASS restored into another profile, synced back and reopened the local vault");
+  await a.click("Sync");
+  await a.panel.getByText("Disconnect or replace token").click();
+  await a.click("Disconnect GitHub");
+  await a.visible("Disconnected");
+  await a.click("Vault");
+  await a.click("Edit login");
+  await a.panel.locator("#username").fill("offline copy");
+  await a.click("Update credential");
+  await b.click("Edit login");
+  await b.panel.locator("#username").fill("remote copy");
+  await b.click("Update credential");
+  await waitForWrites(4);
+  await a.click("Sync");
+  await a.panel.getByLabel("Repository token", { exact: true }).fill(repoToken);
+  await a.click("Connect GitHub");
+  await a.visible("Needs review");
+  await preview(a.panel, "github-review");
+  await a.click("Keep this device");
+  await a.click("Resolve and sync");
+  await waitForWrites(5);
+  await a.visible("Verified on GitHub");
+  await b.click("Sync");
+  await b.click("Sync now");
+  await b.visible("Verified on GitHub");
+  await b.click("Vault");
+  await b.visible("offline copy");
+  console.log("PASS kept both concurrent changes until manual resolution and converged");
+  await a.click("Vault");
+  await a.click("Delete login");
+  await a.click("Confirm delete");
+  await waitForWrites(6);
+  await b.click("Sync");
+  await b.click("Sync now");
+  await b.visible("Verified on GitHub");
+  await b.click("Vault");
+  await b.visible("Your vault is empty");
+  offline = true;
+  await b.click("Sync");
+  await b.click("Sync now");
+  await b.visible("Sync paused");
+  offline = false;
+  repo.private = false;
+  await b.click("Sync now");
+  await b.panel.getByText(/Public, archived/).waitFor();
+  repo.private = true;
+  const newest = file;
+  file = { ...file, content: Buffer.from(writes[1]).toString("base64") };
+  await b.click("Sync now");
+  await b.panel.getByText(/History is missing/).waitFor();
+  file = newest;
+  await b.click("Sync now");
+  await b.visible("Verified on GitHub");
+  assert.equal(writes.length, 6);
+  console.log("PASS propagated deletion and blocked offline, public and rolled-back repository states");
+  for (const context of profiles.splice(0)) await context.close();
+  file = undefined;
+  const c = await profile(true);
+  await c.connect();
+  await c.click("Check repository");
+  await c.download(join(temp, "old.json"));
+  await c.click("Switch to GitHub");
+  await c.click("Vault");
+  await c.visible("prior login");
+  await c.visible("pending login");
+  const d = await restore(join(temp, "old.json"));
+  await d.visible("prior login");
+  await d.visible("pending login");
+  assert.deepEqual(errors, []);
+  console.log("PASS moved and restored both existing and pending credentials. Zero blockchain requests.");
+  for (const context of profiles.splice(0)) await context.close();
+  file = undefined;
+  const key = await crypto.subtle.importKey(
+    "jwk",
+    JSON.parse(await readFile(join(temp, "old.json"), "utf8")),
+    "AES-GCM",
+    false,
+    ["encrypt"],
+  );
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    encode([[1, 0, 999, 1000, false, "legacy.test", "legacy login", "demo", ""]]),
+  );
+  const wire = Buffer.from(iv).toString("base64") + Buffer.from(encrypted).toString("base64");
+  legacyFile = {
+    path: "entries/0.enc",
+    size: wire.length,
+    content: Buffer.from(wire).toString("base64"),
+    type: "file",
+    sha: "b".repeat(40),
+    encoding: "base64",
+  };
+  const legacy = await profile();
+  await legacy.click("Restore");
+  await legacy.connect();
+  await legacy.panel.getByRole("checkbox").check();
+  await legacy.click("Check repository");
+  await legacy.panel.getByLabel("Vault backup").setInputFiles(join(temp, "old.json"));
+  await legacy.click("Import and start sync");
+  await legacy.visible("legacy login");
+  assert.equal(writes.length, 8);
+  assert.deepEqual(errors, []);
+  console.log("PASS imported an older numbered backup at a pinned commit without touching the originals");
+} catch (error) {
+  for (const ctx of profiles) {
+    const panel = ctx.pages()[0];
+    if (panel)
+      console.error(
+        await panel
+          .locator("[role=alert]")
+          .allTextContents()
+          .catch(() => []),
+      );
+  }
+  console.error(errors);
+  throw error;
+} finally {
+  for (const ctx of profiles) await ctx.close();
+  await rm(temp, { force: true, recursive: true });
+}
