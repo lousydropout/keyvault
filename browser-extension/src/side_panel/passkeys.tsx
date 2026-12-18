@@ -2,25 +2,81 @@ import { activeSite } from "../utils/activeSite";
 import { Fingerprint } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { SecretInput } from "@/components/SecretInput";
+import { CREDS_BY_URL, PENDING_CREDS } from "@/constants/hookVariables";
+import { useBrowserStoreLocal } from "@/hooks/useBrowserStore";
+import { useCurrentTab } from "@/hooks/useCurrentTab";
 import { credentialOrigin } from "@/utils/credentialOrigin";
 import {
   createNewPasswordCred, flattenCredsByUrl, isPasswordAdditionCred, updatePasswordCred,
-  type CredsByUrl, type PasswordAdditionCred,
+  getCredsByUrl, mergeCredsByUrl, type Cred, type CredsByUrl, type PasswordAdditionCred,
 } from "@/utils/credentials";
 import { sessionId, sessionExpired, vaultFrequency, verifyPassphrase } from "@/utils/localVault";
 import { withCurrentLogins } from "@/utils/loginStore";
 import { createPasskey, matchesRequest, parsePasskeyRequest, signPasskey, type PasskeyRequest } from "@/utils/passkeys";
 
-type Props = { tabId: number; origin: string; credsUrl: CredsByUrl };
+type Props = { tabId: number; origin: string };
 type Prompt = { id: string; request: PasskeyRequest };
+
+const modes = {
+  automatic: "Keep Keyvault open and unlocked. Requests from the active HTTPS tab appear here, even while you’re in another part of Keyvault.",
+  manual: "Choose Vault → This site → Use passkeys on this tab before starting a request. Switching tabs or leaving This site disconnects it.",
+  disabled: "Your browser handles passkeys. Saved passkeys stay in your vault.",
+};
+type Mode = keyof typeof modes;
+
+function usePasskeyMode() {
+  const [mode, save, loaded, error] = useBrowserStoreLocal<Mode>("passkeyMode", "automatic");
+  // Don't attach while loading or if the profile contains an unknown setting.
+  const valid = Object.hasOwn(modes, mode);
+  return { mode: loaded && valid ? mode : undefined, save, error: error || !valid };
+}
+
+export function PasskeySettings() {
+  const { mode, save, error } = usePasskeyMode();
+  return <section className="surface space-y-3">
+    <h2 className="flex items-center gap-2"><Fingerprint size={17} className="text-violet-300" />Passkeys</h2>
+    <label className="field">Passkey prompts
+      <select className="w-full rounded-lg border border-input bg-background p-2 h-10"
+        value={mode ?? "disabled"} disabled={!mode && !error}
+        onChange={event => void save(event.target.value as Mode)}>
+        <option value="automatic">Automatic</option>
+        <option value="manual">Manual</option>
+        <option value="disabled">Disabled</option>
+      </select>
+    </label>
+    {error && <p role="alert">Could not load or save your passkey setting. Try again.</p>}
+    {mode && <p className="hint">{modes[mode]} {mode !== "disabled" && "You approve each request."}</p>}
+  </section>;
+}
+
+// Mounted only in an unlocked dashboard. The connection survives navigation
+// inside Keyvault, but a new tab or document always gets a fresh session.
+export function AutomaticPasskeys() {
+  const { mode } = usePasskeyMode();
+  return mode === "automatic" ? <ActiveTabPasskeys /> : null;
+}
+
+function ActiveTabPasskeys() {
+  const [tab, origin] = useCurrentTab();
+  return origin && tab?.id !== undefined
+    ? <PasskeyControl key={tab.id + origin} tabId={tab.id} origin={origin} automatic /> : null;
+}
+
+export function ManualPasskeys(props: Props) {
+  const { mode } = usePasskeyMode();
+  return mode === "manual" ? <PasskeyControl {...props} automatic={false} /> : null;
+}
 
 function matchingKeys(logins: PasswordAdditionCred[], request: PasskeyRequest) {
   return logins.flatMap(login => login.passkeys ?? []).filter(key => matchesRequest(request, key));
 }
 
-export function PasskeyControl({ tabId, origin, credsUrl }: Props) {
-  const [enabled, setEnabled] = useState(false);
+function PasskeyControl({ tabId, origin, automatic }: Props & { automatic: boolean }) {
+  const [enabled, setEnabled] = useState(automatic);
   const [ready, setReady] = useState(false);
   const [prompt, setPrompt] = useState<Prompt>();
   const [error, setError] = useState("");
@@ -34,6 +90,9 @@ export function PasskeyControl({ tabId, origin, credsUrl }: Props) {
     let connected = false;
     function disconnect() {
       if (port.current !== connection) return;
+      current.current = undefined;
+      port.current = undefined;
+      setPrompt(undefined);
       setError("Passkeys disconnected. Reload the site and try again.");
       setEnabled(false);
     }
@@ -121,34 +180,62 @@ export function PasskeyControl({ tabId, origin, credsUrl }: Props) {
     }
   }
 
+  if (prompt) return <PasskeyDialog key={prompt.id} request={prompt.request}
+    approve={(password, selection, base) => approve(prompt, password, selection, base)}
+    cancel={native => finish(prompt, { native })} />;
+  if (automatic) return error ? <p className="px-4 pt-3" role="alert">{error}</p> : null;
   return <section className="text-sm space-y-2">
-    {!prompt && <p className="hint">{origin}</p>}
+    <p className="hint">{origin}</p>
     {!enabled ? <Button variant="outline" size="sm" className="bg-accent text-violet-200 border-violet-400/20 w-full" onClick={() => { setError(""); setEnabled(true); }}>
       <Fingerprint size={17} />Use passkeys on this tab
-    </Button> : !prompt ? <div className="flex items-center justify-between gap-2">
+    </Button> : <div className="flex items-center justify-between gap-2">
       <p>{ready ? "Ready. Create a passkey or sign in on the site." : "Connecting…"}</p>
       <Button variant="outline" size="sm" className="border-purple-300/60 bg-transparent text-purple-200" onClick={() => setEnabled(false)}>Stop</Button>
-    </div> :
-      <PasskeyPrompt key={prompt.id} request={prompt.request}
-        logins={flattenCredsByUrl(credsUrl).filter(isPasswordAdditionCred)}
-        approve={(password, selection, base) => approve(prompt, password, selection, base)}
-        cancel={native => finish(prompt, { native })} />}
+    </div>}
     {error && <p role="alert" className="text-red-300">{error}</p>}
   </section>;
 }
 
 type PromptProps = {
   request: PasskeyRequest;
-  logins: PasswordAdditionCred[];
   approve: (password: string, selection: string, base?: PasswordAdditionCred) => Promise<void>;
   cancel: (native: boolean) => void;
 };
 
-function PasskeyPrompt({ request, logins, approve, cancel }: PromptProps) {
+function PasskeyDialog(props: PromptProps) {
+  const { request, cancel } = props;
+  const [confirmed, , loaded, loadError] = useBrowserStoreLocal<CredsByUrl>(CREDS_BY_URL, {});
+  const [pending, , pendingLoaded, pendingError] = useBrowserStoreLocal<Cred[]>(PENDING_CREDS, []);
   const [busy, setBusy] = useState(false);
+  return <AlertDialog open onOpenChange={open => { if (!open && !busy) cancel(false); }}>
+    <AlertDialogContent className="w-[calc(100%-2rem)] max-w-sm max-h-[90vh] overflow-y-auto rounded-xl p-4">
+      <AlertDialogTitle className="flex gap-2 items-center">
+        <Fingerprint size={21} className="text-violet-300" />
+        {request.kind === "create" ? "Create a passkey?" : "Sign in with a passkey?"}
+      </AlertDialogTitle>
+      <AlertDialogDescription asChild>
+        <div className="rounded-lg bg-card p-3 space-y-1">
+          <p className="break-all text-foreground font-medium">{request.origin}</p>
+          <p>Passkey for <strong>{request.rpId}</strong></p>
+          {request.kind === "create" && <p>Account · <bdi>{request.username}</bdi></p>}
+        </div>
+      </AlertDialogDescription>
+      {loadError || pendingError ? <p role="alert">Could not read saved logins.</p> :
+        !loaded || !pendingLoaded ? <p role="status">Checking logins…</p> :
+        <PasskeyPrompt {...props} busy={busy} setBusy={setBusy}
+          logins={flattenCredsByUrl(mergeCredsByUrl(confirmed, getCredsByUrl(pending))).filter(isPasswordAdditionCred)} />}
+      <div className="flex justify-between gap-2">
+        <button type="button" className="text-action" onClick={() => cancel(true)} disabled={busy}>Use browser instead</button>
+        <AlertDialogCancel className="mt-0" disabled={busy}>Deny</AlertDialogCancel>
+      </div>
+    </AlertDialogContent>
+  </AlertDialog>;
+}
+
+function PasskeyPrompt({ request, logins, approve, busy, setBusy }: PromptProps & {
+  logins: PasswordAdditionCred[]; busy: boolean; setBusy: (value: boolean) => void;
+}) {
   const [error, setError] = useState(false);
-  const form = useRef<HTMLFormElement>(null);
-  useEffect(() => { form.current?.scrollIntoView({ block: "nearest" }); }, []);
   const create = request.kind === "create";
   const keys = matchingKeys(logins, request);
   const candidates = logins.filter(login => credentialOrigin(login.url) === request.origin);
@@ -172,10 +259,7 @@ function PasskeyPrompt({ request, logins, approve, cancel }: PromptProps) {
     try { await approve(password, selection, base); }
     catch { setBusy(false); setError(true); }
   }
-  return <form ref={form} className="space-y-3 surface border-violet-400 scroll-mt-16" onSubmit={submit}>
-    <h3 className="font-semibold text-base flex gap-2 items-center"><Fingerprint size={18} className="text-violet-300" />{create ? "Create a passkey" : "Sign in with a passkey"}</h3>
-    <p className="break-all">{request.origin}</p>
-    <p className="break-all">Passkey for <strong>{request.rpId}</strong>{create && <> · <bdi>{request.username}</bdi></>}</p>
+  return <form className="space-y-3" onSubmit={submit}>
     {blocked ? <p role="alert">This site requires verification. Add a passphrase in Settings or use the browser instead.</p> :
       unavailable ? <p role="alert">{create ? "This passkey is already registered." : "No matching passkeys in this vault."}</p> : <>
       <label className="field">{create ? "Save to" : "Account"}
@@ -193,9 +277,5 @@ function PasskeyPrompt({ request, logins, approve, cancel }: PromptProps) {
       {error && <p role="alert" className="text-red-300">Could not verify or complete this request. Check the passphrase and login.</p>}
       <Button type="submit" className="w-full" disabled={!valid || busy}>{busy ? "Verifying…" : create ? "Save passkey" : "Sign in"}</Button>
     </>}
-    <div className="flex justify-between">
-      <button type="button" className="text-action" onClick={() => cancel(true)} disabled={busy}>Use browser instead</button>
-      <button type="button" className="text-action" onClick={() => cancel(false)}>Cancel</button>
-    </div>
   </form>;
 }

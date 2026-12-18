@@ -43,6 +43,7 @@ vi.mock("webextension-polyfill", () => {
       const changes = Object.fromEntries(Object.entries(values).map(([key, newValue]) => [key, { newValue }]));
       queueMicrotask(() => storage.listeners.forEach((listener) => listener(changes, name)));
     },
+    remove: async (key: string) => { delete (name === "local" ? storage.values : storage.session)[key]; },
     clear: async () => {
       if (storage.clearFailure === name) throw new Error("clear failed");
       const previous = name === "local" ? storage.values : storage.session;
@@ -283,9 +284,9 @@ describe("local vault protection", () => {
     closeVault();
     await expect(reveal("pendingCreds", storage.values.pendingCreds)).rejects.toThrow();
     await expect(unlockVault("unlock", "incorrect passphrase")).rejects.toThrow();
-    await expect(unlockVault("recover", passphrase, newRecoveryCode())).rejects.toThrow();
+    await expect(unlockVault("recover", passphrase, newRecoveryCode(), "idle", newRecoveryCode())).rejects.toThrow();
     expect(JSON.stringify(storage.values)).toBe(disk);
-    await unlockVault("recover", "replacement passphrase", code);
+    await unlockVault("recover", "replacement passphrase", code, "idle", newRecoveryCode());
     closeVault();
     await expect(unlockVault("unlock", passphrase)).rejects.toThrow();
     await unlockVault("unlock", "replacement passphrase");

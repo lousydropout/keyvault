@@ -1,15 +1,18 @@
 import { verify } from "../../../shared/signing";
 import { parseVersioned } from "../../../shared/wire";
+import type { Otp } from "../utils/otp";
 import type { Keys } from "../sync/browserSync";
 import { validateCredential } from "../sync/protocol";
 import { credentialRevisionKey, decryptEntry, type Cred } from "../utils/credentials";
 import { decrypt, encrypt, hash } from "../utils/encryption";
-import { GitHubError, type Api, type Repository } from "./api";
+import { GitHubError, snapshotFile, vaultFile, type Api, type Head, type Repository } from "./api";
+import { planAppend, readCatalog, rowsDigest, type Catalog } from "./batches";
 
 const format = "keyvault-github-v1";
-export type Checkpoint = { count: number; digest: string };
-export type Conflict = { id: string; local: Cred; remote: Cred };
-export type Resolution = { version: string; keep: Record<string, "local" | "remote"> };
+export type Checkpoint = { count: number; digest: string; verified?: Record<string, string> };
+type Side = "local" | "remote";
+export type Conflict = { id: string; local: Cred; remote: Cred; raisedCounter?: Partial<Record<Side, string>> };
+export type Resolution = { version: string; keep: Record<string, Side> };
 export type SyncResult = { rows: Cred[]; point: Checkpoint } | { conflicts: Conflict[]; version: string };
 
 function validate(rows: unknown): asserts rows is Cred[] {
@@ -65,7 +68,9 @@ export async function checkpoint(rows: Cred[]): Promise<Checkpoint> {
 }
 
 async function verifyPrefix(point: Checkpoint, rows: Cred[]) {
-  if (rows.length < point.count || (await checkpoint(rows.slice(0, point.count))).digest !== point.digest)
+  const prefix = rows.slice(0, point.count);
+  const digest = point.verified ? await rowsDigest(prefix) : (await checkpoint(prefix)).digest;
+  if (rows.length < point.count || digest !== point.digest)
     throw new GitHubError("History is missing or has been rewritten. Sync stopped. Keep a local export and check the repository.");
 }
 
@@ -79,31 +84,138 @@ function latest(rows: Cred[]) {
   return result;
 }
 
-async function upload(api: Api, repo: Repository, keys: Keys, rows: Cred[], sha?: string) {
-  const contents = await sealHistory(repo, keys, rows);
-  const expected = await api.write(repo, contents, sha);
-  const readback = await api.read(repo);
-  if (readback.sha !== expected || readback.text !== contents)
-    throw new GitHubError("The upload could not be confirmed. Retry to check the latest revision.");
-  return { rows, point: await checkpoint(rows) };
+const login = (row: Cred) => row.type === 0 && !row.isDeleted ? row : undefined;
+function sameFactor(a: Otp, b: Otp) {
+  return a.type === b.type && a.secret === b.secret && a.digits === b.digits && a.algorithm === b.algorithm &&
+    (a.type !== "totp" || (b.type === "totp" && a.period === b.period));
 }
 
-// Creating a file deliberately omits the SHA. GitHub rejects an existing file.
-// A missing file in a linked vault is always an error, never an invitation to recreate it.
-export async function initialize(api: Api, repo: Repository, keys: Keys, rows: Cred[]) {
-  try {
-    return await upload(api, repo, keys, rows);
-  } catch (error) {
-    // A previous attempt might have saved this file just before the panel
-    // closed. Never replace an existing file, even on a retry.
-    if (!(error instanceof GitHubError) || (error.status !== 409 && error.status !== 422)) throw error;
-    try {
-      await api.verify(repo);
-      const previous = await openHistory(repo, keys, (await api.read(repo)).text);
-      if (JSON.stringify(previous) === JSON.stringify(rows)) return { rows, point: await checkpoint(rows) };
-    } catch { /* Keep the original create error for a different or unavailable vault. */ }
-    throw error;
+// Scan both verified histories once. A counter can be higher in an earlier
+// revision than in either tip. Only the new resolution row may be changed.
+function protectCounters(conflicts: Conflict[], rows: Cred[]) {
+  const byId = new Map(conflicts.map(c => [c.id, c]));
+  for (const row of rows) {
+    const otp = login(row)?.otp;
+    if (otp?.type !== "hotp") continue;
+    const conflict = byId.get(item(row));
+    if (!conflict) continue;
+    for (const side of ["local", "remote"] as const) {
+      const chosen = login(conflict[side])?.otp;
+      if (chosen?.type !== "hotp" || !sameFactor(otp, chosen)) continue;
+      if (BigInt(otp.counter) > BigInt(conflict.raisedCounter?.[side] ?? chosen.counter)) {
+        (conflict.raisedCounter ??= {})[side] = otp.counter;
+      }
+    }
   }
+}
+
+export function factorWarnings(conflict: Conflict, side: Side) {
+  const chosen = login(conflict[side]);
+  const other = login(conflict[side === "local" ? "remote" : "local"]);
+  const warnings: string[] = [];
+  const counter = conflict.raisedCounter?.[side];
+  if (counter) warnings.push("HOTP will use the highest known next counter (" + counter + "). A lower counter cannot reset it here.");
+  if (other?.otp) {
+    const type = other.otp.type.toUpperCase();
+    if (!chosen?.otp) warnings.push("Removes the other version’s " + type + " authenticator.");
+    else if (!sameFactor(other.otp, chosen.otp)) warnings.push("Replaces the other version’s " + type + " authenticator. The keys or settings differ.");
+  }
+  for (const key of other?.passkeys ?? []) {
+    if (!chosen?.passkeys?.some(p => p.id === key.id && p.rpId === key.rpId && p.privateKey === key.privateKey))
+      warnings.push("Removes passkey for " + key.rpId + " · " + key.id.slice(0, 8) + ".");
+  }
+  return warnings;
+}
+
+const empty = (): Catalog => ({ parts: [], rows: [], verified: {}, repairs: new Map() });
+const missing = () => new GitHubError("History is missing or has been rewritten. Sync stopped. Keep a local export and check the repository.");
+const bootstrap = JSON.stringify({ format: "keyvault-setup-incomplete" });
+
+async function saved(catalog: Catalog) {
+  const { rows, verified } = catalog;
+  return { rows, point: { count: rows.length, digest: await rowsDigest(rows), verified } as Checkpoint };
+}
+
+async function upload(api: Api, repo: Repository, keys: Keys, head: Head | null, previous: Catalog, additions: Cred[]) {
+  const { index, changes } = await planAppend(api, repo, keys, head, previous, additions);
+  // GitHub's Git Database API needs an initial commit. Never expose a partial
+  // import as a restorable vault if this first write is interrupted.
+  if (!head && changes.size) {
+    await api.write(repo, bootstrap);
+    head = await api.head(repo);
+    if (!head?.index || head.snapshot || head.files.size ||
+        (await api.read(repo, vaultFile, head.sha)).text !== bootstrap) throw missing();
+  }
+  let commit: string | undefined;
+  if (head) commit = await api.publish(repo, head, index, changes);
+  else await api.write(repo, index);
+  const after = await api.head(repo);
+  if (!after || (commit && after.sha !== commit)) throw new GitHubError("The upload could not be confirmed. Retry sync.");
+  const result = await readCatalog(api, repo, keys, after, previous, index);
+  return saved(result);
+}
+
+export async function initialize(api: Api, repo: Repository, keys: Keys, rows: Cred[]) {
+  await api.verify(repo);
+  const head = await api.head(repo);
+  const exists = new GitHubError("A vault already exists. Use Restore or another private repository.", 409);
+  if (head?.snapshot || (head && !head.index && head.files.size)) throw exists;
+  if (head?.index) {
+    const file = await api.read(repo, vaultFile, head.sha);
+    if (file.text !== bootstrap || head.files.size) {
+      // Lost creation response: accept only the exact intended vault.
+      const previous = await readCatalog(api, repo, keys, head);
+      if (await rowsDigest(previous.rows) !== await rowsDigest(rows)) throw exists;
+      return saved(previous);
+    }
+  }
+  return upload(api, repo, keys, head, empty(), rows);
+}
+
+async function snapshot(api: Api, repo: Repository, keys: Keys, head: Head) {
+  if (head.index || head.files.size || !head.snapshot) throw missing();
+  const file = await api.read(repo, snapshotFile, head.sha);
+  if (file.sha !== head.snapshot) throw missing();
+  return openHistory(repo, keys, file.text);
+}
+
+// This receipt is meaningful only when kept independently of the repository.
+// Encrypt the digest too: a public digest could confirm guesses about login data.
+const receiptFormat = "keyvault-checkpoint-v1";
+const receiptText = (repo: Repository, keys: Keys, iv: string, ciphertext: string) =>
+  JSON.stringify([receiptFormat, keys.scope.vault, repo.id, repo.branch, iv, ciphertext]);
+
+export async function createReceipt(repo: Repository, keys: Keys, rows: Cred[], point: Checkpoint) {
+  if (!point.count || rows.length !== point.count) throw new GitHubError("Sync your edits before saving a checkpoint.");
+  await verifyPrefix(point, rows);
+  const { iv, ciphertext } = await encrypt(keys.key, { count: point.count, digest: await rowsDigest(rows) });
+  const signature = await keys.signing.sign(receiptText(repo, keys, iv, ciphertext));
+  return { format: receiptFormat, vault: keys.scope.vault, repository: repo.id, branch: repo.branch, iv, ciphertext, signature };
+}
+
+async function checkReceipt(text: string, repo: Repository, keys: Keys, rows: Cred[]) {
+  try {
+    if (text.length > 16384) throw new Error();
+    const file = JSON.parse(text);
+    if (file.format !== receiptFormat || file.vault !== keys.scope.vault || file.repository !== repo.id ||
+        file.branch !== repo.branch || typeof file.iv !== "string" || typeof file.ciphertext !== "string" ||
+        Object.keys(file).length !== 7) throw new Error();
+    await verify(keys.signing.publicKey, file.signature, receiptText(repo, keys, file.iv, file.ciphertext));
+    const { count, digest } = await decrypt(keys.key, file) as { count: number; digest: string };
+    if (!Number.isSafeInteger(count) || count <= 0 || count > rows.length ||
+        digest !== await rowsDigest(rows.slice(0, count))) throw new Error();
+  } catch {
+    throw new GitHubError("Checkpoint mismatch. Check the receipt, repository and branch for missing or changed history. Nothing was restored.");
+  }
+}
+
+export async function restore(api: Api, repo: Repository, keys: Keys, receipt?: string) {
+  const head = await api.head(repo);
+  if (!head) throw missing();
+  const catalog = head.index ? await readCatalog(api, repo, keys, head) : undefined;
+  const rows = catalog?.rows ?? await snapshot(api, repo, keys, head);
+  if (receipt !== undefined) await checkReceipt(receipt, repo, keys, rows);
+  return catalog ? saved(catalog) : { rows, point: await checkpoint(rows) };
 }
 
 export async function synchronize(api: Api, repo: Repository, keys: Keys,
@@ -111,9 +223,17 @@ export async function synchronize(api: Api, repo: Repository, keys: Keys,
   validate(local);
   await verifyPrefix(point, local);
   await api.verify(repo);
-  const file = await api.read(repo);
-  const remote = await openHistory(repo, keys, file.text);
-  await verifyPrefix(point, remote);
+  const head = await api.head(repo);
+  if (!head) throw missing();
+  if (!head.index && (point.verified || !head.snapshot || head.files.size)) throw missing();
+  const previous = head.index ? await readCatalog(api, repo, keys, head,
+    point.verified && { rows: local.slice(0, point.count), verified: point.verified }) : empty();
+  const remote = head.index ? previous.rows : await snapshot(api, repo, keys, head);
+  if (!point.verified && head.index) {
+    // A second browser upgraded the snapshot. Compare canonical revisions
+    // because tuple decoding can change JSON object key order.
+    if (await rowsDigest(remote.slice(0, point.count)) !== await rowsDigest(local.slice(0, point.count))) throw missing();
+  } else await verifyPrefix(point, remote);
 
   // Recover from a successful write whose acknowledgement was lost. Compare
   // complete revisions so an in-flight edit of the same ID cannot be dropped.
@@ -122,7 +242,9 @@ export async function synchronize(api: Api, repo: Repository, keys: Keys,
   const changes = local.slice(point.count);
   const mine = new Set(changes.map(credentialRevisionKey));
   const additions = changes.filter(row => !other.has(credentialRevisionKey(row)));
-  if (!additions.length) return { rows: remote, point: await checkpoint(remote) };
+  // A verified snapshot still needs its first index even when there are
+  // no pending edits. Only an indexed vault can skip the write here.
+  if (!additions.length && head.index && !previous.repairs.size) return saved(previous);
   const concurrent = latest(unknown.filter(row => !mine.has(credentialRevisionKey(row))));
   const conflicts: Conflict[] = [];
   for (const [id, row] of latest(additions)) {
@@ -131,13 +253,19 @@ export async function synchronize(api: Api, repo: Repository, keys: Keys,
   }
   const merged = [...remote, ...additions];
   if (conflicts.length) {
-    const version = file.sha + "/" + (await checkpoint(local)).digest;
+    protectCounters(conflicts, merged);
+    const version = head.sha + "/" + (await checkpoint(local)).digest;
     if (choice?.version !== version || conflicts.some(c => !["local", "remote"].includes(choice.keep[c.id])))
       return { conflicts, version };
     for (const c of conflicts) {
-      const selected = choice.keep[c.id] === "local" ? c.local : c.remote;
-      merged.push({ ...selected, timestamp: Math.max(Date.now(), c.local.timestamp + 1, c.remote.timestamp + 1) });
+      const side = choice.keep[c.id];
+      const selected = c[side];
+      const counter = c.raisedCounter?.[side];
+      const timestamp = Math.max(Date.now(), c.local.timestamp + 1, c.remote.timestamp + 1);
+      if (counter && selected.type === 0 && !selected.isDeleted && selected.otp?.type === "hotp")
+        merged.push({ ...selected, timestamp, otp: { ...selected.otp, counter } });
+      else merged.push({ ...selected, timestamp });
     }
   }
-  return upload(api, repo, keys, merged, file.sha);
+  return upload(api, repo, keys, head, previous, merged.slice(previous.rows.length));
 }

@@ -45,6 +45,10 @@ try {
   site.on("pageerror", e => console.error("Site", e.message));
   await site.route("**/*", route => route.fulfill({ contentType: "text/html",
     body: '<title>Test RP</title><input autocomplete="username"><input type="password">' }));
+  await site.addInitScript(() => {
+    if (!navigator.credentials) return;
+    window.before = navigator.credentials.get = async () => { throw new DOMException("Browser provider", "NativeFallback"); };
+  });
   await site.goto(origin + "/login?private=never-forward#secret");
   await site.bringToFront();
   const observed = await panel.evaluate(async () => {
@@ -53,9 +57,11 @@ try {
       { type: "FROM_EXTENSION", action: "readOrigin" }, { frameId: 0 })];
   });
   assert.deepEqual(observed, ["undefined", origin]);
-  await site.evaluate(() => { window.before = navigator.credentials.get; });
-  await button("Use passkeys on this tab").click();
-  await panel.getByText(/Ready\. Create/).waitFor();
+  const connected = () => site.waitForFunction(() => navigator.credentials.get !== window.before);
+  const disconnected = () => site.waitForFunction(() => navigator.credentials.get === window.before);
+  const dialog = panel.getByRole("alertdialog");
+  const mode = panel.getByRole("combobox", { name: "Passkey prompts" });
+  await connected();
   const request = (kind, id, rpId = "example.test", userVerification = "required") => site.evaluate(({ kind, id, rpId, userVerification }) => {
     const challenge = new Uint8Array(32).fill(kind === "create" ? 1 : 2);
     const list = id ? [{ type: "public-key", id: Uint8Array.fromBase64(id, { alphabet: "base64url" }) }] : [];
@@ -89,6 +95,22 @@ try {
   };
   await request("get", null, "example.org");
   assert.equal(await result(), "NotAllowedError");
+  await request("get");
+  await button("Use browser instead").click();
+  assert.equal(await result(), "NativeFallback");
+  // Automatic handling is independent of the current panel screen.
+  await button("Settings").click();
+  await mode.waitFor();
+  assert.equal(await mode.inputValue(), "automatic");
+  await request("create");
+  await dialog.getByText(origin, { exact: true }).waitFor();
+  await button("Save passkey").waitFor();
+  assert.equal(await dialog.evaluate(() => document.activeElement.textContent), "Deny");
+  await panel.keyboard.press("Escape");
+  assert.equal(await result(), "NotAllowedError");
+  await mode.waitFor();
+  await button("Vault").click();
+  await panel.getByRole("button", { name: /^All \(/ }).click();
   await request("create");
   await button("Save passkey").waitFor();
   if (process.env.PANEL_SCREENSHOTS) {
@@ -105,7 +127,7 @@ try {
   await panel.getByText(/Passkey · example.test/).waitFor();
   await request("create", created.id);
   await panel.getByText("This passkey is already registered.").waitFor();
-  await button("Cancel").click();
+  await button("Deny").click();
   assert.equal(await result(), "NotAllowedError");
   await request("get", created.id);
   await button("Sign in").waitFor();
@@ -113,12 +135,28 @@ try {
   assert.equal(await result(), "AbortError");
   await button("Sign in").waitFor({ state: "hidden" });
 
-  await button("Lock vault").click();
-  await site.waitForFunction(() => navigator.credentials.get === window.before);
+  // A pending approval is bound to one document.
+  await request("get", created.id);
+  await button("Sign in").waitFor();
+  const other = await context.newPage();
+  await other.bringToFront();
+  await disconnected();
+  await dialog.waitFor({ state: "hidden" });
+  assert.equal(await result(), "NotAllowedError");
+  await other.close();
+  await site.bringToFront();
+  await connected();
+  await site.reload();
+  await connected();
+  await request("get", created.id);
+  await button("Sign in").waitFor();
+  await panel.evaluate(() => window.dispatchEvent(new Event("keyvault-lock")));
+  await disconnected();
+  assert.equal(await result(), "NotAllowedError");
+  await dialog.waitFor({ state: "hidden" });
   await password.fill(passphrase);
   await button("Unlock").click();
-  await button("Use passkeys on this tab").click();
-  await panel.getByText(/Ready\. Create/).waitFor();
+  await connected();
   await request("get", created.id);
   await approve("Sign in");
   const signed = await result();
@@ -163,11 +201,10 @@ try {
   await button("Delete login").click();
   await button("Confirm delete").click();
   await button("Edit login").waitFor({ state: "hidden" });
-  await button("Use passkeys on this tab").click();
-  await panel.getByText(/Ready\. Create/).waitFor();
+  await connected();
   await request("get", created.id);
   await panel.getByText("No matching passkeys in this vault.").waitFor();
-  await button("Cancel").click();
+  await button("Deny").click();
   assert.equal(await result(), "NotAllowedError");
   await button("New login").click();
   await panel.locator("#username").fill("alice");
@@ -177,8 +214,7 @@ try {
   await button("Add credential").click();
   await button("Generate code").click();
   await panel.getByText("287082", { exact: true }).waitFor();
-  await button("Use passkeys on this tab").click();
-  await panel.getByText(/Ready\. Create/).waitFor();
+  await connected();
   await request("create");
   await approve("Save passkey");
   const linked = await result();
@@ -203,6 +239,31 @@ try {
   await button("Fill").waitFor();
   console.log("Verified release permissions, origin-only matching and HTTPS fill after navigation.");
   await button("Settings").click();
+  await mode.selectOption("disabled");
+  await disconnected();
+  await request("get", linked.id);
+  assert.equal(await result(), "NativeFallback");
+  await panel.reload();
+  await password.fill(passphrase);
+  await button("Unlock").click();
+  await mode.waitFor();
+  assert.equal(await mode.inputValue(), "disabled");
+  await disconnected();
+  await mode.selectOption("manual");
+  await button("Vault").click();
+  await button("Use passkeys on this tab").waitFor();
+  await disconnected();
+  await button("Use passkeys on this tab").click();
+  await connected();
+  await request("get", linked.id);
+  await button("Deny").click();
+  assert.equal(await result(), "NotAllowedError");
+  await button("Stop").click();
+  await disconnected();
+  await button("Settings").click();
+  await mode.selectOption("automatic");
+  await connected();
+  console.log("Verified automatic prompts, denial, tab switches, reload, lock and passkey settings.");
   await button("Change protection").click();
   await button("No passphrase").click();
   await panel.getByRole("checkbox", { name: /I understand this browser/ }).check();
@@ -210,12 +271,11 @@ try {
   await button("Remove passphrase").click();
   await button("Add passphrase").waitFor();
   await button("Vault").click();
-  await button("Use passkeys on this tab").click();
-  await panel.getByText(/Ready\. Create/).waitFor();
+  await connected();
   await request("get", linked.id);
   await panel.getByText(/This site requires verification/).waitFor();
   assert.equal(await button("Sign in").count(), 0);
-  await button("Cancel").click();
+  await button("Deny").click();
   assert.equal(await result(), "NotAllowedError");
   await request("get", linked.id, "example.test", "preferred");
   await button("Sign in").click();

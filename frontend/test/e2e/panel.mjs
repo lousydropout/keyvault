@@ -210,6 +210,7 @@ try {
   await checkEye(recovery, "local recovery code");
   await password.fill(passphrase + " reset");
   await confirm.fill(passphrase + " reset");
+  await panel.getByRole("checkbox", { name: "I saved my recovery code" }).check();
   await button("Reset passphrase").click();
   await panel.getByText(name).waitFor();
   await button("Settings").click();

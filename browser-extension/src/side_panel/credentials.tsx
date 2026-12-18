@@ -14,7 +14,7 @@ import {
 import { getNumEntries } from "@/utils/getNumEntries";
 import { useChain } from "./chain";
 import { CredentialCard } from "./credentialCard";
-import { PasskeyControl } from "./passkeys";
+import { ManualPasskeys } from "./passkeys";
 
 export const Credentials = ({github = false}: {github?: boolean}) => {
   const [confirmed, , loaded, loadError] = useBrowserStoreLocal<CredsByUrl>(CREDS_BY_URL, {});
@@ -69,7 +69,7 @@ export const Credentials = ({github = false}: {github?: boolean}) => {
         title="Refresh from chain" aria-label="Refresh from chain"><RefreshCw size={16} /></button>}
     </div>
     {refresh && <p role="status" className="hint">{refresh}</p>}
-    {thisSite && tab?.id !== undefined && <PasskeyControl key={tab.id + origin} tabId={tab.id} origin={origin} credsUrl={merged} />}
+    {thisSite && tab?.id !== undefined && <ManualPasskeys key={tab.id + origin} tabId={tab.id} origin={origin} />}
     {loadError || pendingError ? <p role="alert">Could not read saved logins. Reopen the vault to retry.</p> :
       !loaded || !pendingLoaded ? <p role="status">Loading logins…</p> :
       matches.length ? <div className="space-y-3">

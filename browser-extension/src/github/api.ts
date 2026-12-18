@@ -2,11 +2,17 @@ import { base64ToBuffer, bufferToBase64 } from "../utils/encryption";
 
 export type Repository = { id: number; owner: string; name: string; branch: string };
 export type FileVersion = { sha: string; text: string };
-export const vaultFile = "keyvault-v1.json";
+export const vaultFile = "keyvault.json";
+export const snapshotFile = "keyvault-v1.json";
+export const directory = "keyvault-entries";
+export type Head = { sha: string; tree: string; index?: string; snapshot?: string; files: Map<string, string> };
+const partPath = /^keyvault-entries\/[1-9]\d*(?:-[1-9]\d*\.group)?\.enc$/;
 
 export class GitHubError extends Error {
   constructor(message: string, readonly status?: number) { super(message); }
 }
+
+export class InvalidVaultFile extends GitHubError {}
 
 export function failure(error: unknown) {
   return error instanceof GitHubError ? error.message :
@@ -37,7 +43,7 @@ export function sameRepository(expected: Repository, actual: Repository) {
     throw new GitHubError("The repository or default branch changed. Sync stopped to protect your history.");
 }
 
-const maxBytes = 6 * 1024 * 1024;
+export const maxFileBytes = 6 * 1024 * 1024;
 const checkSha = (value: unknown): value is string => typeof value === "string" && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value);
 export function github(token: string, active: () => boolean = () => true) {
   async function request(path: string, method = "GET", body?: object, accept = "application/vnd.github+json") {
@@ -54,11 +60,11 @@ export function github(token: string, active: () => boolean = () => true) {
     if (status === 401) throw new GitHubError("GitHub rejected this token. Reconnect with a valid token.", status);
     if (status === 429 || (status === 403 && response.headers.get("x-ratelimit-remaining") === "0"))
       throw new GitHubError("GitHub’s request limit was reached. Try again later.", status);
-    if (status === 403) throw new GitHubError(method === "POST"
+    if (status === 403) throw new GitHubError(path === "/user/repos" && method === "POST"
       ? "GitHub denied creation. Go back and create the private repository on GitHub, then connect it."
       : "GitHub denied access. Check the repository and Contents permissions.", status);
     if (status === 404) throw new GitHubError("Repository or vault file unavailable. Check its name and token access.", status);
-    if (status === 422 && method === "POST")
+    if (status === 422 && path === "/user/repos" && method === "POST")
       throw new GitHubError("GitHub could not create that name. Choose a new name or use your existing repository.", status);
     if (status === 409 || status === 422)
       throw new GitHubError("GitHub changed during sync. Retry to check the latest version.", status);
@@ -71,19 +77,87 @@ export function github(token: string, active: () => boolean = () => true) {
 
   async function read(repo: Repository, path = vaultFile, ref = repo.branch): Promise<FileVersion> {
     const base = pathFor(repo.owner, repo.name);
-    if (path !== vaultFile && !/^entries\/\d+\.enc$/.test(path)) throw new GitHubError("Unexpected file path.");
+    if (path !== vaultFile && path !== snapshotFile && !partPath.test(path) && !/^entries\/\d+\.enc$/.test(path)) throw new GitHubError("Unexpected file path.");
     const file = await request(base + "/contents/" + path + "?ref=" + encodeURIComponent(ref),
       "GET", undefined, "application/vnd.github.object+json");
-    if (!Number.isSafeInteger(file.size) || file.size < 1 || file.type !== "file" || file.path !== path || !checkSha(file.sha) || file.size > maxBytes || file.target)
-      throw new GitHubError("Invalid or oversized vault file. No changes were applied.");
+    if (!Number.isSafeInteger(file.size) || file.size < 1 || file.type !== "file" || file.path !== path || !checkSha(file.sha) || file.size > maxFileBytes || file.target)
+      throw new InvalidVaultFile("Invalid or oversized vault file. No changes were applied.");
     // The Contents endpoint omits inline content above 1 MiB.
     const blob = file.encoding === "none" ? await request(base + "/git/blobs/" + file.sha) : file;
     if (blob.sha !== file.sha || blob.encoding !== "base64" || typeof blob.content !== "string" ||
-        blob.content.length > maxBytes * 1.5) throw new GitHubError("GitHub returned an invalid vault file.");
-    return { sha: file.sha, text: new TextDecoder("utf-8", { fatal: true }).decode(base64ToBuffer(blob.content)) };
+        blob.content.length > maxFileBytes * 1.5) throw new InvalidVaultFile("GitHub returned an invalid vault file.");
+    try {
+      return { sha: file.sha, text: new TextDecoder("utf-8", { fatal: true }).decode(base64ToBuffer(blob.content)) };
+    } catch { throw new InvalidVaultFile("GitHub returned an invalid vault file."); }
+  }
+
+  // Read one commit, including the exact tree used as the base for the next
+  // write. Never mix a manifest from one branch tip with files from another.
+  async function head(repo: Repository): Promise<Head | null> {
+    const base = pathFor(repo.owner, repo.name);
+    let commits;
+    try { commits = await request(base + "/commits?sha=" + encodeURIComponent(repo.branch) + "&per_page=1"); }
+    catch (error) {
+      if (error instanceof GitHubError && error.status === 409) return null; // empty repository
+      throw error;
+    }
+    const tip = Array.isArray(commits) && commits[0];
+    const tree = tip?.commit?.tree?.sha;
+    if (!checkSha(tip?.sha) || !checkSha(tree)) throw new GitHubError("Invalid GitHub commit.");
+    async function list(id: string) {
+      const result = await request(base + "/git/trees/" + id);
+      if (result.sha !== id || result.truncated !== false || !Array.isArray(result.tree))
+        throw new GitHubError("Could not verify the full GitHub directory.");
+      return result.tree;
+    }
+    const result: Head = { sha: tip.sha, tree, files: new Map() };
+    const invalid = new GitHubError("Unexpected files or links in the Keyvault storage paths.");
+    for (const item of await list(tree)) {
+      if (![vaultFile, snapshotFile, directory].includes(item.path)) continue;
+      if (!checkSha(item.sha)) throw invalid;
+      if (item.path === directory) {
+        if (item.type !== "tree") throw invalid;
+        for (const file of await list(item.sha)) {
+          const path = directory + "/" + file.path;
+          if (file.mode !== "100644" || file.type !== "blob" || !partPath.test(path) || !checkSha(file.sha)) throw invalid;
+          result.files.set(path, file.sha);
+        }
+      } else {
+        if (item.mode !== "100644" || item.type !== "blob") throw invalid;
+        if (item.path === vaultFile) result.index = item.sha;
+        else result.snapshot = item.sha;
+      }
+    }
+    return result;
+  }
+
+  async function publish(repo: Repository, base: Head, index: string, changes: Map<string, string | null>) {
+    const root = pathFor(repo.owner, repo.name) + "/git";
+    const files: object[] = [{ path: vaultFile, mode: "100644", type: "blob", content: index }];
+    for (const [path, text] of changes) {
+      const group = path.endsWith(".group.enc");
+      if (!partPath.test(path) || (!group && (base.files.has(path) || text === null)) ||
+          (text === null && !base.files.has(path)))
+        throw new GitHubError("Unexpected change to a numbered entry.");
+      files.push({ path, mode: "100644", type: "blob", ...(text === null ? { sha: null } : { content: text }) });
+    }
+    if (base.snapshot) files.push({ path: snapshotFile, mode: "100644", type: "blob", sha: null });
+    sameRepository(repo, await inspect(repo.owner, repo.name));
+    const tree = await request(root + "/trees", "POST", { base_tree: base.tree, tree: files });
+    if (!checkSha(tree?.sha)) throw new GitHubError("Invalid GitHub tree.");
+    const commit = await request(root + "/commits", "POST", {
+      message: "Append encrypted Keyvault changes", tree: tree.sha, parents: [base.sha],
+    });
+    if (!checkSha(commit?.sha)) throw new GitHubError("Invalid GitHub commit.");
+    // A competing writer creates a sibling commit. Only one can fast-forward.
+    const branch = repo.branch.split("/").map(encodeURIComponent).join("/");
+    const moved = await request(root + "/refs/heads/" + branch, "PATCH", { sha: commit.sha, force: false });
+    if (moved?.object?.sha !== commit.sha) throw new GitHubError("GitHub did not confirm the branch update.");
+    return commit.sha as string;
   }
 
   return {
+    head, publish,
     async account(): Promise<string> {
       const data = await request("/user");
       if (!validOwner(data.login) || typeof data.login !== "string") throw new GitHubError("Unknown GitHub account.");
@@ -98,13 +172,13 @@ export function github(token: string, active: () => boolean = () => true) {
     async verify(repo: Repository) {
       sameRepository(repo, await inspect(repo.owner, repo.name));
     },
-    async write(repo: Repository, text: string, sha?: string) {
+    async write(repo: Repository, text: string) {
       const bytes = new TextEncoder().encode(text);
-      if (bytes.length > maxBytes) throw new GitHubError("The encrypted vault exceeds the 6 MiB file limit. Keep a local export.");
+      if (bytes.length > maxFileBytes) throw new GitHubError("The encrypted vault exceeds the 6 MiB file limit. Keep a local export.");
       // Recheck access, identity and privacy immediately before every upload.
       sameRepository(repo, await inspect(repo.owner, repo.name));
       const result = await request(pathFor(repo.owner, repo.name) + "/contents/" + vaultFile, "PUT", {
-        message: "Update encrypted Keyvault data", branch: repo.branch, sha,
+        message: "Initialize Keyvault storage", branch: repo.branch,
         content: bufferToBase64(bytes.buffer),
       });
       if (!checkSha(result?.content?.sha)) throw new GitHubError("GitHub did not confirm the file. Retry sync.");

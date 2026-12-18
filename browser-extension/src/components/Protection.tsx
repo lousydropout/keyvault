@@ -55,21 +55,27 @@ export function ProtectionChoice({ value, change, disabled, adding = false }: {
 }
 
 export function NewProtection({ code, busy }: { code: string; busy: boolean }) {
-  const recovery = useSecretVisibility("recovery code", busy);
+
   return <>
     <SecretInput id="vault-password" label="New passphrase" name="password" required minLength={15}
       disabled={busy} placeholder="At least 15 characters" autoComplete="new-password" />
     <SecretInput id="vault-confirm" label="Confirm passphrase" name="confirm" required disabled={busy} autoComplete="new-password" />
-    <section className="surface space-y-3">
+    <RecoveryCode code={code} busy={busy} />
+  </>;
+}
+
+export function RecoveryCode({ code, busy, replacing = false }: { code: string; busy: boolean; replacing?: boolean }) {
+  const recovery = useSecretVisibility("recovery code", busy);
+  return <section className="surface space-y-3">
       <div className="row">
-        <h2 className="flex gap-2 items-center"><KeyRound size={16} className="text-violet-300" />Recovery code</h2>
+        <h2 className="flex gap-2 items-center"><KeyRound size={16} className="text-violet-300" />{replacing ? "New recovery code" : "Recovery code"}</h2>
         <div className="flex">{recovery.toggle}<CopyButton value={code} label="Copy recovery code" /></div>
       </div>
+      {replacing && <p className="hint">Saving replaces the old code and locks other panels. Previously copied vault files and keys still work.</p>}
       {recovery.visible && <code className="block break-all select-all rounded-lg bg-background p-3 text-violet-200">{code}</code>}
       <p className="hint">Show or copy this code and save it separately. It resets a forgotten passphrase only while this browser’s data exists. Keep a vault backup for other devices.</p>
       <label className="flex items-center gap-2 cursor-pointer"><input className="w-4 h-4" type="checkbox" required disabled={busy} /> I saved my recovery code</label>
-    </section>
-  </>;
+    </section>;
 }
 
 export function ProtectionSettings() {
@@ -80,9 +86,10 @@ export function ProtectionSettings() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const adding = current === "device";
+  const rotating = !adding && !!code;
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || current === value) return;
+    if (busy || (!rotating && current === value)) return;
     const data = new FormData(event.currentTarget);
     const password = String(data.get("password"));
     if (adding && password !== data.get("confirm")) return setError("Passphrases do not match.");
@@ -107,15 +114,19 @@ export function ProtectionSettings() {
       <Button variant="secondary" className="w-full" onClick={() => {
         setError(""); setValue(adding ? "idle" : current); setCode(adding ? newRecoveryCode() : ""); setEditing(true);
       }}>{adding ? "Add passphrase" : "Change protection"}</Button>
+      {!adding && <Button variant="outline" className="w-full" onClick={() => {
+        setError(""); setValue(current); setCode(newRecoveryCode()); setEditing(true);
+      }}>Rotate recovery code</Button>}
     </> : <form className="space-y-3" onSubmit={submit}>
-      <ProtectionChoice value={value} change={v => { setValue(v); setError(""); }} disabled={busy} adding={adding} />
+      {rotating ? <RecoveryCode replacing code={code} busy={busy} /> :
+        <ProtectionChoice value={value} change={v => { setValue(v); setError(""); }} disabled={busy} adding={adding} />}
       {adding && value !== "device" && <NewProtection code={code} busy={busy} />}
-      {!adding && value !== current && <>
+      {!adding && (rotating || value !== current) && <>
         {value === "device" && <p className="hint">Removing protection also invalidates the old recovery code.</p>}
         <SecretInput id="current-passphrase" label="Current passphrase" name="password" required disabled={busy} autoComplete="current-password" />
       </>}
       {error && <p className="text-red-300 text-sm" role="alert">{error}</p>}
-      <Button className="w-full" type="submit" disabled={busy || value === current}>{busy ? "Saving…" : value === "device" ? "Remove passphrase" : "Save protection"}</Button>
+      <Button className="w-full" type="submit" disabled={busy || (!rotating && value === current)}>{busy ? "Saving…" : rotating ? "Save new recovery code" : value === "device" ? "Remove passphrase" : "Save protection"}</Button>
       <Button className="w-full" type="button" variant="ghost" disabled={busy} onClick={() => { setCode(""); setEditing(false); }}>Cancel</Button>
     </form>}
   </section>;

@@ -2,8 +2,9 @@
 // never supplies the origin, response destination, or an extension action.
 (() => {
   if (window !== top || location.protocol !== "https:" || !isSecureContext) return;
-  chrome.runtime.onConnect.addListener(port => {
-    if (port.name !== "keyvault-passkeys" || port.sender?.id !== chrome.runtime.id) return;
+  globalThis.chrome?.runtime?.onConnect?.addListener(port => {
+    const extensionId = globalThis.chrome?.runtime?.id;
+    if (!extensionId || port.name !== "keyvault-passkeys" || port.sender?.id !== extensionId) return;
     const channel = new MessageChannel();
     const page = channel.port1;
     let closed = false;

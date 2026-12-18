@@ -1,3 +1,4 @@
+import { SensitiveExport } from "../components/SensitiveExport";
 import { CustomSeparator } from "@/components/CustomSeparator";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -80,6 +81,7 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
   }, [pubkey]);
 
   // Generating a key requires a deliberate action after the encrypted store loads.
+  const [freshKey, setFreshKey] = useState<string>();
   const [keyError, setKeyError] = useState("");
   const [generating, setGenerating] = useState(false);
 
@@ -106,7 +108,7 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
           <p role="alert">Some networks were unavailable. Import your existing backup if you already have a vault.</p>}
         {!backup && <Button disabled={!keyLoaded || generating} onClick={async () => {
           setGenerating(true);
-          try { await generateKeyHandler(); }
+          try { setFreshKey(await generateKeyHandler()); }
           catch { setKeyError("Unable to save your vault key. Please retry."); }
           finally { setGenerating(false); }
         }}>Generate new vault key</Button>}
@@ -115,12 +117,9 @@ export const EncryptionKeySetup = ({ setStep }: EncryptionKeySetupProps) => {
         <p className="hint">
           Save this unencrypted backup somewhere safe. Anyone with the file can read your vault and sign sync updates.
         </p>
-        <Button
-          className="rounded-lg"
-          onClick={() => download(backup, "format" in backup ? "keyvault_backup.json" : "encryption_key.json")}
-        >
-          Download vault backup
-        </Button>
+        {freshKey && "format" in backup && backup.publicKey === freshKey ?
+          <Button onClick={() => download(backup, "keyvault_backup.json")}>Download vault backup</Button> :
+          <SensitiveExport download={() => download(backup, "format" in backup ? "keyvault_backup.json" : "encryption_key.json")} />}
 
         <p className="hint">When ready, click "Done with setup".</p>
         <Button

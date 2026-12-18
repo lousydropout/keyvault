@@ -134,6 +134,9 @@ function handlefillCredential(message) {
 
 // Handle messages from background script
 function handleMessage(msg, sender, sendResponse) {
+  const extensionId = globalThis.chrome?.runtime?.id;
+  if (!extensionId || sender?.id !== extensionId) return;
+
   // Parse message if needed
   let message;
   try {
@@ -143,12 +146,12 @@ function handleMessage(msg, sender, sendResponse) {
   }
 
   // Only process messages from extension
-  if (message.type !== "FROM_EXTENSION") {
+  if (message?.type !== "FROM_EXTENSION") {
     return;
   }
 
   if (message.action === "readOrigin") {
-    if (sender.id !== chrome.runtime.id || window !== window.top) return;
+    if (window !== window.top) return;
     // The isolated world supplies only the origin. Never forward page messages,
     // paths, queries, titles, or embedded URL credentials to the vault.
     const url = new URL(location.href);
@@ -192,20 +195,7 @@ function handleMessage(msg, sender, sendResponse) {
   }
 }
 
-// Listen for messages from background script
-chrome.runtime.onMessage.addListener(handleMessage);
-
-// Reattach after a back/forward-cache restore.
-window.addEventListener("pageshow", event => {
-  if (event.persisted) chrome.runtime.onMessage.addListener(handleMessage);
-});
-// Remove the listener when the page is unloaded
-// Use pagehide instead of unload for better compatibility (unload can be blocked by Permissions Policy)
-try {
-  window.addEventListener("pagehide", () => {
-    chrome.runtime.onMessage.removeListener(handleMessage);
-  });
-} catch (error) {
-  // Silently fail if event listener is blocked by Permissions Policy
-  // Chrome will automatically clean up listeners when the page unloads anyway
-}
+// One listener per document. A cached document keeps its listener, and an
+// unloaded one is discarded by the browser. Page lifecycle callbacks can
+// outlive the extension runtime when the extension is updated or reloaded.
+globalThis.chrome?.runtime?.onMessage?.addListener(handleMessage);

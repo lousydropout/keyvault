@@ -13,7 +13,7 @@ export const multiChainSyncHelpers = {
    */
   getStatusText: (status: ChainSyncStatus): string => {
     if (status.status === "up-to-date") {
-      return "Up to date";
+      return "Count only · unverified";
     }
     const entries = status.behind === 1 ? "entry" : "entries";
     return `${status.behind} ${entries} behind`;
@@ -36,7 +36,7 @@ export const multiChainSyncHelpers = {
    */
   getStatusColorClass: (status: ChainSyncStatus | undefined): string => {
     if (!status) return "bg-gray-400";
-    return status.status === "up-to-date" ? "bg-green-500" : "bg-yellow-500";
+    return status.status === "up-to-date" ? "bg-slate-400" : "bg-yellow-500";
   },
 
   /**
@@ -44,7 +44,7 @@ export const multiChainSyncHelpers = {
    */
   getStatusTextColorClass: (status: ChainSyncStatus | undefined): string => {
     if (!status) return "text-gray-400";
-    return status.status === "up-to-date" ? "text-green-400" : "text-yellow-400";
+    return status.status === "up-to-date" ? "text-slate-300" : "text-yellow-400";
   },
 };
 
@@ -154,7 +154,7 @@ export const MultiChainSyncView = ({
         <RefreshCw size={14} />Refresh status
       </button>
     </div>
-    {enabledChainIds.length > 0 && <p className="hint">Open the wallet page, then choose Push and approve the transaction in your wallet.</p>}
+    {enabledChainIds.length > 0 && <p className="hint">Counts alone cannot verify history. Open the wallet page and choose Push. Keyvault checks the encrypted history before requesting wallet approval.</p>}
     {!enabledChainIds.length ? <p className="hint">To publish on-chain, enable a chain in Settings.</p> :
       isDiscovering ? <p className="hint" role="status">Checking chains…</p> :
       error ? <div className="surface space-y-2">

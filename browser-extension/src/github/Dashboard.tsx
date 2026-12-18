@@ -5,6 +5,7 @@ import { Button } from "../components/ui/button";
 import { PENDING_CREDS, VIEW } from "../constants/hookVariables";
 import { useBrowserStore, useBrowserStoreLocal } from "../hooks/useBrowserStore";
 import { useCryptoKeyManager } from "../hooks/useCryptoKey";
+import { AutomaticPasskeys } from "../side_panel/passkeys";
 import { Credentials } from "../side_panel/credentials";
 import { AddCred, EditCred } from "../side_panel/loginForm";
 import { Settings } from "../side_panel/settings";
@@ -12,7 +13,9 @@ import type { Cred } from "../utils/credentials";
 import { failure } from "./api";
 import { Connect } from "./Connect";
 import { changeAccess, primaryField, syncPrimary, type Primary } from "./storage";
-import type { Resolution, Conflict } from "./history";
+import { download } from "../utils/utility";
+import { sessionId, sessionExpired } from "../utils/localVault";
+import { createReceipt, factorWarnings, type Resolution, type Conflict } from "./history";
 
 function Revision({ row }: { row: Cred }) {
   return <div className="space-y-1">
@@ -41,6 +44,7 @@ export function GitHubDashboard() {
   const [review, setReview] = useState<{ conflicts: Conflict[]; version: string } | null>(null);
   const [keep, setKeep] = useState<Resolution["keep"]>({});
   const connected = !!config?.token;
+  const needsUpgrade = !!config && !config.point.verified;
   const pending = rows.length - (config?.point.count ?? 0);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const sync = useCallback(async (choice?: Resolution) => {
@@ -87,8 +91,19 @@ export function GitHubDashboard() {
   if (!config || !loaded || !keys) return <p role="status" className="page">Opening GitHub vault…</p>;
   const { repo } = config;
   const name = repo.owner + "/" + repo.name;
-  const status = !connected ? "Disconnected" : busy ? "Syncing…" : review ? "Needs review" :
-    error ? "Sync paused" : pending ? "Saved locally" : "Verified on GitHub";
+  const status = !connected ? "Disconnected" : busy ? (needsUpgrade ? "Updating GitHub storage…" : "Syncing…") :
+    review ? "Needs review" : error ? "Sync paused" : needsUpgrade ? "Waiting to sync" :
+    pending ? "Saved locally" : "Verified on GitHub";
+
+  async function saveReceipt() {
+    if (!keys || !config || running.current) return;
+    const started = sessionId();
+    try {
+      const receipt = await createReceipt(repo, keys, rows, config.point);
+      if (mounted.current && started === sessionId() && !sessionExpired())
+        download(receipt, "keyvault-checkpoint-" + config.point.count + ".json");
+    } catch (cause) { setError(failure(cause)); }
+  }
 
   async function disconnect() {
     setBusy(true);
@@ -101,9 +116,10 @@ export function GitHubDashboard() {
 
   return <>
     <Header github />
+    <AutomaticPasskeys />
     {view !== "Sync" && <button className="flex items-center px-4 pt-3 gap-2 text-xs text-muted-foreground hover:text-violet-200"
       onClick={() => setView("Sync")}>
-      <Github size={14} /> GitHub · <span className={error || review || !connected ? "text-amber-300" : ""}>{status}</span>
+      <Github size={14} /> GitHub · <span className={error || review || needsUpgrade || !connected ? "text-amber-300" : ""}>{status}</span>
     </button>}
     {view === "Sync" ? <main className="page">
       <h1>Sync</h1>
@@ -115,14 +131,16 @@ export function GitHubDashboard() {
         <div className="rounded-lg bg-background p-3 space-y-1">
           <p className="font-medium">{name}</p>
           <p className="hint">Private repository · {repo.branch}</p>
-          <p className={error || review || !connected ? "text-amber-300" : "text-emerald-300"} role="status">{status}</p>
+          <p className={error || review || needsUpgrade || !connected ? "text-amber-300" : "text-emerald-300"} role="status">{status}</p>
           <p className="hint">{pending > 0 ? pending + (pending === 1 ? " local change waiting" : " local changes waiting") :
             "Last verified " + new Date(checked || config.checked).toLocaleString()}</p>
         </div>
         {error && <p role="alert">{error}</p>}
         {connected ? <>
-          <p className="hint">Your encrypted vault syncs after edits and checks for changes every minute while this panel is open and unlocked.</p>
-          <Button className="w-full" disabled={busy} onClick={() => sync()}><RefreshCw size={15}/>Sync now</Button>
+          <p className="hint">{needsUpgrade
+            ? "The first sync automatically converts older GitHub vaults to numbered batches. Use Keyvault 0.6.1 or later on every device."
+            : "Your encrypted vault syncs after edits and checks for changes every minute while this panel is open and unlocked."}</p>
+          <Button className="w-full" disabled={busy || !!review} onClick={() => sync()}><RefreshCw size={15}/>Sync now</Button>
           <details className="space-y-2 hint">
             <summary className="text-action">Disconnect or replace token</summary>
             <p>Disconnect removes this token from the browser. Local edits and the private repository stay intact. Reconnect to resume sync.</p>
@@ -139,6 +157,8 @@ export function GitHubDashboard() {
         {review.conflicts.map(c => <div key={c.id} className="space-y-2">
           {(["local", "remote"] as const).map(side => <div key={side} className="rounded-lg p-3 bg-background space-y-2">
             <Revision row={c[side]}/>
+            {factorWarnings(c, side).map((warning, index) =>
+              <p className="hint text-amber-200" key={index}>{warning}</p>)}
             <Button size="sm" variant={keep[c.id] === side ? "default" : "secondary"} aria-pressed={keep[c.id] === side}
               onClick={() => setKeep({...keep, [c.id]: side})}>
               {keep[c.id] === side && <CheckCircle2 size={14}/>}{side === "local" ? "Keep this device" : "Keep GitHub version"}
@@ -150,6 +170,9 @@ export function GitHubDashboard() {
       </section>}
       <section className="surface space-y-2">
         <h2>Restore on another device</h2>
+        <p className="hint">Keep a signed checkpoint outside GitHub. On restore it detects missing or changed history through the saved revision. Save a new one after syncing important edits.</p>
+        <Button variant="secondary" className="w-full" disabled={!loaded || busy || !!review || !!error || !connected || !!pending || !config.point.count || needsUpgrade}
+          onClick={saveReceipt}>Download checkpoint</Button>
         <p className="hint">Download your private vault backup in Settings and keep it outside GitHub. In a new browser profile, choose Use GitHub → Restore and select this repository and the backup file.</p>
       </section>
     </main> : view === "Settings" ? <Settings github={{ repo: name, pending, status }} /> : view === "New Credential" ? <AddCred /> :

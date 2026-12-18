@@ -572,11 +572,12 @@ export async function reconcileChainRead(
   };
 }
 
-// Legacy records have no operation ID: compare their full serialized content.
+// Legacy records have no operation ID. Use locale-independent key ordering so
+// signed revision digests match on browsers with different language settings.
 export const credentialRevisionKey = (cred: Cred): string =>
   JSON.stringify(cred, (_key, value: unknown) => {
     if (value && typeof value === "object" && !Array.isArray(value)) {
-      return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)));
+      return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
     }
     return value;
   });

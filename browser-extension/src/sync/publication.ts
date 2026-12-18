@@ -1,4 +1,5 @@
 import { encodeFunctionData, type Hex, type PublicClient } from "viem";
+import { checkPrefix, prefixDigest, type ChainPoint } from "./finality";
 import { keyvaultAbi } from "../keyvault.abi";
 import type { Destination, SyncProtocol } from "./protocol";
 import { parseEncryptedText } from "../utils/encryption";
@@ -10,8 +11,9 @@ export type Publication = Destination & {
   sent?: boolean;
   hash?: Hex;
   intentId?: string;
+  prefix?: string;
 };
-export type Outbox = { pending?: Publication };
+export type Outbox = { pending?: Publication; confirmed?: Record<string, ChainPoint> };
 type Store = { update<T>(change: (state: Outbox) => T): Promise<T> };
 type Send = (data: {
   address: string; chainId: number; startIndex: number; publicationId: string;
@@ -44,13 +46,16 @@ export async function publishFrozen(store: Store, client: PublicClient, send: Se
   if (await client.getChainId() !== job.chainId) throw new Error("RPC network mismatch");
   const wallet = job.wallet.toLowerCase() as Hex;
   const contract = job.contract.toLowerCase() as Hex;
-  await store.update(state => {
+  const destination = JSON.stringify([job.chainId, contract, wallet]);
+  const previous = await store.update(state => {
     if (state.pending && JSON.stringify(state.pending) !== JSON.stringify(request))
       throw new Error("Resume the saved publication first");
-    state.pending = structuredClone(job);
+    if (job.intentId) state.pending = structuredClone(job);
+    return state.confirmed?.[destination];
   });
-  const save = (done = false) => store.update(state => {
-    if (state.pending?.id !== job.id) throw new Error("Publication changed");
+  const save = (done = false, point?: ChainPoint) => store.update(state => {
+    if (state.pending && state.pending.id !== job.id) throw new Error("Publication changed");
+    if (point) (state.confirmed ??= {})[destination] = point;
     if (done) delete state.pending;
     else state.pending = structuredClone(job);
   });
@@ -61,9 +66,13 @@ export async function publishFrozen(store: Store, client: PublicClient, send: Se
     let hash: unknown = job.hash;
     if (!hash) {
       const resumeOnly = !!job.sent;
+      if (!job.intentId && !resumeOnly) {
+        if (!job.prefix) throw new Error("Missing verified prefix. Prepare a new publication.");
+        await checkPrefix(client, job, { count: job.startIndex, digest: job.prefix }, previous);
+      }
       const encrypteds = entries.map(parseEncryptedText);
       job.sent = true;
-      await save();
+      await save(false, !job.intentId && !resumeOnly && job.prefix ? { count: job.startIndex, digest: job.prefix } : undefined);
       hash = await send({ publicationId: crypto.randomUUID(), resumeOnly, chainId: job.chainId,
         address: wallet, startIndex: job.startIndex, encrypteds });
     }
@@ -110,10 +119,13 @@ export async function publishFrozen(store: Store, client: PublicClient, send: Se
       throw new Error("Transaction reverted. Refresh before preparing another batch.");
     }
     if (job.intentId) return;
+    if (!job.prefix) throw new Error("Older publication lacks a prefix. Verify chain history before continuing.");
+    const prefix = await checkPrefix(client, job, { count: job.startIndex, digest: job.prefix }, previous, receipt);
+    job.prefix = await prefixDigest([...prefix, ...entries]);
     job.startIndex += entries.length;
     job.entries.splice(0, entries.length);
     delete job.hash;
     delete job.sent;
-    await save(!job.entries.length);
+    await save(!job.entries.length, { count: job.startIndex, digest: job.prefix });
   }
 }

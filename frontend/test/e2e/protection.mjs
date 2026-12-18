@@ -14,8 +14,11 @@ const removed = [];
 const events = {};
 const listen = name => ({ addListener(callback) { events[name] = callback; } });
 const chromeMock = {
+  runtime: { getURL: path => "chrome-extension://test/" + path, onMessage: listen("message"), onConnect: listen("connect") },
+  tabs: { onActivated: listen("activated") },
+  windows: { onRemoved: listen("windowRemoved") },
   permissions: { onAdded: listen("added"), onRemoved: listen("removed") },
-  storage: { local: { setAccessLevel() {} }, session: { remove(field) { removed.push(field); } } },
+  storage: { onChanged: listen("changed"), local: { setAccessLevel() {} }, session: { remove(field) { removed.push(field); } } },
   sidePanel: { setPanelBehavior() {} },
 };
 runInNewContext(await readFile(join(dist, "background.js"), "utf8"), { chrome: chromeMock });
@@ -110,7 +113,17 @@ try {
   await btn("Change protection").waitFor();
   await text("Browser protection updated.");
   await text("Passphrase · Hourly");
+  const firstHeader = await header();
+  await click("Rotate recovery code");
+  await enter();
+  await click("Save new recovery code");
+  assert.equal((await header()).recovery, firstHeader.recovery);
+  await panel.getByRole("checkbox", { name: "I saved my recovery code" }).check();
+  await click("Save new recovery code");
+  await btn("Rotate recovery code").waitFor();
   const protectedHeader = await header();
+  assert.notEqual(protectedHeader.recovery, firstHeader.recovery);
+  console.log("PASS explicit recovery rotation requires saved-code acknowledgement");
   assert.equal(protectedHeader.version, 1);
   assert.equal(protectedHeader.frequency, "hour");
   await snapshot("hourly");

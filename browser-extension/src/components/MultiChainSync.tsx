@@ -83,6 +83,10 @@ export const MultiChainSync = ({
   const handlePush = async (targetChainId: number) => {
     const targetStatus = state.context.chainStatuses.get(targetChainId);
     if (preparing || !targetStatus || !pubkey) return;
+    if (targetStatus.numEntries > sourceEncrypteds.length || state.context.pubkey !== pubkey) {
+      setPrepareError("Local chain history is incomplete. Refresh before publishing.");
+      return;
+    }
 
     // Get entries from sourceEncrypteds that target chain is missing
     const deltaFromEncrypteds = calculateDeltaEntries(
@@ -97,7 +101,7 @@ export const MultiChainSync = ({
         if (!cryptoKey) throw new Error();
         deltaFromEncrypteds.push(await encryptEntries(cryptoKey, pendingCreds));
       }
-      send({ type: "SYNC", targetChainId, deltaEntries: deltaFromEncrypteds, address: pubkey as Hex });
+      send({ type: "SYNC", targetChainId, deltaEntries: deltaFromEncrypteds, prefix: sourceEncrypteds.slice(0, targetStatus.numEntries), address: pubkey as Hex });
     } catch { setPrepareError("Could not encrypt pending changes. Check your vault key."); }
     finally { setPreparing(false); }
   };

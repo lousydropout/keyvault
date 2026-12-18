@@ -19,13 +19,13 @@ import { astar, base } from "viem/chains";
  */
 describe("multiChainSyncHelpers", () => {
   describe("getStatusText", () => {
-    it("returns 'Up to date' for up-to-date status", () => {
+    it("returns 'Count only · unverified' for up-to-date status", () => {
       const status: ChainSyncStatus = {
         numEntries: 10,
         status: "up-to-date",
         behind: 0,
       };
-      expect(multiChainSyncHelpers.getStatusText(status)).toBe("Up to date");
+      expect(multiChainSyncHelpers.getStatusText(status)).toBe("Count only · unverified");
     });
 
     it("returns singular 'entry' for 1 entry behind", () => {
@@ -81,13 +81,13 @@ describe("multiChainSyncHelpers", () => {
   });
 
   describe("getStatusColorClass", () => {
-    it("returns green for up-to-date status", () => {
+    it("returns neutral styling for up-to-date status", () => {
       const status: ChainSyncStatus = {
         numEntries: 10,
         status: "up-to-date",
         behind: 0,
       };
-      expect(multiChainSyncHelpers.getStatusColorClass(status)).toBe("bg-green-500");
+      expect(multiChainSyncHelpers.getStatusColorClass(status)).toBe("bg-slate-400");
     });
 
     it("returns yellow for behind status", () => {
@@ -105,14 +105,14 @@ describe("multiChainSyncHelpers", () => {
   });
 
   describe("getStatusTextColorClass", () => {
-    it("returns green text for up-to-date status", () => {
+    it("returns neutral styling text for up-to-date status", () => {
       const status: ChainSyncStatus = {
         numEntries: 10,
         status: "up-to-date",
         behind: 0,
       };
       expect(multiChainSyncHelpers.getStatusTextColorClass(status)).toBe(
-        "text-green-400"
+        "text-slate-300"
       );
     });
 
@@ -147,8 +147,8 @@ describe("ChainSyncRow", () => {
 
   it("disables both actions when the chain is up to date", () => {
     const html = row();
-    expect(html).toContain("Up to date");
-    expect(html).toContain("bg-green-500");
+    expect(html).toContain("Count only · unverified");
+    expect(html).toContain("bg-slate-400");
     expect(html.match(/<button[^>]+\sdisabled=/g)).toHaveLength(2);
   });
 
@@ -202,7 +202,7 @@ describe("MultiChainSyncView", () => {
 
   it("displays up-to-date status when both chains are current", () => {
     const html = panel({ chainStatuses: new Map([[astar.id, current], [base.id, current]]) });
-    expect(html.match(/Up to date/g)).toHaveLength(2);
+    expect(html.match(/Count only · unverified/g)).toHaveLength(2);
   });
 
   it("displays the exact delta for a chain that is behind", () => {

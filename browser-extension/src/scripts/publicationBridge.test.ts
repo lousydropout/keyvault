@@ -19,12 +19,12 @@ for (const name of ["chrome", "firefox"]) {
       removeEventListener(_name: string, listener: (event: unknown) => void) { listeners.delete(listener); },
       postMessage(_data: unknown, target: string) { posts.push(target); },
     };
-    const chrome = { runtime: { onMessage: { addListener(fn: typeof receive) { receive = fn; } } } };
+    const chrome = { runtime: { id: "keyvault", onMessage: { addListener(fn: typeof receive) { receive = fn; } } } };
     runInNewContext(readFileSync(new URL("./contentScript." + name + ".js", import.meta.url), "utf8"),
       { chrome, window, location: { origin }, setTimeout: () => 1, clearTimeout: () => {} });
     const send = (target: string, action?: string) => receive({
       type: "FROM_EXTENSION", origin: target, action, data: { publicationId },
-    }, {}, value => responses.push(value));
+    }, { id: "keyvault" }, value => responses.push(value));
     const reply = (type: string, source = window, from = origin, id = publicationId) =>
       listeners.forEach(listener => listener({ source, origin: from, data: { type, publicationId: id, hash } }));
     send("https://other.test");
@@ -54,12 +54,12 @@ for (const name of ["chrome", "firefox"]) {
       postMessage(message: unknown, target: string) { posts.push({ message, target }); },
     };
     let receive!: (message: unknown, sender: unknown, reply: (value: unknown) => void) => void;
-    const chrome = { runtime: { onMessage: { addListener(fn: typeof receive) { receive = fn; } } } };
+    const chrome = { runtime: { id: "keyvault", onMessage: { addListener(fn: typeof receive) { receive = fn; } } } };
     runInNewContext(readFileSync(new URL("./contentScript." + name + ".js", import.meta.url), "utf8"),
       { chrome, window, location });
     const data = { address: "0xabc", pubkey: "synthetic", chainId: 8453 };
     const send = (origin: string) => receive({ origin, type: "FROM_EXTENSION", action: "sharePublicKey",
-      data: { ...data, privateKey: "excluded" } }, {}, () => {});
+      data: { ...data, privateKey: "excluded" } }, { id: "keyvault" }, () => {});
     send(origin);
     location.pathname = "/updatePublicKey";
     send("https://other.example.test");

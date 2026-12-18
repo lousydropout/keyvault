@@ -3,7 +3,7 @@ import { local, session, storage, permission } from "./vaultFixture";
 import {
   HEADER, TIMED_ACCESS, changeProtection, closeVault, hasVault, lockVault, logoutVault, newRecoveryCode,
   protect, remainingTime, resumeVault, reveal, sameVault, saveVaultData, sessionExpired, unlockVault,
-  vaultFrequency, verifyPassphrase,
+  exportSensitive, sessionId, vaultFrequency, verifyPassphrase,
 } from "@/utils/localVault";
 import { clearRememberedKeys, recall } from "@/utils/rememberedKey";
 import { generateKey, parseEncryptedText } from "@/utils/encryption";
@@ -24,7 +24,7 @@ it("offers setup only for an empty profile and refuses to replace an existing va
   expect(await hasVault()).toBe(true);
   await expect(create("idle")).rejects.toThrow("already exists");
   expect(header()).toEqual(saved);
-  await expect(unlockVault("recover", password, newRecoveryCode())).rejects.toThrow();
+  await expect(unlockVault("recover", password, newRecoveryCode(), "idle", newRecoveryCode())).rejects.toThrow();
 });
 
 it("rejects invalid setup before writing headers or changing legacy data", async () => {
@@ -171,14 +171,14 @@ it("does not leave an automatic key behind if the header write fails", async () 
   expect(await resumeVault()).toBe("create");
 });
 
-it("recovers with the same code, revokes earlier remembered access and returns to the default", async () => {
+it("rotates the recovery code, revokes earlier remembered access and returns to the default", async () => {
   const code = newRecoveryCode();
   await create("week", code);
   const previous = header();
   closeVault();
-  await unlockVault("recover", "replacement passphrase", code);
+  await unlockVault("recover", "replacement passphrase", code, "idle", newRecoveryCode());
   expect(vaultFrequency()).toBe("idle");
-  expect(header().recovery).toBe(previous.recovery);
+  expect(header().recovery).not.toBe(previous.recovery);
   expect(sameVault(previous)).toBe(false);
   expect(await recall(previous.id, "week")).toBeUndefined();
   closeVault();
@@ -273,3 +273,98 @@ it("restores versioned credentials only with the matching trusted vault and epoc
   expect((await decryptEntry(key, wire)).success).toBe(false);
   expect(await decryptEntry(key, wire, 0, scope)).toEqual({ success: true, creds: [login] });
 });
+
+it("requires fresh proof on every sensitive download even during a month-long unlock", async () => {
+  await create("month");
+  const download = vi.fn();
+  const opened = sessionId();
+  const grant = local[TIMED_ACCESS];
+  await expect(exportSensitive(opened, { deviceConfirmed: true }, download)).rejects.toThrow();
+  await expect(exportSensitive(opened, { password: "incorrect password" }, download)).rejects.toThrow();
+  expect(download).not.toHaveBeenCalled();
+  await exportSensitive(opened, { password }, download);
+  await expect(exportSensitive(opened, { password: "" }, download)).rejects.toThrow();
+  expect(download).toHaveBeenCalledTimes(1);
+  expect(local[TIMED_ACCESS]).toBe(grant);
+});
+
+it("rejects downloads after locking during verification or reopening the same vault", async () => {
+  await create("idle");
+  const opened = sessionId();
+  const download = vi.fn();
+  const pending = exportSensitive(opened, { password }, download);
+  await lockVault();
+  await expect(pending).rejects.toThrow();
+  await unlockVault("unlock", password);
+  await expect(exportSensitive(opened, { password }, download)).rejects.toThrow();
+  expect(download).not.toHaveBeenCalled();
+});
+
+it("checks the persisted header again after proof and before starting a download", async () => {
+  await create("browser");
+  const download = vi.fn();
+  const read = storage.local.get;
+  vi.spyOn(storage.local, "get").mockImplementationOnce(async keys => {
+    const snapshot = await read(keys);
+    header().id = crypto.randomUUID();
+    return snapshot;
+  });
+  await expect(exportSensitive(sessionId(), { password }, download)).rejects.toThrow("session ended");
+  expect(download).not.toHaveBeenCalled();
+});
+
+it("requires an explicit confirmation for a device vault and rejects a deleted header", async () => {
+  await create("device");
+  const download = vi.fn();
+  await expect(exportSensitive(sessionId(), { password: "" }, download)).rejects.toThrow();
+  await exportSensitive(sessionId(), { deviceConfirmed: true }, download);
+  delete local[HEADER];
+  await expect(exportSensitive(sessionId(), { deviceConfirmed: true }, download)).rejects.toThrow();
+  expect(download).toHaveBeenCalledTimes(1);
+});
+
+it("rejects an export when timed access expires during proof", async () => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(1000);
+  await create("hour");
+  const download = vi.fn();
+  const pending = exportSensitive(sessionId(), { password }, download);
+  now.mockReturnValue(1000 + duration("hour"));
+  await expect(pending).rejects.toThrow();
+  expect(download).not.toHaveBeenCalled();
+});
+
+it("rotates the local key, revokes the old code and allows recovery with its replacement", async () => {
+  const old = newRecoveryCode(), next = newRecoveryCode(), last = newRecoveryCode();
+  local.jwk = "synthetic backup";
+  await create("browser", old);
+  const original = local.jwk;
+  await changeProtection("browser", password, next);
+  expect(local.jwk).not.toEqual(original);
+  expect(await reveal("jwk", local.jwk)).toBe("synthetic backup");
+  await expect(reveal("jwk", original)).rejects.toThrow();
+  closeVault();
+  await expect(unlockVault("recover", password, old, "idle", last)).rejects.toThrow();
+  await expect(unlockVault("recover", password, next, "idle", next)).rejects.toThrow();
+  await unlockVault("recover", password, next, "idle", last);
+  expect(session[browserGrant]).toBeUndefined();
+  expect(await reveal("jwk", local.jwk)).toBe("synthetic backup");
+  closeVault();
+  await expect(unlockVault("recover", password, next, "idle", newRecoveryCode())).rejects.toThrow();
+  await unlockVault("recover", password, last, "idle", newRecoveryCode());
+}, 20000);
+
+it("keeps the old header and protected data on a failed rotation or reset", async () => {
+  const code = newRecoveryCode();
+  local.pendingCreds = "original";
+  await create("idle", code);
+  const before = structuredClone(local);
+  vi.spyOn(storage.local, "set").mockRejectedValueOnce(new Error("quota"));
+  await expect(changeProtection("idle", password, newRecoveryCode())).rejects.toThrow("quota");
+  expect(local).toEqual(before);
+  closeVault();
+  vi.spyOn(storage.local, "set").mockRejectedValueOnce(new Error("quota"));
+  await expect(unlockVault("recover", password, code, "idle", newRecoveryCode())).rejects.toThrow("quota");
+  expect(local).toEqual(before);
+  await unlockVault("unlock", password);
+  expect(await reveal("pendingCreds", local.pendingCreds)).toBe("original");
+}, 15000);

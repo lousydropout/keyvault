@@ -2,7 +2,7 @@
 import { chromium } from "playwright-core";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
@@ -94,6 +94,15 @@ async function setup(first) {
   if (first) {
     await click("Generate new vault key");
     await download("Download vault backup", "test-vault.json");
+    // Reopening setup must not treat a previously saved key as newly generated.
+    await panel.reload();
+    await panel.locator("[name=password]").fill("test-only-local-passphrase");
+    await click("Unlock");
+    await click("Download vault backup");
+    await panel.getByLabel("Local vault passphrase", { exact: true }).fill("test-only-local-passphrase");
+    await download("Confirm download", "resumed-vault.json");
+    assert.deepEqual(await readFile(join(temp, "resumed-vault.json")), await readFile(join(temp, "test-vault.json")));
+    console.log("PASS fresh wallet key and reauthorized download after resuming setup");
     await click("Done with setup");
   } else {
     await click("Import existing backup");

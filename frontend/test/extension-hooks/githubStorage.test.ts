@@ -2,7 +2,8 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { local, storage } from "./vaultFixture";
 import * as githubApi from "@/github/api";
 import { changeAccess, install, primaryField, syncPrimary, type Primary } from "@/github/storage";
-import { openHistory, sealHistory } from "@/github/history";
+import { githubFixture } from "@/github/__tests__/githubFixture";
+import { createReceipt, initialize, restore, sealHistory, synchronize } from "@/github/history";
 import { createVaultBackup, openVaultKeys } from "@/sync/vaultKeys";
 import { closeVault, protect, reveal, unlockVault } from "@/utils/localVault";
 import { basePasswordCred, encryptEntries } from "@/utils/credentials";
@@ -15,7 +16,7 @@ const token = "synthetic-token";
 const alive = () => true;
 let backup: Awaited<ReturnType<typeof createVaultBackup>>;
 let keys: Awaited<ReturnType<typeof openVaultKeys>>;
-let file: githubApi.FileVersion;
+let files: Map<string, string>;
 let api: githubApi.Api;
 
 async function decode(field: string) {
@@ -30,30 +31,19 @@ beforeEach(async () => {
   await unlockVault("create", "", "", "device");
   backup = await createVaultBackup();
   keys = await openVaultKeys(backup);
-  file = { sha: "", text: "" };
-  api = {
-    account: async () => repo.owner,
-    verify: vi.fn(async () => {}),
-    inspect: async () => repo,
-    create: async () => repo,
-    legacy: async () => [],
-    read: vi.fn(async () => ({ ...file })),
-    write: vi.fn(async (_repo, text, previous) => {
-      if (previous !== (file.sha || undefined)) throw new githubApi.GitHubError("conflict", 409);
-      file = { sha: file.sha + "a", text };
-      return file.sha;
-    }),
-  };
+  ({ api, files } = githubFixture(repo));
+  vi.spyOn(api, "read");
+  vi.spyOn(api, "publish");
   vi.spyOn(githubApi, "github").mockReturnValue(api);
   vi.stubGlobal("fetch", vi.fn(() => { throw new Error("Unexpected network access"); }));
 });
 
 it("restores a verified log and checkpoints it with the key and token in a single encrypted write", async () => {
-  file.text = await sealHistory(repo, keys, [row]);
+  files.set(githubApi.snapshotFile, await sealHistory(repo, keys, [row]));
   const write = vi.spyOn(storage.local, "set");
   await install("restore", repo, token, backup, alive);
   expect(write).toHaveBeenCalledTimes(1);
-  expect(api.write).not.toHaveBeenCalled();
+  expect(api.publish).not.toHaveBeenCalled();
   expect(local[STEP]).toBe(String(GITHUB_DASHBOARD));
   expect(await decode("jwk")).toEqual(backup);
   expect(await decode(PENDING_CREDS)).toEqual([row]);
@@ -62,11 +52,11 @@ it("restores a verified log and checkpoints it with the key and token in a singl
 });
 
 it("leaves the profile untouched when the backup does not match", async () => {
-  file.text = await sealHistory(repo, keys, [row]);
+  files.set(githubApi.snapshotFile, await sealHistory(repo, keys, [row]));
   const before = structuredClone(local);
   await expect(install("restore", repo, token, await createVaultBackup(), alive)).rejects.toThrow("verify");
   expect(local).toEqual(before);
-  expect(api.write).not.toHaveBeenCalled();
+  expect(api.publish).not.toHaveBeenCalled();
 });
 
 it("won’t overwrite unsynced edits during restore", async () => {
@@ -83,7 +73,7 @@ it("requires a matching key and server sync to be off before moving local data",
   await expect(install("move", repo, token, backup, alive)).rejects.toThrow("Turn off automatic");
   delete local.automaticCacheV1;
   await expect(install("move", repo, token, await createVaultBackup(), alive)).rejects.toThrow("changed");
-  expect(api.write).not.toHaveBeenCalled();
+  expect(api.publish).not.toHaveBeenCalled();
   expect(local[STEP]).toBe(String(DASHBOARD));
 });
 
@@ -94,7 +84,7 @@ it("merges duplicate local revisions once when moving an existing vault", async 
   await seed("credsByUrl", { [row.url]: [[row]] });
   await seed(PENDING_CREDS, [row, { ...row, id: 2 }]);
   await install("move", repo, token, backup, alive);
-  expect(await openHistory(repo, keys, file.text)).toEqual([row, { ...row, id: 2 }]);
+  expect((await restore(api, repo, keys)).rows).toEqual([row, { ...row, id: 2 }]);
   expect((await config()).point.count).toBe(2);
 });
 
@@ -102,24 +92,26 @@ it("can retry creation after a failed local commit without replacing the remote 
   vi.spyOn(storage.local, "set").mockRejectedValueOnce(new Error("quota"));
   await expect(install("create", repo, token, backup, alive)).rejects.toThrow("quota");
   expect(local[primaryField]).toBeUndefined();
-  const original = file.text;
+  const original = files.get(githubApi.vaultFile);
   await install("create", repo, token, backup, alive);
-  expect(file.text).toBe(original);
+  expect(files.get(githubApi.vaultFile)).toBe(original);
+  expect(api.publish).toHaveBeenCalledTimes(1);
   expect((await config()).point.count).toBe(0);
 });
 
 it("directs users to restore if a different vault already exists", async () => {
-  file = { sha: "v1", text: await sealHistory(repo, keys, [row]) };
+  files.set(githubApi.snapshotFile, await sealHistory(repo, keys, [row]));
   await expect(install("create", repo, token, backup, alive)).rejects.toThrow("Use Restore");
   expect(local[primaryField]).toBeUndefined();
-  expect(await openHistory(repo, keys, file.text)).toEqual([row]);
+  expect((await restore(api, repo, keys)).rows).toEqual([row]);
 });
 
 it("checks again for local edits made while a restore was downloading", async () => {
-  file.text = await sealHistory(repo, keys, [row]);
-  api.read = async () => {
+  files.set(githubApi.snapshotFile, await sealHistory(repo, keys, [row]));
+  const read = api.read;
+  api.read = async (...args) => {
     await seed(PENDING_CREDS, [row]);
-    return file;
+    return read(...args);
   };
   await expect(install("restore", repo, token, backup, alive)).rejects.toThrow("already has local");
   expect(local[primaryField]).toBeUndefined();
@@ -130,10 +122,11 @@ it("keeps the verified checkpoint and local changes if another edit arrives mid-
   await install("create", repo, token, backup, alive);
   const original = await config();
   const edit = { ...row, id: 2 };
-  file.text = await sealHistory(repo, keys, [row]);
-  api.read = async () => {
+  await synchronize(api, repo, keys, [row], (await config()).point);
+  const read = api.read;
+  api.read = async (...args) => {
     await seed(PENDING_CREDS, [edit]);
-    return file;
+    return read(...args);
   };
   await expect(syncPrimary(keys, alive)).rejects.toThrow("latest edits");
   expect(await decode(PENDING_CREDS)).toEqual([edit]);
@@ -145,7 +138,7 @@ it("commits downloads only when the checkpoint changes", async () => {
   const write = vi.spyOn(storage.local, "set");
   expect(await syncPrimary(keys, alive)).toBeNull();
   expect(write).not.toHaveBeenCalled();
-  file.text = await sealHistory(repo, keys, [row]);
+  await synchronize(api, repo, keys, [row], (await config()).point);
   expect(await syncPrimary(keys, alive)).toBeNull();
   expect(write).toHaveBeenCalledTimes(1);
   expect(await decode(PENDING_CREDS)).toEqual([row]);
@@ -179,14 +172,93 @@ it("aborts a move before upload if a blockchain record uses a different key", as
   const wrong = await openVaultKeys(await createVaultBackup());
   local.encrypteds = JSON.stringify([await encryptEntries(wrong.key, [row])]);
   await expect(install("move", repo, token, backup, alive)).rejects.toThrow("Cannot read all local records");
-  expect(api.write).not.toHaveBeenCalled();
+  expect(api.publish).not.toHaveBeenCalled();
   expect(local[primaryField]).toBeUndefined();
 });
 
 it("preserves the underlying error and the original profile if creation goes offline", async () => {
   const before = structuredClone(local);
   const offline = new Error("network unavailable");
-  api.write = async () => { throw offline; };
+  api.publish = async () => { throw offline; };
   await expect(install("create", repo, token, backup, alive)).rejects.toBe(offline);
   expect(local).toEqual(before);
+});
+
+it("upgrades the restored snapshot on the first automatic sync and saves pending edits", async () => {
+  files.set(githubApi.snapshotFile, await sealHistory(repo, keys, [row]));
+  await install("restore", repo, token, backup, alive);
+  const original = await config();
+  const pending = [row, { ...row, id: 2 }];
+  await seed(PENDING_CREDS, pending);
+  expect(api.publish).not.toHaveBeenCalled();
+  expect(original.point.verified).toBeUndefined();
+  await syncPrimary(keys, alive);
+  const updated = await config();
+  expect(updated.point.verified).toHaveProperty(["keyvault-entries/1.enc"]);
+  expect(updated.point.count).toBe(2);
+  expect(updated.token).toBe(token);
+  expect(files.has(githubApi.snapshotFile)).toBe(false);
+  expect((await restore(api, repo, keys)).rows).toEqual(pending);
+  expect(await decode(PENDING_CREDS)).toEqual(pending);
+  expect(api.publish).toHaveBeenCalledTimes(1);
+});
+
+it("recovers when GitHub committed the migration but the confirmation was lost", async () => {
+  files.set(githubApi.snapshotFile, await sealHistory(repo, keys, [row]));
+  await install("restore", repo, token, backup, alive);
+  const original = await config();
+  const pending = [row, { ...row, id: 2 }];
+  await seed(PENDING_CREDS, pending);
+  const publish = api.publish;
+  api.publish = async (...args) => {
+    await publish(...args);
+    throw new Error("lost response");
+  };
+  await expect(syncPrimary(keys, alive)).rejects.toThrow("lost response");
+  expect(files.has(githubApi.snapshotFile)).toBe(false);
+  expect(await config()).toEqual(original);
+  expect(await decode(PENDING_CREDS)).toEqual(pending);
+  await syncPrimary(keys, alive);
+  expect(publish).toHaveBeenCalledTimes(1);
+  expect((await config()).point).toEqual((await restore(api, repo, keys)).point);
+  expect(await decode(PENDING_CREDS)).toEqual(pending);
+});
+
+it("requires a receipt's complete prefix before restore and accepts later authenticated edits", async () => {
+  const one = await initialize(api, repo, keys, [row]);
+  const earlier = new Map(files);
+  const two = await synchronize(api, repo, keys, [row, { ...row, id: 2 }], one.point);
+  if ("conflicts" in two) throw new Error();
+  const receipt = await createReceipt(repo, keys, two.rows, two.point);
+  const text = JSON.stringify(receipt);
+  expect(text).not.toContain(row.password);
+  expect(text).not.toContain(two.point.digest);
+  const later = new Map(files);
+  files.clear();
+  for (const [path, value] of earlier) files.set(path, value);
+  const before = structuredClone(local);
+  await expect(install("restore", repo, token, backup, alive, text)).rejects.toThrow("Checkpoint mismatch");
+  expect(local).toEqual(before);
+  expect(files).toEqual(earlier);
+  files.clear();
+  for (const [path, value] of later) files.set(path, value);
+  for (const invalid of ["", "{}", ...[{ repository: 4 }, { branch: "other" }, { vault: "other" }, { signature: "bad" }]
+    .map(change => JSON.stringify({ ...receipt, ...change }))]) {
+    await expect(install("restore", repo, token, backup, alive, invalid)).rejects.toThrow("Checkpoint mismatch");
+    expect(local).toEqual(before);
+  }
+  const older = await createReceipt(repo, keys, one.rows, one.point);
+  await install("restore", repo, token, backup, alive, JSON.stringify(older));
+  expect(await decode(PENDING_CREDS)).toEqual(two.rows);
+});
+
+it("stops a validly signed fork at restore before automatic snapshot migration", async () => {
+  const point = await initialize(api, repo, keys, [row]);
+  const receipt = await createReceipt(repo, keys, point.rows, point.point);
+  files.clear();
+  files.set(githubApi.snapshotFile, await sealHistory(repo, keys, [{ ...row, password: "changed" }]));
+  const before = new Map(files);
+  await expect(install("restore", repo, token, backup, alive, JSON.stringify(receipt))).rejects.toThrow("Checkpoint mismatch");
+  expect(files).toEqual(before);
+  expect(local[primaryField]).toBeUndefined();
 });

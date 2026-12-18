@@ -88,6 +88,6 @@ export function GenerateKeypair() {
       </>}
     </section>}
     {error && <p role="alert">{error}</p>}
-    <p className="hint">For website sign-in, open the site and select Vault → This site → Use passkeys on this tab.</p>
+    <p className="hint">For website sign-in, choose a passkey on the website. Manage passkey prompts in Settings → Passkeys.</p>
   </main>;
 }

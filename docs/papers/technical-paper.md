@@ -69,6 +69,8 @@ There is no atomic transaction across GitHub and a browser. While the upload run
 
 ## GitHub replication
 
+> This section describes the 0.5.0 release. The 0.6.1 source build uses [numbered batches and a signed index](../plans/github-storage.md#encrypted-history-and-concurrency).
+
 The [API adapter](../../browser-extension/src/github/api.ts) checks the account and private repository, including its numeric identity and default branch. The normal flow uses a fine-grained token with Contents read/write on one repository. The extension reads and writes `keyvault-v1.json`. The signed snapshot contains four fields.
 
 | Field | Encoding |

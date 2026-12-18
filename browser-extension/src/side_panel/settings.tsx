@@ -1,3 +1,5 @@
+import { SensitiveExport } from "../components/SensitiveExport";
+import { PasskeySettings } from "./passkeys";
 import { ProtectionSettings } from "@/components/Protection";
 import { vaultFrequency } from "@/utils/localVault";
 import { PrivacyNotice } from "@/components/PrivacyNotice";
@@ -103,9 +105,7 @@ function LogoutSection({ github, pending, download }: {
           <p className="hint">{github
             ? "To restore, you’ll need the vault backup file and a GitHub token for this repository. A local recovery code cannot restore cleared data."
             : "Save your vault backup file and export your logins before logging out. A local recovery code cannot restore cleared data."}</p>
-          {download && <Button variant="secondary" className="w-full" onClick={download}>
-            <Download size={15} />Download vault backup
-          </Button>}
+          {download && <SensitiveExport download={download} />}
         </div>
         <label className="flex items-start gap-2 cursor-pointer">
           <input type="checkbox" className="w-4 h-4 mt-0.5 shrink-0" checked={accepted === pending}
@@ -333,15 +333,13 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
       <details>
         <summary className="hint">Export unencrypted CSV</summary>
         <p className="hint my-2">This file exposes your passwords and omits authenticator keys and passkeys.</p>
-        <Button variant="outline" className="w-full" disabled={!loaded} onClick={handleExportCSV}>Download CSV</Button>
+        <SensitiveExport csv disabled={!loaded} download={handleExportCSV} />
       </details>
     </section>
     <section className="surface space-y-3">
       <h2 className="flex items-center gap-2"><Download size={16} className="text-violet-300" />Vault backup</h2>
       <p className="hint">Store this key file securely. Anyone with it can read encrypted vault data and sign sync updates. Export your logins separately.</p>
-      <Button variant="secondary" className="w-full" disabled={!downloadBackup} onClick={downloadBackup}>
-        Download vault backup
-      </Button>
+      <SensitiveExport download={downloadBackup} />
     </section>
     {!github && import.meta.env.MODE !== "chrome" && <section className="surface row">
       <div>
@@ -351,6 +349,7 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
       <Switch id="dev-mode" checked={devMode} onCheckedChange={handleDevModeChange} />
     </section>}
     <ProtectionSettings />
+    <PasskeySettings />
     <PrivacyNotice />
     <LogoutSection github={github} pending={github?.pending ?? pendingCreds.length} download={downloadBackup} />
   </main>;

@@ -41,6 +41,9 @@
   "dependencies": {
     "@libsql/client": "^0.18.0"
   },
+  "patchedDependencies": {
+    "zod@3.25.76": "patches/zod@3.25.76.patch"
+  },
   "overrides": {
     "ws": "^8.23.3"
   },

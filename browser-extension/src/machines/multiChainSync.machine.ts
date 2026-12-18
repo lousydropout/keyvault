@@ -1,3 +1,4 @@
+import { prefixDigest } from "../sync/finality";
 import { wireText } from "../../../shared/wire";
 import { getChainConfig } from "../constants/chains";
 import { setup, assign, fromPromise } from "xstate";
@@ -40,7 +41,7 @@ export type MultiChainSyncInput = {
  */
 export type MultiChainSyncEvent =
   | { type: "DISCOVER"; pubkey?: Hex; enabledChainIds?: number[]; localCredentialCount?: number }
-  | { type: "SYNC"; targetChainId: number; deltaEntries: Encrypted[]; address: Hex }
+  | { type: "SYNC"; targetChainId: number; deltaEntries: Encrypted[]; prefix?: Encrypted[]; address: Hex }
   | { type: "RETRY" }
   | { type: "RESET" };
 
@@ -74,6 +75,7 @@ type SyncOutput = {
 type SyncInput = {
   targetChainId: number;
   deltaEntries: Encrypted[];
+  prefix?: Encrypted[];
   address: Hex;
   numEntries: number;
 };
@@ -81,8 +83,8 @@ type SyncInput = {
 /**
  * Calculates which entries are missing from the target chain.
  *
- * Since credential lists are append-only and identical across chains,
- * missing entries are simply the ones at the end of the source list.
+ * This only plans a candidate suffix. Publication verifies the complete
+ * ordered prefix against the configured chain before requesting a signature.
  *
  * @param sourceEncrypteds - Full list of encrypted entries from source chain
  * @param targetNumEntries - Number of entries already on target chain
@@ -135,6 +137,7 @@ const discoverChainStatusesActor = fromPromise<DiscoverOutput, DiscoverInput>(
     const chainStatuses = new Map<number, ChainSyncStatus>();
 
     for (const chainId of enabledChainIds) {
+      if (result.errors.some(error => error.chainId === chainId)) continue;
       const account = result.accounts.find((a) => a.chainId === chainId);
       const numEntries = account?.numEntries ?? 0;
       const behind = maxEntries - numEntries;
@@ -159,11 +162,12 @@ const syncToChainActor = fromPromise<SyncOutput, SyncInput>(
   async ({ input }): Promise<SyncOutput> => {
     const { targetChainId, deltaEntries, address, numEntries } = input;
     if (deltaEntries.length) {
+      if (!input.prefix || input.prefix.length !== numEntries) throw new Error("Refresh chain history before publishing.");
       const { publishToBrowser } = await import("../sync/browserPublication");
       await publishToBrowser({
         id: crypto.randomUUID(), chainId: targetChainId, wallet: address,
         contract: getChainConfig(targetChainId).address, startIndex: numEntries,
-        entries: deltaEntries.map(wireText),
+        prefix: await prefixDigest(input.prefix.map(wireText)), entries: deltaEntries.map(wireText),
       });
     }
     return { success: true };
@@ -372,6 +376,7 @@ export const multiChainSyncMachine = setup({
           return {
             targetChainId,
             deltaEntries: syncEvent.deltaEntries ?? [],
+            prefix: syncEvent.prefix,
             address: syncEvent.address,
             numEntries: targetStatus?.numEntries ?? 0,
           };

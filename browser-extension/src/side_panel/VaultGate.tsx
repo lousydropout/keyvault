@@ -2,7 +2,7 @@ import { createContext, FormEvent, ReactNode, useEffect, useRef, useState } from
 import browser from "webextension-polyfill";
 import { closeVault, HEADER, TIMED_ACCESS, lockVault, logoutVault, newRecoveryCode, remainingTime, resumeVault, sameVault, sessionExpired, unlockVault, vaultFrequency } from "@/utils/localVault";
 import { Lock, LockOpen, ShieldCheck } from "lucide-react";
-import { NewProtection, ProtectionChoice, releaseLockAccess, requestLockAccess } from "@/components/Protection";
+import { NewProtection, RecoveryCode, ProtectionChoice, releaseLockAccess, requestLockAccess } from "@/components/Protection";
 import { duration, idleTimeout, sessionField, type Frequency } from "@/utils/unlockPolicy";
 import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { Button } from "@/components/ui/button";
@@ -171,7 +171,7 @@ export function VaultGate({ children }: { children: ReactNode }) {
     setError("");
     try {
       if (creating && !await requestLockAccess(frequency)) return setError("Allow computer lock detection or choose a different interval.");
-      await unlockVault(mode, password, creating ? code : String(data.get("code")).trim(), frequency);
+      await unlockVault(mode, password, creating ? code : String(data.get("code")).trim(), frequency, mode === "recover" ? code : "");
       setCode("");
       setMode("open");
       window.dispatchEvent(new Event("keyvault-open"));
@@ -190,7 +190,7 @@ export function VaultGate({ children }: { children: ReactNode }) {
       <h1>{creating ? "Protect this browser" : changing ? "Recover local vault" : "Unlock Keyvault"}</h1>
       <p className="hint">{creating && loggedOut ? "Local vault cleared. Choose how to open it here, then select Use GitHub → Restore." :
         creating ? "Choose how to open Keyvault in this profile. Your existing logins and GitHub settings stay in place." :
-        changing ? "Enter this browser’s recovery code. Resetting restores the five-minute lock." : "Enter your local passphrase to access your vault."}</p>
+        changing ? "Enter your current recovery code and save the replacement below. Resetting restores the five-minute lock." : "Enter your local passphrase to access your vault."}</p>
     </div>
     {creating ? <>
       <ProtectionChoice value={frequency} change={v => { setFrequency(v); setError(""); }} disabled={busy} />
@@ -201,12 +201,13 @@ export function VaultGate({ children }: { children: ReactNode }) {
         name="password" required disabled={busy} minLength={changing ? 15 : 1}
         placeholder={changing ? "At least 15 characters" : ""} autoComplete={changing ? "new-password" : "current-password"} />
       {changing && <SecretInput id="vault-confirm" label="Confirm passphrase" name="confirm" required disabled={busy} autoComplete="new-password" />}
+      {mode === "recover" && <RecoveryCode replacing code={code} busy={busy} />}
     </>}
     {error && <p role="alert">{error}</p>}
     {creating && <PrivacyNotice />}
     <Button disabled={busy} type="submit">{device ? <LockOpen size={16} /> : <Lock size={16} />}{busy ? "Working…" : device ? "Continue without passphrase" : creating ? "Encrypt local vault" : changing ? "Reset passphrase" : "Unlock"}</Button>
     {!creating && <Button type="button" variant="outline" disabled={busy} onClick={() => {
-      setError(""); setMode(changing ? "unlock" : "recover");
+      setError(""); setCode(changing ? "" : newRecoveryCode()); setMode(changing ? "unlock" : "recover");
     }}>{changing ? "Back to unlock" : "Use recovery code"}</Button>}
 
   </form></>;

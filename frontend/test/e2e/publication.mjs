@@ -233,6 +233,10 @@ try {
   console.log("PASS Published all three revisions in one transaction with the cache offline and restored into a clean profile");
   await connect(fourth.context);
   assert.deepEqual(await fourth.call("automatic", { endpoint }), after);
+  const beforeDivergence = writes;
+  await assert.rejects(fourth.call("publishQueue", true), /Different chain history/);
+  assert.equal(writes, beforeDivergence);
+  console.log("PASS divergent chain history blocked before wallet submission");
   await fourth.call("publishQueue");
   assert.deepEqual(await restarted.call("automatic", { endpoint }), { ...after, count: 6, pending: 0 });
   assert.deepEqual((await restarted.call("status")).pending, []);

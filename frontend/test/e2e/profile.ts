@@ -8,6 +8,7 @@ import { createVaultBackup, openVaultKeys, type VaultBackup } from "@/sync/vault
 import { unlockVault, newRecoveryCode, hasVault } from "@/utils/localVault";
 import { browserJournal, protectedStore } from "@/sync/browserJournal";
 import { SyncProtocol } from "@/sync/protocol";
+import { prefixDigest } from "@/sync/finality";
 import { publishToBrowser } from "@/sync/browserPublication";
 import { approve, pinPolicy, type Signer } from "@/../../shared/signing";
 import { httpCache } from "@/sync/httpCache";
@@ -43,7 +44,7 @@ Object.assign(window, { fixture: {
   async publishLegacy() {
     const encrypted = await encryptEntries(key, [{ ...basePasswordCred, id: 11, url: "https://example.test",
       username: "demo", password: "synthetic-original" }]);
-    await publishToBrowser({ id: crypto.randomUUID(), chainId, wallet, contract, startIndex: 0,
+    await publishToBrowser({ id: crypto.randomUUID(), chainId, wallet, contract, startIndex: 0, prefix: await prefixDigest([]),
       entries: [encrypted.iv + encrypted.ciphertext] });
     return outbox().update(state => !state.pending);
   },
@@ -100,10 +101,12 @@ Object.assign(window, { fixture: {
       wallet, chainId, (await history()).map(parseEncryptedText), () => true);
     return { ...result, pending: await pending.update(rows => rows.length) };
   },
-  async publishQueue() {
+  async publishQueue(divergent = false) {
     const pending = await protectedStore<Cred[]>("pendingCreds", []).update(rows => rows);
     const encrypted = await encryptEntries(key, pending);
-    await publishToBrowser({ id: crypto.randomUUID(), chainId, wallet, contract, startIndex: (await history()).length,
+    const local = [...await history()];
+    if (divergent) local[0] = "different";
+    await publishToBrowser({ id: crypto.randomUUID(), chainId, wallet, contract, startIndex: local.length, prefix: await prefixDigest(local),
       entries: [encrypted.iv + encrypted.ciphertext] });
   },
   async push() {

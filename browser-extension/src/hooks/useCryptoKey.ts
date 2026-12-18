@@ -8,7 +8,7 @@ export function useCryptoKeyManager(): [
   VaultBackup | null,
   StorageSetter<VaultBackup | null>,
   CryptoKey | null,
-  () => Promise<void>,
+  () => Promise<string>,
   boolean,
   Keys | null,
 ] {
@@ -19,6 +19,7 @@ export function useCryptoKeyManager(): [
   const generate = async () => {
     const candidate = await createVaultBackup();
     await setBackup(previous => previous ?? candidate);
+    return candidate.publicKey;
   };
 
   useEffect(() => {

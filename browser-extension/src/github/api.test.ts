@@ -138,21 +138,18 @@ describe("GitHub vault files", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("writes the requested branch with a previous SHA only for updates", async () => {
+  it("only uses Contents to create the initial file without overwriting another writer", async () => {
     const text = "payload 🔒";
-    for (const previous of [undefined, sha]) {
-      reply(metadata);
-      reply({ content: { sha: "b".repeat(64) } });
-      expect(await api.write(repo, text, previous)).toBe("b".repeat(64));
-      const req = calls.at(-1)!;
-      expect(req.method).toBe("PUT");
-      expect(req.url).toBe(base + "/contents/" + vaultFile);
-      const data = JSON.parse(String(req.body));
-      expect(data.branch).toBe(repo.branch);
-      expect(Object.prototype.hasOwnProperty.call(data, "sha")).toBe(previous !== undefined);
-      expect(data.sha).toBe(previous);
-      expect(Buffer.from(data.content, "base64").toString()).toBe(text);
-    }
+    reply(metadata);
+    reply({ content: { sha: "b".repeat(64) } });
+    expect(await api.write(repo, text)).toBe("b".repeat(64));
+    const req = calls.at(-1)!;
+    expect(req.method).toBe("PUT");
+    expect(req.url).toBe(base + "/contents/" + vaultFile);
+    const data = JSON.parse(String(req.body));
+    expect(data.branch).toBe(repo.branch);
+    expect(data).not.toHaveProperty("sha");
+    expect(Buffer.from(data.content, "base64").toString()).toBe(text);
   });
 
   it("checks the UTF-8 byte limit before sending anything", async () => {
@@ -163,7 +160,7 @@ describe("GitHub vault files", () => {
   it("requires a valid file SHA in an upload confirmation", async () => {
     reply(metadata);
     reply({ content: { sha: "invalid" } });
-    await expect(api.write(repo, "payload", sha)).rejects.toThrow("confirm");
+    await expect(api.write(repo, "payload")).rejects.toThrow("confirm");
   });
 
   it("reads numbered backups in numerical order at one pinned commit", async () => {
@@ -210,5 +207,70 @@ describe("GitHub error guidance", () => {
     reply({}, 422);
     await expect(api.create(repo.owner, repo.name)).rejects.toThrow("new name");
     expect(failure(new Error(token))).not.toContain(token);
+  });
+});
+
+describe("numbered GitHub history", () => {
+  const tree = "b".repeat(40), child = "c".repeat(40);
+  const tip = [{ sha, commit: { tree: { sha: tree } } }];
+  const root = { sha: tree, truncated: false, tree: [
+    { path: vaultFile, mode: "100644", type: "blob", sha },
+    { path: "keyvault-entries", mode: "040000", type: "tree", sha: child },
+  ] };
+  const part = { path: "1.enc", mode: "100644", type: "blob", sha };
+  it("pins a branch containing slashes and looks up exact file identities", async () => {
+    reply(tip);
+    reply(root);
+    reply({ sha: child, truncated: false, tree: [part] });
+    expect(await api.head(repo)).toEqual({ sha, tree, index: sha, files: new Map([["keyvault-entries/1.enc", sha]]) });
+    expect(calls.map(call => call.url)).toEqual([
+      base + "/commits?sha=backup%2Fv1&per_page=1", base + "/git/trees/" + tree, base + "/git/trees/" + child,
+    ]);
+  });
+
+  it("distinguishes empty repositories from failed reads and incomplete trees", async () => {
+    reply({}, 409);
+    expect(await api.head(repo)).toBeNull();
+    reply({}, 404);
+    await expect(api.head(repo)).rejects.toThrow("unavailable");
+    reply([]);
+    await expect(api.head(repo)).rejects.toThrow("commit");
+    reply(tip);
+    reply({ ...root, truncated: true });
+    await expect(api.head(repo)).rejects.toThrow("directory");
+    for (const change of [{ mode: "120000" }, { path: "other" }, { type: "tree" }, { sha: "invalid" }]) {
+      reply(tip);
+      reply(root);
+      reply({ sha: child, truncated: false, tree: [{ ...part, ...change }] });
+      await expect(api.head(repo)).rejects.toThrow("Unexpected");
+    }
+  });
+
+  it("uses one parent and never forces a branch update after a race", async () => {
+    const head = { sha, tree, snapshot: child, files: new Map<string, string>() };
+    reply(metadata);
+    reply({ sha: child });
+    reply({ sha: tree });
+    reply({}, 422);
+    const path = "keyvault-entries/1.enc";
+    await expect(api.publish(repo, head, "index", new Map([[path, "data"]]))).rejects.toThrow("Retry");
+    expect(calls.map(call => call.method)).toEqual(["GET", "POST", "POST", "PATCH"]);
+    expect(JSON.parse(String(calls[1].body))).toEqual({ base_tree: tree, tree: [
+      { path: vaultFile, mode: "100644", type: "blob", content: "index" },
+      { path, mode: "100644", type: "blob", content: "data" },
+      { path: "keyvault-v1.json", mode: "100644", type: "blob", sha: null },
+    ] });
+    expect(JSON.parse(String(calls[2].body)).parents).toEqual([sha]);
+    expect(calls[3].url).toBe(base + "/git/refs/heads/backup/v1");
+    expect(JSON.parse(String(calls[3].body))).toEqual({ sha: tree, force: false });
+  });
+
+  it("rejects overwriting an existing batch or deleting an unrelated path before dispatch", async () => {
+    const path = "keyvault-entries/1.enc";
+    const head = { sha, tree, files: new Map([[path, child]]) };
+    await expect(api.publish(repo, head, "index", new Map([[path, "changed"]]))).rejects.toThrow("Unexpected");
+    await expect(api.publish(repo, head, "index", new Map([[path, null]]))).rejects.toThrow("Unexpected");
+    await expect(api.publish(repo, head, "index", new Map([["README.md", null]]))).rejects.toThrow("Unexpected");
+    expect(calls.length).toBe(0);
   });
 });

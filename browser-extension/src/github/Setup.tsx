@@ -1,3 +1,4 @@
+import { SensitiveExport } from "../components/SensitiveExport";
 import { GitHubLink } from "./GitHubLink";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Download, Github, LockKeyhole } from "lucide-react";
@@ -23,6 +24,8 @@ export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () =>
   const [account, setAccount] = useState<{owner: string; token: string}>();
   const [repo, setRepo] = useState<Repository>();
   const [candidate, setCandidate] = useState<VaultBackup>();
+  const [receipt, setReceipt] = useState<File>();
+  const [unverified, setUnverified] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -30,6 +33,9 @@ export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () =>
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const active = () => mounted.current;
   const backup = moving ? stored : candidate;
+  function saveBackup() {
+    if (backup) { download(backup, "keyvault_backup.json"); setDownloaded(true); }
+  }
   const creating = mode === "create" || moving;
   const provision = step === "provision";
   const nameValid = validName(repoName);
@@ -89,7 +95,7 @@ export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () =>
     const target = await api.inspect(account.owner, repoName);
     if (created) sameRepository(created, target);
     if (mode === "create") setCandidate(await createVaultBackup());
-    setRepo(target);
+    setReceipt(undefined); setUnverified(false); setRepo(target);
   }
   async function fileSelected(file: File) {
     setCandidate(undefined);
@@ -150,19 +156,35 @@ export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () =>
       {creating ? <>
         <h2>Save your private vault key</h2>
         <p className="hint">Keep this file somewhere safe, outside GitHub. You’ll need it to restore on another device. Anyone with the file and the repository can read your vault.</p>
-        <Button variant="secondary" className="w-full" disabled={!backup || busy} onClick={() => {
-          if (backup) { download(backup, "keyvault_backup.json"); setDownloaded(true); }
-        }}><Download size={16}/>Download vault backup</Button>
+        {moving ? <SensitiveExport disabled={!backup || busy} download={saveBackup} /> :
+          <Button variant="secondary" className="w-full" disabled={!backup || busy} onClick={saveBackup}>
+            <Download size={16}/>Download vault backup
+          </Button>}
       </> : <>
         <h2>Choose your vault backup</h2>
         <p className="hint">Use the key file from the original browser. Keyvault verifies and decrypts the vault on this device. Keep a separate trusted copy to check that GitHub has the latest edits.</p>
         <Input type="file" aria-label="Vault backup" accept=".json,application/json" disabled={busy}
           onChange={e => { const file = e.target.files?.[0]; if (file) void run(() => fileSelected(file)); }} />
-        {mode === "legacy" && <p className="hint">Import the numbered files and create a new signed vault file. The old files stay in place. A missing final file in a legacy backup cannot be detected.</p>}
+        {mode === "restore" && <>
+          <label className="field">Checkpoint receipt (optional)
+            <Input type="file" accept=".json,application/json" disabled={busy}
+              onChange={event => { setReceipt(event.target.files?.[0]); setUnverified(false); setError(""); }} />
+          </label>
+          {receipt ? <p className="hint">Keyvault will check history through the saved revision before restoring. Later edits still need a separate check.</p> :
+            <label className="flex gap-2 items-start hint text-amber-200">
+              <input type="checkbox" className="mt-1 shrink-0" disabled={busy} checked={unverified}
+                onChange={e => setUnverified(e.target.checked)} />
+              Restore without a checkpoint. A signed vault can be out of date. I’ll compare my latest edits with a trusted copy.
+            </label>}
+        </>}
+        {mode === "legacy" && <p className="hint">Import the numbered files and create a signed index. The old files stay in place. A missing final file in a legacy backup cannot be detected.</p>}
       </>}
-      <p className="hint">{mode === "restore" ? "Restore reads the signed vault file." : "Keyvault will add keyvault-v1.json."} Changes sync while the panel is open and unlocked. GitHub sees update times and sizes.</p>
-      <Button className="w-full" disabled={busy || !backup || (creating && !downloaded)}
-        onClick={() => backup && run(() => install(mode, repo, account.token, backup, active))}>
+      <p className="hint">{mode === "restore" ? "Restore verifies your encrypted history. The first sync automatically upgrades older GitHub vaults. All browsers will need Keyvault 0.6.1 or later." : "Keyvault will add keyvault.json and numbered encrypted batches under keyvault-entries/."} Changes sync while the panel is open and unlocked. GitHub sees update times and sizes.</p>
+      <Button className="w-full" disabled={busy || !backup || (creating && !downloaded) || (mode === "restore" && !receipt && !unverified)}
+        onClick={() => backup && run(async () => {
+          if (receipt && receipt.size > 16384) throw new GitHubError("Choose a Keyvault checkpoint file.");
+          await install(mode, repo, account.token, backup, active, await receipt?.text());
+        })}>
         {busy ? "Verifying vault…" : moving ? "Switch to GitHub" : creating ? "Create GitHub vault" :
           mode === "legacy" ? "Import and start sync" : "Restore from GitHub"}
       </Button>

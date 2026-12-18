@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Keyvault Password Manager",
-  "version": "0.5.0",
+  "version": "0.6.1",
   "description": "Manage passwords, one-time codes and passkeys in Chrome. Sync an encrypted vault with a private GitHub repository or blockchain.",
   "permissions": ["storage", "sidePanel"],
   "optional_permissions": ["idle"],

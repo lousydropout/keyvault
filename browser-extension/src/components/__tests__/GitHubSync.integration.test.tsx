@@ -42,7 +42,7 @@ describe("GitHubSyncRow", () => {
     expect(result?.props?.["data-repo-url"]).toBe("https://github.com/alice/vault");
   });
 
-  it("renders with green status dot when repo is up-to-date", () => {
+  it("renders with neutral dot for a count-only match", () => {
     const mockPush = mock(() => {});
     const result = GitHubSyncRow({
       repoUrl: "https://github.com/alice/vault",
@@ -58,7 +58,7 @@ describe("GitHubSyncRow", () => {
     const leftCol = Array.isArray(children) ? children[0] : null;
     const dotAndText = leftCol?.props?.children;
     const dotEl = Array.isArray(dotAndText) ? dotAndText[0] : null;
-    expect(dotEl?.props?.className).toContain("bg-green-500");
+    expect(dotEl?.props?.className).toContain("bg-slate-400");
   });
 
   it("renders with yellow status dot when repo is behind", () => {

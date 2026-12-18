@@ -1,3 +1,4 @@
+import { prefixDigest } from "./finality";
 import { expect, it } from "bun:test";
 import { encodeFunctionData, type PublicClient } from "viem";
 import { keyvaultAbi } from "../keyvault.abi";
@@ -10,12 +11,13 @@ const target = { chainId: 592, wallet: "0x" + "a".repeat(40), contract: "0x" + "
 const hash = `0x${"1".repeat(64)}` as const;
 const blockHash = "0x" + "2".repeat(64);
 const entry = "1234567890123456encoded";
-const request: Publication = { ...target, id: crypto.randomUUID(), entries: [entry], startIndex: 7 };
+const original = Array.from({ length: 7 }, (_, i) => entry + i);
+const request: Publication = { ...target, prefix: await prefixDigest(original), id: crypto.randomUUID(), entries: [entry], startIndex: 7 };
 
 function harness() {
   const state: Outbox = {};
   const store = { async update<T>(change: (state: Outbox) => T) { return change(state); } };
-  const rpc = { final: true, wrong: false, entries: [entry], stored: [entry], canonical: true };
+  const rpc = { history: [...original], final: true, wrong: false, entries: [entry], stored: [entry], canonical: true };
   const client = {
     getChainId: async () => target.chainId,
     getTransaction: async () => ({
@@ -25,7 +27,13 @@ function harness() {
     waitForTransactionReceipt: async () => ({ transactionHash: hash, blockHash, from: target.wallet,
       to: target.contract, blockNumber: 8n, status: "success" }),
     getBlock: async () => ({ hash: rpc.canonical ? blockHash : "stale", number: rpc.final ? 8n : 7n }),
-    readContract: async () => rpc.stored,
+    readContract: async ({ functionName, args, address }: { functionName: string; args: [string, bigint, bigint]; address: string }) => {
+      expect(args[0]).toBe(target.wallet);
+      expect(address).toBe(target.contract);
+      if (functionName === "numEntries") return BigInt(rpc.history.length);
+      const start = Number(args[1]);
+      return start === rpc.history.length ? rpc.stored : rpc.history.slice(start, start + Number(args[2]));
+    },
   } as unknown as PublicClient;
   return { rpc, client, state, store };
 }
@@ -72,6 +80,7 @@ it("advances the frozen range only after each batch of twenty is verified", asyn
   await publishFrozen(store, client, async data => {
     starts.push(data.startIndex);
     rpc.stored = rpc.entries = state.pending!.entries.slice(0, 20);
+    rpc.history.push(...rpc.stored);
     return hash;
   }, { ...request, entries });
   expect(starts).toEqual([7, 27]);
@@ -87,6 +96,7 @@ it("resumes a versioned journal intent after restart without contacting the page
   const protocol = new SyncProtocol(scope, key, disk);
   const row = await protocol.save({ ...basePasswordCred, id: 10, url: "https://example.test" });
   const { intent, entries } = await protocol.prepare(target, [row.id], 9);
+  rpc.history.push("8", "9");
   rpc.stored = rpc.entries = entries;
   rpc.final = false;
   await expect(publishFrozen(store, client, async data => {
@@ -100,4 +110,53 @@ it("resumes a versioned journal intent after restart without contacting the page
   rpc.final = true;
   await publishFrozen(store, client, noSend, saved, restored);
   expect((await restored.status()).pending).toEqual([]);
+});
+
+it("blocks equal-length divergence, resets and unavailable evidence before any wallet request", async () => {
+  for (const history of [["other", ...original.slice(1)], original.slice(1), [], [...original, "other"]]) {
+    const { client, rpc, store, state } = harness();
+    rpc.history = history;
+    await expect(publishFrozen(store, client, noSend, request)).rejects.toThrow(/history|count/);
+    expect(state.pending).toBeUndefined();
+  }
+  const { client, store, state } = harness();
+  client.readContract = async () => { throw new Error("RPC unavailable"); };
+  await expect(publishFrozen(store, client, noSend, request)).rejects.toThrow("unavailable");
+  expect(state.pending).toBeUndefined();
+});
+
+it("blocks a previously confirmed chain reset even after refreshing to a smaller count", async () => {
+  const { client, store, rpc, state } = harness();
+  await publishFrozen(store, client, async () => hash, request);
+  rpc.history = [];
+  await expect(publishFrozen(store, client, noSend, {
+    ...request, startIndex: 0, prefix: await prefixDigest([]),
+  })).rejects.toThrow("reset");
+  expect(state.pending).toBeUndefined();
+});
+
+it("checks the prior prefix again at the receipt even if the appended range matches", async () => {
+  const { client, store, rpc, state } = harness();
+  await expect(publishFrozen(store, client, async () => {
+    rpc.history[0] = "other";
+    return hash;
+  }, request)).rejects.toThrow("Different chain history");
+  expect(state.pending?.hash).toBe(hash);
+});
+
+it("checks a newer unfinalized head for same-count replacement before requesting a signature", async () => {
+  const { client, store, state } = harness();
+  const moving = {
+    ...client,
+    getBlock: async ({ blockTag, blockNumber }: { blockTag?: string; blockNumber?: bigint }) => {
+      const number = blockNumber ?? (blockTag === "latest" ? 9n : 8n);
+      return { number, hash: "block-" + number };
+    },
+    readContract: async ({ functionName, blockNumber }: { functionName: string; blockNumber: bigint }) => {
+      if (functionName === "numEntries") return BigInt(original.length);
+      return blockNumber === 8n ? original : [...original.slice(0, -1), "replacement"];
+    },
+  } as unknown as PublicClient;
+  await expect(publishFrozen(store, moving, noSend, request)).rejects.toThrow("Different chain history");
+  expect(state.pending).toBeUndefined();
 });

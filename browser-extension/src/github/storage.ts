@@ -7,7 +7,7 @@ import { protect, reveal, saveVaultData, sessionId } from "../utils/localVault";
 import { credentialRevisionKey, decryptEntry, isKeypairCred, isSecretShareCred, type Cred, type CredsByUrl } from "../utils/credentials";
 import type { Encrypted } from "../utils/encryption";
 import { GitHubError, github, type Repository } from "./api";
-import { checkpoint, initialize, openHistory, readLegacy, synchronize, type Checkpoint, type Resolution } from "./history";
+import { initialize, restore, readLegacy, synchronize, type Checkpoint, type Resolution } from "./history";
 
 export const primaryField = "githubPrimaryV1";
 export type Primary = {
@@ -78,26 +78,16 @@ async function commit(config: Primary, rows: Cred[], active: () => boolean, back
 
 const queueLock = "keyvault:storage:local:" + PENDING_CREDS;
 export async function install(mode: SetupMode, repo: Repository, token: string, backup: VaultBackup,
-  alive: () => boolean) {
+  alive: () => boolean, receipt?: string) {
   const active = guard(alive);
   return navigator.locks.request(lock, async () => {
     const keys = await openVaultKeys(backup, active);
     const api = github(token, active);
     const before = await source(mode === "move", keys);
     await api.verify(repo);
-    let rows: Cred[];
-    if (mode === "restore") {
-      rows = await openHistory(repo, keys, (await api.read(repo)).text);
-    } else {
-      rows = mode === "legacy" ? await readLegacy(api, repo, keys) : before.history;
-      try { await initialize(api, repo, keys, rows); }
-      catch (error) {
-        if (error instanceof GitHubError && [409, 422].includes(error.status ?? 0))
-          throw new GitHubError("A vault file may already exist. Use Restore with the original vault backup or select another private repository.");
-        throw error;
-      }
-    }
-    const config = { repo, token, vault: keys.scope.vault, point: await checkpoint(rows), checked: Date.now() };
+    const { rows, point } = mode === "restore" ? await restore(api, repo, keys, receipt)
+      : await initialize(api, repo, keys, mode === "legacy" ? await readLegacy(api, repo, keys) : before.history);
+    const config = { repo, token, vault: keys.scope.vault, point, checked: Date.now() };
     await navigator.locks.request(queueLock, async () => {
       if ((await source(mode === "move", keys)).fingerprint !== before.fingerprint) throw changed();
       await commit(config, rows, active, backup);
@@ -123,7 +113,7 @@ export async function syncPrimary(keys: Keys, alive: () => boolean, choice?: Res
     await navigator.locks.request(queueLock, async () => {
       const latest = await current();
       if (JSON.stringify(latest.rows) !== JSON.stringify(rows)) throw changed();
-      if (config.point.digest !== result.point.digest)
+      if (JSON.stringify(config.point) !== JSON.stringify(result.point))
         await commit({ ...config, point: result.point, checked: Date.now() }, result.rows, active);
     });
     return null;

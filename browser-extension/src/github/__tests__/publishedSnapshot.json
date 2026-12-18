@@ -1,0 +1,14 @@
+{
+  "repositoryId": 174,
+  "backup": {
+    "format": "keyvault-master-v1",
+    "secret": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+    "publicKey": "e1c2129c75ebeb903ee2c9d5a65748d78cdd18a8f9fb188341efccfae260ae75"
+  },
+  "snapshot": {
+    "format": "keyvault-github-v1",
+    "iv": "AAECAwQFBgcICQoL",
+    "ciphertext": "TfMghKAEp7xJ0KmJw/0TUGu4BRmNF6RtThCMRA==",
+    "signature": "fa9c7ad039bdb92f4900cc35bf25308af88a1b475b51f702bb0fbd0c8766244c16856dcdfd1d365799a11c0a567f02574b1550bdc2493e046a9a17edbd1b1f02"
+  }
+}

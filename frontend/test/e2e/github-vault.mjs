@@ -4,7 +4,7 @@ import { chromium } from "playwright-core";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { mkdir, mkdtemp, rm, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 
@@ -30,7 +30,18 @@ const repo = {
   visibility: "private",
 };
 const base = "/repos/" + repo.full_name;
-const path = "keyvault-v1.json";
+const path = "keyvault.json";
+const snapshotPath = "keyvault-v1.json";
+const dir = "keyvault-entries";
+const versions = [];
+const shaOf = (data) => createHash("sha1").update(data).digest("hex");
+const tip = () => shaOf("commit" + writes.length);
+const root = () => shaOf("tree" + writes.length);
+let parts = new Map(), staged, commit;
+function blob(path, text) {
+  const bytes = Buffer.from(text);
+  return { path, sha: shaOf("blob " + bytes.length + "\0" + text), size: bytes.length, content: bytes.toString("base64"), type: "file", encoding: "base64" };
+}
 const backup = join(temp, "backup.json");
 let exists = false,
   file,
@@ -89,22 +100,70 @@ async function routeGitHub(route) {
     assert.equal(url.searchParams.get("ref"), "a".repeat(40));
     return send(legacyFile);
   }
-  if (action === "GET " + base + "/contents/" + path) {
-    assert.equal(request.headers().accept, "application/vnd.github.object+json");
-    assert.equal(url.searchParams.get("ref"), "main");
-    return file ? send(file) : send({}, 404);
+  if (action === "GET " + base + "/commits") {
+    assert.equal(url.searchParams.get("sha"), "main");
+    assert.equal(url.searchParams.get("per_page"), "1");
+    if (!file) parts.clear();
+    return send([{ sha: tip(), commit: { tree: { sha: root() } } }]);
   }
-  if (action === "PUT " + base + "/contents/" + path) {
+  const child = shaOf(dir + root());
+  if (action === "GET " + base + "/git/trees/" + root()) {
+    const tree = file ? [{ path: file.path, type: "blob", mode: "100644", sha: file.sha }] : [];
+    if (parts.size) tree.push({ path: dir, type: "tree", mode: "040000", sha: child });
+    return send({ sha: root(), truncated: false, tree });
+  }
+  if (action === "GET " + base + "/git/trees/" + child) {
+    const tree = [...parts.values()].map(entry => ({
+      path: entry.path.slice(dir.length + 1), type: "blob", mode: "100644", sha: entry.sha,
+    }));
+    return send({ sha: child, truncated: false, tree });
+  }
+  if (action.startsWith("GET " + base + "/contents/")) {
+    assert.equal(request.headers().accept, "application/vnd.github.object+json");
+    assert.equal(url.searchParams.get("ref"), tip());
+    const name = url.pathname.slice((base + "/contents/").length);
+    const entry = name === file?.path ? file : parts.get(name);
+    return entry ? send(entry) : send({}, 404);
+  }
+  if (action === "POST " + base + "/git/trees") {
     assert(repo.private);
     const body = request.postDataJSON();
-    assert.equal(body.branch, "main");
-    if (body.sha !== file?.sha) return send({}, 409);
-    const bytes = Buffer.from(body.content, "base64");
-    const sha = createHash("sha1").update(bytes).digest("hex");
-    assert.deepEqual(Object.keys(JSON.parse(bytes)).sort(), ["ciphertext", "format", "iv", "signature"]);
-    file = { sha, content: body.content, type: "file", path, size: bytes.length, encoding: "base64" };
-    writes.push(bytes.toString());
-    return send({ content: { sha } }, 201);
+    assert.equal(body.base_tree, root());
+    staged = { sha: shaOf(JSON.stringify(body)), parts: new Map(parts) };
+    const removesSnapshot = body.tree.some(item => item.path === snapshotPath && item.sha === null);
+    assert.equal(removesSnapshot, file?.path === snapshotPath);
+    for (const item of body.tree) {
+      assert.equal(item.mode, "100644");
+      assert.equal(item.type, "blob");
+      if (item.path === path) {
+        assert.deepEqual(Object.keys(JSON.parse(item.content)).sort(), ["ciphertext", "format", "iv", "signature"]);
+        staged.file = blob(path, item.content);
+      } else if (item.sha === null) {
+        if (item.path !== snapshotPath) assert(staged.parts.delete(item.path));
+      } else {
+        assert(item.path.startsWith(dir + "/"));
+        assert(!parts.has(item.path));
+        staged.parts.set(item.path, blob(item.path, item.content));
+      }
+    }
+    assert(staged.file);
+    return send({ sha: staged.sha }, 201);
+  }
+  if (action === "POST " + base + "/git/commits") {
+    const body = request.postDataJSON();
+    assert.deepEqual(body.parents, [tip()]);
+    assert.equal(body.tree, staged.sha);
+    commit = shaOf("commit" + (writes.length + 1));
+    return send({ sha: commit }, 201);
+  }
+  if (action === "PATCH " + base + "/git/refs/heads/main") {
+    assert.deepEqual(request.postDataJSON(), { sha: commit, force: false });
+    file = staged.file;
+    parts = staged.parts;
+    staged = undefined;
+    writes.push(Buffer.from(file.content, "base64").toString());
+    versions.push(new Map(parts));
+    return send({ object: { sha: tip() } });
   }
   throw Error("Unexpected route " + action);
 }
@@ -251,6 +310,7 @@ async function profile(moving = false) {
   async function download(file) {
     const wait = panel.waitForEvent("download");
     await click("Download vault backup");
+    if (moving) await confirmExport(panel, passphrase);
     await (await wait).saveAs(file);
   }
   return { worker, panel, click, visible, connect, download, button };
@@ -267,6 +327,51 @@ async function checkDisk(p) {
   for (const secret of [setupToken, repoToken, otp, passphrase, "demo-login", "synthetic-password"])
     assert(!JSON.stringify(stored).includes(secret));
 }
+async function confirmExport(scope, password) {
+  if (password) await scope.getByLabel("Local vault passphrase", { exact: true }).fill(password);
+  await scope.getByRole("button", { name: "Confirm download", exact: true }).click();
+}
+
+async function checkExports({ panel, click, button }, password) {
+  const downloads = [];
+  const record = download => downloads.push(download);
+  panel.on("download", record);
+  await click("Download vault backup");
+  if (password) {
+    await confirmExport(panel, "incorrect password");
+    await panel.getByText(/Check your passphrase and try again/).waitFor();
+    const input = panel.getByLabel("Local vault passphrase", { exact: true });
+    assert.equal(await input.inputValue(), "");
+    await confirmExport(panel, password);
+    // Cancel while the key derivation is still running. A later attempt must
+    // neither complete the previous request nor reuse the earlier proof.
+  } else {
+    await panel.getByText(/This browser has no vault passphrase/).waitFor();
+    assert.equal(await panel.getByLabel("Local vault passphrase", { exact: true }).count(), 0);
+  }
+  await click("Cancel export");
+  await click("Download vault backup");
+  await button("Confirm download").waitFor();
+  assert.equal(downloads.length, 0);
+  const saved = panel.waitForEvent("download");
+  await confirmExport(panel, password);
+  const path = join(temp, "settings-backup.json");
+  await (await saved).saveAs(path);
+  assert.deepEqual(JSON.parse(await readFile(path, "utf8")), JSON.parse(await readFile(backup, "utf8")));
+  await panel.getByText("Export unencrypted CSV", { exact: true }).click();
+  await click("Download CSV");
+  await button("Confirm download").waitFor();
+  assert.equal(downloads.length, 1);
+  const csv = panel.waitForEvent("download");
+  await confirmExport(panel, password);
+  const csvPath = join(temp, "settings.csv");
+  await (await csv).saveAs(csvPath);
+  assert.match(await readFile(csvPath, "utf8"), /synthetic-password/);
+  assert.equal(downloads.length, 2);
+  panel.off("download", record);
+  console.log("PASS separate key and CSV confirmations with " + (password ? "fresh passphrase" : "device warning"));
+}
+
 async function logoutAndRestore(p, backupFile = backup) {
   const { panel, worker, click, button, visible } = p;
   const another = await panel.context().newPage();
@@ -278,6 +383,11 @@ async function logoutAndRestore(p, backupFile = backup) {
   await panel.bringToFront();
   await visible("Verified on GitHub");
   const original = structuredClone(file);
+  const checkpoint = join(temp, "checkpoint.json");
+  await click("Sync");
+  const savedReceipt = panel.waitForEvent("download");
+  await click("Download checkpoint");
+  await (await savedReceipt).saveAs(checkpoint);
   const count = writes.length;
   await click("Settings");
   const before = await worker.evaluate(() => chrome.storage.local.get(null));
@@ -295,6 +405,7 @@ async function logoutAndRestore(p, backupFile = backup) {
   const path = join(temp, "before-logout.json");
   const download = panel.waitForEvent("download");
   await dialog.getByRole("button", { name: "Download vault backup" }).click();
+  await confirmExport(dialog, passphrase);
   await (await download).saveAs(path);
   assert.deepEqual(JSON.parse(await readFile(path, "utf8")), JSON.parse(await readFile(backupFile, "utf8")));
   await worker.evaluate(async () => {
@@ -322,6 +433,8 @@ async function logoutAndRestore(p, backupFile = backup) {
   await p.connect();
   await click("Check repository");
   await panel.getByLabel("Vault backup").setInputFiles(path);
+  assert(await button("Restore from GitHub").isDisabled());
+  await panel.getByLabel("Checkpoint receipt (optional)").setInputFiles(checkpoint);
   await click("Restore from GitHub");
   if (backupFile === backup) {
     await visible("demo-login");
@@ -351,6 +464,7 @@ async function restore(fileName) {
   assert.equal(await name.inputValue(), "my-vault");
   await name.fill("keyvault");
   await b.click("Check repository");
+  await b.panel.getByRole("checkbox", { name: /Restore without a checkpoint/ }).check();
   if (fileName === backup) {
     const valid = file;
     const tampered = JSON.parse(Buffer.from(valid.content, "base64").toString());
@@ -424,6 +538,20 @@ try {
   await a.click("Create GitHub vault");
   await a.visible("Credentials");
   await checkDisk(a);
+  const site = await a.panel.context().newPage();
+  await site.route("https://demo.test/**", route => route.fulfill({ contentType: "text/html", body: "<title>Demo</title>" }));
+  await site.goto("https://demo.test/");
+  await site.bringToFront();
+  await site.waitForFunction(() => Object.hasOwn(navigator.credentials, "get"));
+  await site.evaluate(() => {
+    window.attempt = navigator.credentials.get({ publicKey: { challenge: new Uint8Array(32) } })
+      .then(() => "unexpected success", error => error.name);
+  });
+  await a.panel.getByRole("alertdialog").getByText("https://demo.test", { exact: true }).waitFor();
+  await a.click("Deny");
+  assert.equal(await site.evaluate(() => window.attempt), "NotAllowedError");
+  await site.close();
+  console.log("PASS automatic passkey prompt from the GitHub vault");
   await a.click("New login");
   await a.panel.locator("#URL").fill("https://demo.test");
   await a.panel.locator("#username").fill("demo-login");
@@ -444,7 +572,8 @@ try {
     "demo-login",
     "synthetic-password",
   ])
-    assert(!writes.join("").includes(secret));
+    assert(![...writes, ...[...parts.values()].map(part => Buffer.from(part.content, "base64").toString())].join("").includes(secret));
+  assert.deepEqual([...parts.keys()], [dir + "/1.enc"]);
   console.log("PASS created a private repository, signed and uploaded a login and OTP without a wallet");
   await logoutAndRestore(a);
   const b = await restore(backup);
@@ -466,6 +595,7 @@ try {
   await a.visible("second device");
   console.log("PASS restored into another profile, synced back and reopened the local vault");
   await a.click("Settings");
+  await checkExports(a, passphrase + " new");
   await a.click("Change protection");
   await a.click("No passphrase");
   await a.panel.getByRole("checkbox", { name: /I understand this browser/ }).check();
@@ -474,6 +604,7 @@ try {
   await a.button("Add passphrase").waitFor();
   await a.panel.reload();
   await a.button("Add passphrase").waitFor();
+  await checkExports(a);
   await checkDisk(a);
   await a.click("Sync");
   await a.click("Sync now");
@@ -528,11 +659,17 @@ try {
   await b.click("Sync now");
   await b.panel.getByText(/Public, archived/).waitFor();
   repo.private = true;
-  const newest = file;
+  const newest = file, latestParts = parts;
+  const originals = Array.from({ length: 5 }, (_, i) => dir + "/" + (i + 1) + ".enc");
+  assert.deepEqual([...parts.keys()].sort(), [...originals, dir + "/1-5.group.enc"].sort());
+  const unpack = name => Buffer.from(parts.get(name).content, "base64").toString();
+  assert.equal(unpack(dir + "/1-5.group.enc"), originals.map(unpack).join("\n"));
+  parts = versions[1];
   file = { ...file, content: Buffer.from(writes[1]).toString("base64") };
   await b.click("Sync now");
   await b.panel.getByText(/History is missing/).waitFor();
   file = newest;
+  parts = latestParts;
   await b.click("Sync now");
   await b.visible("Verified on GitHub");
   assert.equal(writes.length, 6);
@@ -597,6 +734,58 @@ try {
   assert.equal(writes.length, 8);
   assert.deepEqual(errors, []);
   console.log("PASS imported an older numbered backup at a pinned commit without touching the originals");
+  for (const context of profiles.splice(0)) await context.close();
+
+  // The published 0.5.0 test vector contains an empty signed vault. There is
+  // no user edit and no button click to trigger its first synchronization.
+  const vector = JSON.parse(await readFile("browser-extension/src/github/__tests__/publishedSnapshot.json", "utf8"));
+  repo.id = vector.repositoryId;
+  parts.clear();
+  file = blob(snapshotPath, JSON.stringify(vector.snapshot));
+  const originalKey = join(temp, "published-key.json");
+  await writeFile(originalKey, JSON.stringify(vector.backup));
+  const migrated = await restore(originalKey);
+  await waitForWrites(9);
+  assert.equal(file.path, path);
+  assert.equal(JSON.parse(writes.at(-1)).format, "keyvault-github-v2");
+  await migrated.click("Sync");
+  await migrated.visible("Verified on GitHub");
+  assert.equal(writes.length, 9);
+  assert.deepEqual(errors, []);
+  console.log("PASS upgraded a signed 0.5.0 vault on first sync with no edits or manual approval");
+
+  await migrated.click("Settings");
+  const choose = async () => {
+    await migrated.click("Import from Chrome or Brave");
+    await migrated.panel.getByLabel("Browser password CSV").setInputFiles({
+      name: "demo.csv", mimeType: "text/csv",
+      buffer: Buffer.from("url,username,password\r\nhttps://import.test,import-test-user,import-test-password"),
+    });
+    await migrated.click("Review changes");
+  };
+  const local = () => migrated.worker.evaluate(() => chrome.storage.local.get("pendingCreds"));
+  const before = await local();
+  await choose();
+  await migrated.click("Cancel import");
+  await choose();
+  assert.deepEqual(await local(), before);
+  assert.equal(writes.length, 9);
+  await migrated.click("Confirm import");
+  await migrated.visible("Import complete");
+  await waitForWrites(10);
+  await migrated.visible("Verified on GitHub");
+  for (const secret of ["import-test-user", "import-test-password"]) {
+    assert(!JSON.stringify(await local()).includes(secret));
+    assert(!writes.at(-1).includes(secret));
+    for (const part of parts.values()) assert(!Buffer.from(part.content, "base64").toString().includes(secret));
+  }
+  const imported = await restore(originalKey);
+  await imported.visible("import-test-user");
+  await imported.click("Edit login");
+  assert.equal(await imported.panel.locator("#password-input").inputValue(), "import-test-password");
+  assert.equal(writes.length, 10);
+  assert.deepEqual(errors, []);
+  console.log("PASS preview and cancel did not write, confirmed CSV synced encrypted and restored on another profile");
 } catch (error) {
   for (const ctx of profiles) {
     const panel = ctx.pages()[0];

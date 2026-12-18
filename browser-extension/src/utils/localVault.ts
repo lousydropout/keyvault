@@ -195,7 +195,7 @@ export async function resumeVault(): Promise<"create" | "unlock" | "open"> {
 }
 
 export async function unlockVault(mode: "create" | "unlock" | "recover",
-  password: string, code = "", frequency: Frequency = "idle") {
+  password: string, code = "", frequency: Frequency = "idle", replacement = "") {
   const started = sessionId();
   await navigator.locks.request(vaultLock, async () => {
     const stored = await browser.storage.local.get([HEADER, ...fields]);
@@ -207,16 +207,21 @@ export async function unlockVault(mode: "create" | "unlock" | "recover",
       return;
     }
     if (header?.version !== 1) throw new Error("Invalid vault header");
-    if (mode === "recover") validateProtection("idle", password, code);
+    if (mode === "recover") {
+      validateProtection("idle", password, code);
+      validateProtection("idle", password, replacement);
+      if (code === replacement) throw new Error("Choose a fresh recovery code");
+    }
     const key = mode === "recover" ? await unwrapKey(header.recovery, code) : await unwrapKey(header.password, password);
     await checkData(stored, key, header);
     if (started !== sessionId()) throw new Error("Unlock cancelled");
     if (mode === "recover") {
-      // A reset expires other sessions and goes back to the short default.
-      const id = crypto.randomUUID();
-      const next: Header = { version: 1, id, frequency: "idle", proof: await seal(key, "profile/idle", id),
-        recovery: header.recovery, password: await wrapKey(key, password) };
-      await storeHeader(next, key, {}, started);
+      // Replace both wrappers and the key they protect in one local write.
+      const fresh = await generateKey();
+      const next = await makeHeader("idle", fresh, password, replacement);
+      const changes = await rekey(stored, fresh, key);
+      await browser.storage.session.remove("credToBeEdited");
+      await storeHeader(next, fresh, changes, started);
       await forget(identity(header), policy(header));
       return;
     }
@@ -247,7 +252,7 @@ export async function changeProtection(frequency: Frequency, password: string, c
     const previous = active!;
     const header = previous.header;
     const verified = header.version === 1 ? await verifiedKey(password) : undefined;
-    if (header.version === 1 && verified && frequency !== "device") {
+    if (header.version === 1 && verified && frequency !== "device" && !code) {
       if (!Object.prototype.hasOwnProperty.call(intervals, frequency)) throw new Error("Invalid frequency");
       const id = crypto.randomUUID();
       await storeHeader({ ...header, frequency, id, proof: await seal(verified, "profile/" + frequency, id) }, verified, {}, session);
@@ -280,4 +285,22 @@ async function verifiedKey(password: string) {
   await open(key, "passkey-verification", proof);
   if (!active || session !== sessionId() || sessionExpired()) throw new Error("Vault session ended");
   return key;
+}
+
+// Authorize one synchronous download, never a reusable grant. A passphrase-free
+// confirmation is valid only for a device header in the original session.
+export async function exportSensitive(session: number, proof: { password: string } | { deviceConfirmed: true },
+  download: () => void) {
+  if (!active || sessionId() !== session || sessionExpired()) throw new Error("Vault session ended");
+  if (active.header.version === 1) {
+    if (!("password" in proof) || !proof.password) throw new Error("Passphrase required");
+    await verifyPassphrase(proof.password);
+  } else if (!("deviceConfirmed" in proof) || proof.deviceConfirmed !== true) {
+    throw new Error("Confirmation required");
+  }
+  await navigator.locks.request(vaultLock, async () => {
+    await checkSession(session);
+    if (sessionId() !== session || sessionExpired()) throw new Error("Vault session ended");
+    download();
+  });
 }

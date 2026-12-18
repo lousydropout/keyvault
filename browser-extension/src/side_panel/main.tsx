@@ -24,6 +24,7 @@ import { useSourceChain } from "@/hooks/useSourceChain";
 import "@/index.css";
 import { PubkeyRequest } from "@/side_panel/PubkeyRequest";
 import { AddCred, EditCred } from "@/side_panel/loginForm";
+import { AutomaticPasskeys } from "./passkeys";
 import { Credentials } from "@/side_panel/credentials";
 import { EncryptDecrypt } from "@/side_panel/encryptDecrypt";
 import { EncryptionKeySetup } from "@/side_panel/encryptionKeySetup";
@@ -256,6 +257,7 @@ const WalletRoot = ({ onGitHub }: { onGitHub: () => void }) => {
       {step === DASHBOARD && (
         <>
           <Header />
+          <AutomaticPasskeys />
           {cacheFailure && <p role="alert">Unable to open automatic sync settings.</p>}
           {view === "Sync" && <div className="px-4 pt-5 pb-4 space-y-1">
             <h1>Sync</h1>

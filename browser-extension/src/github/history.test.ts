@@ -1,32 +1,20 @@
+import { githubFixture } from "./__tests__/githubFixture";
 import { expect, it } from "bun:test";
 import { basePasswordCred, deletePasswordCred, encryptEntries, updatePasswordCred } from "../utils/credentials";
 import { createVaultBackup, openVaultKeys } from "../sync/vaultKeys";
 import { createPasskey, parsePasskeyRequest } from "../utils/passkeys";
+import { readHistory } from "../sync/migration";
+import { decrypt, encrypt } from "../utils/encryption";
 import { parseOtp } from "../utils/otp";
-import { type Api, checkName, GitHubError, sameRepository } from "./api";
-import { checkpoint, initialize, openHistory, readLegacy, sealHistory, synchronize } from "./history";
+import { vaultFile, snapshotFile, checkName, sameRepository } from "./api";
+import { factorWarnings, checkpoint, initialize, openHistory, restore, readLegacy, sealHistory, synchronize } from "./history";
 
 const repo = { owner: "demo", name: "vault", branch: "main", id: 174 };
 const first = { ...basePasswordCred, id: 12, timestamp: 1, username: "alice", password: "example", url: "example.test" };
 const second = { ...first, id: 13, username: "bob" };
 const keys = async () => openVaultKeys(await createVaultBackup());
 
-function server() {
-  const stored = { text: "", sha: "" };
-  let writes = 0;
-  const api: Api = {
-    async verify() {}, async account() { return repo.owner; }, async inspect() { return repo; },
-    async create() { return repo; }, async legacy() { return []; },
-    async read() { return { ...stored }; },
-    async write(_repo, text, sha) {
-      if (sha !== (stored.sha || undefined)) throw new Error("stale");
-      stored.text = text;
-      stored.sha = String(++writes);
-      return stored.sha;
-    },
-  };
-  return { api, stored, writes: () => writes };
-}
+const server = () => githubFixture(repo);
 
 it("round trips a passkey, HOTP counter and deletion and rejects tampering, substitution and wrong keys", async () => {
   const request = parsePasskeyRequest({
@@ -39,6 +27,14 @@ it("round trips a passkey, HOTP counter and deletion and rejects tampering, subs
   const key = await openVaultKeys(backup);
   const otp = parseOtp("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "hotp", "41");
   const rows = [{...first, otp, passkeys: [passkey]}, second, deletePasswordCred(second)];
+  const { api, files } = server();
+  await initialize(api, repo, key, rows);
+  expect((await restore(api, repo, await openVaultKeys(backup))).rows).toEqual(rows);
+  for (const secret of [first.password, passkey.privateKey, otp.secret, backup.secret])
+    expect([...files.values()].join("")).not.toContain(secret);
+  await expect(restore(api, { ...repo, branch: "other" }, key)).rejects.toThrow("verify");
+  await expect(restore(api, { ...repo, id: 175 }, key)).rejects.toThrow("verify");
+  await expect(restore(api, repo, await keys())).rejects.toThrow("verify");
   const text = await sealHistory(repo, key, rows);
   for (const secret of [first.password, passkey.privateKey, otp.secret, backup.secret]) expect(text).not.toContain(secret);
   expect(await openHistory(repo, await openVaultKeys(backup), text)).toEqual(rows);
@@ -52,9 +48,9 @@ it("round trips a passkey, HOTP counter and deletion and rejects tampering, subs
 });
 
 it("merges distinct edits without duplicating retries and checks both histories against the verified prefix", async () => {
-  const k = await keys(), {api,writes,stored} = server();
+  const k = await keys(), {api,writes,files} = server();
   const initial = await initialize(api,repo,k,[first]);
-  const old = stored.text;
+  const old = new Map(files);
   const update = updatePasswordCred(first,{username:"change"});
   await synchronize(api,repo,k,[first,update],initial.point);
   const merged = await synchronize(api,repo,k,[first,second],initial.point);
@@ -64,9 +60,11 @@ it("merges distinct edits without duplicating retries and checks both histories 
   expect(await synchronize(api,repo,k,[first,second],initial.point)).toEqual(merged);
   expect(writes()).toBe(3);
   await expect(synchronize(api,repo,k,[first],merged.point)).rejects.toThrow("rewritten");
-  stored.text = old;
+  files.clear();
+  for (const [name, text] of old) files.set(name, text);
   await expect(synchronize(api,repo,k,merged.rows,merged.point)).rejects.toThrow("rewritten");
-  stored.text = await sealHistory(repo,k,[first,second,update]);
+  files.clear();
+  files.set(snapshotFile, await sealHistory(repo,k,[first,second,update]));
   await expect(synchronize(api,repo,k,merged.rows,merged.point)).rejects.toThrow("rewritten");
   expect(writes()).toBe(3);
 });
@@ -94,12 +92,12 @@ it("invalidates a conflict decision if the other browser edits again", async () 
 it("can retry an interrupted upload and refuses a stale blob SHA or an unconfirmed write", async () => {
   const k = await keys(), {api,writes} = server();
   const base = await initialize(api,repo,k,[]);
-  await expect(initialize(api,repo,k,[first])).rejects.toThrow("stale");
+  await expect(initialize(api,repo,k,[first])).rejects.toThrow("already exists");
   const read = api.read;
   let reads=0;
-  api.read = async repo => ++reads === 2 ? {sha:"wrong",text:"wrong"} : read(repo);
+  api.read = async (...args) => ++reads === 2 ? {sha:"wrong",text:"wrong"} : read(...args);
   await expect(synchronize(api,repo,k,[first],base.point)).rejects.toThrow("confirmed");
-  expect(await synchronize(api,repo,k,[first],base.point)).toEqual({rows:[first],point:await checkpoint([first])});
+  expect((await synchronize(api,repo,k,[first],base.point))).toMatchObject({ rows: [first] });
   expect(writes()).toBe(2);
 });
 
@@ -122,13 +120,11 @@ it("rejects repository path tricks and unexpected identity and branch changes", 
 it("recovers an interrupted create only after verifying the exact signed history", async () => {
   const k = await keys(), { api, writes } = server();
   const saved = await initialize(api, repo, k, [first]);
-  const conflict = new GitHubError("file already exists", 422);
-  api.write = async () => { throw conflict; };
   expect(await initialize(api, repo, k, [first])).toEqual(saved);
-  await expect(initialize(api, repo, k, [second])).rejects.toBe(conflict);
-  await expect(initialize(api, repo, await keys(), [first])).rejects.toBe(conflict);
+  await expect(initialize(api, repo, k, [second])).rejects.toThrow("already exists");
+  await expect(initialize(api, repo, await keys(), [first])).rejects.toThrow("verify");
   api.verify = async () => { throw new Error("Repository changed"); };
-  await expect(initialize(api, repo, k, [first])).rejects.toBe(conflict);
+  await expect(initialize(api, repo, k, [first])).rejects.toThrow("Repository changed");
   expect(writes()).toBe(1);
 });
 
@@ -153,4 +149,313 @@ it("never resolves only part of a batch of conflicting edits", async () => {
     { id: 12, username: "remote" }, { id: 13, username: "local" },
   ]);
   expect(writes()).toBe(3);
+});
+
+it("appends only new batches and reuses verified local rows while the file is unchanged", async () => {
+  const k = await keys(), { api, files, reads, writes } = server();
+  const base = await initialize(api, repo, k, [first]);
+  const original = files.get("keyvault-entries/1.enc");
+  reads.length = 0;
+  const next = await synchronize(api, repo, k, [first, second], base.point);
+  if ("conflicts" in next) throw new Error();
+  expect(reads).toEqual([vaultFile, vaultFile, "keyvault-entries/2.enc"]);
+  expect(files.get("keyvault-entries/1.enc")).toBe(original);
+  reads.length = 0;
+  expect(await synchronize(api, repo, k, next.rows, next.point)).toEqual(next);
+  expect(reads).toEqual([vaultFile]);
+  expect(writes()).toBe(2);
+});
+
+it("packs immutable ranges of five and twenty-five and catches up from an offline edit", async () => {
+  const k = await keys(), { api, files, reads } = server();
+  const base = await initialize(api, repo, k, [first]);
+  let state = base;
+  const chunks: string[] = [];
+  for (let i = 2; i <= 25; i++) {
+    const result = await synchronize(api, repo, k, [...state.rows, { ...first, id: i + 100 }], state.point);
+    if ("conflicts" in result) throw new Error();
+    state = result;
+    if (i === 4) for (let j = 1; j <= 4; j++) chunks.push(files.get("keyvault-entries/" + j + ".enc")!);
+    if (i === 5) {
+      expect(files.size).toBe(7);
+      expect(files.get("keyvault-entries/1-5.group.enc")!.split("\n").slice(0, 4)).toEqual(chunks);
+    }
+  }
+  expect(files.size).toBe(27);
+  const originals = Array.from({ length: 25 }, (_, i) => files.get("keyvault-entries/" + (i + 1) + ".enc")!);
+  const group = "keyvault-entries/1-25.group.enc";
+  expect(originals.slice(0, 4)).toEqual(chunks);
+  expect(files.get(group)).toBe(originals.join("\n"));
+  expect((await readHistory(k.key, k.scope, originals, [])).legacy.map(item => item.credential)).toEqual(state.rows);
+  reads.length = 0;
+  expect(await restore(api, repo, k)).toEqual(state);
+  expect(reads).toEqual([vaultFile, group]);
+  const pending = deletePasswordCred(first);
+  const result = await synchronize(api, repo, k, [first, pending], base.point);
+  expect(result).toMatchObject({ rows: [...state.rows, pending] });
+  expect(files.has("keyvault-entries/26.enc")).toBe(true);
+  if ("conflicts" in result) throw new Error();
+  expect(await restore(api, repo, k)).toEqual(result);
+});
+
+it("stops on missing, extra and substituted parts even with a previously verified cache", async () => {
+  const k = await keys(), { api, files, writes } = server();
+  const base = await initialize(api, repo, k, [first]);
+  const path = "keyvault-entries/1.enc", text = files.get(path)!;
+  const check = () => synchronize(api, repo, k, [first, second], base.point);
+  files.delete(path);
+  await expect(check()).rejects.toThrow("verify");
+  files.set(path, text.slice(1) + "X");
+  await expect(check()).rejects.toThrow("verify");
+  files.set(path, text);
+  files.set("keyvault-entries/2.enc", text);
+  await expect(check()).rejects.toThrow("verify");
+  expect(writes()).toBe(1);
+});
+
+it("upgrades on first sync and includes pending edits from both browsers", async () => {
+  const k = await keys(), { api, files, writes } = server();
+  files.set(snapshotFile, await sealHistory(repo, k, [first]));
+  const old = await restore(api, repo, k);
+  expect(old.point).toEqual(await checkpoint([first]));
+  const pending = [first, second];
+  expect(writes()).toBe(0);
+  const upgraded = await synchronize(api, repo, k, pending, old.point);
+  expect(files.has(snapshotFile)).toBe(false);
+  expect(writes()).toBe(1);
+  if ("conflicts" in upgraded) throw new Error();
+  expect(await restore(api, repo, k)).toEqual(upgraded);
+  const offline = { ...second, id: 99 };
+  const other = await synchronize(api, repo, k, [first, offline], old.point);
+  expect(other).toMatchObject({ rows: [first, second, offline] });
+  if ("conflicts" in other) throw new Error();
+  expect(await restore(api, repo, k)).toEqual(other);
+});
+
+it("splits large imports by size and count and refuses to silently drop unknown fields", async () => {
+  const k = await keys(), { api, files, writes } = server();
+  const rows = Array.from({ length: 51 }, (_, i) => ({ ...first, id: i + 1, description: "a".repeat(4800) }));
+  await initialize(api, repo, k, rows);
+  expect(files.size).toBe(4);
+  for (const text of files.values()) expect(text.length).toBeLessThan(256 * 1024);
+  expect((await restore(api, repo, k)).rows).toEqual(rows);
+  const snapshot = server();
+  const extended = { ...first, futureSetting: "keep me" };
+  await expect(initialize(snapshot.api, repo, k, [extended])).rejects.toThrow();
+  expect(snapshot.writes()).toBe(0);
+  expect(writes()).toBe(1);
+});
+
+it("resumes setup in a truly empty repo after losing the bootstrap response", async () => {
+  const k = await keys(), { api, files } = server();
+  const head = api.head;
+  api.head = async repo => files.size ? head(repo) : null;
+  api.write = async (_repo, text) => {
+    files.set(vaultFile, text);
+    throw new Error("offline");
+  };
+  await expect(initialize(api, repo, k, [first])).rejects.toThrow("offline");
+  await expect(restore(api, repo, k)).rejects.toThrow("verify");
+  await initialize(api, repo, k, [first]);
+  expect((await restore(api, repo, k)).rows).toEqual([first]);
+});
+
+it("migrates an unchanged snapshot once when a second browser races the first", async () => {
+  const k = await keys(), { api, files, writes } = server();
+  files.set(snapshotFile, await sealHistory(repo, k, [first]));
+  const { rows, point } = await restore(api, repo, k);
+  const publish = api.publish;
+  // Let the other browser publish after this one has already read the old tip.
+  api.publish = async (...args) => {
+    api.publish = publish;
+    await synchronize(api, repo, k, rows, point);
+    return publish(...args);
+  };
+  await expect(synchronize(api, repo, k, rows, point)).rejects.toThrow("stale");
+  const retry = await synchronize(api, repo, k, rows, point);
+  expect(retry).toEqual(await restore(api, repo, k));
+  expect(retry).toMatchObject({ rows, point: { count: 1 } });
+  expect(files.has(snapshotFile)).toBe(false);
+  expect(writes()).toBe(1);
+});
+
+it("keeps the original snapshot intact until conflicting edits are resolved", async () => {
+  const k = await keys(), { api, files, writes } = server();
+  const point = await checkpoint([first]);
+  const local = [first, deletePasswordCred(first)];
+  const remote = updatePasswordCred(first, { username: "elsewhere" });
+  const original = await sealHistory(repo, k, [first, remote]);
+  files.set(snapshotFile, original);
+  const review = await synchronize(api, repo, k, local, point);
+  if (!("conflicts" in review)) throw new Error("Expected conflict");
+  expect(files.get(snapshotFile)).toBe(original);
+  expect(writes()).toBe(0);
+  const result = await synchronize(api, repo, k, local, point, {
+    version: review.version, keep: { [review.conflicts[0].id]: "local" },
+  });
+  if ("conflicts" in result) throw new Error("Expected migration");
+  expect(result.rows.slice(0, 3)).toEqual([first, remote, local[1]]);
+  expect(result.rows.at(-1)).toMatchObject({ isDeleted: true });
+  expect(writes()).toBe(1);
+});
+
+it("refuses to migrate an invalid signature or a rewritten snapshot", async () => {
+  const k = await keys(), { api, files, writes } = server();
+  const point = await checkpoint([first]);
+  files.set(snapshotFile, await sealHistory(repo, await keys(), [first]));
+  await expect(synchronize(api, repo, k, [first], point)).rejects.toThrow("verify");
+  files.set(snapshotFile, await sealHistory(repo, k, [second]));
+  await expect(synchronize(api, repo, k, [first], point)).rejects.toThrow("rewritten");
+  expect(writes()).toBe(0);
+});
+
+const groupName = "keyvault-entries/1-5.group.enc";
+const originalNames = Array.from({ length: 5 }, (_, i) => "keyvault-entries/" + (i + 1) + ".enc");
+
+async function groupedRepo() {
+  const k = await keys(), fixture = server();
+  // One upload with five batches exercises grouping before an initial commit.
+  const rows = Array.from({ length: 201 }, (_, i) => ({ ...first, id: i + 1 }));
+  const state = await initialize(fixture.api, repo, k, rows);
+  const group = fixture.files.get(groupName)!;
+  expect(group.split("\n")).toEqual(originalNames.map(name => fixture.files.get(name)!));
+  return { ...fixture, k, state, group };
+}
+
+for (const issue of ["missing", "corrupt"]) {
+  it("restores from originals and regenerates a " + issue + " checkpoint on sync", async () => {
+    const { api, files, k, reads, state, group, writes } = await groupedRepo();
+    if (issue === "missing") files.delete(groupName);
+    else files.set(groupName, "wrong");
+    reads.length = 0;
+    const recovered = await restore(api, repo, k);
+    expect(recovered.rows).toEqual(state.rows);
+    expect(reads.slice(-5)).toEqual(originalNames);
+    expect(writes()).toBe(1);
+    const repaired = await synchronize(api, repo, k, recovered.rows, recovered.point);
+    expect(repaired).toEqual(state);
+    expect(files.get(groupName)).toBe(group);
+    expect(writes()).toBe(2);
+    expect(await synchronize(api, repo, k, state.rows, state.point)).toEqual(state);
+    expect(writes()).toBe(2);
+  });
+}
+
+it("detects missing or changed originals despite a good checkpoint and cached rows", async () => {
+  const { api, files, k, state, writes } = await groupedRepo();
+  const check = () => synchronize(api, repo, k, state.rows, state.point);
+  files.delete(originalNames[1]);
+  await expect(check()).rejects.toThrow("verify");
+  files.set(originalNames[1], files.get(originalNames[0])!);
+  await expect(check()).rejects.toThrow("verify");
+  files.delete(groupName);
+  await expect(check()).rejects.toThrow("verify");
+  expect(writes()).toBe(1);
+});
+
+it("backfills original ciphertext from a signed 0.6.0 group exactly once", async () => {
+  const { api, files, k, state, group, writes } = await groupedRepo();
+  const index = JSON.parse(files.get(vaultFile)!);
+  const payload = await decrypt(k.key, index) as { parts: { numbered?: boolean }[] };
+  delete payload.parts[0].numbered;
+  const { iv, ciphertext } = await encrypt(k.key, payload);
+  const signature = await k.signing.sign(JSON.stringify([
+    index.format, repo.id, repo.branch, k.scope.vault, iv, ciphertext,
+  ]));
+  files.set(vaultFile, JSON.stringify({ format: index.format, iv, ciphertext, signature }));
+  for (const path of originalNames) files.delete(path);
+  const old = await restore(api, repo, k);
+  expect(old.rows).toEqual(state.rows);
+  expect(files.size).toBe(2);
+  expect(await synchronize(api, repo, k, old.rows, old.point)).toEqual(state);
+  expect(originalNames.map(name => files.get(name)).join("\n")).toBe(group);
+  expect(files.get(groupName)).toBe(group);
+  expect(await synchronize(api, repo, k, state.rows, state.point)).toEqual(state);
+  expect(writes()).toBe(2);
+});
+
+const hotp = (counter: string, secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ") =>
+  parseOtp(secret, "hotp", counter);
+
+for (const side of ["local", "remote"] as const) {
+  it("preserves the advanced HOTP counter when keeping a stale " + side + " edit, including retry and restore", async () => {
+    const { api, writes } = server(), key = await keys();
+    const start = { ...first, otp: hotp("41") };
+    const base = await initialize(api, repo, key, [start]);
+    const offline = updatePasswordCred(start, { description: "offline edit" });
+    const advanced = updatePasswordCred(start, { otp: hotp("42") });
+    const local = [start, side === "local" ? offline : advanced];
+    await synchronize(api, repo, key, [start, side === "remote" ? offline : advanced], base.point);
+    const review = await synchronize(api, repo, key, local, base.point);
+    if (!("conflicts" in review)) throw new Error("Expected conflict");
+    const [conflict] = review.conflicts;
+    expect(conflict.raisedCounter).toEqual({ [side]: "42" });
+    expect(factorWarnings(conflict, side).join(" ")).toContain("42");
+    const choice = { version: review.version, keep: { [conflict.id]: side } };
+    const result = await synchronize(api, repo, key, local, base.point, choice);
+    if ("conflicts" in result) throw new Error("Unresolved");
+    expect(result.rows).toContainEqual(offline);
+    expect(result.rows).toContainEqual(advanced);
+    expect(result.rows.at(-1)).toMatchObject({ description: "offline edit", otp: hotp("42") });
+    expect(await synchronize(api, repo, key, local, base.point, choice)).toEqual(result);
+    expect(writes()).toBe(3);
+    expect(await restore(api, repo, key)).toEqual(result);
+  });
+}
+
+it("checks earlier revisions, separates logins and configurations and compares full-width counters", async () => {
+  const { api } = server(), key = await keys();
+  const highest = "18446744073709551614";
+  const unrelated = "18446744073709551615";
+  const start = { ...first, otp: hotp(highest) };
+  const base = await initialize(api, repo, key, [
+    { ...second, otp: hotp(unrelated) },
+    { ...first, otp: { ...hotp(unrelated), digits: 8 as const } },
+    { ...first, otp: { ...hotp(unrelated), algorithm: "SHA256" as const } },
+    start,
+  ]);
+  const offline = updatePasswordCred(start, { otp: hotp("18446744073709551613") });
+  const local = [...base.rows, offline];
+  await synchronize(api, repo, key, [...base.rows, updatePasswordCred(start, { otp: hotp("1") })], base.point);
+  const review = await synchronize(api, repo, key, local, base.point);
+  if (!("conflicts" in review)) throw new Error("Expected conflict");
+  expect(review.conflicts[0].raisedCounter).toEqual({ local: highest, remote: highest });
+  const decision = { version: review.version, keep: { "0/12": "local" as const } };
+  const changed = [...local, updatePasswordCred(offline, { description: "edited again" })];
+  const stale = await synchronize(api, repo, key, changed, base.point, decision);
+  if (!("conflicts" in stale)) throw new Error("Accepted stale decision");
+  expect(stale.version).not.toEqual(review.version);
+  await synchronize(api, repo, key, changed, base.point, { ...decision, version: stale.version });
+  expect((await restore(api, repo, key)).rows.at(-1)).toMatchObject({ otp: hotp(highest) });
+});
+
+it("warns about lost factors and keeps explicit replacement, removal and deletion decisions", async () => {
+  const request = parsePasskeyRequest({
+    kind: "create", rpId: "example.test", ids: [], challenge: Buffer.alloc(32, 1).toString("base64url"),
+    es256: true, userHandle: "AQI", username: "alice",
+  }, "https://example.test");
+  if (request.kind !== "create") throw new Error();
+  const { passkey } = await createPasskey(request);
+  const start = { ...first, otp: hotp("41"), passkeys: [passkey] };
+  const replacement = hotp("0", "JBSWY3DPEHPK3PXP");
+  for (const selected of [
+    updatePasswordCred(first, { otp: replacement }),
+    updatePasswordCred(first, { otp: parseOtp(start.otp.secret) }),
+    updatePasswordCred(first, { description: "removed" }),
+    deletePasswordCred(first),
+  ]) {
+    const { api } = server(), key = await keys();
+    const base = await initialize(api, repo, key, [start]);
+    await synchronize(api, repo, key, [start, updatePasswordCred(start, { otp: hotp("42") })], base.point);
+    const local = [start, selected];
+    const review = await synchronize(api, repo, key, local, base.point);
+    if (!("conflicts" in review)) throw new Error("Expected conflict");
+    const notes = factorWarnings(review.conflicts[0], "local").join(" ");
+    expect(notes).toContain("HOTP");
+    expect(notes).toContain(passkey.rpId);
+    for (const secret of [start.otp.secret, replacement.secret, passkey.privateKey]) expect(notes).not.toContain(secret);
+    await synchronize(api, repo, key, local, base.point, { version: review.version, keep: { "0/12": "local" } });
+    const winner = (await restore(api, repo, key)).rows.at(-1)!;
+    expect(winner).toEqual({ ...selected, timestamp: winner.timestamp });
+  }
 });
