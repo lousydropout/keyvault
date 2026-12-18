@@ -9,6 +9,8 @@ node agent-cli/dist/keyvault-browser.cjs s3 setup --region us-east-1
 node agent-cli/dist/keyvault-browser.cjs github setup --repo my-vault
 ```
 
+**S3 delivery.** After **Delivery confirmed**, close the terminal and finish in the extension at your convenience. **Review or clean up S3 setups** shows the verification code or previews removal of an unused setup. Run `node agent-cli/dist/keyvault-browser.cjs s3 cleanup` to open this menu directly. If the helper is unavailable, **Manual setup** can display a newly generated key once in a private terminal after you type `SHOW`. Recordings or clipboard history can retain the secret. Scripted commands never print the secret.
+
 For [S3 setup](../docs/guide/keyvault-user-guide.md#create-s3-storage-with-the-owner-cli), match the full setup ID in the menu or copy the plan command from the extension. For [GitHub setup](../docs/guide/keyvault-user-guide.md#prepare-the-repository), issue a separate fine-grained token after creating the repository. Provisioning is unavailable to the coding-agent client and MCP server. Keep the provider CLIs and their profiles outside the agent sandbox.
 
 Looking for **browser-to-browser transfers**? Follow the [owner CLI guide](../docs/guide/keyvault-user-guide.md#transfer-a-secret-between-browser-profiles). The build also produces `dist/keyvault-browser.cjs`. Keep this executable, its native host and `~/.keyvault-browser` outside agent environments. It has no MCP interface or agent grant commands.

@@ -71,7 +71,7 @@ test("plain terminal shows only safe profiles, supports another region and waits
     else console.log(JSON.stringify({ Account: "123456789012", Arn: "arn:aws:iam::123456789012:user/test" }));
   `, { mode: 0o700 });
   const { stdout } = await runMenu(home, [[top, "2\r"], ["How will you use Amazon S3?", "1\r"], ["2. work", "2\r"], ["Enter another region", "9\r"],
-    ["AWS region", "eu-west-2\r"], ["No S3 connection yet", "1\r"], ["No S3 connection yet", "3\r"], [top, "q\r"]], "", "dumb");
+    ["AWS region", "eu-west-2\r"], ["No S3 connection yet", "1\r"], ["No S3 connection yet", "4\r"], [top, "q\r"]], "", "dumb");
   assert.match(stdout, /AWS account 123456789012 · eu-west-2/);
   assert.match(stdout, /Sync → Additional backups → Add S3 backup/);
   assert.doesNotMatch(stdout, /Change primary storage/);

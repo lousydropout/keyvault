@@ -10,7 +10,7 @@ Use `bun run build` for the Chrome release. Use `bun run local:chrome` for the l
 
 ## Owner CLI storage setup
 
-The Linux development build supports [encrypted S3 setup](../docs/guide/keyvault-user-guide.md#create-s3-storage-with-the-owner-cli) in the new primary, move and additional backup forms. Install the current native host using the commands in **Set up with AWS CLI**. Run `bun run test:s3-setup` from the repository root to test with an isolated Chromium profile, fake AWS CLI and intercepted S3 requests. The [GitHub CLI shortcut](../docs/guide/keyvault-user-guide.md#prepare-the-repository) creates a private repository and leaves token selection to the owner.
+The Linux development build supports [encrypted S3 setup](../docs/guide/keyvault-user-guide.md#create-s3-storage-with-the-owner-cli) in the new primary, move and additional backup forms. Run `bun run keyvault` and choose **Connect a browser**. After delivery the draft is encrypted locally. Use **Set up with AWS CLI** to resume it. Discarding a draft leaves the AWS key active. See **Review or clean up S3 setups** in the owner CLI. Run `bun run test:s3-setup` from the repository root to test with an isolated Chromium profile, fake AWS CLI and intercepted S3 requests. The [GitHub CLI shortcut](../docs/guide/keyvault-user-guide.md#prepare-the-repository) creates a private repository and leaves token selection to the owner.
 
 ## Local browser transfer
 

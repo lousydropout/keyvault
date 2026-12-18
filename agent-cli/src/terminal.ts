@@ -41,6 +41,25 @@ export async function confirm(action: string) {
   }
 }
 
+export async function confirmReveal(prompt: string) {
+  if (!stdin.isTTY || !stdout.isTTY) return false;
+  console.log("Only use a private terminal. Screen sharing, recordings, scrollback and clipboard history can expose the key.");
+  return (await ask(prompt + " Type SHOW to continue or Enter to cancel.")) === "SHOW";
+}
+
+export async function showOnce(details: string) {
+  if (!stdin.isTTY || !stdout.isTTY) throw Error("Private terminal required");
+  // Keep secrets off normal scrollback on terminals that implement the alternate screen.
+  const clear = () => { if (ansi) stdout.write("\x1b[2J\x1b[H\x1b[?1049l"); };
+  try {
+    if (ansi) stdout.write("\x1b[?1049h\x1b[2J\x1b[H");
+    stdout.write(details + "\n");
+    await ask("Press Enter when copied. The CLI cannot show this secret again.");
+  } finally {
+    clear();
+  }
+}
+
 // Numbered choices also work on dumb terminals and long lists. Avoid cursor
 // movement if a menu could wrap or scroll beyond the top of the terminal.
 export async function choose(title: string, items: string[], main = false) {

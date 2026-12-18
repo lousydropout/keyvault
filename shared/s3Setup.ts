@@ -4,7 +4,7 @@ export const setupLifetime = 300_000;
 export const setupId = /^[0-9a-f]{32}$/;
 export const awsRegion = /^(?:us|eu|ap|ca|sa|af|me|il|mx)-(?:north|south|east|west|central|northeast|southeast|northwest|southwest)-[1-9]\d?$/;
 export type SetupEndpoint = { role: "s3"; id: string; until: number; publicKey: string };
-export type S3Offer = { account: string; bucket: string; region: string; id: string; secret: string; proof: string };
+export type S3Offer = { account: string; bucket: string; region: string; id: string; secret: string; proof: string; pending?: true };
 
 export function setupEndpoint(value: unknown): SetupEndpoint {
   const e = value as SetupEndpoint;
@@ -20,10 +20,11 @@ export function validateOffer(value: unknown): S3Offer {
       !/^\d{12}$/.test(item.account) || !/^keyvault-[0-9a-f]{24}$/.test(item.bucket) ||
       !awsRegion.test(item.region) || !/^AKIA[A-Z0-9]{16}$/.test(item.id) ||
       !/^[a-zA-Z0-9+/]{40}$/.test(item.secret) || !setupId.test(item.proof)) throw Error("Invalid S3 setup");
+  if (item.pending !== undefined && item.pending !== true) throw Error("Invalid delivery mode");
   return item;
 }
 
-export const awsUrl = (item: S3Offer) => `https://${item.bucket}.s3.${item.region}.amazonaws.com`;
+export const awsUrl = (item: Pick<S3Offer, "region" | "bucket">) => `https://${item.bucket}.s3.${item.region}.amazonaws.com`;
 const algorithm = { name: "RSA-OAEP", hash: "SHA-256" };
 const encode = (bytes: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(bytes)));
 const decode = (s: string) => Uint8Array.from(atob(s), c => c.charCodeAt(0));

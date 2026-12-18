@@ -1,10 +1,12 @@
 import { shortId, type Endpoint } from "../../shared/browserTransfer.ts";
-import { awsRegion } from "../../shared/s3Setup.ts";
+import { awsRegion, awsUrl } from "../../shared/s3Setup.ts";
 import { githubPlan, githubSetup, validRepo } from "./githubSetup.ts";
-import { profileName, profiles, s3Plan, s3Setup } from "./s3Setup.ts";
+import { manualSetup, profileName, profiles, s3Plan, s3Setup, vaultPolicy } from "./s3Setup.ts";
+import { checkUnused, forgetReceipt, receipts } from "./s3Receipts.ts";
 import { back, choose, confirm, field, quit } from "./terminal.ts";
 
 type Host = {
+  root: () => string;
   browsers: string[];
   extensionId: RegExp;
   installed: (browser: string) => string | undefined;
@@ -76,9 +78,7 @@ const destinations = [
   },
 ];
 
-async function s3(host: Host) {
-  const goal = destinations[await choose("1/4 · How will you use Amazon S3?", destinations.map(d => d.title))];
-  console.log("\n2/4 · Choose an AWS account and region. This step only previews the setup.");
+async function awsProfile() {
   console.log("Checking local AWS profiles…");
   const names = await profiles().catch(error => {
     if (error.code === "ENOENT") {
@@ -89,8 +89,44 @@ async function s3(host: Host) {
     return [];
   });
   const p = await choose("AWS credentials", ["Use AWS CLI defaults", ...names, "Enter another profile name"]);
-  const profile = p === 0 ? undefined : names[p - 1] ?? await field("Profile name", s => profileName.test(s),
+  return p === 0 ? undefined : names[p - 1] ?? await field("Profile name", s => profileName.test(s),
     "Use a profile name such as personal or work-admin.");
+}
+
+export async function reviewSetups(root: string) {
+  const items = receipts(root);
+  if (!items.length) return console.log("No S3 setup receipts from this CLI on this computer.");
+  const receipt = items[await choose("Review or clean up S3 setups", items.map(r => r.bucket + " · " + r.region))];
+  const { account, region, bucket } = receipt;
+  console.log("AWS " + account + " · " + region + "\n" + awsUrl(receipt) + "\nCode  " + receipt.code);
+  console.log("This local receipt records delivery details. Check Sync in Keyvault for the actual backup status.");
+  const action = await choose("What next?", ["Return without changes", "Clean up an unused setup", "Forget this receipt only"]);
+  if (action === 0) return;
+  if (action === 2) {
+    await confirm("Forget the code and cleanup reference? The AWS key and bucket will stay active.");
+  } else {
+    const profile = await awsProfile();
+    const inspect = async () => {
+      const { run } = await s3Plan({ region, profile, account, apply: false });
+      return checkUnused(run, receipt, vaultPolicy(bucket));
+    };
+    console.log("Checking the AWS account, IAM key, policy and bucket contents…");
+    const preview = await inspect();
+    console.log("Stop any pending upload and discard this draft in Keyvault. This permanently removes the key, IAM user, " +
+      preview.count + " test object version(s) and the unused bucket.");
+    await confirm("Remove " + bucket + " from AWS account " + account + "?");
+    const checked = await inspect();
+    if (checked.count !== preview.count) throw Error("Bucket changed");
+    await checked.remove();
+    console.log("Removed the unused AWS setup. Discard the matching local draft if still present.");
+  }
+  forgetReceipt(root, receipt);
+}
+
+async function s3(host: Host) {
+  const goal = destinations[await choose("1/4 · How will you use Amazon S3?", destinations.map(d => d.title))];
+  console.log("\n2/4 · Choose an AWS account and region. This step only previews the setup.");
+  const profile = await awsProfile();
   const r = await choose("Bucket region", [...regions, "Enter another region"]);
   const region = regions[r]?.split(" ")[0] ?? await field("AWS region", s => awsRegion.test(s), "Use a region code such as eu-west-2.");
   const args = ["--region", region, ...(profile ? ["--profile", profile] : [])];
@@ -116,11 +152,15 @@ If an error appears before the ID, follow the steps in the panel. Refresh alone 
       console.log("Match the entire setup ID shown in the extension. IDs expire after five minutes.");
     }
     const i = await choose(ids.length ? "Choose the matching setup ID" : "No S3 connection yet",
-      [...ids, "Refresh connections", "Install or update the browser helper", "Return to main menu"]);
+      [...ids, "Refresh connections", "Install or update the browser helper", "Manual setup · show a new key in this terminal", "Return to main menu"]);
     if (i === ids.length) continue;
     if (i === ids.length + 1) {
       await browserHost(host);
       continue;
+    }
+    if (i === ids.length + 2) {
+      console.log("Open " + goal.route + ". Use the manual fields below Set up with AWS CLI.");
+      return manualSetup(host.root(), region, profile, plan.account, goal.button);
     }
     if (!ids[i]) return;
     console.log(goal.title + "\nAWS " + plan.account + " · " + region + " · setup " + ids[i]);
@@ -159,14 +199,14 @@ async function transfer(host: Host) {
   }
 }
 
-export async function interactive(host: Host) {
+export async function interactive(host: Host, cleanupOnly = false) {
   console.log("Keyvault · Owner CLI\nEnter passwords, tokens and keys only in the extension.");
   for (;;) {
     let failure = "Check the browser, extension ID and private home directory.";
     try {
-      const action = await choose("What would you like to do?", [
+      const action = cleanupOnly ? 4 : await choose("What would you like to do?", [
         "Connect a browser or manage its helper", "Set up Amazon S3", "Create a private GitHub repository",
-        "Transfer a secret between browsers", "Quit",
+        "Transfer a secret between browsers", "Review or clean up S3 setups", "Quit",
       ], true);
       if (action === 0) await browserHost(host);
       if (action === 1) {
@@ -181,10 +221,16 @@ export async function interactive(host: Host) {
         failure = "Check both IDs and open new sessions if they expired.";
         return await transfer(host);
       }
-      if (action === 4) return;
+      if (action === 4) {
+        failure = "Cleanup stopped. Check AWS permissions and resources. Keyvault refuses cleanup for vault data, unexpected objects or changed IAM access.";
+        await reviewSetups(host.root());
+      }
+      if (action === 5) return;
     } catch (error) {
       if (error === quit) return;
       if (error !== back) console.error(failure);
+      if (cleanupOnly && error !== back) process.exitCode = 1;
     }
+    if (cleanupOnly) return;
   }
 }

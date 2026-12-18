@@ -11,6 +11,7 @@ import { s3ProvisionMachine } from "../machines/s3Provision.machine";
 import { nativeConnectionError } from "../utils/nativeConnectionError";
 import { sessionExpired, sessionId } from "../utils/localVault";
 import { grant } from "./provider";
+import { pendingS3 } from "./pendingS3";
 import { StorageError, type Bucket, type S3Access } from "./types";
 
 export type S3SetupProps = {
@@ -30,6 +31,10 @@ function S3Setup(props: () => S3SetupProps) {
   const [expires, setExpires] = createSignal("");
   const plan = () => command + " s3 setup --region us-east-1 --to " + setupId();
   const [copied, setCopied] = createSignal(false);
+  const pending = pendingS3();
+  const [ready, setReady] = createSignal(false);
+  const [savedAction, setSavedAction] = createSignal("");
+  const [discarding, setDiscarding] = createSignal(false);
   const [review, setReview] = createSignal({ account: "", url: "", region: "", code: "" });
   const session = sessionId();
   let port: chrome.runtime.Port | undefined;
@@ -39,7 +44,8 @@ function S3Setup(props: () => S3SetupProps) {
   let generation = 0;
   let mounted = true;
   function current(attempt: number) {
-    return attempt === generation && sessionId() === session && !sessionExpired() && Date.now() < deadline;
+    return attempt === generation && sessionId() === session && !sessionExpired() &&
+      (!!savedAction() || Date.now() < deadline);
   }
   function release() {
     generation++;
@@ -55,21 +61,29 @@ function S3Setup(props: () => S3SetupProps) {
     setError(message);
   }
   onSettled(() => {
+    void pending.preview().then(draft => {
+      if (!mounted || session !== sessionId()) return;
+      if (draft?.action) {
+        setSavedAction(draft.action);
+        setReview(draft);
+        actor.send({ type: "RESUME" });
+      }
+      setReady(true);
+    }).catch(() => setError("Could not read pending S3 setup. Unlock the vault and reopen this form."));
     const removed = (change: { permissions?: readonly string[] }) => {
-      if (change.permissions?.includes("nativeMessaging")) fail("Browser connection permission removed.");
+      if (port && change.permissions?.includes("nativeMessaging")) fail("Browser connection permission removed.");
     };
     browser.permissions.onRemoved.addListener(removed);
     return () => {
       mounted = false;
       browser.permissions.onRemoved.removeListener(removed);
       // The storage commit can navigate away before its promise resolves.
-      // Stop new writes, but let a successful commit send the final receipt.
       if (!actor.getSnapshot().matches("saving")) release();
     };
   });
   const expired = "Connection expired. Start again for a new setup ID.";
   async function start() {
-    if (!actor.getSnapshot().can({ type: "START" }) || props().disabled) return;
+    if (!ready() || !actor.getSnapshot().can({ type: "START" }) || props().disabled) return;
     release();
     const attempt = generation;
     actor.send({ type: "START" });
@@ -110,7 +124,23 @@ function S3Setup(props: () => S3SetupProps) {
         try {
           const item = await open(message?.cipher);
           if (!current(attempt)) return;
-          offer = item;
+          if (item.pending) {
+            const action = props().label;
+            try {
+              await pending.save(item, action);
+              if (!current(attempt)) return;
+              // Only acknowledge durable local storage. The browser can finish without a live CLI.
+              connection.postMessage({ proof: item.proof });
+              port = undefined;
+              release();
+              setSavedAction(action);
+            } catch {
+              return fail("Could not acknowledge the local setup. Reopen this form and check the terminal before retrying.");
+            }
+          } else {
+            // Older CLIs wait for confirmation of the actual storage connection.
+            offer = item;
+          }
           setReview({ account: item.account, url: awsUrl(item), region: item.region, code: item.proof.slice(0, 8) });
           actor.send({ type: "REVIEW" });
         } catch { if (attempt === generation) fail("Could not verify the setup. Start again."); }
@@ -123,13 +153,19 @@ function S3Setup(props: () => S3SetupProps) {
       fail(nativeConnectionError(cause instanceof Error ? cause.message : undefined));
     }
   }
+  async function discard() {
+    try {
+      await pending.clear(review().url);
+      release();
+      props().close();
+    } catch { setError("Pending setup changed. Reopen the form."); }
+  }
   async function save() {
     const attempt = generation;
-    const item = offer;
-    if (!actor.getSnapshot().can({ type: "SAVE" }) || !item || props().disabled || !current(attempt)) return;
+    if (!actor.getSnapshot().can({ type: "SAVE" }) || props().disabled || !current(attempt)) return;
     actor.send({ type: "SAVE" });
     setError("");
-    const url = awsUrl(item);
+    const url = review().url;
     const connect = props().onConnect;
     const active = () => mounted && current(attempt) && actor.getSnapshot().matches("saving");
     try {
@@ -137,13 +173,16 @@ function S3Setup(props: () => S3SetupProps) {
         throw new StorageError("Bucket access was declined in the browser. Retry and allow access to this bucket.");
       }
       if (!active()) return;
+      const item = savedAction() ? await pending.read(url, props().label) : offer;
+      if (!item || !active()) throw Error("Setup changed");
       await connect({ kind: "s3", url, region: item.region },
         { kind: "s3", id: item.id, secret: item.secret }, active);
-      if (attempt !== generation || !port) return;
-      port.postMessage({ proof: item.proof });
-      // The host closes after forwarding the receipt. Disconnecting here can
-      // drop the last native message before Chrome flushes it.
-      port = undefined;
+      if (item.pending) await pending.clear(url);
+      else {
+        if (attempt !== generation || !port) return;
+        port.postMessage({ proof: item.proof });
+        port = undefined;
+      }
       actor.send({ type: "SAVED" });
       release();
     } catch (reason) {
@@ -157,18 +196,21 @@ function S3Setup(props: () => S3SetupProps) {
   }
   return <section class="surface space-y-3">
     <h3 class="font-medium">Set up S3 with the AWS CLI</h3>
-    <Show when={state().matches("idle")}>
+    <Show when={ready() && state().matches("idle")}>
       <p class="hint">On Linux, sign in to the AWS CLI with a non-root profile. From the Keyvault repository run <code>bun run keyvault</code> and choose <strong>Connect a browser</strong> to install or update the helper.</p>
       <p class="hint">Extension ID <code class="block break-all select-all">{chrome.runtime.id}</code></p>
-      <p class="hint">The CLI can create a private versioned bucket and a dedicated IAM user. AWS charges may apply. The new long-lived key stays in this browser’s encrypted storage.</p>
+      <p class="hint">The CLI creates a private bucket and an IAM key. AWS charges may apply. This browser saves the encrypted settings for review. No vault data is uploaded until you approve.</p>
       <button type="button" class={primary} disabled={props().disabled} onClick={start}>Start connection</button>
+      <details class="hint"><summary class="text-action">Can’t connect?</summary>
+        In the terminal choose Manual setup. In a private terminal only, type SHOW to reveal the new key once. Choose Cancel CLI setup here, then copy the URL, region and keys into the manual form. Leave Session token blank.
+      </details>
     </Show>
     {state().matches("opening") && <p role="status">Connecting to the local CLI…</p>}
     <Show when={state().matches("waiting") || state().matches("decrypting")}>
       <p role="status" class="hint">Connected · Setup ID expires at {expires()}</p>
       <p class="hint">Choose <strong>Set up Amazon S3</strong> in the terminal, then <strong>Refresh connections</strong> if needed. Match the full ID and review the account, region and costs before confirming.</p>
       <code class="block break-all select-all">{setupId()}</code>
-      <p class="hint">Keep both windows open. If you prefer command-line flags, use this plan and review its printed --apply command.</p>
+      <p class="hint">Keep this panel open until the terminal confirms delivery. If you prefer command-line flags, use this plan and review its printed --apply command.</p>
       <code class="block text-xs break-all">{plan()}</code>
       <button type="button" class="text-action" onClick={async () => {
         try { await navigator.clipboard.writeText(plan()); setCopied(true); }
@@ -176,17 +218,29 @@ function S3Setup(props: () => S3SetupProps) {
       }}>{copied() ? "Copied" : "Copy plan command"}</button>
     </Show>
     <Show when={state().matches("review") || state().matches("saving")}>
+      {savedAction() && <p class="hint">Saved locally · You can close the terminal after delivery. Reopen Set up with AWS CLI to finish later. The AWS key remains active.</p>}
       <p>AWS account {review().account} · {review().region}</p>
       <code class="block text-xs break-all">{review().url}</code>
       <p>Compare the AWS account, region, bucket and code with the terminal.</p>
+      {savedAction() && <p class="hint">To see the code again, run <code>bun run keyvault</code> and choose Review or clean up S3 setups.</p>}
       <strong class="block font-mono text-lg">{review().code}</strong>
-      <p class="hint">If all four match, click <strong>{props().label}</strong> below and allow access to the bucket. Otherwise cancel setup.</p>
-      <button type="button" class={primary} disabled={props().disabled || state().matches("saving")} onClick={save}>
+      <Show when={!savedAction() || savedAction() === props().label} fallback={<p>This setup is for “{savedAction()}”. Return to that S3 form to finish.</p>}>
+      <p class="hint">If all four match, click <strong>{props().label}</strong> below and allow access to the bucket.</p>
+      <button type="button" class={primary} disabled={props().disabled || state().matches("saving") || discarding()} onClick={save}>
         {state().matches("saving") ? "Checking storage…" : props().label}
       </button>
+      </Show>
+      {savedAction() && state().matches("review") && <Show when={discarding()} fallback={
+        <button type="button" class="text-action" onClick={() => setDiscarding(true)}>Discard pending setup</button>}>
+        <p class="hint">This removes the local draft only. Use Review or clean up S3 setups in the CLI to revoke the key and remove the unused bucket.</p>
+        <button type="button" class={cancel} onClick={discard}>Discard local draft</button>
+        <button type="button" class={cancel} onClick={() => setDiscarding(false)}>Keep draft</button>
+      </Show>}
     </Show>
     {error() && <p role="alert">{error()}</p>}
-    <button type="button" class={cancel} disabled={state().matches("saving")} onClick={() => { release(); props().close(); }}>Cancel CLI setup</button>
+    <button type="button" class={cancel} disabled={state().matches("saving") || state().matches("decrypting")} onClick={() => { release(); props().close(); }}>
+      {savedAction() ? "Finish later" : "Cancel CLI setup"}
+    </button>
   </section>;
 }
 

@@ -217,14 +217,15 @@ function main(args: string[]) {
   if (process.platform !== "linux") throw Error("Linux required");
   process.umask(0o077);
   const [command, a, b, c, d] = args;
-  if (!args.length || (args.length === 1 && (command === "--interactive" || command === "-i"))) {
+  const cleanup = command === "s3" && a === "cleanup" && args.length === 2;
+  if (cleanup || !args.length || (args.length === 1 && (command === "--interactive" || command === "-i"))) {
     if (!tty) {
       console.error("Interactive mode needs a terminal. Use --help for scripted commands.");
       process.exitCode = 1;
       return;
     }
     return interactive({ browsers: Object.keys(browsers), extensionId: idPattern, installed, install,
-      setups, setupPath, sessions, relay });
+      root, setups, setupPath, sessions, relay }, cleanup);
   }
   if (command === "github" && a === "setup") {
     void githubSetup(args.slice(2)).catch(() => {
