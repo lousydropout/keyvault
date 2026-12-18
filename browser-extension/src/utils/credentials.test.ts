@@ -905,6 +905,7 @@ describe("Credential Lifecycle Functions", () => {
       const updated = updatePasswordCred(original, {
         password: "newpass",
       });
+      if (updated.isDeleted) throw new Error("Expected an updated login");
 
       expect(updated.id).toBe(original.id);
       expect(updated.timestamp).toBeGreaterThan(original.timestamp);
@@ -933,6 +934,7 @@ describe("Credential Lifecycle Functions", () => {
         password: "newpass",
         description: "New desc",
       });
+      if (updated.isDeleted) throw new Error("Expected an updated login");
 
       expect(updated.url).toBe("https://new.com");
       expect(updated.username).toBe("newuser");
@@ -957,6 +959,7 @@ describe("Credential Lifecycle Functions", () => {
       const updated = updatePasswordCred(original, {
         username: "newuser",
       });
+      if (updated.isDeleted) throw new Error("Expected an updated login");
 
       expect(updated.username).toBe("newuser");
       expect(updated.url).toBe(original.url);

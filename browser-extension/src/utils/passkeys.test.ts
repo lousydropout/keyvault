@@ -114,3 +114,54 @@ it("preserves both factors through edits and legacy encryption without copying t
   expect((await decryptEntries(key, [encrypted])).credentials).toEqual(records);
   expect(prunePendingCreds([{ ...login, otp: undefined }], [login])).toEqual([login]);
 });
+
+it("does not claim verification on registration without a passphrase", async () => {
+  const request = parsePasskeyRequest({ ...input, credProps: false }, origin);
+  if (request.kind !== "create") throw new Error("Expected registration");
+  const { response } = await createPasskey(request);
+  expect(bytes(response.authenticatorData)[32]).toBe(0x49);
+  expect(response.extensions).toEqual({});
+  const required = parsePasskeyRequest({ ...input, requireVerification: true }, origin);
+  if (required.kind !== "create") throw new Error("Expected registration");
+  await expect(createPasskey(required)).rejects.toThrow("verification required");
+  const verified = await createPasskey(required, true);
+  expect(bytes(verified.response.authenticatorData)[32]).toBe(0x4d);
+});
+
+it("uses explicit allow lists for sign-in and the exclusion list only for registration", async () => {
+  const a = await register();
+  const b = await register();
+  expect(a.passkey.id).not.toBe(b.passkey.id);
+  const request = parsePasskeyRequest({ ...input, kind: "get", ids: [a.passkey.id] }, origin);
+  if (request.kind !== "get") throw new Error("Expected assertion");
+  expect(matchesRequest(request, a.passkey)).toBe(true);
+  expect(matchesRequest(request, b.passkey)).toBe(false);
+  await expect(signPasskey(request, b.passkey, true)).rejects.toThrow("No matching passkey");
+  expect(matchesRequest({ ...request, ids: [] }, b.passkey)).toBe(true);
+  expect(matchesRequest(parsePasskeyRequest(input, origin), b.passkey)).toBe(false);
+});
+
+it("rejects malformed or oversized account data, challenges and credential lists", () => {
+  const binary = (length: number) => Buffer.alloc(length, 1).toString("base64url");
+  const boundary = { ...input, challenge: binary(16), userHandle: binary(64), username: "a".repeat(256) };
+  expect(parsePasskeyRequest(boundary, origin)).toMatchObject({ userHandle: boundary.userHandle });
+  for (const change of [
+    { challenge: binary(15) }, { challenge: binary(4097) }, { challenge: input.challenge + "=" },
+    { ids: Array(257).fill("AQI") }, { ids: [binary(1024)] }, { username: "a".repeat(257) },
+    { userHandle: binary(65) }, { kind: "other" },
+  ]) expect(() => parsePasskeyRequest({ ...input, ...change }, origin)).toThrow();
+});
+
+it("rejects damaged stored passkeys before signing", async () => {
+  const { passkey } = await register();
+  const get = parsePasskeyRequest({ ...input, kind: "get" }, origin);
+  if (get.kind !== "get") throw new Error("Expected assertion");
+  for (const change of [
+    { id: "AA" }, { privateKey: "unknown" }, { rpId: "github.io" }, { userHandle: "" },
+    { username: "" }, { createdAt: 1.5 },
+  ]) {
+    const invalid = { ...passkey, ...change };
+    expect(isPasskey(invalid)).toBe(false);
+    await expect(signPasskey(get, invalid)).rejects.toThrow("No matching passkey");
+  }
+});

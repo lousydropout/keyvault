@@ -41,3 +41,41 @@ describe("authenticator codes", () => {
     ]) expect(() => parseOtp(text)).toThrow();
   });
 });
+
+it("computes distinct codes beyond Number precision and preserves a leading zero at the last counter", async () => {
+  // Independent Node HMAC-SHA1 calculation with unsigned big-endian uint64 input.
+  const large = parseOtp(secret, "hotp", "9007199254740992");
+  expect(await otpCode(large)).toBe("860690");
+  expect(await otpCode(advanceHotp(large))).toBe("354518");
+  const last = parseOtp(secret, "hotp", "18446744073709551615");
+  expect(await otpCode(last)).toBe("094451");
+  expect(() => advanceHotp(last)).toThrow("exhausted");
+});
+
+it("takes type, algorithm and digits from the URI instead of stale editor fields", async () => {
+  const otp = parseOtp("otpauth://TOTP/Example?algorithm=sha-1&digits=7&secret=" + secret, "hotp", "999");
+  expect(otp).toEqual({ type: "totp", period: 30, digits: 7, algorithm: "SHA1", secret });
+  expect(await otpCode(otp, 59000)).toBe("4287082");
+  expect(() => advanceHotp(otp)).toThrow();
+  expect(parseOtp("otpauth://hotp/Test?counter=00042&secret=" + secret))
+    .toMatchObject({ type: "hotp", counter: "42" });
+});
+
+it("rejects ambiguous URLs, duplicate decoded parameters and out-of-range periods", () => {
+  for (const prefix of ["user@totp", "totp:80", "user:pass@hotp", "[bad"]) {
+    expect(() => parseOtp("otpauth://" + prefix + "/x?secret=" + secret)).toThrow();
+  }
+  for (const suffix of ["#fragment", "&%73ecret=MY", "&period=86401", "&algorithm=constructor", "&digits=9"])
+    expect(() => parseOtp("otpauth://totp/Test?secret=" + secret + suffix)).toThrow();
+  expect(() => parseOtp("otpauth://hotp/Test?secret=MY&counter=0&period=30")).toThrow();
+  expect(parseOtp("otpauth://totp/a?secret=MY&period=86400")).toMatchObject({ period: 86400 });
+});
+
+it("refuses to generate codes for malformed settings loaded from a backup", async () => {
+  const otp = parseOtp(secret);
+  for (const change of [{ digits: 5 }, { secret: "MY=" }, { period: 0 }, { period: 2.5 }, { algorithm: "MD5" }]) {
+    const value = { ...otp, ...change };
+    expect(isOtp(value)).toBe(false);
+    await expect(otpCode(value as typeof otp)).rejects.toThrow("Invalid OTP settings");
+  }
+});

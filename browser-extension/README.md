@@ -31,77 +31,49 @@ Optional and off by default. Local edits stay in this browser until you choose a
 
 ## Installation
 
-Requirements: I use `bun` and the `package.json` scripts assume you have `bun` installed. If you don't, please check out the [Bun installation page](https://bun.sh/docs/installation) for information on how to install `bun` on your computer.
-
-Next, clone this repo and go into the `browser-extension` directory.
+Install [Bun](https://bun.sh/docs/installation) and Node.js, then install the workspace dependencies from the repository root.
 
 ```bash
-$ git clone git@github.com:lousydropout/keyvault.git
-$ cd keyvault/browser-extension
-```
-
-Install the packages required for this project:
-
-```bash
-$ bun install
-```
-
-Test that your installation ran okay:
-
-```bash
-$ bun test
+git clone git@github.com:lousydropout/keyvault.git
+cd keyvault
+bun install --frozen-lockfile
 ```
 
 ## Testing
 
-### Testing authenticators
+### Unit tests and coverage
+
+Run these commands from the repository root.
+
+```bash
+bun run test                      # All five suites
+bun run test:browser-extension    # Bun unit tests
+bun run test:extension-hooks      # Vitest with jsdom
+bun run typecheck:extension       # Extension and both test suites
+bun run test:coverage:extension   # Run both suites and write reports
+```
+
+For one file, run `bun test src/utils/otp.test.ts` from `browser-extension/` or `bun run test:extension-hooks localVault` from `frontend/`.
+
+- Bun measures files loaded by its unit tests. The LCOV report is in `browser-extension/coverage/unit/lcov.info`.
+- Vitest measures the mounted components, hooks and storage tests against the full extension source tree, including unvisited files. Open `browser-extension/coverage/hooks/index.html` for line-by-line results. The storage tests use Web Crypto and an in-memory IndexedDB with isolated browser state.
+
+The suites exercise some of the same files and use different denominators. Compare each report with its own previous run. Averaging their percentages would double-count shared code.
+
+### Browser checks
 
 Run these commands from the repository root. The browser test builds the Chrome extension, loads it in a disposable Chromium profile and uses a synthetic HTTPS site. It exercises OTP setup and edits, passkey creation, cancellation, locking, signature verification and deletion without a wallet or live account.
 
 ```bash
-bun install --frozen-lockfile
-bun run test
 bunx playwright-core install chromium
+bun run test:protection
 bun run test:authenticators
 bun run test:automatic-sync
 bun run test:github-vault
 node frontend/test/e2e/panel.mjs
 ```
 
-The panel test seeds synthetic legacy storage, checks in-place encryption and verifies the login editor, search, GitHub settings, sync and message tools at 320, 360 and 480 pixels. Set `PANEL_SCREENSHOTS` to a local directory to save sample previews. The automatic sync test uses two disposable profiles and a temporary SQLite database on loopback port 8787. Stop any local test server before running it. The GitHub test uses a mock API and disposable profiles. All four browser tests accept `KEYVAULT_DIST` to test a specific unpacked Chrome build in a temporary profile.
-
-### Running Tests
-
-```bash
-# Run all tests
-bun test
-
-# Run with coverage report
-bun test --coverage
-
-# Run specific test file
-bun test src/utils/credentials.test.ts
-
-# Watch mode
-bun test --watch
-```
-
-### Coverage
-
-Current coverage: **82.83% lines**, **71.06% functions** (429 tests)
-
-| Category | Coverage | Notes |
-|----------|----------|-------|
-| Core utilities | 93-100% | `encryption.ts`, `csv.ts`, `utility.ts`, `getHostname.ts` |
-| Credentials | 70% | Business logic well-tested; uncovered lines are error logging paths |
-| Network functions | 55% | `getEntries.ts` - requires contract mocking; signatures validated |
-| UI components | 0-36% | Thin Radix UI wrappers - no business logic to test |
-
-### Testing Philosophy
-
-- **Test real logic, not mocks** - Focus on business logic and edge cases
-- **Quality over quantity** - 429 meaningful tests > 600 tests with mock verification
-- **Coverage as a guide** - 70% coverage of real logic > 90% coverage including constants
+The panel test seeds synthetic legacy storage, checks in-place encryption and verifies the login editor, search, GitHub settings, sync and message tools at 320, 360 and 480 pixels. Set `PANEL_SCREENSHOTS` to a local directory to save sample previews. The automatic sync test uses two disposable profiles and a temporary SQLite database on loopback port 8787. Stop any local test server before running it. The GitHub test uses a mock API and disposable profiles. The protection test exercises optional passphrases, timed unlock and recovery. All five browser tests accept `KEYVAULT_DIST` to test a specific unpacked Chrome build in a temporary profile.
 
 ## Development
 

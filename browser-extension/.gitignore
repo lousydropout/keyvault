@@ -26,6 +26,7 @@ dist-ssr
 icons.zip
 
 # Browser extension build
+coverage/
 vite.config.?s.timestamp*
 keyvault*.zip
 

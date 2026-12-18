@@ -148,9 +148,9 @@ describe("filterChainIdsByDevMode", () => {
 
 describe("filterChainStatusesByDevMode", () => {
   const mockStatuses: ChainStatus[] = [
-    { chainId: astar.id, chainName: "Astar", numEntries: 10, hasAccount: true },
-    { chainId: base.id, chainName: "Base", numEntries: 5, hasAccount: true },
-    { chainId: hardhat.id, chainName: "Localhost", numEntries: 3, hasAccount: true },
+    { chainId: astar.id, chainName: "Astar", numEntries: 10, status: "found" },
+    { chainId: base.id, chainName: "Base", numEntries: 5, status: "found" },
+    { chainId: hardhat.id, chainName: "Localhost", numEntries: 3, status: "found" },
   ];
 
   it("should return all statuses when devMode is true", () => {
@@ -172,7 +172,7 @@ describe("filterChainStatusesByDevMode", () => {
 
   it("should return empty array when only localhost and devMode is false", () => {
     const localhostOnly: ChainStatus[] = [
-      { chainId: hardhat.id, chainName: "Localhost", numEntries: 3, hasAccount: true },
+      { chainId: hardhat.id, chainName: "Localhost", numEntries: 3, status: "found" },
     ];
     const result = filterChainStatusesByDevMode(localhostOnly, false);
     expect(result).toEqual([]);

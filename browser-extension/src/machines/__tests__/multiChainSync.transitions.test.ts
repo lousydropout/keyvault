@@ -6,6 +6,8 @@ import {
   ChainSyncStatus,
 } from "@/machines/multiChainSync.machine";
 
+const address = "0x1111111111111111111111111111111111111111";
+
 // Type for the discover actor output (matches machine's internal type)
 type DiscoverOutput = {
   chainStatuses: Map<number, ChainSyncStatus>;
@@ -157,7 +159,7 @@ describe("multiChainSyncMachine transitions", () => {
       });
 
       // Send SYNC event with target chain
-      actor.send({ type: "SYNC", targetChainId: base.id, deltaEntries: [] });
+      actor.send({ type: "SYNC", address, targetChainId: base.id, deltaEntries: [] });
 
       const snapshot = actor.getSnapshot();
       expect(snapshot.value).toBe("syncing");
@@ -206,7 +208,7 @@ describe("multiChainSyncMachine transitions", () => {
       });
 
       // Send SYNC event
-      actor.send({ type: "SYNC", targetChainId: base.id, deltaEntries: [] });
+      actor.send({ type: "SYNC", address, targetChainId: base.id, deltaEntries: [] });
 
       // Wait for success state
       await new Promise<void>((resolve) => {
@@ -261,7 +263,7 @@ describe("multiChainSyncMachine transitions", () => {
       });
 
       // Send SYNC event
-      actor.send({ type: "SYNC", targetChainId: base.id, deltaEntries: [] });
+      actor.send({ type: "SYNC", address, targetChainId: base.id, deltaEntries: [] });
 
       // Wait for error state
       await new Promise<void>((resolve) => {
@@ -330,7 +332,7 @@ describe("multiChainSyncMachine transitions", () => {
       expect(discoverCallCount).toBe(1);
 
       // Send SYNC event
-      actor.send({ type: "SYNC", targetChainId: base.id, deltaEntries: [] });
+      actor.send({ type: "SYNC", address, targetChainId: base.id, deltaEntries: [] });
 
       // Wait for success state
       await new Promise<void>((resolve) => {
@@ -404,7 +406,7 @@ describe("multiChainSyncMachine transitions", () => {
       });
 
       // First sync
-      actor.send({ type: "SYNC", targetChainId: base.id, deltaEntries: [] });
+      actor.send({ type: "SYNC", address, targetChainId: base.id, deltaEntries: [] });
 
       // Wait for success state
       await new Promise<void>((resolve) => {
@@ -419,7 +421,7 @@ describe("multiChainSyncMachine transitions", () => {
       expect(actor.getSnapshot().value).toBe("success");
 
       // Second sync while in success state (before auto-transition)
-      actor.send({ type: "SYNC", targetChainId: astar.id, deltaEntries: [] });
+      actor.send({ type: "SYNC", address, targetChainId: astar.id, deltaEntries: [] });
 
       expect(actor.getSnapshot().value).toBe("syncing");
       expect(syncCallCount).toBe(2);
@@ -474,7 +476,7 @@ describe("multiChainSyncMachine transitions", () => {
       });
 
       // Send SYNC event - this will fail
-      actor.send({ type: "SYNC", targetChainId: base.id, deltaEntries: [] });
+      actor.send({ type: "SYNC", address, targetChainId: base.id, deltaEntries: [] });
 
       // Wait for error state
       await new Promise<void>((resolve) => {

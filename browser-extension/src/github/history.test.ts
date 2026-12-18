@@ -3,7 +3,7 @@ import { basePasswordCred, deletePasswordCred, encryptEntries, updatePasswordCre
 import { createVaultBackup, openVaultKeys } from "../sync/vaultKeys";
 import { createPasskey, parsePasskeyRequest } from "../utils/passkeys";
 import { parseOtp } from "../utils/otp";
-import { type Api, checkName, sameRepository } from "./api";
+import { type Api, checkName, GitHubError, sameRepository } from "./api";
 import { checkpoint, initialize, openHistory, readLegacy, sealHistory, synchronize } from "./history";
 
 const repo = { owner: "demo", name: "vault", branch: "main", id: 174 };
@@ -117,4 +117,40 @@ it("rejects repository path tricks and unexpected identity and branch changes", 
   for (const name of ["", "..", "a/b", "a%2fb", "a#b", "owner?token=foo"]) expect(() => checkName(name)).toThrow();
   expect(() => sameRepository(repo,{...repo,id:2})).toThrow();
   expect(() => sameRepository(repo,{...repo,branch:"elsewhere"})).toThrow();
+});
+
+it("recovers an interrupted create only after verifying the exact signed history", async () => {
+  const k = await keys(), { api, writes } = server();
+  const saved = await initialize(api, repo, k, [first]);
+  const conflict = new GitHubError("file already exists", 422);
+  api.write = async () => { throw conflict; };
+  expect(await initialize(api, repo, k, [first])).toEqual(saved);
+  await expect(initialize(api, repo, k, [second])).rejects.toBe(conflict);
+  await expect(initialize(api, repo, await keys(), [first])).rejects.toBe(conflict);
+  api.verify = async () => { throw new Error("Repository changed"); };
+  await expect(initialize(api, repo, k, [first])).rejects.toBe(conflict);
+  expect(writes()).toBe(1);
+});
+
+it("never resolves only part of a batch of conflicting edits", async () => {
+  const k = await keys(), { api, writes } = server();
+  const base = await initialize(api, repo, k, [first, second]);
+  const remote = [updatePasswordCred(first, { username: "remote" }), deletePasswordCred(second)];
+  const local = [deletePasswordCred(first), updatePasswordCred(second, { username: "local" })];
+  await synchronize(api, repo, k, [...base.rows, ...remote], base.point);
+  const pending = [...base.rows, ...local];
+  const review = await synchronize(api, repo, k, pending, base.point);
+  if (!("conflicts" in review)) throw new Error("Expected two conflicts");
+  expect(review.conflicts.map(c => c.id)).toEqual(["0/12", "0/13"]);
+  const { version } = review;
+  expect(await synchronize(api, repo, k, pending, base.point, { version, keep: { "0/12": "remote" } })).toEqual(review);
+  expect(writes()).toBe(2);
+  const resolved = await synchronize(api, repo, k, pending, base.point, {
+    version, keep: { "0/12": "remote", "0/13": "local" },
+  });
+  if ("conflicts" in resolved) throw new Error("Expected both decisions to apply");
+  expect(resolved.rows.slice(-2)).toMatchObject([
+    { id: 12, username: "remote" }, { id: 13, username: "local" },
+  ]);
+  expect(writes()).toBe(3);
 });

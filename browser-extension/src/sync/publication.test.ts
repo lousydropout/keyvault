@@ -7,7 +7,7 @@ import { SyncProtocol, emptyJournal, type Journal } from "./protocol";
 import { fromIntent, publishFrozen, type Outbox, type Publication } from "./publication";
 
 const target = { chainId: 592, wallet: "0x" + "a".repeat(40), contract: "0x" + "b".repeat(40) };
-const hash = "0x" + "1".repeat(64);
+const hash = `0x${"1".repeat(64)}` as const;
 const blockHash = "0x" + "2".repeat(64);
 const entry = "1234567890123456encoded";
 const request: Publication = { ...target, id: crypto.randomUUID(), entries: [entry], startIndex: 7 };

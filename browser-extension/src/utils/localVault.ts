@@ -18,6 +18,9 @@ type OpenVault = { key: CryptoKey; header: Header; start: number };
 let active: OpenVault | null = null;
 const identity = (header: Header) => header.version === 1 ? header.id ?? header.recovery : header.id;
 const policy = (header: Header): Frequency => header.frequency ?? "idle";
+// Both stores must agree on this particular unlock. A marker left behind by
+// an expired session cannot authorize a renewal interrupted between writes.
+const timedAccess = (header: Header, start: number) => identity(header) + "/" + start;
 export const vaultFrequency = () => active ? policy(active.header) : "idle";
 export const sessionExpired = () => !!active && !!duration(policy(active.header)) &&
   !validGrant(policy(active.header), active.start);
@@ -120,7 +123,7 @@ async function storeHeader(header: Header, key: CryptoKey, changes: Values, star
   const start = await remember(identity(header), policy(header), key);
   try {
     if (sessionId() !== started) throw new Error("Unlock cancelled");
-    const access = duration(policy(header)) ? { [TIMED_ACCESS]: header.id } : {};
+    const access = duration(policy(header)) ? { [TIMED_ACCESS]: timedAccess(header, start) } : {};
     await browser.storage.local.set({ ...changes, ...access, [HEADER]: header });
   } catch (error) {
     await forget(identity(header), policy(header));
@@ -173,12 +176,12 @@ export async function resumeVault(): Promise<"create" | "unlock" | "open"> {
     if (header.version === 1 && (!header.id || !header.proof || policy(header) === "idle")) return "unlock";
     if (!header.id || !header.proof || (header.version !== 1 && header.version !== 2)) throw new Error("Invalid header");
     try {
-      if (duration(policy(header)) && stored[TIMED_ACCESS] !== header.id) {
+      const grant = await recall(header.id, policy(header));
+      if (!grant) throw new Error("No remembered key");
+      if (duration(policy(header)) && stored[TIMED_ACCESS] !== timedAccess(header, grant.start)) {
         await forget(header.id, policy(header));
         return "unlock";
       }
-      const grant = await recall(header.id, policy(header));
-      if (!grant) throw new Error("No remembered key");
       await checkData(stored, grant.key, header);
       if (sessionId() !== started) throw new Error("Unlock cancelled");
       active = { header, ...grant };
@@ -225,10 +228,12 @@ export async function unlockVault(mode: "create" | "unlock" | "recover",
       return;
     }
     const start = await remember(identity(header), policy(header), key);
-    if (duration(policy(header))) await browser.storage.local.set({ [TIMED_ACCESS]: header.id });
-    if (started !== sessionId()) {
+    try {
+      if (duration(policy(header))) await browser.storage.local.set({ [TIMED_ACCESS]: timedAccess(header, start) });
+      if (started !== sessionId()) throw new Error("Unlock cancelled");
+    } catch (error) {
       await forget(identity(header), policy(header));
-      throw new Error("Unlock cancelled");
+      throw error;
     }
     active = { key, header, start };
     advanceSession();

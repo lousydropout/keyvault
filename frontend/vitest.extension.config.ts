@@ -8,17 +8,24 @@ const extensionRequire = createRequire(path.resolve(__dirname, "../browser-exten
 // Reuse the installed DOM test tooling, importing the actual extension hooks.
 export default defineConfig({
   plugins: [react()],
+  root: path.resolve(__dirname, "../browser-extension"),
   resolve: {
+    dedupe: ["react", "react-dom"],
     alias: {
+      "@vitest/coverage-v8": createRequire(import.meta.url).resolve("@vitest/coverage-v8"),
       "@": path.resolve(__dirname, "../browser-extension/src"),
       "webextension-polyfill": extensionRequire.resolve("webextension-polyfill"),
     },
-    dedupe: ["react", "react-dom"],
   },
   test: {
     globals: true,
     environment: "jsdom",
-    setupFiles: ["./src/test/setup.ts"],
-    include: ["test/extension-hooks/**/*.test.tsx"],
+    setupFiles: ["../frontend/src/test/setup.ts"],
+    include: ["../frontend/test/extension-hooks/**/*.test.{ts,tsx}"],
+    coverage: {
+      include: ["src/**/*.{ts,tsx,js}"],
+      reporter: ["text", "json-summary", "html"],
+      reportsDirectory: "./coverage/hooks",
+    },
   },
 });

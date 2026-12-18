@@ -418,32 +418,23 @@ bun test              # Run test suite
 
 ### Testing
 
-**Important**: This monorepo uses different test runners for different components:
-
-- **Browser Extension**: Uses Bun's built-in test runner (unit tests)
-- **Frontend**: Uses Vitest with jsdom (React component tests)
-- **Mounted extension hooks**: Uses the frontend's Vitest/jsdom tooling to import and exercise the actual extension hooks
-- **Contract**: Uses Hardhat's isolated in-process network
-
-**Running Tests**:
+Run these commands from the repository root. Use `bun run test` so each suite runs in its own environment. A bare `bun test` at the root also tries to run the Vitest suites without their browser environment.
 
 ```bash
-# From root - runs all tests with appropriate runners
-bun run test
+bun install --frozen-lockfile
+bun run test                     # Cache, extension, frontend, mounted extension tests and contracts
+bun run typecheck:extension      # Includes Bun and Vitest test files
+bun run test:coverage:extension  # Separate Bun and Vitest coverage reports
+```
 
-# Or run tests individually:
-cd browser-extension && bun test        # Browser extension tests
-cd frontend && bun run test              # Frontend tests (uses vitest)
+[Extension testing](browser-extension/README.md#testing) explains how to read the reports and run a single test. The browser checks run separately with disposable profiles and synthetic data.
 
-# From the repository root:
-bun run test:extension-hooks
-bun run test:contract
-bun run test:authenticators  # Chrome permissions, site matching, OTP and passkeys
+```bash
+bunx playwright-core install chromium
+bun run test:protection      # Passphrase choices, locking and recovery
+bun run test:authenticators  # Site matching, OTP and passkeys
 bun run test:github-vault    # Private repo, logout and restore using a mock API
-
-# Note: Running `bun test` at root will discover all test files
-# but frontend tests will fail because they need jsdom.
-# Always use `bun run test` from root instead.
+bun run test:automatic-sync  # Two profiles and a local SQLite service
 ```
 
 The root runner executes every suite even when one fails. The [repair results](docs/reviews/2026-12-12-regression-report.md#repair-results) cover the December 12 regressions and remaining verification gaps.

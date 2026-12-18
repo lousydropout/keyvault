@@ -6,6 +6,8 @@
   "scripts": {
     "test": "node scripts/test-all.mjs",
     "test:browser-extension": "cd browser-extension && bun test",
+    "test:coverage:extension": "bun run test:browser-extension --coverage --coverage-reporter=text --coverage-reporter=lcov --coverage-dir=coverage/unit && bun run test:extension-hooks --coverage",
+    "typecheck:extension": "bun run --cwd browser-extension tsc -p tsconfig.json && bun run --cwd frontend tsc -p tsconfig.extension-tests.json",
     "test:frontend": "cd frontend && bun run test",
     "test:extension-hooks": "cd frontend && bun run test:extension-hooks",
     "test:contract": "cd contract && ./node_modules/.bin/hardhat test --network hardhat",

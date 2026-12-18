@@ -69,9 +69,7 @@ describe("getSourceChainFromAccounts", () => {
 
     expect(result).not.toBeNull();
     expect(result?.numEntries).toBe(10);
-    // Should return first one found with max entries
-    expect(result?.chainId).toBeDefined();
-    expect([astar.id, base.id]).toContain(result!.chainId);
+    expect(result?.chainId).toBe(astar.id);
   });
 });
 
