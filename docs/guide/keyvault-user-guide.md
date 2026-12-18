@@ -148,7 +148,7 @@ Select an account, or the site for a single login, to see copy buttons, authenti
 
 In the development build, saving `example.com` or `https://example.com` allows manual filling on HTTPS subdomains such as `login.example.com`. Check the destination shown on the button. A subdomain can be run by someone else. Saving `https://login.example.com` limits filling to that host. A nonstandard port must match exactly.
 
-> **Fill unavailable?** After reloading the extension, click its toolbar icon on the sign-in tab and open **Vault**. The development build can reconnect to an open HTTPS page without restarting sign-in. If **Can’t connect to this tab** appears, check that the browser allows Keyvault on this site and choose **Refresh page**. This reloads the sign-in tab. You may lose unsaved entries or need to restart sign-in. If the saved website is a label such as “Apple”, select **All sites**, find the login and choose **⋯ → Add this site**. Embedded sign-in forms may require manual entry.
+> **Fill unavailable?** After reloading the extension, click its toolbar icon on the sign-in tab and open **Vault**. The development build can reconnect to an open HTTPS page without restarting sign-in. If **Can’t connect to this tab** appears, check that the browser allows Keyvault on this site and choose **Refresh page**. Browser settings pages and tabs with hidden addresses show no refresh prompt. If needed, refresh the HTTPS sign-in tab from the browser toolbar. Reloading may clear unsaved entries or restart sign-in. If the saved website is a label such as “Apple”, select **All sites**, find the login and choose **⋯ → Add this site**. Embedded sign-in forms may require manual entry.
 
 ### Use one login on another website
 

@@ -103,7 +103,7 @@ Read the [technical paper](../docs/papers/technical-paper.md) for local field pr
 
 Vault groups logins by saved host. Sites with multiple matching entries show a count. Expand a site to choose an account, then expand the account to copy, view an authenticator, edit or delete. Current-site matches show their account names and a direct **Fill** button for passwords. Each login keeps its own linked sites and fill checks. Search still finds hidden usernames.
 
-If the panel can’t connect, allow Keyvault access to the HTTPS sign-in page and choose **Refresh page**. This reloads the active tab and can clear unsaved form entries.
+If the panel can’t connect, allow Keyvault access to the HTTPS sign-in page. **Refresh page** appears only when Keyvault can verify an eligible HTTPS address. If the browser hides the address, reload the sign-in page from the browser toolbar. Reloading can clear unsaved form entries. Browser settings pages stay quiet and **All sites** remains available.
 
 The Vault tab ranks exact HTTPS matches first, followed by eligible hostname matches. A saved base domain such as `example.com` can be filled on `login.example.com` with one click. A saved subdomain stays limited to that host. Keyvault shows the destination on the button for hostname matches and keeps the stored website unchanged. A username-only step receives no password. Choose **Fill** again when the password field appears. Keyvault never submits the form.
 

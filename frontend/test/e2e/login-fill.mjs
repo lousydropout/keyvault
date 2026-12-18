@@ -193,6 +193,16 @@ try {
   });
   const address = panel.url();
   const tabId = await panel.evaluate(async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0].id);
+  const restricted = await context.newPage();
+  await restricted.goto("chrome://extensions/");
+  await restricted.bringToFront();
+  await button("Search all sites").waitFor();
+  assert.equal(await button("Refresh page").count(), 0);
+  assert.equal(await panel.getByText("Can’t connect to this tab").count(), 0);
+  assert.equal(await button("Fill").count(), 0);
+  await restricted.close();
+  console.log("PASS chrome://extensions stays quiet with This site selected");
+
   const ungranted = await context.newPage();
   await ungranted.route("**/*", route => route.fulfill({ contentType: "text/html", body: '<input type="password">' }));
   await ungranted.goto("https://browserbase.com/sign-in");
@@ -216,6 +226,21 @@ try {
 
   await ungranted.bringToFront();
   const refresh = reopened.getByRole("button", { name: "Refresh page", exact: true });
+  await reopened.getByRole("button", { name: "Search all sites" }).waitFor();
+  assert.equal(await refresh.count(), 0);
+  assert.equal(await fill.count(), 0);
+
+  // Model Chrome making the HTTPS URL visible while script injection is
+  // still withheld. The URL alone must never authorize a fill.
+  await reopened.evaluate(() => {
+    const query = chrome.tabs.query.bind(chrome.tabs);
+    chrome.tabs.query = async options => {
+      const tabs = await query(options);
+      return tabs.map(tab => tab.url ? tab : { ...tab, url: "https://browserbase.com/sign-in" });
+    };
+  });
+  await reopened.getByRole("button", { name: "Settings", exact: true }).click();
+  await reopened.getByRole("button", { name: "Vault", exact: true }).click();
   await refresh.waitFor();
   assert.equal(await fill.count(), 0);
   await reopened.evaluate(() => {

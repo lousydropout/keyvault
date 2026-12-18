@@ -117,7 +117,9 @@ try {
   await button("Show new passphrase").waitFor();
   assert.equal(await password.inputValue(), passphrase);
   await button("Encrypt local vault").click();
-  await button("Refresh page").waitFor();
+  await button("Search all sites").waitFor();
+  assert.equal(await button("Refresh page").count(), 0);
+  assert.equal(await panel.getByText("Can’t connect to this tab").count(), 0);
   assert.equal(await button("This site (0)").getAttribute("aria-pressed"), "true");
   assert.equal(await panel.getByText("accounts.example.test").count(), 0);
   await button("All sites (4)").click();

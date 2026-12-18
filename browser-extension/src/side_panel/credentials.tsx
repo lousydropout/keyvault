@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { NUM_ENTRIES, PUBKEY, VIEW } from "@/constants/hookVariables";
 import { useBrowserStore, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import { useCurrentTab } from "@/hooks/useCurrentTab";
-import type { ActiveSite } from "@/utils/activeSite";
+import { refreshableOrigin, type ActiveSite } from "@/utils/activeSite";
 import { groupLogins, loginMatch } from "@/utils/credentialOrigin";
 import { useLoginIndex, useNoteMatches } from "@/hooks/useLoginIndex";
 import { getNumEntries } from "@/utils/getNumEntries";
@@ -99,7 +99,11 @@ function VaultList({ github, index, tab, origin }: {
     {thisSite && origin && tab?.id !== undefined && <ManualPasskeys key={tab.id + origin} tabId={tab.id} origin={origin} />}
     {loadError ? <p role="alert">Could not read saved logins. Reopen the vault to retry.</p> :
       !entries || !tab ? <p role="status">Loading logins…</p> :
-      thisSite && !origin && logins.length > 0 && tab.id !== undefined ? <DisconnectedTab tabId={tab.id} /> :
+      thisSite && !origin && logins.length > 0 ? (
+        tab.id !== undefined && tab.refreshOrigin
+          ? <DisconnectedTab tabId={tab.id} refreshOrigin={tab.refreshOrigin} />
+          : <button className="text-action self-center" onClick={() => setThisSite(false)}>Search all sites</button>
+      ) :
       matches.length ? <div className="space-y-2">
         {Array.from(groupLogins(matches), ([key, group]) =>
           <SiteGroup.Provider key={key} value={key}>
@@ -114,13 +118,13 @@ function VaultList({ github, index, tab, origin }: {
   </main>;
 }
 
-function DisconnectedTab({ tabId }: { tabId: number }) {
+function DisconnectedTab({ tabId, refreshOrigin }: { tabId: number; refreshOrigin: string }) {
   const [state, setState] = useState<"ready" | "busy" | "failed">("ready");
   async function reload() {
     setState("busy");
     try {
       const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (active?.id !== tabId) throw new Error("Tab changed");
+      if (active?.id !== tabId || refreshableOrigin(active) !== refreshOrigin) throw new Error("Tab changed");
       await chrome.tabs.reload(tabId);
       // useCurrentTab checks the new document on navigation.
       setState("ready");
@@ -132,6 +136,6 @@ function DisconnectedTab({ tabId }: { tabId: number }) {
     <Button variant="outline" size="sm" className="w-full" disabled={state === "busy"} onClick={reload}>
       <RefreshCw size={14} />{state === "busy" ? "Refreshing…" : "Refresh page"}
     </Button>
-    {state === "failed" && <p role="alert">Couldn’t refresh this tab. Use the browser’s reload button.</p>}
+    {state === "failed" && <p role="alert">Couldn’t refresh this tab. Check the active page.</p>}
   </div>;
 }

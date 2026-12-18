@@ -1,4 +1,15 @@
-export type ActiveSite = { id?: number; origin?: string };
+import { credentialOrigin } from "./credentialOrigin";
+
+// A visible tab URL can justify offering a reload, never a credential match.
+export type ActiveSite = { id?: number; origin?: string; refreshOrigin?: string };
+
+export function refreshableOrigin(tab: Pick<chrome.tabs.Tab, "url" | "pendingUrl" | "status">) {
+  if (!tab.url || tab.pendingUrl || tab.status === "loading") return;
+  const origin = credentialOrigin(tab.url);
+  if (!origin || origin === "https://chromewebstore.google.com" ||
+      (origin === "https://chrome.google.com" && new URL(tab.url).pathname.startsWith("/webstore"))) return;
+  return origin;
+}
 
 async function readOrigin(id: number) {
   try {
@@ -22,17 +33,18 @@ export async function activeSite(reconnect = false): Promise<ActiveSite> {
   }
 
   const origin = await readOrigin(id);
-  if (origin || !reconnect || !tab.url || tab.pendingUrl || tab.status === "loading") return { id, origin };
+  if (origin || !reconnect) return { id, origin };
+  const refreshOrigin = refreshableOrigin(tab);
+  if (!refreshOrigin) return { id };
   // A toolbar click grants temporary access to an already-open tab. Restore
   // only the packaged isolated script, never the main-world passkey bridge.
   try {
-    const url = new URL(tab.url);
-    if (url.protocol !== "https:" || url.username || url.password) return { id };
     await chrome.scripting.executeScript({
       target: { tabId: id, frameIds: [0] }, world: "ISOLATED", files: ["contentScript.js"],
     });
     const current = await activeSite();
-    if (current.id === id && current.origin === url.origin) return current;
+    if (current.id !== id || (current.origin && current.origin !== refreshOrigin)) return { id };
+    if (current.origin) return current;
   } catch { /* Site access can be withheld or the tab may have changed. */ }
-  return { id };
+  return { id, refreshOrigin };
 }

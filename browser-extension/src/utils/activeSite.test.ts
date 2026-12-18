@@ -1,0 +1,64 @@
+import { expect, test } from "bun:test";
+import { activeSite, refreshableOrigin } from "./activeSite";
+
+test.each([
+  undefined, "", "chrome://extensions/", "brave://settings/", "about:blank",
+  "chrome-extension://abc/side_panel/index.html", "file:///tmp/index.html",
+  "http://example.test/login", "https://user:pass@example.test/",
+  "https://chromewebstore.google.com/detail/item", "https://chrome.google.com/webstore/detail/item",
+])("does not offer a site reload for %s", url => {
+  expect(refreshableOrigin({ url })).toBeUndefined();
+});
+
+test("only offers refresh on a settled HTTPS tab and drops the path and query", () => {
+  const url = "https://example.test:8443/sign-in?code=sample";
+  expect(refreshableOrigin({ url, status: "loading" })).toBeUndefined();
+  expect(refreshableOrigin({ url, pendingUrl: "chrome://settings" })).toBeUndefined();
+  expect(refreshableOrigin({ url, status: "complete" })).toBe("https://example.test:8443");
+});
+
+async function withTab(run: () => Promise<void>, url: string | undefined, replies: unknown[], inject: () => void) {
+  const previous = globalThis.chrome;
+  const tabs = {
+    query: async () => [{ id: 7, url, status: "complete" }],
+    sendMessage: async () => {
+      const reply = replies.shift();
+      if (reply === undefined) throw new Error("No receiver");
+      return reply;
+    },
+  };
+  try {
+    globalThis.chrome = { tabs, scripting: { executeScript: inject } } as unknown as typeof chrome;
+    await run();
+  } finally {
+    if (previous) globalThis.chrome = previous;
+    else Reflect.deleteProperty(globalThis, "chrome");
+  }
+}
+
+test("only a verified top-frame response can make a login fillable", async () => {
+  let attempts = 0;
+  await withTab(async () => {
+    expect(await activeSite()).toEqual({ id: 7, origin: undefined });
+    expect(attempts).toBe(0);
+    expect(await activeSite(true)).toEqual({ id: 7, refreshOrigin: "https://example.test" });
+    expect(attempts).toBe(1);
+  }, "https://example.test/login", [], () => { attempts++; throw new Error("Access withheld"); });
+});
+
+test("never offers a reload when the browser hides the URL", async () => {
+  let attempts = 0;
+  await withTab(async () => {
+    expect(await activeSite(true)).toEqual({ id: 7 });
+    expect(attempts).toBe(0);
+  }, undefined, [], () => { attempts++; });
+});
+
+test("checks the site again after repairing a stale content script", async () => {
+  let attempts = 0;
+  await withTab(async () => {
+    expect(await activeSite(true)).toEqual({ id: 7, origin: "https://example.test" });
+    expect(await activeSite(true)).toEqual({ id: 7 });
+    expect(attempts).toBe(2);
+  }, "https://example.test/", [undefined, "https://example.test", undefined, "https://other.test"], () => { attempts++; });
+});
