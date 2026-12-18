@@ -159,3 +159,80 @@ for (const [kind, backup] of Object.entries({ legacy, master })) {
     assert.throws(() => exportExtension(imported, JSON.stringify(backup), iv))
   })
 }
+
+const otp = {
+  type: 'hotp',
+  counter: '18446744073709551615',
+  secret: 'JBSWY3DPEHPK3PXP',
+  digits: 6,
+  algorithm: 'SHA1',
+} as const
+const passkey = {
+  id: Buffer.alloc(32, 1).toString('base64url'),
+  userHandle: 'AQI',
+  username: 'alex',
+  rpId: 'example.org',
+  privateKey: Buffer.alloc(128, 2).toString('base64url'),
+  createdAt: 1,
+}
+
+test('encrypted phone and browser transfers retain passwordless logins and full HOTP counters', async () => {
+  const items = [
+    { ...login, otp },
+    { ...login, id: 'two', username: 'code', password: '', otp },
+    { ...login, id: 'three', username: 'key', password: '', passkeys: [passkey] },
+  ]
+  const recovery = await archive({ version: 1, items }, random)
+  assert.deepEqual(restore(recovery.json, recovery.code).items, items)
+  const backup = JSON.stringify(master)
+  const payload = exportExtension(items, backup, await random(12))
+  assert.deepEqual(
+    importExtension(payload, backup, 'new'),
+    items.map((item, i) => ({ ...item, id: 'new-' + i, favorite: false })),
+  )
+})
+
+test('same account with a changed authenticator or passkey is a conflict', () => {
+  const item = { ...login, otp, passkeys: [passkey] }
+  for (const other of [login, { ...item, otp: { ...otp, counter: '0' } }, { ...item, passkeys: [] }]) {
+    const result = merge([item], [other])
+    assert.equal(result.conflicts, 1)
+    assert.deepEqual(result.merged, [item])
+  }
+  assert.equal(merge([item], [item]).duplicates, 1)
+})
+
+test('invalid or unknown structured transfers never fall back to password CSV', async () => {
+  const key = await subtle.importKey('raw', Buffer.from(master.secret, 'base64'), 'AES-GCM', false, [
+    'encrypt',
+  ])
+  const row = { ...login, type: 0, id: 1, version: 1, timestamp: 1, isDeleted: false }
+  const csv = 'name,url,username,password,note\na,example.org,alex,pass,a'
+  const format = 'keyvault-logins-v1'
+  for (const invalid of [
+    { format: 'future', logins: [row] },
+    { logins: [row] },
+    { format },
+    ...[
+      { version: 2 },
+      { isDeleted: true },
+      { password: 1 },
+      { otp: { ...otp, counter: '18446744073709551616' } },
+      { passkeys: [passkey, passkey] },
+      { passkeys: [{ ...passkey, rpId: 'com' }] },
+      { passkeys: [{ ...passkey, privateKey: 'bad' }] },
+    ].map((fields) => ({ format, logins: [{ ...row, ...fields }] })),
+  ]) {
+    const iv = randomBytes(12)
+    const encrypted = await subtle.encrypt(
+      { name: 'AES-GCM', iv },
+      key,
+      new Uint8Array(encode({ csv, ...invalid })),
+    )
+    const payload = JSON.stringify({
+      iv: iv.toString('base64'),
+      ciphertext: Buffer.from(encrypted).toString('base64'),
+    })
+    assert.throws(() => importExtension(payload, JSON.stringify(legacy), 'test'))
+  }
+})

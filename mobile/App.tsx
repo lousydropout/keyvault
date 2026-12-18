@@ -1,3 +1,4 @@
+import { methodsLabel } from './src/methods'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
@@ -348,6 +349,9 @@ function Keyvault() {
               <View key={item.id}>
                 <Text style={s.text}>{item.url || item.app?.split(':')[0]}</Text>
                 <Text style={s.body}>{item.username}</Text>
+                {!!methodsLabel(item) && (
+                  <Text style={s.small}>{methodsLabel(item)} · Encrypted backup only</Text>
+                )}
               </View>
             ))}
           </Page>

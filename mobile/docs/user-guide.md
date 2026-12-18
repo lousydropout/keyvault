@@ -152,7 +152,7 @@ Transfers with the Keyvault browser extension are manual. For a full copy of the
 
 ### What carries over
 
-Browser transfers include web addresses, usernames, passwords and notes. Favorites and Android links stay in the mobile backup. An app-only login or any field with a line break blocks the whole phone-to-browser export. Keep your entries intact and use a mobile backup in that case.
+Browser transfers include web addresses, usernames, passwords and notes. Encrypted transfers with Chrome 0.5.0 preserve authenticator setup keys, HOTP counters and passkeys, including logins without passwords. The mobile preview stores these for backup only. Use Chrome to generate codes or sign in with passkeys. A backup is a snapshot. Check the latest HOTP counter before using a restored login. Favorites and Android links stay in the mobile backup. An app-only login or any field with a line break blocks the whole phone-to-browser export. Keep your entries intact and use a mobile backup in that case.
 
 ## Troubleshoot common problems
 
@@ -181,4 +181,4 @@ Check the selected system provider. In Chrome, check its separate Autofill setti
 
 ### A save failed or an edit disappeared
 
-Check free storage. Unlock again to load the latest saved vault, then check the entry before retrying. Save edits before leaving the app. This preview has no automatic sync, password history, passkey storage or one-time code generator.
+Check free storage. Unlock again to load the latest saved vault, then check the entry before retrying. Save edits before leaving the app. This preview has no automatic sync, password history, passkey signing or one-time code generator.

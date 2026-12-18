@@ -42,7 +42,7 @@ Open **Keyvault → Create vault**. The preview includes its JavaScript bundle a
 
 ### Move passwords between devices
 
-The mobile app reads the password data in an extension export. Authenticator secrets and passkeys stay in the extension vault.
+Encrypted transfers with Chrome 0.5.0 preserve authenticator setup keys, HOTP counters and passkeys, including logins without passwords. The mobile preview stores these for backup only. Use Chrome to generate codes or sign in with passkeys. A backup is a snapshot. Check the latest HOTP counter before using a restored login.
 
 1. In the updated extension's **Settings**, choose **Export encrypted JSON** and **Download vault backup**. The first file holds encrypted logins. The second is an unencrypted key that also authorizes sync updates. Keep them separate and protect the key.
 2. In the mobile app, open **Settings → Backups & transfers → Import from extension**. Select the encrypted JSON first, then the matching `keyvault_backup.json` or legacy `encryption_key.json`. Unlock, review and import. Matching saved logins are skipped.
@@ -488,7 +488,7 @@ bun run test:github-vault    # Private repo, logout and restore using a mock API
 bun run test:automatic-sync  # Two profiles and a local SQLite service
 ```
 
-The root runner executes the cache, extension, frontend, mounted hooks and contract suites even when one fails. Run the [mobile checks](mobile/README.md#verification) separately with `cd mobile && npm ci && npm run typecheck && npm test`. The [repair results](docs/reviews/2026-12-12-regression-report.md#repair-results) cover the December 12 regressions and remaining verification gaps.
+The root runner executes the cache, extension, frontend, mounted hooks and contract suites even when one fails. Run the [mobile checks](mobile/README.md#verification) separately with `cd mobile && npm ci && npm run typecheck && npm test && npm run test:transfer`. The [repair results](docs/reviews/2026-12-12-regression-report.md#repair-results) cover the December 12 regressions and remaining verification gaps.
 
 For **end-to-end tests**, run `bun run test:publication` at the root for browser publication and recovery. After the [Android emulator setup](mobile/README.md#android-end-to-end-tests), run `cd mobile && npm run test:e2e` to exercise the React Native app, both Android password provider APIs, encrypted backup recovery and transfers with the extension. The mobile runner creates its own temporary emulator and synthetic logins.
 

@@ -45,7 +45,8 @@ class ProviderActivity : Activity() {
 
     private fun choose(target: String, items: JSONArray, allowed: Set<String>, complete: (JSONObject) -> Unit) {
         val matches = (0 until items.length()).map { items.getJSONObject(it) }.filter {
-            Targets.matches(target, it.getString("url"), it.optString("app")) &&
+            it.getString("password").isNotEmpty() &&
+                Targets.matches(target, it.getString("url"), it.optString("app")) &&
                 (allowed.isEmpty() || it.getString("username") in allowed)
         }
         val label = if (target.startsWith("https://")) target else target.substringBefore(':')

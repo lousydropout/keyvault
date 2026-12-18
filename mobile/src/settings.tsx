@@ -128,7 +128,8 @@ export function Transfers({
       </View>
       <Text style={s.body}>
         In extension Settings, use “Export as Encrypted JSON” and “Download vault backup”. Keep the key
-        private and separate from the encrypted passwords.
+        private and separate from the encrypted passwords. Authenticator keys and passkeys are included
+        in encrypted transfers. Use them in Chrome.
       </Text>
       <Text style={s.small}>
         Both apps skip existing logins during import. Browser files omit favorites and Android links. Use

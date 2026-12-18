@@ -4,6 +4,7 @@ import { ed25519 } from '@noble/curves/ed25519.js'
 import { hkdf } from '@noble/hashes/hkdf.js'
 import { sha256 } from '@noble/hashes/sha2.js'
 import { base32crockford, base64, base64urlnopad, hex } from '@scure/base'
+import { checkMethods, type Methods } from './methods'
 import Papa from 'papaparse'
 import { parseVault, type Login, type Random, type Vault } from './model'
 
@@ -79,10 +80,53 @@ function pack(data: Uint8Array, key: Uint8Array, iv: Uint8Array, aad?: Uint8Arra
   }
 }
 
+const loginFormat = 'keyvault-logins-v1'
+
+function readLogin(value: unknown, id: string): Login {
+  const row = value as Methods &
+    Pick<Login, 'url' | 'username' | 'password' | 'description'> & {
+      type: number
+      version: number
+      isDeleted: boolean
+      timestamp: number
+      id: number
+    }
+  if (
+    row?.type !== 0 ||
+    row.version !== 1 ||
+    row.isDeleted !== false ||
+    !Number.isSafeInteger(row.timestamp) ||
+    !Number.isSafeInteger(row.id) ||
+    !row.url ||
+    ![row.url, row.username, row.password, row.description].every((v) => typeof v === 'string')
+  )
+    throw new Error('Invalid login')
+  checkMethods(row)
+  const { url, username, password, description, otp, passkeys } = row
+  if (!password && !otp && !passkeys?.length) throw new Error('Incomplete login')
+  return {
+    id,
+    url,
+    username,
+    password,
+    description,
+    favorite: false,
+    updated: row.timestamp,
+    ...(otp && { otp }),
+    ...(passkeys && { passkeys }),
+  }
+}
+
 export function importExtension(json: string, backup: string, idPrefix: string): Login[] {
   const data = unpack(json, extensionKey(backup))
   try {
-    const decoded = decode(data) as { csv: string }
+    const decoded = decode(data) as { csv?: string; format?: unknown; logins?: unknown }
+    // The fallback CSV deliberately excludes passwordless entries and signing material.
+    if ('format' in decoded || 'logins' in decoded) {
+      if (decoded.format !== loginFormat || !Array.isArray(decoded.logins))
+        throw new Error('Invalid login backup')
+      return decoded.logins.map((entry, i) => readLogin(entry, idPrefix + '-' + i))
+    }
     if (typeof decoded.csv !== 'string') throw new Error('Invalid export')
     const rows = Papa.parse<string[]>(decoded.csv, {
       delimiter: ',',
@@ -115,7 +159,23 @@ export function exportExtension(items: Login[], backup: string, iv: Uint8Array) 
   const rows = items.map((i) => [i.description, i.url, i.username, i.password, i.description])
   if (rows.some((row) => !row[1] || row.some((value) => /[\r\n]/.test(value))))
     throw new Error('Unsupported login')
-  const csv = Papa.unparse([header, ...rows], { newline: '\n' })
+  const csv = Papa.unparse([header, ...rows.filter((row) => row[3])], { newline: '\n' })
+  if (items.some((i) => i.otp || i.passkeys?.length)) {
+    const logins = items.map(({ updated, url, username, password, description, otp, passkeys }, i) => ({
+      version: 1,
+      id: i + 1,
+      type: 0,
+      isDeleted: false,
+      timestamp: updated,
+      url,
+      username,
+      password,
+      description,
+      ...(otp && { otp }),
+      ...(passkeys && { passkeys }),
+    }))
+    return JSON.stringify(pack(encode({ format: loginFormat, logins, csv }), extensionKey(backup), iv))
+  }
   return JSON.stringify(pack(encode({ csv }), extensionKey(backup), iv))
 }
 

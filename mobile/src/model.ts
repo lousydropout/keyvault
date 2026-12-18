@@ -1,4 +1,6 @@
-export interface Login {
+import { checkMethods, type Methods } from './methods'
+
+export interface Login extends Methods {
   id: string
   url: string
   username: string
@@ -32,6 +34,7 @@ export function parseVault(json: string): Vault {
         (typeof item.app !== 'string' || !/^[a-zA-Z0-9_.]+:[a-f0-9]{64}$/.test(item.app)))
     )
       throw new Error('Invalid login')
+    checkMethods(item)
     seen.add(item.id)
   }
   return data
@@ -66,7 +69,9 @@ export function merge(items: Login[], incoming: Login[]) {
       previous.username === row.username &&
       previous.url === row.url &&
       previous.app === row.app &&
-      previous.description === row.description
+      previous.description === row.description &&
+      JSON.stringify(previous.otp) === JSON.stringify(row.otp) &&
+      JSON.stringify(previous.passkeys) === JSON.stringify(row.passkeys)
     )
       duplicates++
     else conflicts++

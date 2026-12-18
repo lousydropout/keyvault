@@ -6,7 +6,7 @@ import {
   generateKey,
   importCryptoKey,
 } from '../../../browser-extension/src/utils/encryption'
-import { credentialsToEncryptedCSV, decryptAndParseCSV } from '../../../browser-extension/src/utils/csv'
+import { encryptLoginBackup, decryptAndParseCSV } from '../../../browser-extension/src/utils/csv'
 import { basePasswordCred } from '../../../browser-extension/src/utils/credentials'
 
 // Exercise the key format supported by the checked-out extension. Older
@@ -24,6 +24,13 @@ const file = (name) => join(directory, name + '.json')
 const current = {
   ...basePasswordCred,
   id: 1,
+  otp: {
+    type: 'hotp',
+    secret: 'JBSWY3DPEHPK3PXP',
+    algorithm: 'SHA1',
+    digits: 6,
+    counter: '9007199254740993',
+  },
   timestamp: 200,
   url: 'https://transfer.example',
   username: 'alex',
@@ -33,11 +40,11 @@ const current = {
 if (mode === 'prepare') {
   const backup = await createVaultBackup()
   const { key } = await openVaultKeys(backup)
-  const json = await credentialsToEncryptedCSV(key, [
+  const json = await encryptLoginBackup(key, [
     { ...current, timestamp: 100, password: 'obsolete' },
     current,
     { ...current, id: 2, username: 'deleted' },
-    { ...current, id: 2, timestamp: 300, isDeleted: true },
+    { ...basePasswordCred, url: current.url, id: 2, timestamp: 300, isDeleted: true },
   ])
   await Bun.write(file('credentials'), JSON.stringify(json))
   await Bun.write(file('key'), JSON.stringify(backup))
@@ -51,6 +58,7 @@ if (mode === 'prepare') {
   assert.ok(result.success)
   assert.equal(result.credentials.length, 1)
   const [record] = result.credentials
+  assert.deepEqual(record.otp, current.otp)
   assert.equal(record.url, current.url)
   assert.equal(record.username, current.username)
   assert.equal(record.description, 'Edited on Android')

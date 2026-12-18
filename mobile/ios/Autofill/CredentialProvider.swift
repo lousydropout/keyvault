@@ -67,7 +67,7 @@ final class CredentialProvider: ASCredentialProviderViewController, UITableViewD
         guard let json, let vault = try? JSONDecoder().decode(Vault.self, from: Data(json.utf8)),
               vault.version == 1 else { self.cancel(); return }
         self.items = vault.items.filter { item in
-          guard let domain = self.host(item.url) else { return false }
+          guard !item.password.isEmpty, let domain = self.host(item.url) else { return false }
           return self.hosts.contains(domain)
         }
         self.status.text = self.items.isEmpty ? "No matching passwords in Keyvault" : "Choose a login"

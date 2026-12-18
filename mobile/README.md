@@ -72,17 +72,19 @@ If your extension shows **Download encryption key** in place of **Download vault
 
 The browser's [vault backup](../docs/reviews/2026-12-13-vault-secret.md) is an **unencrypted key** with decryption and sync signing authority. The phone uses it in memory for the selected transfer. Protect it during transfer, check the destination before exporting, and remove temporary copies. A browser recovery code, mobile recovery code and vault backup key are three distinct things.
 
-Imports add new logins. Existing IDs or matching site/app and username pairs are skipped, including conflicts. Reconcile password changes manually. An older file can reintroduce a deleted login. Use a fresh export and verify the list. Extension files carry passwords and notes only. Phone-to-extension export declines app-only logins and multiline fields to avoid losing data in the browser CSV reader. Use the mobile archive for a full copy.
+Imports add new logins. Existing IDs or matching site/app and username pairs are skipped, including conflicts. Reconcile password changes manually. An older file can reintroduce a deleted login. Use a fresh export and verify the list. Encrypted transfers with Chrome 0.5.0 preserve authenticator setup keys, HOTP counters and passkeys, including logins without passwords. The mobile preview stores these for backup only. Use Chrome to generate codes or sign in with passkeys. A backup is a snapshot. Check the latest HOTP counter before using a restored login. Phone-to-extension export declines app-only logins and multiline fields to avoid losing data in the browser CSV reader. Use the mobile archive for a full copy.
 
 ## Storage and limitations
 
 - [Android](android/app/src/main/java/com/keyvault/VaultStore.kt) wraps a random vault key with an authentication-bound [Keystore key](https://developer.android.com/privacy-and-security/keystore). It writes the AES-GCM ciphertext atomically in no-backup storage and checks for intervening saves. The app and provider authenticate separately.
 - [iOS](ios/VaultStore.swift) uses CryptoKit AES-GCM, a file with complete protection in the shared container, and a [passcode-bound Keychain item](https://developer.apple.com/documentation/security/ksecattraccessiblewhenpasscodesetthisdeviceonly) requiring user presence. The extension reads the same vault.
-- The phone stores a snapshot of current logins. It has no revision journal, chain submission, hosted sync, passkeys, one-time codes, or wallet private key management. Removing the app, resetting device security or losing access to the key can make local data unrecoverable.
+- The phone stores a snapshot of current logins. It has no revision journal, chain submission, hosted sync, passkey signing, code generation, or wallet private key management. Removing the app, resetting device security or losing access to the key can make local data unrecoverable.
 - The vault locks on backgrounding or two minutes without touch input. Android blocks screenshots. iOS covers the app switcher but does not prevent screenshots. Copying places plaintext on the system clipboard. iOS requests local-only expiration after 30 seconds. Android marks it sensitive and attempts to clear the same clip after 30 seconds, subject to background restrictions. Prefer autofill.
 - The app holds decrypted values in memory while unlocked. JavaScript strings cannot be reliably erased. These controls need independent security review before real-world use. The local vault is limited to 8 MiB and picked files to 16 MiB.
 
 ## Verification
+
+After installing root and mobile dependencies, run `npm run test:transfer` from `mobile/` to exercise the Chrome and mobile codecs together with generated test data.
 
 ```bash
 npm run typecheck

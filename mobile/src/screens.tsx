@@ -1,3 +1,4 @@
+import { methodsLabel } from './methods'
 import React, { useEffect, useMemo, useState } from 'react'
 import { Alert, FlatList, Platform, Pressable, Switch, Text, TextInput, View } from 'react-native'
 import {
@@ -203,13 +204,18 @@ export function Logins({
                       <Text numberOfLines={1} style={s.small}>
                         {item.username || 'No username'}
                       </Text>
+                      {!!methodsLabel(item) && (
+                        <Text style={s.small}>{methodsLabel(item)} · Backup only</Text>
+                      )}
                     </View>
                   </Pressable>
-                  <Action
-                    icon={Copy}
-                    label={'Copy password for ' + title}
-                    onPress={() => copy(item.password, 'Password')}
-                  />
+                  {!!item.password && (
+                    <Action
+                      icon={Copy}
+                      label={'Copy password for ' + title}
+                      onPress={() => copy(item.password, 'Password')}
+                    />
+                  )}
                 </View>
               )
             }}
@@ -243,7 +249,7 @@ export function Editor({
   const [error, warn] = useState('')
   const edit = !!initial.id
   async function save() {
-    if (!draft.password || (!draft.url.trim() && !draft.app))
+    if ((!draft.password && !methodsLabel(draft)) || (!draft.url.trim() && !draft.app))
       return warn('Add a website or app and a password.')
     let url: string
     try {
@@ -272,8 +278,15 @@ export function Editor({
         />
       }
     >
+      {!!methodsLabel(draft) && (
+        <Text style={s.body}>
+          {methodsLabel(draft)} saved for encrypted backups. Use the Chrome extension to sign in with
+          these methods.
+        </Text>
+      )}
       <Field
         label="Website"
+        editable={!methodsLabel(draft)}
         placeholder="example.com"
         keyboardType="url"
         value={draft.url}
@@ -283,6 +296,7 @@ export function Editor({
         label="Username or email"
         placeholder="you@example.com"
         value={draft.username}
+        editable={!methodsLabel(draft)}
         onChangeText={(username) => set({ ...draft, username })}
         action={
           !!draft.username && (
