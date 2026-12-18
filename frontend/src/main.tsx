@@ -5,11 +5,10 @@ import { Header } from "@/components/header.tsx";
 import "@/index.css";
 import "@/wallet.css";
 import { Web3ModalProvider } from "@/provider.tsx";
-import { TermsAndConditions } from "@/terms.tsx";
 import UpdatePublicKey from "@/UpdatePublicKey.tsx";
 import React from "react";
 import ReactDOM from "react-dom/client";
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
+import { createBrowserRouter, redirectDocument, RouterProvider } from "react-router-dom";
 
 // Global async error handler for unhandled promise rejections
 window.addEventListener("unhandledrejection", (e) => {
@@ -27,7 +26,7 @@ const router = createBrowserRouter([
   },
   {
     path: "/terms",
-    element: <TermsAndConditions />,
+    loader: () => redirectDocument("https://www.blockchainkeyvault.com/terms"),
   },
 ]);
 

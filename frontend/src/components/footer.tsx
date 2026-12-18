@@ -23,7 +23,11 @@ export const Footer = () => (
       >
         Privacy
       </a>
-      <a href="/terms" target="_blank" rel="noreferrer">
+      <a
+        href="https://www.blockchainkeyvault.com/terms"
+        target="_blank"
+        rel="noreferrer"
+      >
         Terms
       </a>
     </div>
