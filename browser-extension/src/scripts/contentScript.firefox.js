@@ -36,12 +36,12 @@ function setFieldValue(field, value) {
 }
 
 // Add visual feedback to filled field
-function addVisualFeedback(field) {
+function addVisualFeedback(field, duration = 800) {
   injectVisualFeedbackStyle();
   field.classList.add("keyvault-filled");
   setTimeout(() => {
     field.classList.remove("keyvault-filled");
-  }, 800);
+  }, duration);
 }
 
 // A trusted origin can still have several unrelated forms. Never guess a

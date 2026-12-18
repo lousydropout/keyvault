@@ -40,6 +40,7 @@ try {
   await site.route("**/*", route => route.fulfill({ contentType: "text/html", body: `
     <form onsubmit="window.didSubmit=true;return false">
       <label for="account">Account ID or alias <a>Help</a></label><input id="account" name="tenant" value="page-private">
+      <label>Workspace<input id="workspace"></label>
       <label><input type="checkbox">Remember this account</label>
       <label for="user">IAM username</label><input id="user">
       <label for="pwd">Password</label><input id="pwd" type="password">
@@ -55,10 +56,27 @@ try {
   await panel.locator("#password-input").fill("first-password");
   await toggle.click();
   await button("Detect fields on this page").click();
-  await button("Apply detected fields").click();
-  assert.equal(await toggle.textContent(), "Additional fields (3)");
+  const account = panel.getByRole("checkbox", { name: "Account ID or alias" });
+  await account.waitFor();
+  assert.equal(await account.isChecked(), false);
+  assert.equal(await panel.getByRole("checkbox", {name: "Workspace"}).isChecked(), false);
+  assert.equal(await button("Add credential").isEnabled(), false);
+  await account.check();
+  await button("Test fields").click();
+  await panel.getByText("3 of 3 fields matched").waitFor();
+  assert.equal(await site.locator("input.keyvault-filled").count(), 3);
+  assert.equal(await site.locator("#workspace.keyvault-filled").count(), 0);
+  assert.deepEqual(await pageValues(), ["page-private", "", ""]);
+  await account.uncheck();
+  assert.equal(await panel.getByText("3 of 3 fields matched").count(), 0);
+  await account.check();
+  await button("Apply selected").click();
+  assert.equal(await toggle.textContent(), "Additional fields (1)");
+  assert.equal(await panel.getByLabel("Target for IAM username").count(), 0);
   assert.equal(await value.inputValue(), "");
   await value.fill("team-alpha");
+  await button("Test fields").click();
+  await panel.getByText("3 of 3 fields matched").waitFor();
   assert.deepEqual(await pageValues(), ["page-private", "", ""]);
   assert(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await button("Add credential").click();
@@ -67,7 +85,8 @@ try {
   assert.deepEqual(await pageValues(), ["team-alpha", "first-user", "first-password"]);
   assert.equal(await site.evaluate(() => !!window.didSubmit), false);
   const probes = await panel.evaluate(() => window.probes);
-  assert.equal(probes.length, 2);
+  assert.equal(probes.length, 4);
+  assert.equal(probes.filter(p => p.message.preview).length, 2);
   assert.doesNotMatch(JSON.stringify(probes), /page-private|team-alpha|first-user|first-password/);
   assert.doesNotMatch(await worker.evaluate(async () => JSON.stringify(await chrome.storage.local.get())), /team-alpha|first-password/);
   await expandLogin(panel, host);
@@ -77,7 +96,11 @@ try {
   // Rebind an existing target manually, then correct the username by clicking it.
   await panel.getByLabel("Match by").first().selectOption("name");
   await panel.getByLabel("Target for Account ID or alias").fill("tenant");
+  await button("Advanced field mappings").click();
   await panel.getByLabel("Target for IAM username").fill("old-id");
+  await button("Test fields").click();
+  await panel.getByText("2 of 3 fields matched").waitFor();
+  await panel.getByText("No unique match").waitFor();
   await button("Pick IAM username on page").click();
   await panel.getByText(/Click the highlighted field/).waitFor();
   const marker = site.locator('html > div[style*="pointer-events: none"]');
@@ -100,6 +123,7 @@ try {
   assert.equal(await panel.locator("#username").inputValue(), "");
   assert.notEqual(await panel.locator("#password-input").inputValue(), "first-password");
   assert.equal(await panel.getByLabel("Target for Account ID or alias").inputValue(), "tenant");
+  await button("Advanced field mappings").click();
   assert.equal(await panel.getByLabel("Target for IAM username").inputValue(), "user");
   await value.fill("team-beta");
   await panel.locator("#username").fill("second-user");

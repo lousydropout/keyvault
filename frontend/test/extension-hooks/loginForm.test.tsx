@@ -183,6 +183,7 @@ it("saves copy-only values without a target and removes unused mappings", async 
   expect(button("Add credential")).toBeDisabled();
   fireEvent.click(screen.getByLabelText("Include when filling"));
   expect(screen.queryByLabelText("Target for Reference")).toBeNull();
+  click("Advanced field mappings");
   click("Map password");
   expect(button("Add credential")).toBeDisabled();
   click("Remove Password");

@@ -109,7 +109,7 @@ In the updated 0.6.1 source build, open **Settings → Import and export → Imp
 
 ## Additional sign-in fields
 
-In the development extension, use **Vault → New login → Additional fields** for forms such as AWS IAM. [Detect, pick or manually map fields](docs/guide/keyvault-user-guide.md#map-additional-sign-in-fields), including the account ID, username and password. **Use site mapping** reuses the latest setup on the same HTTPS origin with blank additional values. Encrypted sync and encrypted login exports preserve the mappings. Plain CSV omits them.
+In the development extension, use **Vault → New login → Additional fields** for forms such as AWS IAM. [Detect, pick or manually map fields](docs/guide/keyvault-user-guide.md#map-additional-sign-in-fields), including the account ID, username and password. Choose the extra fields you need and use **Test fields** to preview matches without entering values on the page. **Use site mapping** reuses the latest setup on the same HTTPS origin with blank additional values. Encrypted sync and encrypted login exports preserve the mappings. Plain CSV omits them.
 
 ## Authenticator codes and passkeys
 

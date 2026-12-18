@@ -24,35 +24,34 @@ export function applyDetected(fields: FormField[], detected: Detection[]) {
   return result;
 }
 
+// The editor and live Fill use the same field order and matching rules.
+// Build the probe from an allowlist so values and custom labels stay in the vault.
+export function mappingPlan(fields: FormField[], username = true, password = true, usernameOnly = false) {
+  const extras = usernameOnly ? [] : fields.filter(field => field.fill && !builtin(field.role));
+  const specs: FieldSpec[] = extras.map(({ role, target }) => ({ role, target }));
+  const labels = extras.map(field => field.label);
+  function standard(role: "username" | "password", label: string) {
+    specs.push({ role, target: fields.find(row => row.role === role)?.target ?? {} });
+    labels.push(label);
+  }
+  if (username) standard("username", "Username");
+  if (password && !usernameOnly) standard("password", "Password");
+  return { specs, labels, extras };
+}
+
 // Send only descriptors for the probe. Project secrets only for the unique
 // matches the isolated script confirms on this step.
 export async function fillMapped(login: PasswordAdditionCred, origin: string, tab: number,
   usernameOnly: boolean, current: () => Promise<boolean>) {
   if (mappingOrigin(login.url) !== origin || !validFields(login.formFields)) throw Error("Invalid mapping");
-  const fields = login.formFields;
-  const targetFor = (role: string) => fields.find(field => field.role === role)?.target ?? {};
-  const specs: FieldSpec[] = [];
-  const secrets: string[] = [];
-  if (!usernameOnly) {
-    for (const row of fields) if (row.fill && !builtin(row.role)) {
-      specs.push({ target: row.target, role: row.role });
-      secrets.push(row.value);
-    }
-  }
-  if (login.username) {
-    specs.push({ role: "username", target: targetFor("username") });
-    secrets.push(login.username);
-  }
-  if (!usernameOnly && login.password) {
-    specs.push({ role: "password", target: targetFor("password") });
-    secrets.push(login.password);
-  }
+  const { specs, extras } = mappingPlan(login.formFields, !!login.username, !!login.password, usernameOnly);
   const request = { type: "FROM_EXTENSION", expectedOrigin: origin, specs, usernameOnly };
   if (!await current()) throw Error("Changed tab");
   const matches = await chrome.tabs.sendMessage(tab, { ...request, action: "checkMappedFields" }, { frameId: 0 });
   if (!Array.isArray(matches) || matches.length !== specs.length || !matches.includes(true)) return 0;
   if (!await current()) throw Error("Changed tab");
   const result = await chrome.tabs.sendMessage(tab, { ...request, action: "fillMappedFields",
-    values: secrets.map((value, i) => matches[i] === true ? value : null) }, { frameId: 0 });
+    values: specs.map(({ role }, i) => matches[i] !== true ? null :
+      role === "username" ? login.username : role === "password" ? login.password : extras[i].value) }, { frameId: 0 });
   return result?.filled === specs.length ? 1 : result?.filled > 0 ? -1 : 0;
 }

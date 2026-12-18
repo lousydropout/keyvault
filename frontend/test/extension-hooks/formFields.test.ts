@@ -119,3 +119,18 @@ it("blocks cross-site use, a changed tab and accidental extras in username-only 
   expect(sendMessage.mock.calls[2][1].values).toEqual(["alice"]);
   expect(JSON.stringify(sendMessage.mock.calls)).not.toMatch(/never-send|secret|tenant/);
 });
+
+it("highlights only unique matches in a dry run without writing or firing input events", () => {
+  document.querySelector("#pwd")?.remove();
+  const feedback = vi.fn();
+  const edited = vi.fn();
+  document.querySelector("form")!.addEventListener("input", edited);
+  const result = mappedAction({ action: "checkMappedFields", specs, usernameOnly: false, preview: true }, feedback);
+  expect(result).toEqual(["Account ID or alias", "IAM username", null]);
+  expect(feedback).toHaveBeenCalledTimes(2);
+  expect(edited).not.toHaveBeenCalled();
+  expect(document.querySelector("#account")).toHaveValue("private");
+  document.querySelector("#user")?.remove();
+  expect(mappedAction({ action: "checkMappedFields", specs: [password], usernameOnly: false, preview: true },
+    feedback)).toEqual([null]);
+});

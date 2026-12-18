@@ -120,12 +120,20 @@ function write(element: Control, value: string) {
 }
 
 export function mappedAction(message: { specs: FieldSpec[]; action: string; usernameOnly: boolean;
-  values?: (string | null)[] }, feedback: (field: Element) => void) {
+  preview?: boolean; values?: (string | null)[] }, feedback: (field: Element, duration?: number) => void) {
   const { specs, values, usernameOnly } = message;
   if (message.action === "detectFields") return detectFields();
   if (!Array.isArray(specs) || specs.length > 18) return null;
   const fields = resolveFields(specs, usernameOnly);
-  if (message.action === "checkMappedFields") return fields.map(Boolean);
+  if (message.action === "checkMappedFields") {
+    if (!message.preview) return fields.map(Boolean);
+    const matches = specs.map((_, i) => {
+      const field = fields[i];
+      return field ? describeField(field)?.label ?? null : null;
+    });
+    for (const field of fields) if (field) feedback(field, 3000);
+    return matches;
+  }
   if (message.action !== "fillMappedFields") return null;
   if (!values || values.length !== fields.length) return null;
   let filled = 0;
