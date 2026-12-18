@@ -136,11 +136,13 @@ Open the sign-in page and verify the address before working with a password. The
 
 The development build skips ambiguous password fields, plain-text password inputs and password creation fields. If Fill cannot identify a sign-in field, check the HTTPS site and sign-in form. Only copy a password manually if you trust that site. Clipboard history may retain the password.
 
-1. Choose **This site**, check the account and select **Fill**. Verify the fields before submitting the website’s form. The page can read whatever you fill.
+1. Open **Vault**. Matching logins appear first in **All**. Choose **This site** to see only matches. Check the address and account, then click **‹ Fill** or **‹ Fill on …**. One click fills the visible sign-in step. For email-first sign-ins, continue on the site and click **Fill** again when the password appears. Keyvault never submits the form. The site can read filled values immediately.
 2. To find any login, select **All** and search by site, username or notes. Use the pencil to edit and select **Update credential**. Editing the vault does not change the password on the site.
 3. Use the trash icon and **Confirm delete** to remove a login and its saved sign-in methods. Check that you can still sign in first.
 
-> **Fill unavailable?** Check the scheme, hostname and port. A login for example.com will not fill on login.example.com. Update older hostname-only entries with their verified HTTPS address. Refresh the tab after an extension upgrade.
+In the development build, saving `example.com` or `https://example.com` allows manual filling on HTTPS subdomains such as `login.example.com`. Check the destination shown on the button. A subdomain can be run by someone else. Saving `https://login.example.com` limits filling to that host. A nonstandard port must match exactly.
+
+> **Fill unavailable?** Refresh the website after upgrading the extension. If the saved website is a label such as “Apple”, edit the login, verify **Use current site** and choose **Update credential**. Embedded sign-in forms may require manual entry.
 
 ## Add an authenticator
 
@@ -279,7 +281,7 @@ The **updated 0.6.1 source build** includes a three-step wizard for GitHub and w
 
 An update requires a matching full URL and username. Different paths on the same site are flagged for review and can be added separately. Updating uses the file password, keeps saved notes, passkeys and authenticators, and appends any new note. If another edit changes a selected account, choose the file again to review it.
 
-Use a UTF-8 CSV up to 4 MiB and 10,000 records with `url`, `username` and `password` columns. The username may be empty. The `name` and `note` columns are optional. HTTP logins are available for manual use. Automatic filling requires the matching HTTPS origin.
+Use a UTF-8 CSV up to 4 MiB and 10,000 records with `url`, `username` and `password` columns. The username may be empty. The `name` and `note` columns are optional. HTTP logins are available for manual use. The Fill button requires a matching HTTPS site.
 
 **Delete the plaintext CSV and empty the trash** after checking your logins in **Vault → All**. Keep the original browser logins until you have verified the transfer. The CSV does not transfer [passkeys](#use-a-passkey) or [authenticators](#move-from-google-authenticator-or-authy). Keep independent access to your GitHub account outside the vault.
 

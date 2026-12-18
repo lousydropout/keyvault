@@ -67,8 +67,12 @@ function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; 
     <label className="field">Website
       <Input id="URL" placeholder="https://example.com" spellCheck={false} value={url}
         required onChange={event => setUrl(event.target.value)} />
-      {url && !credentialOrigin(url) && <span className="hint font-normal">Use the full HTTPS address to enable filling on this site.</span>}
+      {url && <span className="hint font-normal">A base domain includes its HTTPS subdomains. Enter a specific sign-in host to limit Fill to that host.</span>}
     </label>
+    {original && defaultUrl && credentialOrigin(url) !== defaultUrl &&
+      <button type="button" className="text-action text-left -mt-2" onClick={() => setUrl(defaultUrl)}>
+        Use current site · <bdi>{defaultUrl}</bdi>
+      </button>}
     <label className="field">Username
       <Input id="username" placeholder="Email or username" spellCheck={false} value={username}
         required={!usernameOptional} onChange={event => setUsername(event.target.value)} />
@@ -135,7 +139,8 @@ export function AddCred() {
 }
 
 export function EditCred() {
+  const [, origin] = useCurrentTab();
   const [cred, , loaded, error] = useBrowserStore<PasswordAdditionCred>(CRED_TO_BE_EDITED, basePasswordCred);
   if (error || (loaded && cred.id === -1)) return <p role="alert" className="page">Open this login again from Vault.</p>;
-  return loaded ? <LoginForm key={cred.id} original={cred} defaultUrl="" /> : <p className="page">Loading login…</p>;
+  return loaded ? <LoginForm key={cred.id} original={cred} defaultUrl={origin ?? ""} /> : <p className="page">Loading login…</p>;
 }

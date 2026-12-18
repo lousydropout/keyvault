@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { credentialOrigin } from "./credentialOrigin";
+import { credentialOrigin, loginMatch } from "./credentialOrigin";
 
 it("keeps the full origin across shared domains, ports and IP addresses", () => {
   expect(credentialOrigin("https://Bank.co.uk/login")).toBe("https://bank.co.uk");
@@ -11,6 +11,41 @@ it("refuses ambiguous legacy hosts and untrusted schemes", () => {
   for (const url of ["co.uk", "example.com", "http://example.com", "https://a@b", "file:///a", "https://"]) {
     expect(credentialOrigin(url)).toBeNull();
   }
+});
+
+it("distinguishes exact HTTPS origins from hostname-only logins", () => {
+  expect(loginMatch("https://browserbase.com/sign-in", "https://browserbase.com")).toBe("exact");
+  expect(loginMatch("https://login.example.com:8443", "https://login.example.com:8443")).toBe("exact");
+  expect(loginMatch("browserbase.com", "https://browserbase.com")).toBe("host");
+  expect(loginMatch("login.example.com", "https://login.example.com")).toBe("host");
+});
+
+it("matches a base domain on a subdomain, with public and private suffixes", () => {
+  for (const url of ["apple.com", "https://Apple.com/account"]) {
+    expect(loginMatch(url, "https://account.apple.com")).toBe("host");
+  }
+  expect(loginMatch("example.co.uk", "https://accounts.example.co.uk")).toBe("host");
+  expect(loginMatch("tenant.github.io", "https://login.tenant.github.io")).toBe("host");
+});
+
+it("keeps a saved subdomain narrow and rejects lookalikes, tenants and insecure sites", () => {
+  for (const [url, origin] of [
+    ["https://id.apple.com", "https://account.apple.com"],
+    ["account.apple.com", "https://child.account.apple.com"],
+    ["https://account.apple.com", "https://apple.com"],
+    ["apple.com", "https://notapple.com"],
+    ["apple.com", "https://apple.com.fake.test"],
+    ["apple.com", "https://account.apple.com:444"],
+    ["Apple", "https://account.apple.com"],
+    ["github.io", "https://tenant.github.io"],
+    ["foo.github.io", "https://bar.github.io"],
+    ["co.uk", "https://example.co.uk"],
+    ["http://apple.com", "https://apple.com"],
+    ["https://apple.com", "http://apple.com"],
+    ["https://apple.com:7777", "https://account.apple.com"],
+    ["https://user@apple.com", "https://apple.com"],
+    ["apple.com", "invalid"],
+  ]) expect(loginMatch(url, origin)).toBe("none");
 });
 
 import { readFileSync } from "node:fs";

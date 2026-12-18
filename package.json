@@ -20,6 +20,7 @@
     "test:browser-import": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/browser-import.mjs",
     "test:passkey-popup": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/passkey-popup.mjs",
     "test:credential-memory": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/credential-memory.mjs",
+    "test:login-fill": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/login-fill.mjs",
     "test:protection": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/protection.mjs",
     "test:cloud-storage": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/cloud-storage.mjs && node frontend/test/e2e/github-vault.mjs --backups",
     "test:github-vault": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/github-vault.mjs",

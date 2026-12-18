@@ -44,7 +44,7 @@ The development build briefly decrypts batches to build the login list. It keeps
 
 ### When Sam chooses Fill
 
-Keyvault checks the active tab and the exact HTTPS origin, including the port. A different subdomain does not qualify. The extension passes the selected username and password to its top-level page script. The site can read those values immediately. A compromised script on the correct site can do the same. Copying a password exposes it to the system clipboard and potentially its history.
+Keyvault checks the active tab and the HTTPS address when Sam clicks Fill. In the development build, a login saved for a base domain such as `example.com` also appears on `login.example.com`. The button names the destination. Since another party may operate a subdomain, Sam can save the specific sign-in host to limit filling to that host. Keyvault binds each click to the exact destination, including its port. It sends only the username for an email-first step and releases the password on a password step. The site can read those values immediately. A compromised script on the correct site can do the same. Copying a password exposes it to the system clipboard and potentially its history.
 
 ### How to limit the damage
 

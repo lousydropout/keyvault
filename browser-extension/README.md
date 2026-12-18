@@ -75,6 +75,7 @@ Run these commands from the repository root. The browser test builds the Chrome 
 ```bash
 bunx playwright-core install chromium
 bun run test:protection
+bun run test:login-fill
 bun run test:authenticators
 bun run test:otp-transfer
 bun run test:passkey-popup
@@ -84,7 +85,7 @@ bun run test:github-vault
 node frontend/test/e2e/panel.mjs
 ```
 
-The panel test seeds synthetic legacy storage, checks in-place encryption and verifies the login editor, search, GitHub settings, sync and message tools at 320, 360 and 480 pixels. Set `PANEL_SCREENSHOTS` to a local directory to save sample previews. The automatic sync test uses two disposable profiles and a temporary SQLite database on loopback port 8787. Stop any local test server before running it. The GitHub test uses a mock API and disposable profiles. The protection test exercises optional passphrases, timed unlock and recovery. The popup test verifies a new key and signature with the panel closed, checks the browser fallback and exercises cancellation. The import test checks preview, masking, cancellation, lock, stale conflicts and preservation of factors. All seven browser tests accept `KEYVAULT_DIST` to test a specific unpacked Chrome build in a temporary profile.
+The panel test seeds synthetic legacy storage, checks in-place encryption and verifies the login editor, search, GitHub settings, sync and message tools at 320, 360 and 480 pixels. Set `PANEL_SCREENSHOTS` to a local directory to save sample previews. The automatic sync test uses two disposable profiles and a temporary SQLite database on loopback port 8787. Stop any local test server before running it. The GitHub test uses a mock API and disposable profiles. The protection test exercises optional passphrases, timed unlock and recovery. The popup test verifies a new key and signature with the panel closed, checks the browser fallback and exercises cancellation. The import test checks preview, masking, cancellation, lock, stale conflicts and preservation of factors. These browser tests accept `KEYVAULT_DIST` to test a specific unpacked Chrome build in a temporary profile.
 
 ## Development
 
@@ -97,6 +98,8 @@ For Chromium, follow the [installation steps](../README.md#start-here) using `di
 Read the [technical paper](../docs/papers/technical-paper.md) for local field protection, GitHub replication and wallet publication. The [mathematics](../docs/papers/mathematics.md) covers key derivation and authentication.
 
 ## How Chrome pages and the side panel communicate
+
+The Vault tab ranks exact HTTPS matches first, followed by eligible hostname matches. A saved base domain such as `example.com` can be filled on `login.example.com` with one click. A saved subdomain stays limited to that host. Keyvault shows the destination on the button for hostname matches and keeps the stored website unchanged. A username-only step receives no password. Choose **Fill** again when the password field appears. Keyvault never submits the form.
 
 The active tab supplies its origin through an isolated top-frame script. The panel uses the tab ID and origin to decide whether a login matches. **Fill** checks the active site again and the receiving script checks the expected HTTPS origin before writing to fields. Site matching does not require the full tab URL, title or a list of visited pages.
 

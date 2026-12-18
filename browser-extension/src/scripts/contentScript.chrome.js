@@ -58,9 +58,15 @@ function loginPassword(field) {
   return field.type === "password" && !hasToken(field, "new-password") &&
     !hasToken(field, "one-time-code") && available(field) && safeForm(field);
 }
-function fillCredentials(message) {
+function loginIdentifier(input) {
+  if (input.type === "email" || hasToken(input, "email")) return true;
+  const label = input.labels?.[0]?.textContent;
+  return [input.name, input.id, input.placeholder, input.getAttribute("aria-label"), label].some(value =>
+    /^(?:user(?:name)?|e-?mail(?: address)?|login|account(?:name)?|email or phone(?: number)?)$/i.test(value?.trim()));
+}
+function loginFields(message) {
   if (window !== window.top || location.protocol !== "https:" ||
-      message.expectedOrigin !== location.origin || !message.password) return false;
+      message.expectedOrigin !== location.origin) return false;
   try {
     const inputs = Array.from(document.querySelectorAll("input"));
     const candidates = inputs.filter(loginPassword);
@@ -74,10 +80,22 @@ function fillCredentials(message) {
       ["email", "text", "tel"].includes(input.type) && available(input) && safeForm(input) &&
       (!password || input.form === form) && !hasToken(input, "one-time-code"));
     const explicit = users.filter(input => hasToken(input, "username"));
-    const names = explicit.length || !password ? explicit : users.filter(input =>
-      input.type === "email" || /^(user(name)?|email|login|account)$/i.test(input.name));
-    const user = names.length === 1 && message.username ? names[0] : null;
-    if (user) {
+    const names = explicit.length ? explicit : users.filter(loginIdentifier);
+    const user = names.length === 1 ? names[0] : null;
+    if (!password && (!user || (!explicit.length && users.some(input =>
+      input !== user && input.form === user.form)))) return false;
+    return { user, password, form };
+  } catch { return false; }
+}
+
+function fillCredentials(message) {
+  const fields = loginFields(message);
+  if (!fields) return false;
+  const { user, password, form } = fields;
+  // Refuse a different step if the form changed after the panel checked it.
+  if (!!password !== !!message.password || (!password && !message.username)) return false;
+  try {
+    if (user && message.username) {
       setFieldValue(user, message.username);
       addVisualFeedback(user);
     }
@@ -116,7 +134,10 @@ function handleMessage(msg, sender, sendResponse) {
     if (!url.username && !url.password) sendResponse(location.origin);
     return;
   }
-  if (message.action === "fillCredentials") {
+  if (message.action === "checkLoginFields") {
+    const fields = loginFields(message);
+    sendResponse(fields ? (fields.password ? "password" : "username") : null);
+  } else if (message.action === "fillCredentials") {
     sendResponse({ filled: fillCredentials(message) });
   } else if ("data" in message) {
     if (window !== window.top || message.origin !== location.origin) return;

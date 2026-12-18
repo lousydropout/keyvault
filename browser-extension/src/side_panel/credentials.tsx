@@ -1,5 +1,5 @@
 import { KeyRound, Plus, RefreshCw, Search, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Hex } from "viem";
 import { View } from "@/components/header";
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { NUM_ENTRIES, PUBKEY, VIEW } from "@/constants/hookVariables";
 import { useBrowserStore, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import { useCurrentTab } from "@/hooks/useCurrentTab";
-import { credentialOrigin } from "@/utils/credentialOrigin";
+import { loginMatch } from "@/utils/credentialOrigin";
 import { useLoginIndex, useNoteMatches } from "@/hooks/useLoginIndex";
 import { getNumEntries } from "@/utils/getNumEntries";
 import { useChainInfo } from "./chain";
@@ -25,11 +25,24 @@ export const Credentials = ({github = false}: {github?: boolean}) => {
   const [search, setSearch] = useState("");
   const [refresh, setRefresh] = useState("");
   const [scope, setScope] = useState<"all" | "site">();
-  const site = logins.filter(login => origin && credentialOrigin(login.url) === origin);
+  const { site, all } = useMemo(() => {
+    const exact: typeof logins = [], related: typeof logins = [], other: typeof logins = [];
+    for (const login of entries ?? []) {
+      const match = loginMatch(login.url, origin);
+      if (match === "exact") exact.push(login);
+      else if (match === "host" && login.hasPassword) related.push(login);
+      else other.push(login);
+    }
+    const site = [...exact, ...related];
+    return { site, all: [...site, ...other] };
+  }, [entries, origin]);
+  useEffect(() => {
+    if (origin) window.scrollTo(0, 0);
+  }, [tab?.id, origin]);
   const query = search.trim().toLowerCase();
   const notes = useNoteMatches(entries, query);
   const thisSite = !!origin && (scope ? scope === "site" : view !== "All Credentials");
-  const matches = (thisSite ? site : logins).filter(login =>
+  const matches = (thisSite ? site : all).filter(login =>
     notes?.has(login.id) || [login.url, login.username].some(text => text?.toLowerCase().includes(query)));
 
   async function refreshVault() {
@@ -64,6 +77,12 @@ export const Credentials = ({github = false}: {github?: boolean}) => {
       {!github && pubkey && <button className="icon-button" onClick={refreshVault} disabled={refresh === "Checking chain…"}
         title="Refresh from chain" aria-label="Refresh from chain"><RefreshCw size={16} /></button>}
     </div>
+    {origin && site.length > 0 && !query && <p className="hint">
+      Logins for <bdi className="font-medium text-foreground">{new URL(origin).host}</bdi>
+    </p>}
+    {tab?.id !== undefined && !origin && logins.length > 0 && <p className="hint">
+      Open an HTTPS sign-in page to fill a login. If it’s already open, refresh the tab.
+    </p>}
     {refresh && <p role="status" className="hint">{refresh}</p>}
     {thisSite && tab?.id !== undefined && <ManualPasskeys key={tab.id + origin} tabId={tab.id} origin={origin} />}
     {loadError ? <p role="alert">Could not read saved logins. Reopen the vault to retry.</p> :

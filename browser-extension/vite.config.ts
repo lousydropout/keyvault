@@ -199,6 +199,7 @@ export default defineConfig(({ mode }) => ({
         },
         manualChunks(id) {
           if (id.includes("/node_modules/@msgpack/msgpack/")) return "msgpack";
+          if (/\/node_modules\/tldts(-core)?\//.test(id)) return "domains";
           if (id.includes("/node_modules/qr/")) return "qr";
           if (id.includes("/node_modules/openpgp/")) return "openpgp";
           if (id.includes("/node_modules/@radix-ui/") || id.includes("/node_modules/lucide-react/")) return "ui";
