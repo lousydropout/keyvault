@@ -123,6 +123,49 @@ async function preview(panel, label) {
   }
 }
 
+// Exercise an explicit browser error and the case where the browser reports
+// success but the user cannot see a tab. Keep all URLs and clipboard writes local.
+async function checkManualLink(panel, name, kind, blocked) {
+  const link = panel.getByRole("link", { name, exact: true });
+  const url = await link.getAttribute("href");
+  const expected =
+    kind === "repository"
+      ? "https://github.com/new"
+      : "https://github.com/settings/personal-access-tokens/new?" +
+        (kind === "setup"
+          ? "name=Keyvault+setup&administration=write&expires_in=1"
+          : "name=Keyvault+sync&contents=write");
+  assert.equal(url, expected);
+  await panel.evaluate((block) => {
+    window.openAttempt = null;
+    window.copiedLink = "";
+    chrome.tabs.create = async (options) => {
+      window.openAttempt = options;
+      if (block) throw new Error("Tab blocked");
+      return { id: 999 };
+    };
+    navigator.clipboard.writeText = async (value) => {
+      window.copiedLink = value;
+    };
+  }, blocked);
+  await link.click();
+  assert.deepEqual(await panel.evaluate(() => window.openAttempt), { url, active: true });
+  const guide = panel.locator("details[open]").filter({ hasText: expected });
+  await guide.locator("code").waitFor();
+  assert.equal(await guide.locator("code").textContent(), expected);
+  if (blocked) await guide.getByText(/couldn’t open a new tab/).waitFor();
+  if (kind !== "repository") {
+    assert.match(await guide.textContent(), /Developer settings.*Fine-grained tokens/);
+    assert.match(await guide.textContent(), kind === "setup" ? /Administration/ : /Contents/);
+  }
+  await preview(panel, "github-manual-" + kind);
+  await panel
+    .getByRole("button", { name: kind === "repository" ? "Copy repository link" : "Copy token link" })
+    .click();
+  assert.equal(await panel.evaluate(() => window.copiedLink), expected);
+  await guide.locator("summary").click();
+}
+
 async function profile(moving = false) {
   const ctx = await chromium.launchPersistentContext("", {
     channel: "chromium",
@@ -241,7 +284,11 @@ async function restore(fileName) {
 try {
   const a = await profile();
   await preview(a.panel, "github-new");
+  await checkManualLink(a.panel, "Create on GitHub", "repository", false);
+  await checkManualLink(a.panel, "Create a token on GitHub", "sync", false);
   await a.click("Create a repo in Keyvault");
+  await checkManualLink(a.panel, "Create a token on GitHub", "setup", true);
+  console.log("PASS visible manual instructions and copyable links after rejected and invisible tabs");
   await a.connect(true);
   await preview(a.panel, "github-create");
   await a.click("Create private repository");

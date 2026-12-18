@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Github } from "lucide-react";
+import { Github } from "lucide-react";
 import { SecretInput } from "../components/SecretInput";
 import { CopyButton } from "../components/CopyButton";
 import { Button } from "../components/ui/button";
 import { failure, github } from "./api";
+import { GitHubLink } from "./GitHubLink";
 import { authorize } from "./device";
 
 type Account = { owner: string; token: string };
 type Props = { setup?: boolean; onConnect: (account: Account) => Promise<void> | void };
 const clientId = import.meta.env.VITE_GITHUB_CLIENT_ID;
-const tokenPage = "https://github.com/settings/personal-access-tokens/new?";
 export function Connect({ setup, onConnect }: Props) {
   const [token, setToken] = useState("");
   const [code, setCode] = useState("");
@@ -39,10 +39,7 @@ export function Connect({ setup, onConnect }: Props) {
     <p className="hint">{setup
       ? "Use a one-day token with Administration read and write. Creating a repo may need access to all personal repositories. To avoid broad access, create the repo on GitHub. Keyvault discards this token after creation."
       : "Create a fine-grained token. Choose Only select repositories, select this repo and grant Contents read and write. Keyvault encrypts the token in this browser."}</p>
-    <a className="text-action inline-flex gap-1 items-center" target="_blank" rel="noreferrer"
-      href={tokenPage + (setup ? "name=Keyvault+setup&administration=write&expires_in=1" : "name=Keyvault+sync&contents=write")}>
-      Create a token on GitHub <ExternalLink size={14} />
-    </a>
+    <GitHubLink page={setup ? "setup" : "sync"} />
     <SecretInput id="github-access" label={setup ? "One-time setup token" : "Repository token"}
       value={token} disabled={busy} onChange={e => setToken(e.target.value)} />
     <Button className="w-full" disabled={busy || !token.trim()} onClick={() => connect()}>
@@ -53,7 +50,7 @@ export function Connect({ setup, onConnect }: Props) {
       <p>This requests access to all your private repositories. Use a fine-grained token above to limit access.</p>
       {!code ? <Button variant="secondary" disabled={busy} onClick={() => connect(true)}>Get device code</Button> : <>
         <div className="row bg-background rounded-lg p-2"><code>{code}</code><CopyButton label="Copy device code" value={code} /></div>
-        <a className="text-action block" href="https://github.com/login/device" target="_blank" rel="noreferrer">Enter code on GitHub ↗</a>
+        <GitHubLink page="device" />
         <p role="status">Waiting for GitHub approval…</p>
       </>}
     </details>}

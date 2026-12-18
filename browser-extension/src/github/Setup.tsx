@@ -1,3 +1,4 @@
+import { GitHubLink } from "./GitHubLink";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Download, Github, LockKeyhole } from "lucide-react";
 import { Button } from "../components/ui/button";
@@ -86,7 +87,7 @@ export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () =>
         <Button variant="outline" className="w-full" onClick={() => reset(mode, !provision)}>
           {provision ? "Use an existing repository" : "Create a repo in Keyvault"}
         </Button>
-        {!provision && <a className="text-action block" href="https://github.com/new" target="_blank" rel="noreferrer">Create on GitHub ↗</a>}
+        {!provision && <GitHubLink page="repository" />}
       </>}
       {!account ? <Connect key={mode + String(provision)} setup={provision} onConnect={setAccount} /> : <>
         <p className="flex items-center gap-1 text-emerald-300"><Check size={16}/>Connected as {account.owner}</p>

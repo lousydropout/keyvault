@@ -1,3 +1,4 @@
+import { GitHubLink } from "../github/GitHubLink";
 import { SecretInput } from "@/components/SecretInput";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -132,8 +133,8 @@ export function GitHubReposSection({ githubRepos, addRepo, removeRepo, hasLoaded
     <details className="hint">
       <summary className="text-violet-300">How to set up a GitHub backup</summary>
       <ol className="list-decimal pl-5 mt-2 space-y-2">
-        <li>Create a <a className="text-action underline" href="https://github.com/new" target="_blank" rel="noreferrer">private repository</a> for encrypted backups.</li>
-        <li>Create a <a className="text-action underline" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">fine-grained token</a> for just that repository. Grant read and write access to Contents.</li>
+        <li>Create a private repository for encrypted backups.<GitHubLink page="repository" /></li>
+        <li>Grant Contents read and write only for this repository.<GitHubLink page="sync" /></li>
         <li>Add the URL and token below. Open Sync and choose Push under GitHub Repositories.</li>
       </ol>
     </details>
