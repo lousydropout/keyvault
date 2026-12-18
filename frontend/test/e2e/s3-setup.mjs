@@ -42,11 +42,9 @@ else if (args[1] === "create-access-key") console.log(JSON.stringify({
   ctx.setDefaultTimeout(10000);
   const worker = ctx.serviceWorkers()[0] ?? await ctx.waitForEvent("serviceworker");
   const id = new URL(worker.url()).host;
-  await cli("install", "chromium", id);
-  cpSync(join(env.XDG_CONFIG_HOME, "chromium", "NativeMessagingHosts"),
-    join(home, "profile", "NativeMessagingHosts"), { recursive: true });
   const errors = [];
   const objects = new Map();
+  let denyProbe = false;
   ctx.on("weberror", e => errors.push(e.error().message));
   await ctx.route(/^https?:/, async route => {
     const req = route.request(), url = new URL(req.url());
@@ -54,8 +52,19 @@ else if (args[1] === "create-access-key") console.log(JSON.stringify({
       assert.match(url.hostname, /^keyvault-[a-f0-9]{24}\.s3\.us-west-2\.amazonaws\.com$/);
       assert.match(url.pathname, /^\/keyvault-v1\//);
       assert(req.headers().authorization.includes("Credential=" + key + "/"));
+      // Check the generated IAM policy against the calls the browser actually makes.
+      const policy = calls().find(row => row[1] === "put-user-policy" && row.includes(url.hostname.split(".")[0]));
+      const arn = "arn:aws:s3:::" + url.hostname.split(".")[0] + url.pathname;
+      const allowed = JSON.parse(policy[policy.indexOf("--policy-document") + 1]).Statement
+        .filter(rule => rule.Effect === "Allow" && [rule.Resource].flat().some(pattern =>
+          pattern.endsWith("*") ? arn.startsWith(pattern.slice(0, -1)) : arn === pattern))
+        .flatMap(rule => rule.Action);
+      if (req.method() === "GET" || req.headers()["if-match"]) assert(allowed.includes("s3:GetObject"));
       const object = url.href;
       if (req.method() === "PUT") {
+        assert(allowed.includes("s3:PutObject"));
+        if (denyProbe && url.pathname.includes("/checks/") && req.headers()["if-match"])
+          return route.fulfill({ status: 403 });
         if (objects.has(object)) return route.fulfill({ status: 412 });
         objects.set(object, req.postData());
       }
@@ -72,10 +81,18 @@ else if (args[1] === "create-access-key") console.log(JSON.stringify({
   await click("Continue without passphrase");
   await click("Use S3 or Google Drive");
   await click("Download vault backup");
-  const run = async (guided = false) => {
+  await click("Set up with AWS CLI");
+  await click("Start connection");
+  await page.getByText(/Browser helper not found/).waitFor();
+  await click("Cancel CLI setup");
+  await cli("install", "chromium", id);
+  cpSync(join(env.XDG_CONFIG_HOME, "chromium", "NativeMessagingHosts"),
+    join(home, "profile", "NativeMessagingHosts"), { recursive: true });
+  const run = async (goal = 0) => {
     const before = objects.size;
     await click("Set up with AWS CLI");
     await click("Start connection");
+    await page.getByText(/Setup ID expires at/).waitFor();
     const plan = await page.locator("code").filter({ hasText: "--to" }).innerText();
     const args = plan.replace("us-east-1", "us-west-2").split(" ").slice(2);
     const preview = await cli(...args);
@@ -84,11 +101,12 @@ else if (args[1] === "create-access-key") console.log(JSON.stringify({
     const apply = preview.stdout.trim().split("\n").at(-1).split(" ").slice(2);
     const setupId = args.at(-1);
     await page.getByText(setupId, { exact: true }).waitFor();
-    const result = (guided ? runMenu(home, [
-      ["What would you like to do?", "2\r"], ["AWS credentials", "1\r"], ["Bucket region", "3\r"],
+    const result = (goal ? runMenu(home, [
+      ["What would you like to do?", "2\r"], ["How will you use Amazon S3?", goal + "\r"],
+      ["AWS credentials", "1\r"], ["Bucket region", "3\r"],
       [setupId, "1\r"], ["IDs match?", "y\r"], ["What would you like to do?", "q"],
     ]) : cli(...apply)).catch(error => error);
-    await page.getByText("Compare with the terminal.", { exact: false }).waitFor();
+    await page.getByText(/Compare the AWS account/).waitFor();
     assert.equal(objects.size, before);
     assert(!((await page.textContent("body")).includes(secret)));
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -101,13 +119,14 @@ else if (args[1] === "create-access-key") console.log(JSON.stringify({
   assert.deepEqual(calls().slice(-3).map(args => args[1]), ["delete-access-key", "delete-user-policy", "delete-user"]);
   assert(!JSON.stringify(failure).includes(secret));
   console.log("PASS cancel removes IAM setup without writing to S3");
-  const approved = await run(true);
+  const approved = await run(2);
   const code = await page.locator("strong.font-mono").innerText();
   await click("Create S3 vault");
   const result = await approved.result;
   assert.deepEqual(errors, []);
   assert.ifError(result instanceof Error ? result : null);
   assert.match(result.stdout, /confirmed S3 setup/);
+  assert.match(result.stdout, /click “Create S3 vault”/);
   assert(result.stdout.includes(code));
   await click("Sync");
   await page.getByText("Verified on S3", { exact: false }).first().waitFor();
@@ -116,9 +135,19 @@ else if (args[1] === "create-access-key") console.log(JSON.stringify({
   const original = objects.get(manifests()[0]);
   await click("Additional backups");
   await click("Add S3 backup");
-  const backup = await run();
+  const backup = await run(1);
+  denyProbe = true;
+  const before = new Set(objects.keys());
   await click("Save and back up");
-  assert.match((await backup.result).stdout, /confirmed S3 setup/);
+  await page.getByText(/GetObject and PutObject on keyvault-v1/).waitFor();
+  const writes = [...objects.keys()].filter(key => !before.has(key));
+  assert.equal(writes.length, 1);
+  assert(writes[0].includes("/checks/"));
+  denyProbe = false;
+  await click("Save and back up");
+  const completed = await backup.result;
+  assert.match(completed.stdout, /click “Save and back up”/);
+  assert.match(completed.stdout, /confirmed S3 setup/);
   await page.getByRole("article", { name: "S3 backup" }).getByText("Up to date").waitFor();
   assert.equal(manifests().length, 2);
   assert.equal(objects.get(manifests()[0]), original);

@@ -65,6 +65,8 @@ export function objects(store: ObjectStore, destination: Destination, key: Crypt
     async publish(repo, base, index, changes) {
       await verify(repo);
       if (!snapshot || snapshot.head !== base) throw invalid();
+      // Reject incompatible or underprivileged destinations before uploading any vault batches.
+      if (!base.index) await store.prepareCreate?.();
       const entries = new Map(snapshot.entries);
       for (const [path, body] of changes) {
         requireActive(active);

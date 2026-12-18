@@ -48,8 +48,9 @@ export function vaultPolicy(bucket: string) {
   return { Version: "2012-10-17", Statement: [
     // A missing manifest returns 403 without ListBucket. Never share this bucket.
     { Effect: "Allow", Action: "s3:ListBucket", Resource: arn },
-    { Effect: "Allow", Action: ["s3:GetObject", "s3:PutObject"], Resource: [path + "manifest.enc", path + "objects/*"] },
-    { Effect: "Allow", Action: "s3:PutObject", Resource: path + "checks/*" },
+    // AWS requires both actions for If-Match, even for a deliberately failing probe.
+    { Effect: "Allow", Action: ["s3:GetObject", "s3:PutObject"],
+      Resource: [path + "manifest.enc", path + "objects/*", path + "checks/*"] },
   ] };
 }
 
@@ -86,10 +87,8 @@ export async function provision(run: Run, region: string, account: string, live:
     key = access.AccessKeyId;
     const item = validateOffer({ account, region, bucket, id: key, secret: access.SecretAccessKey, proof: hex(16) });
     if (!live()) throw Error("Setup closed");
-    log("Compare this code in Keyvault: " + item.proof.slice(0, 8) + "\n" + awsUrl(item) +
-      "\nConfirm the matching destination in the extension. Keep this terminal open.");
     await deliver(item);
-    log("Keyvault confirmed S3 setup. Keep your vault backup and checkpoint separate from the bucket.");
+    log("Keyvault confirmed S3 setup. Check Sync in the extension. Keep your vault backup and checkpoint separate from the bucket.");
   } catch {
     let incomplete = false;
     const cleanup = async (...args: string[]) => {
@@ -134,7 +133,7 @@ function aws({ region, profile }: Options): Run {
   };
 }
 
-async function connect(path: string, id: string, run: Run, region: string, account: string) {
+async function connect(path: string, id: string, run: Run, region: string, account: string, button?: string) {
   const socket = createConnection(path);
   let closed = false;
   let timer = setTimeout(cancel, 5000);
@@ -171,6 +170,14 @@ async function connect(path: string, id: string, run: Run, region: string, accou
       if (closed) throw Error("Disconnected");
       const reply = next();
       send(socket, { cipher });
+      console.log("\n" + (button ? "4/4 · " : "") + "Return to the Keyvault panel. Leave this terminal open.\n" +
+        "Compare these details in the extension. You do not need to type the code.\n" +
+        "  AWS account  " + account + " · " + region + "\n  Bucket       " + awsUrl(item) +
+        "\n  Code         " + item.proof.slice(0, 8) + "\n" +
+        (button ? "If everything matches, click “" + button + "” in the extension. Cancel if you see a different action." :
+          "If everything matches, click Save and back up, Create S3 vault or Move to S3 for your chosen action.") +
+        "\nAllow access to the bucket when prompted. Wait for confirmation here." +
+        "\nSession expires at " + new Date(hello.until).toLocaleTimeString() + ".");
       const receipt = await reply as { proof: string };
       if (receipt?.proof !== item.proof) throw Error("Missing receipt");
     }, console.log);
@@ -192,16 +199,16 @@ export async function s3Plan(opts: Options) {
   }
   return { run, account: caller.Account, description: `AWS account ${caller.Account} · ${opts.region}
 Create a new private, versioned bucket and dedicated IAM user with one long-lived access key.
-Allow listing this bucket, reading and writing the vault manifest and objects, and writing conditional checks.
+Allow listing this bucket and reading and writing the vault manifest, objects and conditional checks.
 No delete or administrative grants. S3 requests, storage and retained versions can incur charges.` };
 }
 
-export async function s3Setup(args: string[], socket: (id: string) => string) {
+export async function s3Setup(args: string[], socket: (id: string) => string, button?: string) {
   let opts: Options;
   try { opts = options(args); }
   catch { console.error(setupHelp); process.exitCode = 1; return; }
   const { run, account, description } = await s3Plan(opts);
-  console.log(description);
+  if (!button) console.log(description);
   if (!opts.apply) {
     console.log("Plan only. No changes made. To proceed, run:\nnode agent-cli/dist/keyvault-browser.cjs s3 setup --region " +
       opts.region + (opts.profile ? " --profile " + opts.profile : "") + " --apply --account " + account +
@@ -209,5 +216,5 @@ export async function s3Setup(args: string[], socket: (id: string) => string) {
     return;
   }
   await checkHistory(opts.profile);
-  await connect(socket(opts.to!), opts.to!, run, opts.region, account);
+  await connect(socket(opts.to!), opts.to!, run, opts.region, account, button);
 }

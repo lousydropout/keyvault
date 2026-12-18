@@ -34,6 +34,7 @@ export interface VaultStorage {
 
 export interface ObjectStore {
   latest(): Promise<FileVersion | null>;
+  prepareCreate?(): Promise<void>;
   get(id: string): Promise<string>;
   put(body: string): Promise<string>;
   commit(base: string | null, body: string): Promise<string>;

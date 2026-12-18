@@ -70,10 +70,11 @@ test("plain terminal shows only safe profiles, supports another region and waits
     if (process.argv[2] === "configure") console.log("invalid name\\nwork");
     else console.log(JSON.stringify({ Account: "123456789012", Arn: "arn:aws:iam::123456789012:user/test" }));
   `, { mode: 0o700 });
-  const { stdout } = await runMenu(home, [[top, "2\r"], ["2. work", "2\r"], ["Enter another region", "9\r"],
+  const { stdout } = await runMenu(home, [[top, "2\r"], ["How will you use Amazon S3?", "1\r"], ["2. work", "2\r"], ["Enter another region", "9\r"],
     ["AWS region", "eu-west-2\r"], ["No S3 connection yet", "1\r"], ["No S3 connection yet", "3\r"], [top, "q\r"]], "", "dumb");
   assert.match(stdout, /AWS account 123456789012 · eu-west-2/);
   assert.match(stdout, /Sync → Additional backups → Add S3 backup/);
+  assert.doesNotMatch(stdout, /Change primary storage/);
   assert.equal(stdout.match(/Set up with AWS CLI → Start connection/g)?.length, 2);
   assert.match(stdout, /panel showing the setup ID open, then choose Refresh connections/);
   assert.doesNotMatch(stdout, /invalid name/);
@@ -82,7 +83,7 @@ test("plain terminal shows only safe profiles, supports another region and waits
 });
 
 test("missing aws gives a setup hint and returns to the menu", linux, async t => {
-  const { stdout } = await runMenu(fixture(t), [[top, "2\r"], exit]);
+  const { stdout } = await runMenu(fixture(t), [[top, "2\r"], ["How will you use Amazon S3?", "1\r"], exit]);
   assert.match(stdout, /Install the AWS CLI/);
 });
 

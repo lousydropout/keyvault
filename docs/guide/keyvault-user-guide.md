@@ -98,7 +98,7 @@ These options are in the development extension. The 0.5.0 ZIP does not include t
 3. Enter the HTTPS bucket URL, including the prefix. For example, use `https://my-bucket.s3.us-east-1.amazonaws.com/personal` and signing region `us-east-1`, or `https://objects.example.com/my-bucket/personal` and your provider’s region. Use the final endpoint without query parameters, redirects, spaces or encoded paths. Save the exact URL and region for restore.
 4. Check the host. Enter the access key ID and secret. For temporary credentials also supply the session token. Select **Create S3 vault**.
 
-The service must support Signature V4, strong ETags and [conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html). Setup writes a small test object under `checks/` and expects HTTP 412 on conflicting writes. If this check fails, use another location. Keep `manifest.enc` and the entire `objects/` directory together. Deleting older batches can break restore.
+The service must support Signature V4, strong ETags and [conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html). Before the first vault upload, Keyvault writes a small test object under `checks/` and expects HTTP 412 on conflicting writes. For a 403 on this check, verify that the key can both read and write test objects. AWS requires both permissions to evaluate `If-Match`. Keep `manifest.enc` and the entire `objects/` directory together. Deleting older batches can break restore.
 
 ### Create S3 storage with the owner CLI
 
@@ -109,16 +109,18 @@ The Linux development build can create an AWS S3 bucket and a dedicated IAM user
    - To keep GitHub or another provider as primary, open **Sync → Additional backups → Add S3 backup** after primary sync finishes.
    - To create an S3 primary, select **Use S3 or Google Drive → S3 compatible → Create**. To move an existing primary, use **Sync → Change primary storage → Move to S3 or Google Drive**. Download and protect your vault backup before proceeding.
 3. Select **Set up with AWS CLI**. In the [owner menu](#open-the-owner-menu), choose **Connect a browser**, select your browser and enter the extension ID shown in the panel. Update the helper if you already installed an older build.
-4. Click **Start connection** and allow native messaging. Choose **Set up Amazon S3** in the terminal, select a profile and region, and match the full setup ID shown in the panel. It expires after five minutes. For the scripted flow, copy the plan command instead. This example uses a named profile. Replace `SETUP_ID` with the full value from this panel.
+4. In the terminal select **Set up Amazon S3**, then **Add an S3 backup**, **Create a new vault** or **Move an existing vault**. Choose your AWS profile and region. In the extension click **Start connection** and allow native messaging. Keep this panel open. Once you see the 32-character setup ID, return to the terminal and choose **Refresh connections** if needed. Select the matching ID. The panel shows when the five-minute session expires.
+
+   For the scripted flow, copy the plan command instead. This example uses a named profile. Replace `SETUP_ID` with the full value from this panel.
 
    ```sh
    node agent-cli/dist/keyvault-browser.cjs s3 setup --region us-west-2 --profile personal --to SETUP_ID
    ```
 
 5. Check the account, region and costs. The preview reads caller identity. To create resources, confirm in the menu or run the printed `--apply --account ACCOUNT_ID` command once. Keep the terminal and panel open.
-6. Match the account, bucket, region and eight-character code in both places. If any differ, cancel. Otherwise choose **Save and back up**, **Create S3 vault** or **Move to S3**, then allow access to that bucket. Wait for CLI confirmation and check **Sync**. If AWS permissions are still propagating, retry the same button. Save the bucket URL, region, vault key file and signed checkpoint separately.
+6. **Return to the extension.** Compare the account, bucket, region and eight-character code with the terminal. You don't type the code anywhere. If any details differ, cancel. For an extra backup click **Save and back up**. For a new vault click **Create S3 vault**. Only choose **Move to S3** if you want to change primary storage. Allow browser access to that bucket. Wait for CLI confirmation and check **Sync**. If AWS permissions are still propagating, retry the same button. Save the bucket URL, region, vault key file and signed checkpoint separately.
 
-**What gets created.** A randomly named private bucket has public access blocked, ACLs disabled and versioning enabled. The dedicated IAM user has the same name. Its policy allows listing only this bucket, reading and writing `keyvault-v1/manifest.enc` and `keyvault-v1/objects/*`, and writing `keyvault-v1/checks/*`. Listing lets Keyvault distinguish an empty bucket from an access error. The policy grants no delete or administrative actions. AWS can charge for requests, stored objects and retained versions.
+**What gets created.** A randomly named private bucket has public access blocked, ACLs disabled and versioning enabled. The dedicated IAM user has the same name. Its policy allows listing only this bucket and reading and writing `keyvault-v1/manifest.enc`, `keyvault-v1/objects/*` and `keyvault-v1/checks/*`. Listing lets Keyvault distinguish an empty bucket from an access error. The policy grants no delete or administrative actions. AWS can charge for requests, stored objects and retained versions.
 
 **Access and recovery.** The new key is long-lived. The AWS CLI returns it once to the owner process. Keyvault encrypts the handoff to this panel's temporary public key and stores the access details under local vault protection. Your AWS setup credentials stay with the AWS CLI. For another browser or key rotation, issue a separate key for the same IAM user and use the manual S3 form with the original URL and region. Verify the new connection before revoking the old key. Logging out or disconnecting leaves AWS resources and keys in place.
 

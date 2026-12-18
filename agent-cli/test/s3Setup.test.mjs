@@ -22,14 +22,13 @@ test("S3 plans are read-only by default and apply pins account and full recipien
   }
 });
 
-test("policy has only bucket listing, manifest and object read/write, and write-only probes", () => {
+test("policy confines reads and writes to the manifest, vault objects and If-Match probes", () => {
   const arn = "arn:aws:s3:::" + offer.bucket;
   assert.deepEqual(vaultPolicy(offer.bucket).Statement, [
     { Effect: "Allow", Action: "s3:ListBucket", Resource: arn },
     { Effect: "Allow", Action: ["s3:GetObject", "s3:PutObject"], Resource: [
-      arn + "/keyvault-v1/manifest.enc", arn + "/keyvault-v1/objects/*",
+      arn + "/keyvault-v1/manifest.enc", arn + "/keyvault-v1/objects/*", arn + "/keyvault-v1/checks/*",
     ] },
-    { Effect: "Allow", Action: "s3:PutObject", Resource: arn + "/keyvault-v1/checks/*" },
   ]);
 });
 

@@ -33,6 +33,22 @@ for (const invalid of ["http://s3.test", "https://owner@bucket.test", "https://e
     "https://example/%2f", "https://example?token=value", "https://example#fragment", "https://example//key"])
   it("rejects unsafe or ambiguous endpoint " + invalid, () => expect(() => bucket(invalid, "auto")).toThrow());
 
+it("explains denied If-Match checks and only caches a fully successful preflight", async () => {
+  const store = s3(target, access, () => true);
+  let denied = true, probes = 0;
+  intercept((url, init) => {
+    if (!url.pathname.includes("/checks/")) return new Response("", { headers: { etag: '"saved"' } });
+    probes++;
+    if (denied && new Headers(init.headers).has("if-match")) return new Response("", { status: 403 });
+    return new Response("", { status: probes % 3 === 1 ? 200 : 412 });
+  });
+  await expect(store.prepareCreate!()).rejects.toThrow(/GetObject and PutObject/);
+  denied = false;
+  await store.prepareCreate!();
+  expect(await store.commit(null, "cipher")).toBe('"saved"');
+  expect(probes).toBe(6);
+});
+
 it("requires ETags and conditional writes and fails closed on access denial", async () => {
   const store = s3(target, access, () => true);
   let status = 404, probes = 0;

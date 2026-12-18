@@ -55,13 +55,18 @@ export function s3(target: Bucket, access: S3Access, active: () => boolean): Obj
     const headers = await sign(endpoint, region, access, new Date(), body, base);
     const response = await request(endpoint.href, { method: body === undefined ? "GET" : "PUT", headers, body }, active);
     if (response.status === 404 && body === undefined) return null;
+    if (response.status === 403 && path.startsWith("checks/")) {
+      throw new StorageError("S3 denied the conditional write test (403). Check GetObject and PutObject on keyvault-v1/checks/*. If the key is new, wait a moment and retry.", 403);
+    }
     if (response.status !== 200) throw new StorageError("S3 request failed (" + response.status +
       "). Check bucket access, region, clock and conditional write support.", response.status);
     return response;
   }
   // Some compatible stores accept conditional headers but ignore them. Test
-  // both negative cases on one disposable object before creating a manifest.
+  // both negative cases on one disposable object before sending any vault data.
+  let checked = false;
   async function checkConditions() {
+    if (checked) return;
     const path = "checks/" + crypto.randomUUID();
     await send(path, "v1");
     for (const condition of [undefined, '"' + crypto.randomUUID() + '"']) {
@@ -73,6 +78,7 @@ export function s3(target: Bucket, access: S3Access, active: () => boolean): Obj
       }
       throw new StorageError("This S3 service ignored a conditional write. Choose a different location.");
     }
+    checked = true;
   }
   function version(response: Response) {
     const etag = response.headers.get("etag");
@@ -80,6 +86,7 @@ export function s3(target: Bucket, access: S3Access, active: () => boolean): Obj
     return etag;
   }
   return {
+    prepareCreate: checkConditions,
     async latest() {
       const response = await send(manifest);
       return response && { sha: version(response), text: await bounded(response) };

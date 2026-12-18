@@ -8,9 +8,10 @@ import { hostName } from "../../../shared/browserTransfer";
 import { createActorSnapshot } from "../components/solidActor";
 import { buttonVariants } from "../components/ui/buttonVariants";
 import { s3ProvisionMachine } from "../machines/s3Provision.machine";
+import { nativeConnectionError } from "../utils/nativeConnectionError";
 import { sessionExpired, sessionId } from "../utils/localVault";
 import { grant } from "./provider";
-import type { Bucket, S3Access } from "./types";
+import { StorageError, type Bucket, type S3Access } from "./types";
 
 export type S3SetupProps = {
   close: () => void; label: string; disabled?: boolean;
@@ -26,6 +27,7 @@ function S3Setup(props: () => S3SetupProps) {
   const state = createActorSnapshot(actor);
   const [error, setError] = createSignal("");
   const [setupId, setSetupId] = createSignal("");
+  const [expires, setExpires] = createSignal("");
   const plan = () => command + " s3 setup --region us-east-1 --to " + setupId();
   const [copied, setCopied] = createSignal(false);
   const [review, setReview] = createSignal({ account: "", url: "", region: "", code: "" });
@@ -65,7 +67,7 @@ function S3Setup(props: () => S3SetupProps) {
       if (!actor.getSnapshot().matches("saving")) release();
     };
   });
-  const lost = "Connection ended. Check the terminal, reinstall the latest native host if needed and start again.";
+  const expired = "Connection expired. Start again for a new setup ID.";
   async function start() {
     if (!actor.getSnapshot().can({ type: "START" }) || props().disabled) return;
     release();
@@ -74,27 +76,36 @@ function S3Setup(props: () => S3SetupProps) {
     setError("");
     setCopied(false);
     deadline = Date.now() + 30000;
-    timeout = setTimeout(() => fail(lost), 30000);
+    timeout = setTimeout(() => fail("The browser took more than 30 seconds to connect. Check for a permission prompt and try again."), 30000);
+    let stage: "permission" | "key" | "host" = "permission";
     try {
-      if (!await chrome.permissions.request({ permissions: ["nativeMessaging"] })) throw Error();
+      const granted = await chrome.permissions.request({ permissions: ["nativeMessaging"] });
+      if (!current(attempt)) return;
+      if (!granted) return fail("Browser connection permission declined. Choose Start connection and allow access to the local helper.");
+      stage = "key";
       const { self, open } = await newSetup();
       if (!current(attempt)) return;
       deadline = self.until;
+      stage = "host";
       const connection = port = chrome.runtime.connectNative(hostName);
       connection.onDisconnect.addListener(() => {
-        void chrome.runtime.lastError;
-        if (attempt === generation) fail(lost);
+        const message = chrome.runtime.lastError?.message;
+        if (attempt !== generation) return;
+        if (Date.now() >= deadline) return fail(expired);
+        if (actor.getSnapshot().matches("opening")) return fail(nativeConnectionError(message));
+        fail("The helper disconnected after setup started. Check the CLI for any AWS changes before starting again.");
       });
       connection.onMessage.addListener(async message => {
         if (!current(attempt)) return;
         if (message?.type === "listening" && actor.getSnapshot().matches("opening")) {
           clearTimeout(timeout);
-          timeout = setTimeout(() => fail("Connection expired. Start again for a new setup ID."), deadline - Date.now());
+          timeout = setTimeout(() => fail(expired), deadline - Date.now());
           setSetupId(self.id);
+          setExpires(new Date(deadline).toLocaleTimeString());
           actor.send({ type: "LISTENING" });
           return;
         }
-        if (!actor.getSnapshot().matches("waiting")) return fail(lost);
+        if (!actor.getSnapshot().matches("waiting")) return fail("Unexpected helper response. Start a new connection.");
         actor.send({ type: "OFFER" });
         try {
           const item = await open(message?.cipher);
@@ -105,7 +116,12 @@ function S3Setup(props: () => S3SetupProps) {
         } catch { if (attempt === generation) fail("Could not verify the setup. Start again."); }
       });
       connection.postMessage(self);
-    } catch { if (attempt === generation) fail(lost); }
+    } catch (cause) {
+      if (attempt !== generation) return;
+      if (stage === "permission") return fail("The browser could not request native messaging permission. Reload Keyvault and retry from this panel.");
+      if (stage === "key") return fail("Could not generate the temporary encryption key. Reopen Keyvault and retry.");
+      fail(nativeConnectionError(cause instanceof Error ? cause.message : undefined));
+    }
   }
   async function save() {
     const attempt = generation;
@@ -117,7 +133,10 @@ function S3Setup(props: () => S3SetupProps) {
     const connect = props().onConnect;
     const active = () => mounted && current(attempt) && actor.getSnapshot().matches("saving");
     try {
-      if (!await chrome.permissions.request(grant(url)) || !active()) throw Error();
+      if (!await chrome.permissions.request(grant(url))) {
+        throw new StorageError("Bucket access was declined in the browser. Retry and allow access to this bucket.");
+      }
+      if (!active()) return;
       await connect({ kind: "s3", url, region: item.region },
         { kind: "s3", id: item.id, secret: item.secret }, active);
       if (attempt !== generation || !port) return;
@@ -127,10 +146,11 @@ function S3Setup(props: () => S3SetupProps) {
       port = undefined;
       actor.send({ type: "SAVED" });
       release();
-    } catch {
+    } catch (reason) {
       if (!mounted) return release();
       if (current(attempt)) {
-        setError("Could not connect. Allow access to this bucket. New AWS permissions can take a moment, then retry.");
+        setError(reason instanceof StorageError ? reason.message :
+          "Could not complete S3 setup. Check the network and browser permissions, then retry.");
         actor.send({ type: "RETRY" });
       }
     }
@@ -145,7 +165,8 @@ function S3Setup(props: () => S3SetupProps) {
     </Show>
     {state().matches("opening") && <p role="status">Connecting to the local CLI…</p>}
     <Show when={state().matches("waiting") || state().matches("decrypting")}>
-      <p class="hint">Choose <strong>Set up Amazon S3</strong> in the terminal menu. Match this setup ID within five minutes and review the account, region and costs before confirming.</p>
+      <p role="status" class="hint">Connected · Setup ID expires at {expires()}</p>
+      <p class="hint">Choose <strong>Set up Amazon S3</strong> in the terminal, then <strong>Refresh connections</strong> if needed. Match the full ID and review the account, region and costs before confirming.</p>
       <code class="block break-all select-all">{setupId()}</code>
       <p class="hint">Keep both windows open. If you prefer command-line flags, use this plan and review its printed --apply command.</p>
       <code class="block text-xs break-all">{plan()}</code>
@@ -157,8 +178,9 @@ function S3Setup(props: () => S3SetupProps) {
     <Show when={state().matches("review") || state().matches("saving")}>
       <p>AWS account {review().account} · {review().region}</p>
       <code class="block text-xs break-all">{review().url}</code>
-      <p>Compare with the terminal. Continue only if the destination and code match.</p>
+      <p>Compare the AWS account, region, bucket and code with the terminal.</p>
       <strong class="block font-mono text-lg">{review().code}</strong>
+      <p class="hint">If all four match, click <strong>{props().label}</strong> below and allow access to the bucket. Otherwise cancel setup.</p>
       <button type="button" class={primary} disabled={props().disabled || state().matches("saving")} onClick={save}>
         {state().matches("saving") ? "Checking storage…" : props().label}
       </button>

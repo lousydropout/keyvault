@@ -55,7 +55,30 @@ const regions = [
   "eu-west-1 · Ireland", "eu-central-1 · Frankfurt", "ap-southeast-1 · Singapore", "ap-northeast-1 · Tokyo",
 ];
 
+const destinations = [
+  {
+    title: "Add an S3 backup · keep GitHub or your current primary",
+    route: "Sync → Additional backups → Add S3 backup",
+    hint: "If Add S3 backup is disabled, finish syncing your primary vault first.",
+    button: "Save and back up",
+  },
+  {
+    title: "Create a new vault with S3 as primary",
+    route: "Use S3 or Google Drive → S3 compatible → Create",
+    hint: "Choose Download vault backup and keep the key file separate from S3.",
+    button: "Create S3 vault",
+  },
+  {
+    title: "Move an existing vault to S3 · change primary storage",
+    route: "Sync → Change primary storage → Move to S3 or Google Drive",
+    hint: "Select S3 compatible and save your vault backup first. This changes primary storage in this browser.",
+    button: "Move to S3",
+  },
+];
+
 async function s3(host: Host) {
+  const goal = destinations[await choose("1/4 · How will you use Amazon S3?", destinations.map(d => d.title))];
+  console.log("\n2/4 · Choose an AWS account and region. This step only previews the setup.");
   console.log("Checking local AWS profiles…");
   const names = await profiles().catch(error => {
     if (error.code === "ENOENT") {
@@ -74,16 +97,21 @@ async function s3(host: Host) {
   console.log("Checking your AWS account…");
   const plan = await s3Plan({ region, profile, apply: false });
   console.log("Profile · " + (profile ?? "AWS CLI defaults") + "\n" + plan.description);
+  console.log("\n3/4 · Open the Keyvault extension in the browser you linked.");
   for (;;) {
     const ids = host.setups();
     if (!ids.length) {
+      const linked = host.browsers.filter(browser => host.installed(browser));
+      console.log(linked.length ? "Helper installed for " + linked.join(", ") + ". No need to reinstall for the same extension ID." :
+        "First choose Install or update the browser helper below. Then return to your browser.");
       console.log(`
-Start a session in the unlocked Keyvault extension. Installing the helper only enables the connection.
-  Extra backup  · Sync → Additional backups → Add S3 backup
-  New vault     · Use S3 or Google Drive → S3 compatible → Create
-  Move primary  · Sync → Change primary storage → Move to S3 or Google Drive
-Choose Set up with AWS CLI → Start connection and allow the browser prompt.
-Keep the panel showing the setup ID open, then choose Refresh connections here.`);
+In the unlocked extension
+  1. Open ${goal.route}.
+     ${goal.hint}
+  2. Choose Set up with AWS CLI → Start connection. Allow the browser prompt.
+  3. Wait for a 32-character setup ID. The five-minute window starts when it appears.
+     Keep the panel showing the setup ID open, then choose Refresh connections here.
+If an error appears before the ID, follow the steps in the panel. Refresh alone cannot start a session.`);
     } else {
       console.log("Match the entire setup ID shown in the extension. IDs expire after five minutes.");
     }
@@ -95,10 +123,11 @@ Keep the panel showing the setup ID open, then choose Refresh connections here.`
       continue;
     }
     if (!ids[i]) return;
-    console.log("AWS " + plan.account + " · " + region + " · setup " + ids[i]);
+    console.log(goal.title + "\nAWS " + plan.account + " · " + region + " · setup " + ids[i]);
+    console.log("Confirm only if the full ID matches. The next step creates AWS resources and may incur charges.");
     await confirm("IDs match? Create the bucket and IAM key and send it to this extension?");
     // Use the scripted path to re-check the account, history and recipient before writing.
-    await s3Setup([...args, "--apply", "--account", plan.account, "--to", ids[i]], host.setupPath);
+    await s3Setup([...args, "--apply", "--account", plan.account, "--to", ids[i]], host.setupPath, goal.button);
     return;
   }
 }

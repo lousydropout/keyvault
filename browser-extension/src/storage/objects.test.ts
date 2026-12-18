@@ -34,6 +34,14 @@ async function fixture() {
   return { store, keys, files, history, open, repo: await location(target), stop: () => { active = false; } };
 }
 
+it("aborts initial publication before uploading any vault data if the destination fails its checks", async () => {
+  const { store, open, keys, repo, files, history } = await fixture();
+  store.prepareCreate = async () => { throw Error("Probe refused"); };
+  await expect(initialize(open(), repo, keys, [first])).rejects.toThrow("Probe refused");
+  expect(files.size).toBe(0);
+  expect(history).toHaveLength(0);
+});
+
 it("reuses encrypted batches, groups five, and restores with an independent checkpoint", async () => {
   const { open, keys, files, history, repo } = await fixture();
   let state = await initialize(open(), repo, keys, [first]);
