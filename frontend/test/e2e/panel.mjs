@@ -85,7 +85,7 @@ try {
       assert.deepEqual(overflow, [], label + " overflow at " + width + "px " + overflow);
     }
     if (process.env.PANEL_SCREENSHOTS) {
-      await panel.screenshot({ path: resolve(process.env.PANEL_SCREENSHOTS, label + ".png"), fullPage: true });
+      await panel.screenshot({ path: resolve(process.env.PANEL_SCREENSHOTS, label + ".png"), fullPage: true, animations: "disabled" });
     }
   }
   await panel.setViewportSize({ width: 360, height: 900 });
@@ -214,6 +214,15 @@ try {
   await panel.getByText(name).waitFor();
   await button("Settings").click();
   await panel.getByText(repo).waitFor();
+  await button("Log out").click();
+  await panel.getByRole("alertdialog").getByText(/pending changes/).waitFor();
+  await check("wallet-logout");
+  await panel.getByRole("alertdialog").getByRole("checkbox").check();
+  await button("Log out and clear local vault").click();
+  await panel.getByText("Protect this browser").waitFor();
+  assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get(null)), {});
+  assert.deepEqual(await worker.evaluate(() => chrome.storage.session.get(null)), {});
+  console.log("Verified logout clears wallet mode and manual GitHub backup settings.");
   assert.deepEqual(errors, []);
   console.log("Verified masking, independent reveal controls, recovery and retained GitHub settings.");
   console.log("Verified migration, vault search, generator, settings, sync and message tools at 320, 360 and 480px.");

@@ -1,7 +1,12 @@
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CopyButton } from "@/components/CopyButton";
-import { Database, Download, Globe, Wallet, Layers } from "lucide-react";
+import { Database, Download, Globe, Wallet, Layers, LogOut } from "lucide-react";
+import {
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { LogoutContext } from "./VaultGate";
 import { GitHubReposSection } from "@/components/GitHubReposSection";
 import { useGitHubRepos } from "@/hooks/useGitHubRepos";
 import { Switch } from "@/components/ui/switch";
@@ -34,7 +39,7 @@ import {
 import { discoverAccounts, ChainStatus } from "@/utils/discoverAccounts";
 import { Hex } from "viem";
 import { hardhat } from "viem/chains";
-import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChangeEvent, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 const downloadJSON = (data: Record<string, any>, filename: string) => {
   const jsonString = JSON.stringify(data, null, 2);
@@ -62,7 +67,58 @@ type ImportStatus =
   | { type: "success"; count: number; skipped: number }
   | { type: "error"; message: string };
 
-export const Settings = ({github = false, onGitHub, canMove}: {github?: boolean; onGitHub?: () => void; canMove?: boolean}) => {
+type GitHubStatus = { repo: string; pending: number; status: string };
+
+function LogoutSection({ github, pending, download }: {
+  github?: GitHubStatus;
+  pending: number;
+  download?: () => void;
+}) {
+  const logout = useContext(LogoutContext);
+  const [accepted, setAccepted] = useState<number>();
+  if (!logout) return null;
+  return <section className="surface space-y-3">
+    <h2 className="flex items-center gap-2"><LogOut size={16} className="text-rose-300" />This browser</h2>
+    <p className="hint">Log out to clear the local vault and return to setup. Use <strong>Lock vault</strong> to keep your data here.</p>
+    <AlertDialog onOpenChange={() => setAccepted(undefined)}>
+      <AlertDialogTrigger asChild>
+        <Button variant="outline" className="w-full text-rose-300">Log out</Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent className="w-[calc(100%-2rem)] max-w-sm max-h-[90vh] overflow-y-auto rounded-xl p-4">
+        <AlertDialogTitle>Log out of this browser?</AlertDialogTitle>
+        <AlertDialogDescription>
+          This clears Keyvault’s logins, authenticator keys, passkeys, vault keys, tokens and settings from this browser profile. Remote copies stay in place.
+        </AlertDialogDescription>
+        <div className="rounded-lg bg-card p-3 space-y-2">
+          {github && <div>
+            <p className="font-medium">{github.repo}</p>
+            <p className="hint">GitHub · {github.status}</p>
+          </div>}
+          {pending > 0 && <p className="text-amber-200">
+            {pending === 1 ? "1 pending change" : pending + " pending changes"}. Cancel and sync first to keep your latest edits.
+          </p>}
+          <p className="hint">{github
+            ? "To restore, you’ll need the vault backup file and a GitHub token for this repository. Your local recovery code won’t work after logout."
+            : "Save your vault backup file and export your logins before logging out. Your local recovery code won’t work afterward."}</p>
+          {download && <Button variant="secondary" className="w-full" onClick={download}>
+            <Download size={15} />Download vault backup
+          </Button>}
+        </div>
+        <label className="flex items-start gap-2 cursor-pointer">
+          <input type="checkbox" className="w-4 h-4 mt-0.5 shrink-0" checked={accepted === pending}
+            onChange={event => setAccepted(event.target.checked ? pending : undefined)} />
+          I understand that unsynced changes will be lost.
+        </label>
+        <div className="flex flex-col gap-2">
+          <Button variant="destructive" disabled={accepted !== pending} onClick={logout}>Log out and clear local vault</Button>
+          <AlertDialogCancel className="mt-0">Cancel</AlertDialogCancel>
+        </div>
+      </AlertDialogContent>
+    </AlertDialog>
+  </section>;
+}
+
+export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; onGitHub?: () => void; canMove?: boolean}) => {
   const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
   const [backup, , cryptoKey] = useCryptoKeyManager();
   const [credsByUrl, , confirmedLoaded] = useBrowserStoreLocal<CredsByUrl>(CREDS_BY_URL, {});
@@ -123,7 +179,7 @@ export const Settings = ({github = false, onGitHub, canMove}: {github?: boolean;
     };
 
     discover();
-  }, [github, pubkey]);
+  }, [github?.repo, pubkey]);
 
   const handleExportCSV = () => {
     const csv = credentialsToCSV(allCreds);
@@ -229,6 +285,9 @@ export const Settings = ({github = false, onGitHub, canMove}: {github?: boolean;
 
   const repositories = useGitHubRepos();
   const [exportError, setExportError] = useState(false);
+  const downloadBackup = backup && cryptoKey
+    ? () => downloadJSON(backup, "format" in backup ? "keyvault_backup.json" : "encryption_key.json")
+    : undefined;
   return <main className="page">
     <h1>Settings</h1>
     {!github && <>
@@ -277,8 +336,7 @@ export const Settings = ({github = false, onGitHub, canMove}: {github?: boolean;
     <section className="surface space-y-3">
       <h2 className="flex items-center gap-2"><Download size={16} className="text-violet-300" />Vault backup</h2>
       <p className="hint">Store this key file securely. Anyone with it can read encrypted vault data and sign sync updates. Export your logins separately.</p>
-      <Button variant="secondary" className="w-full" disabled={!backup || !cryptoKey}
-        onClick={() => backup && downloadJSON(backup, "format" in backup ? "keyvault_backup.json" : "encryption_key.json")}>
+      <Button variant="secondary" className="w-full" disabled={!downloadBackup} onClick={downloadBackup}>
         Download vault backup
       </Button>
     </section>
@@ -289,5 +347,6 @@ export const Settings = ({github = false, onGitHub, canMove}: {github?: boolean;
       </div>
       <Switch id="dev-mode" checked={devMode} onCheckedChange={handleDevModeChange} />
     </section>}
+    <LogoutSection github={github} pending={github?.pending ?? pendingCreds.length} download={downloadBackup} />
   </main>;
 };

@@ -15,6 +15,8 @@ After local setup, choose **Use GitHub** for wallet-free creation and restore. T
 
 For optional [GitHub OAuth device sign-in](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow), register an OAuth app with device flow enabled. Build with `VITE_GITHUB_CLIENT_ID=YOUR_PUBLIC_CLIENT_ID bun run build` from this directory. Never put a client secret in an extension. The device flow requests the broad `repo` scope. For single-repository access, use a fine-grained token. Reconnect when access expires.
 
+To test a restore in the same browser, first verify sync and download the vault backup file. **Settings → Log out** erases local Keyvault data, including unsynced edits and saved tokens. Follow the [logout and GitHub restore guide](../README.md#log-out-and-test-a-github-restore). Use **Lock vault** to keep the local copy.
+
 ## Automatic sync in blockchain mode
 
 Optional and off by default. Local edits stay in this browser until you choose a destination. **Sync → Set up automatic sync** lets two unlocked panels share pending encrypted edits. The local test uses SQLite. An existing server can use Turso. GitHub pushes and wallet transactions remain manual. See the [setup steps and test with two browser profiles](../README.md#automatic-sync).
@@ -120,7 +122,7 @@ Then, to install the add-on,
 2. Ensure that `Developer mode` is `enabled`.
 3. Click on `Load unpacked` and select the `keyvault/browser-extension/dist/` directory.
 
-For an existing installation, [upgrade the same unpacked folder](../README.md#upgrading-an-unpacked-extension) and use **Reload**. Verify **v0.4.4** in the panel before setting up a passphrase. Keep your recovery code and vault backup separately. A previous build cannot read migrated storage.
+For an existing installation, [upgrade the same unpacked folder](../README.md#upgrading-an-unpacked-extension) and use **Reload**. Verify **v0.4.5** in the panel before setting up a passphrase. Keep your recovery code and vault backup separately. A previous build cannot read migrated storage.
 
 ## Credential Storage Architecture
 

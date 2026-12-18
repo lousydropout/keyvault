@@ -152,7 +152,7 @@ export function GitHubDashboard() {
         <h2>Restore on another device</h2>
         <p className="hint">Download your private vault backup in Settings and keep it outside GitHub. In a new browser profile, choose Use GitHub → Restore and select this repository and the backup file.</p>
       </section>
-    </main> : view === "Settings" ? <Settings github /> : view === "New Credential" ? <AddCred /> :
+    </main> : view === "Settings" ? <Settings github={{ repo: name, pending, status }} /> : view === "New Credential" ? <AddCred /> :
       view === "Edit Credential" ? <EditCred /> : <Credentials github />}
   </>;
 }

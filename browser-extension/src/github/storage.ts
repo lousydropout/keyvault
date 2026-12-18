@@ -3,7 +3,7 @@ import { CREDS_BY_URL, ENCRYPTEDS, KEYPAIRS, PENDING_CREDS, SECRET_SHARES, STEP 
 import { DASHBOARD, GITHUB_DASHBOARD, WELCOME } from "../constants/steps";
 import { cacheField, type Keys } from "../sync/browserSync";
 import { openVaultKeys, type VaultBackup } from "../sync/vaultKeys";
-import { protect, reveal, sessionId } from "../utils/localVault";
+import { protect, reveal, saveVaultData, sessionId } from "../utils/localVault";
 import { credentialRevisionKey, decryptEntry, isKeypairCred, isSecretShareCred, type Cred, type CredsByUrl } from "../utils/credentials";
 import type { Encrypted } from "../utils/encryption";
 import { GitHubError, github, type Repository } from "./api";
@@ -73,7 +73,7 @@ async function commit(config: Primary, rows: Cred[], active: () => boolean, back
     updates[STEP] = JSON.stringify(GITHUB_DASHBOARD);
   }
   if (!active()) throw changed();
-  await browser.storage.local.set(updates);
+  await saveVaultData("local", updates);
 }
 
 const queueLock = "keyvault:storage:local:" + PENDING_CREDS;
@@ -142,6 +142,6 @@ export async function changeAccess(token: string | null, alive: () => boolean) {
     }
     const payload = await box(primaryField, { ...config, token });
     if (!active()) throw changed();
-    await browser.storage.local.set({ [primaryField]: payload });
+    await saveVaultData("local", { [primaryField]: payload });
   });
 }

@@ -119,7 +119,7 @@ async function preview(panel, label) {
   }
   if (process.env.PANEL_SCREENSHOTS) {
     await mkdir(process.env.PANEL_SCREENSHOTS, { recursive: true });
-    await panel.screenshot({ path: join(process.env.PANEL_SCREENSHOTS, label + ".png"), fullPage: true });
+    await panel.screenshot({ path: join(process.env.PANEL_SCREENSHOTS, label + ".png"), fullPage: true, animations: "disabled" });
   }
 }
 
@@ -267,6 +267,78 @@ async function checkDisk(p) {
   for (const secret of [setupToken, repoToken, otp, passphrase, "demo-login", "synthetic-password"])
     assert(!JSON.stringify(stored).includes(secret));
 }
+async function logoutAndRestore(p, backupFile = backup) {
+  const { panel, worker, click, button, visible } = p;
+  const another = await panel.context().newPage();
+  another.on("pageerror", (error) => errors.push(error.message));
+  await another.goto(panel.url());
+  await another.locator("[name=password]").fill(passphrase);
+  await another.getByRole("button", { name: "Unlock", exact: true }).click();
+  await another.getByRole("button", { name: "Lock vault" }).waitFor();
+  await panel.bringToFront();
+  await visible("Verified on GitHub");
+  const original = structuredClone(file);
+  const count = writes.length;
+  await click("Settings");
+  const before = await worker.evaluate(() => chrome.storage.local.get(null));
+  await click("Log out");
+  const dialog = panel.getByRole("alertdialog");
+  await dialog.getByText(repo.full_name).waitFor();
+  const confirm = "Log out and clear local vault";
+  assert(await button(confirm).isDisabled());
+  await dialog.getByRole("checkbox").check();
+  await click("Cancel");
+  assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get(null)), before);
+  await click("Log out");
+  assert(await button(confirm).isDisabled());
+  await preview(panel, "github-logout");
+  const path = join(temp, "before-logout.json");
+  const download = panel.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Download vault backup" }).click();
+  await (await download).saveAs(path);
+  assert.deepEqual(JSON.parse(await readFile(path, "utf8")), JSON.parse(await readFile(backupFile, "utf8")));
+  await worker.evaluate(async () => {
+    await chrome.storage.session.set({ transient: "old session" });
+    await chrome.storage.local.set({ walletAddress: "old address" });
+  });
+  await dialog.getByRole("checkbox").check();
+  await click(confirm);
+  await visible("Protect this browser");
+  await another.getByText("Protect this browser").waitFor();
+  await preview(panel, "github-logged-out");
+  assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get(null)), {});
+  assert.deepEqual(await worker.evaluate(() => chrome.storage.session.get(null)), {});
+  assert.deepEqual(file, original);
+  await panel.reload();
+  await visible("Protect this browser");
+  await panel.getByRole("checkbox").check();
+  await panel.locator("[name=password]").fill(passphrase + " new");
+  await panel.locator("[name=confirm]").fill(passphrase + " new");
+  await click("Encrypt local vault");
+  await another.getByText("Unlock Keyvault").waitFor();
+  await another.close();
+  await click("Use GitHub");
+  await click("Restore");
+  await p.connect();
+  await click("Check repository");
+  await panel.getByLabel("Vault backup").setInputFiles(path);
+  await click("Restore from GitHub");
+  if (backupFile === backup) {
+    await visible("demo-login");
+    await button("Copy one-time code").waitFor();
+  } else {
+    await visible("prior login");
+    await visible("pending login");
+  }
+  await checkDisk(p);
+  const after = await worker.evaluate(() => chrome.storage.local.get("localVaultV1"));
+  assert.notEqual(after.localVaultV1.recovery, before.localVaultV1.recovery);
+  assert.equal(writes.length, count);
+  assert.deepEqual(file, original);
+  await click("Sync");
+  await visible("Verified on GitHub");
+  console.log("PASS cancelled, logged out across panels, cleared both stores and restored in place without remote writes");
+}
 async function restore(fileName) {
   const b = await profile();
   await b.click("Restore");
@@ -374,6 +446,7 @@ try {
   ])
     assert(!writes.join("").includes(secret));
   console.log("PASS created a private repository, signed and uploaded a login and OTP without a wallet");
+  await logoutAndRestore(a);
   const b = await restore(backup);
   await b.visible("demo-login");
   await b.button("Copy one-time code").waitFor();
@@ -388,7 +461,7 @@ try {
   await a.click("Vault");
   await a.visible("second device");
   await a.click("Lock vault");
-  await a.panel.locator("[name=password]").fill(passphrase);
+  await a.panel.locator("[name=password]").fill(passphrase + " new");
   await a.click("Unlock");
   await a.visible("second device");
   console.log("PASS restored into another profile, synced back and reopened the local vault");
@@ -400,6 +473,11 @@ try {
   await a.click("Edit login");
   await a.panel.locator("#username").fill("offline copy");
   await a.click("Update credential");
+  await a.click("Settings");
+  await a.click("Log out");
+  await a.panel.getByText(/1 pending change/).waitFor();
+  await preview(a.panel, "github-logout-pending");
+  await a.click("Cancel");
   await b.click("Edit login");
   await b.panel.locator("#username").fill("remote copy");
   await b.click("Update credential");
@@ -465,6 +543,7 @@ try {
   await c.click("Vault");
   await c.visible("prior login");
   await c.visible("pending login");
+  await logoutAndRestore(c, join(temp, "old.json"));
   const d = await restore(join(temp, "old.json"));
   await d.visible("prior login");
   await d.visible("pending login");
