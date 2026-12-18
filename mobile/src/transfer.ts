@@ -103,7 +103,7 @@ function readLogin(value: unknown, id: string): Login {
   )
     throw new Error('Invalid login')
   checkMethods(row)
-  const { url, username, password, description, otp, passkeys } = row
+  const { url, username, password, description, otp, passkeys, linkedSites } = row
   if (!password && !otp && !passkeys?.length) throw new Error('Incomplete login')
   return {
     id,
@@ -115,6 +115,7 @@ function readLogin(value: unknown, id: string): Login {
     updated: row.timestamp,
     ...(otp && { otp }),
     ...(passkeys && { passkeys }),
+    ...(linkedSites && { linkedSites }),
   }
 }
 
@@ -168,8 +169,8 @@ export function exportExtension(items: Login[], backup: string, iv: Uint8Array) 
   )
     throw new Error('Unsupported login')
   const csv = Papa.unparse([header, ...rows.filter((row) => row[3])], { newline: '\n' })
-  if (items.some((i) => i.otp || i.passkeys?.length)) {
-    const logins = items.map(({ updated, url, username, password, description, otp, passkeys }, i) => ({
+  if (items.some((i) => i.otp || i.passkeys?.length || i.linkedSites?.length)) {
+    const logins = items.map(({ updated, url, username, password, description, otp, passkeys, linkedSites }, i) => ({
       version: 1,
       id: i + 1,
       type: 0,
@@ -181,6 +182,7 @@ export function exportExtension(items: Login[], backup: string, iv: Uint8Array) 
       description,
       ...(otp && { otp }),
       ...(passkeys && { passkeys }),
+      ...(linkedSites && { linkedSites }),
     }))
     return JSON.stringify(pack(encode({ format: loginFormat, logins, csv }), extensionKey(backup), iv))
   }

@@ -55,7 +55,7 @@ export async function indexLogin(login: PasswordAdditionCred) {
   const session = sessionId();
   const { id, timestamp, url, username, password, description, passkeys, otp } = login;
   const entry = {
-    id, timestamp, url, username, session, hasPassword: !!password,
+    id, timestamp, url, username, linkedSites: login.linkedSites, session, hasPassword: !!password,
     passkeys: passkeys?.map(({ id, rpId, username, createdAt }) => ({ id, rpId, username, createdAt })),
     sealed: await protect(field(login, "login"), login),
     note: description ? await protect(field(login, "note"), description) : undefined,

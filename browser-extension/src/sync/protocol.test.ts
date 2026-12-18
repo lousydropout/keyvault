@@ -278,7 +278,7 @@ it("restores OTP counters and usable passkeys from encrypted revisions on a seco
   if (request.kind !== "create") throw new Error();
   const { passkey } = await createPasskey(request);
   const otp = parseOtp("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "hotp", "1");
-  const login = { ...cred, url: origin, otp, passkeys: [passkey] };
+  const login = { ...cred, url: origin, otp, passkeys: [passkey], linkedSites: ["https://second.example"] };
   const row = await a.save(login);
   await a.push(cache, row.item);
   await b.pull(cache);
@@ -286,6 +286,7 @@ it("restores OTP counters and usable passkeys from encrypted revisions on a seco
   expect(restored).toEqual(login);
   expect(JSON.stringify(disk.state)).not.toContain(otp.secret);
   expect(JSON.stringify(disk.state)).not.toContain(passkey.privateKey);
+  expect(JSON.stringify(disk.state)).not.toContain(login.linkedSites[0]);
   const get = parsePasskeyRequest({ ...options, kind: "get" }, origin);
   if (get.kind !== "get" || restored.type !== 0 || restored.isDeleted) throw new Error();
   expect((await signPasskey(get, restored.passkeys![0])).id).toBe(passkey.id);

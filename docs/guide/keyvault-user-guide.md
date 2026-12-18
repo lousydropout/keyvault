@@ -142,7 +142,16 @@ The development build skips ambiguous password fields, plain-text password input
 
 In the development build, saving `example.com` or `https://example.com` allows manual filling on HTTPS subdomains such as `login.example.com`. Check the destination shown on the button. A subdomain can be run by someone else. Saving `https://login.example.com` limits filling to that host. A nonstandard port must match exactly.
 
-> **Fill unavailable?** After reloading the extension, click its toolbar icon on the sign-in tab and open **Vault**. The development build can reconnect to an open HTTPS page without restarting sign-in. If **Can’t connect to this tab** appears, check that the browser allows Keyvault on this site and choose **Retry**. Refresh the page if needed. If the saved website is a label such as “Apple”, edit the login, verify **Use current site** and choose **Update credential**. Embedded sign-in forms may require manual entry.
+> **Fill unavailable?** After reloading the extension, click its toolbar icon on the sign-in tab and open **Vault**. The development build can reconnect to an open HTTPS page without restarting sign-in. If **Can’t connect to this tab** appears, check that the browser allows Keyvault on this site and choose **Retry**. Refresh the page if needed. If the saved website is a label such as “Apple”, select **All**, find the login and choose **⋯ → Add this site**. Embedded sign-in forms may require manual entry.
+
+### Use one login on another website
+
+In the development build, open the sign-in page, choose **Vault → All**, find your password login and select **⋯**. Check the HTTPS address shown at the top of the menu. The page can read the information you fill immediately.
+
+- **Fill on this site** fills the current step once. It saves no association. If the site asks for the password on a second page, check the address and repeat the action there.
+- **Add this site** saves the current HTTPS address alongside the original website. It does not fill the page. Keyvault will suggest the same login when you visit that exact host and port again. For example, a login for `outlook.com` can also appear on `https://login.live.com`. One entry holds the password for both.
+
+To stop suggesting the login at an added address, choose **Edit login → Additional websites → Remove → Update credential**. Additional websites apply to password filling only. Passkeys retain their original site restrictions. Encrypted sync and encrypted JSON exports preserve these addresses. A plain CSV includes only the primary website.
 
 ## Add an authenticator
 

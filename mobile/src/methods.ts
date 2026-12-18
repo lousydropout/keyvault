@@ -92,9 +92,17 @@ export function isPasskeyList(value: unknown): value is Passkey[] {
   )
 }
 
-export type Methods = { otp?: Otp; passkeys?: Passkey[] }
+// Keep extension-only links for encrypted transfers. They do not grant
+// additional native autofill matches.
+export type Methods = { otp?: Otp; passkeys?: Passkey[]; linkedSites?: string[] }
 
 export function checkMethods(item: Methods) {
+  if ('linkedSites' in item) {
+    const sites = item.linkedSites
+    if (!Array.isArray(sites) || !sites.length || new Set(sites).size !== sites.length ||
+        !sites.every((site) => typeof site === 'string' && /^https:\/\/[^\s/?#@]+$/.test(site)))
+      throw new Error('Invalid linked sites')
+  }
   if (('otp' in item && !isOtp(item.otp)) || ('passkeys' in item && !isPasskeyList(item.passkeys)))
     throw new Error('Invalid sign-in method')
 }
@@ -107,6 +115,9 @@ export function methodsLabel(item: Methods) {
 
 // Property and passkey order can change between JSON and MessagePack writers.
 export function sameMethods(left: Methods, right: Methods) {
+  const sites = new Set(left.linkedSites)
+  if (sites.size !== (right.linkedSites?.length ?? 0) || right.linkedSites?.some((site) => !sites.has(site)))
+    return false
   const a = left.otp,
     b = right.otp
   if (

@@ -104,6 +104,45 @@ try {
   assert.deepEqual(await panel.evaluate(() => window.passwordSent), [false, true, false, true]);
   console.log("PASS ranked logins, email-first fill, password isolation, one-click domain fill and navigation");
 
+  // The menu permits a single explicit fill on another HTTPS site. Saving
+  // that site is separate and must never release a login by itself.
+  await site.goto("https://secondary.example.org/sign-in?ignored=1");
+  await button("All (8)").click();
+  const account = panel.locator("article").filter({ hasText: "alex2@example.org" });
+  const actions = account.getByRole("button", { name: "Login actions" });
+  const menu = panel.getByRole("menu");
+  await actions.click();
+  await menu.getByText("https://secondary.example.org", { exact: true }).waitFor();
+  if (process.env.PANEL_SCREENSHOTS) await panel.screenshot({ path: resolve(process.env.PANEL_SCREENSHOTS, "login-actions.png"), animations: "disabled" });
+  await menu.getByRole("menuitem", { name: /Fill on this site/ }).click();
+  await account.getByText(/Username filled/).waitFor();
+  assert.equal(await input.inputValue(), "alex2@example.org");
+  await button("This site (0)").waitFor();
+  await site.evaluate(() => { document.body.innerHTML = '<input type="password">'; });
+  await actions.click();
+  await menu.getByRole("menuitem", { name: /Fill on this site/ }).click();
+  await account.getByText(/Login filled/).waitFor();
+  assert.equal(await input.inputValue(), "synthetic2");
+  await button("This site (0)").waitFor();
+  await site.evaluate(() => { document.body.innerHTML = '<input type="email">'; });
+  await actions.click();
+  await menu.getByRole("menuitem", { name: /Add this site/ }).click();
+  await button("This site (1)").waitFor();
+  assert.equal(await input.inputValue(), "");
+  await button("This site (1)").click();
+  await actions.click();
+  assert(await menu.getByText("Site already added").isDisabled());
+  await panel.keyboard.press("Escape");
+  await button("Fill on secondary.example.org").click();
+  await account.getByText(/Username filled/).waitFor();
+  assert.equal(await input.inputValue(), "alex2@example.org");
+  await site.goto("https://child.secondary.example.org/sign-in");
+  await button("This site (0)").waitFor();
+  await site.goto("https://browserbase.com/sign-in");
+  await button("Fill").waitFor();
+  assert.equal(await account.locator("h2").innerText(), "browserbase.com");
+  console.log("PASS one-time fill, separate site linking, duplicate protection and exact linked host");
+
   // Reproduce an extension reload while the user is on step two. This
   // synthetic origin already has host access, like a toolbar-granted tab.
   await site.goto("https://api.github.com/sign-in");
@@ -145,6 +184,17 @@ try {
   await ungranted.reload();
   await fill.waitFor();
   assert.equal(await ungranted.locator("input").inputValue(), "");
+  await ungranted.goto("https://secondary.example.org/login");
+  const linked = reopened.getByRole("button", { name: "Fill on secondary.example.org" });
+  await linked.waitFor();
+  await reopened.locator("article").filter({ hasText: "alex2@example.org" }).getByRole("button", { name: "Edit login" }).click();
+  assert.equal(await reopened.locator("#URL").inputValue(), "https://browserbase.com/sign-in");
+  await reopened.getByRole("heading", { name: "Additional websites" }).waitFor();
+  await reopened.getByRole("button", { name: "Remove https://secondary.example.org" }).click();
+  await reopened.getByRole("button", { name: "Update credential" }).click();
+  await reopened.getByRole("button", { name: "This site (0)" }).waitFor();
+  assert.equal(await linked.count(), 0);
+  console.log("PASS linked-site persistence and removal without replacing the original website");
   console.log("PASS a tab without access stays unfilled and reconnects after page refresh");
 } finally {
   await context.close();

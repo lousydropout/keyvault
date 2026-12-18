@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { credentialOrigin, loginMatch } from "./credentialOrigin";
+import { credentialOrigin, loginMatch, validLinkedSites } from "./credentialOrigin";
 
 it("keeps the full origin across shared domains, ports and IP addresses", () => {
   expect(credentialOrigin("https://Bank.co.uk/login")).toBe("https://bank.co.uk");
@@ -26,6 +26,22 @@ it("matches a base domain on a subdomain, with public and private suffixes", () 
   }
   expect(loginMatch("example.co.uk", "https://accounts.example.co.uk")).toBe("host");
   expect(loginMatch("tenant.github.io", "https://login.tenant.github.io")).toBe("host");
+});
+
+it("limits additional websites to the saved HTTPS origin and port", () => {
+  const sites = ["https://other.com", "https://login.example.org:8443"];
+  for (const site of sites) expect(loginMatch("https://example.com", site, sites)).toBe("exact");
+  for (const site of ["http://other.com", "https://child.other.com", "https://other.com.fake.test",
+    "https://login.example.org", "https://login.example.org:9443"])
+    expect(loginMatch("https://example.com", site, sites)).toBe("none");
+});
+
+it("accepts only nonempty lists of distinct canonical HTTPS origins", () => {
+  const valid = "https://example.com";
+  expect(validLinkedSites([valid, "https://login.example.com:8443"])).toBe(true);
+  for (const value of [null, [], valid, [valid, valid], [true], ["http://example.com"], ["example.com"],
+    ["https://user:password@example.com"], [valid + "/path"], [valid + "?private"], [valid + "#secret"]])
+    expect(validLinkedSites(value)).toBe(false);
 });
 
 it("keeps a saved subdomain narrow and rejects lookalikes, tenants and insecure sites", () => {

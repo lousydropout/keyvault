@@ -342,7 +342,7 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
       <Button variant="outline" className="w-full" id="import-authenticators" disabled={!loaded || isImporting}
         onClick={() => setWizard("authenticators")}>Transfer authenticators</Button>
       <p className="hint">Scan a setup QR, move accounts from Google Authenticator or back up just your codes.</p>
-      <p className="hint">Encrypted JSON includes passwords, authenticator keys and passkeys. Keep your vault backup separately to decrypt it.</p>
+      <p className="hint">Encrypted JSON includes passwords, additional websites, authenticator keys and passkeys. Keep your vault backup separately to decrypt it.</p>
       <Button variant="secondary" className="w-full" disabled={!cryptoKey || !loaded}
         onClick={() => { setExportError(false); void handleExportEncryptedJSON().catch(() => setExportError(true)); }}>
         Export encrypted JSON
@@ -359,7 +359,7 @@ export const Settings = ({github, onGitHub, onCloud, canMove}: {onCloud?: () => 
       {importStatus.type === "error" && <p role="alert">{importStatus.message}</p>}
       <details>
         <summary className="hint">Export unencrypted CSV</summary>
-        <p className="hint my-2">This file exposes your passwords and omits authenticator keys and passkeys.</p>
+        <p className="hint my-2">This file exposes your passwords and omits additional websites, authenticator keys and passkeys.</p>
         <SensitiveExport csv disabled={!loaded} prepare={prepareCSV} />
       </details>
     </SettingsGroup>

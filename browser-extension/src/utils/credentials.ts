@@ -1,5 +1,6 @@
 import { decodeEntry, type Scope } from "../sync/protocol";
 import { scopeForKey } from "../sync/vaultKeys";
+import { validLinkedSites } from "./credentialOrigin";
 import { isOtp, type Otp } from "./otp";
 import { isPasskeyList, type Passkey } from "./passkeys";
 import { Encrypted, decrypt, encrypt } from "@/utils/encryption";
@@ -36,6 +37,7 @@ export const passwordIndex = [
   "description",
   "otp",
   "passkeys",
+  "linkedSites",
 ];
 export const keypairIndex = [...baseIndex, "publicKey", "privateKey"];
 export const secretShareIndex = [
@@ -118,6 +120,7 @@ export type PasswordAdditionCred = PasswordBaseCred & {
   description: string;
   otp?: Otp;
   passkeys?: Passkey[];
+  linkedSites?: string[];
 };
 
 export type PasswordDeletionCred = PasswordBaseCred & {
@@ -192,6 +195,7 @@ export const isPasswordAdditionCred = (
   return (
     !obj.isDeleted &&
     (!("otp" in obj) || isOtp(obj.otp)) &&
+    (!("linkedSites" in obj) || validLinkedSites(obj.linkedSites)) &&
     (!("passkeys" in obj) || isPasskeyList(obj.passkeys)) &&
     "url" in obj &&
     typeof obj.url === "string" &&
@@ -207,7 +211,7 @@ export const isPasswordAdditionCred = (
 export const isPasswordCred = (obj: any): obj is PasswordCred => {
   if (!isPasswordBaseCred(obj)) return false;
   return obj.isDeleted
-    ? "url" in obj && typeof obj.url === "string" && !("otp" in obj) && !("passkeys" in obj)
+    ? "url" in obj && typeof obj.url === "string" && !("otp" in obj) && !("passkeys" in obj) && !("linkedSites" in obj)
     : isPasswordAdditionCred(obj);
 };
 
@@ -273,6 +277,7 @@ export const createNewPasswordCred = (params: {
   description: string;
   otp?: Otp;
   passkeys?: Passkey[];
+  linkedSites?: string[];
 }): PasswordAdditionCred => {
   const result: PasswordAdditionCred = {
     version: CURRENT_VERSION,
@@ -284,6 +289,7 @@ export const createNewPasswordCred = (params: {
   };
   if (result.otp === undefined) delete result.otp;
   if (result.passkeys === undefined) delete result.passkeys;
+  if (!result.linkedSites?.length) delete result.linkedSites;
   return result;
 };
 
@@ -307,10 +313,12 @@ export const updatePasswordCred = (
     description?: string;
     otp?: Otp;
     passkeys?: Passkey[];
+    linkedSites?: string[];
   }
 ): PasswordCred => {
   const next = { ...cred, ...params, timestamp: Math.max(Date.now(), cred.timestamp + 1) };
   // Keep removed factors absent even before JSON or MessagePack serialization.
+  if (!next.linkedSites?.length) delete next.linkedSites;
   if (!next.otp) delete next.otp;
   if (!next.passkeys?.length) delete next.passkeys;
   return next;

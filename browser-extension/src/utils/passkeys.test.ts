@@ -165,3 +165,24 @@ it("rejects damaged stored passkeys before signing", async () => {
     await expect(signPasskey(get, invalid)).rejects.toThrow("No matching passkey");
   }
 });
+
+it("retains linked origins in encrypted backups and compact records, including password-only logins", async () => {
+  const linkedSites = ["https://other.example.org", "https://another.example:8443"];
+  const login = createNewPasswordCred({ url: origin, username: "alice", password: "example", description: "", linkedSites });
+  const edited = updatePasswordCred(login, { description: "Edited" });
+  const deleted = deletePasswordCred(login);
+  expect(edited).toMatchObject({ linkedSites });
+  expect(updatePasswordCred(login, { linkedSites: [] })).not.toHaveProperty("linkedSites");
+  expect(deleted).not.toHaveProperty("linkedSites");
+  expect(isPasswordCred({ ...deleted, linkedSites })).toBe(false);
+  expect(isPasswordCred({ ...login, linkedSites: ["http://invalid.example"] })).toBe(false);
+  expect(credentialsToCSV([login])).not.toContain(linkedSites[0]);
+  const key = await generateKey();
+  const backup = JSON.stringify(await encryptLoginBackup(key, [login, edited]));
+  expect(backup).not.toContain(linkedSites[0]);
+  const imported = await decryptAndParseCSV(key, backup);
+  if (!imported.success) throw new Error(imported.error);
+  expect(imported.credentials[0]).toMatchObject({ url: origin, linkedSites, description: "Edited" });
+  const encrypted = await encryptEntries(key, [edited]);
+  expect((await decryptEntries(key, [encrypted])).credentials).toEqual([edited]);
+});

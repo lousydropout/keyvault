@@ -138,9 +138,9 @@ export const decryptAndParseCSV = async (
         return { success: false, error: "Invalid login backup" };
       // Import creates new items just like CSV. Do not let an old backup
       // choose a revision ID or overwrite an existing HOTP counter.
-      const credentials = decrypted.logins.map(({ url, username, password, description, otp, passkeys }) =>
+      const credentials = decrypted.logins.map(({ url, username, password, description, otp, passkeys, linkedSites }) =>
         createNewPasswordCred({ url, username, password, description,
-          ...(otp && { otp }), ...(passkeys && { passkeys }),
+          ...(otp && { otp }), ...(passkeys && { passkeys }), ...(linkedSites && { linkedSites }),
         }));
       return { success: true, credentials };
     }
@@ -196,7 +196,7 @@ export const credentialsToCSV = (credentials: Cred[]): string => {
 export async function encryptLoginBackup(cryptoKey: CryptoKey, credentials: Cred[]) {
   // Resolve pending edits and deletion markers before dropping revision IDs.
   const logins = flattenCredsByUrl(getCredsByUrl(credentials)).filter(isPasswordAdditionCred);
-  if (!logins.some(login => login.otp || login.passkeys?.length))
+  if (!logins.some(login => login.otp || login.passkeys?.length || login.linkedSites?.length))
     return encryptCSV(cryptoKey, credentialsToCSV(logins));
   return encrypt(cryptoKey, { format: "keyvault-logins-v1", logins, csv: credentialsToCSV(logins) });
 }

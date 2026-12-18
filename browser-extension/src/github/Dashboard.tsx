@@ -39,6 +39,7 @@ function Revision({ row }: { row: Cred }) {
     {row.type === 0 && !row.isDeleted && <details className="hint">
       <summary className="text-action">Review login</summary>
       <p>{row.description}</p>
+      {row.linkedSites?.map(site => <p key={site}>Additional website · <bdi>{site}</bdi></p>)}
       {row.otp && <p>{row.otp.type === "hotp" ? "HOTP · Next counter " + row.otp.counter : "TOTP"}</p>}
       {row.passkeys?.map(passkey => <p key={passkey.id}>Passkey · {passkey.rpId} · {passkey.id.slice(0, 8)}</p>)}
       {row.password && <details><summary>Show password</summary><code>{row.password}</code></details>}

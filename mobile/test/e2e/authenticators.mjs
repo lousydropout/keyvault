@@ -29,6 +29,7 @@ const { passkey } = await createPasskey(
 const base = { url, username: 'alice', password: '', description: 'test' }
 const seed = 'JBSWY3DPEHPK3PXP'
 const entries = [
+  { ...base, username: 'linked', password: 'example', linkedSites: ['https://second.example.org:8443'] },
   { ...base, passkeys: [passkey] },
   { ...base, username: 'otp', otp: parseOtp(seed, 'hotp', '9007199254740993') },
   { ...base, username: 'both', password: 'a, "quote" 🔑', otp: parseOtp(seed) },

@@ -122,6 +122,9 @@ export function factorWarnings(conflict: Conflict, side: Side) {
     if (!chosen?.otp) warnings.push("Removes the other version’s " + type + " authenticator.");
     else if (!sameFactor(other.otp, chosen.otp)) warnings.push("Replaces the other version’s " + type + " authenticator. The keys or settings differ.");
   }
+  for (const site of other?.linkedSites ?? []) {
+    if (!chosen?.linkedSites?.includes(site)) warnings.push("Removes additional website " + site + ".");
+  }
   for (const key of other?.passkeys ?? []) {
     if (!chosen?.passkeys?.some(p => p.id === key.id && p.rpId === key.rpId && p.privateKey === key.privateKey))
       warnings.push("Removes passkey for " + key.rpId + " · " + key.id.slice(0, 8) + ".");

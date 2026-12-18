@@ -22,6 +22,7 @@ const groups = { Lowercase: "abcdefghijklmnopqrstuvwxyz", Uppercase: "ABCDEFGHIJ
 function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; defaultUrl: string }) {
   const [, setView] = useBrowserStore<View>(VIEW, "Current Page");
   const [url, setUrl] = useState(original?.url ?? defaultUrl);
+  const [linkedSites, setLinkedSites] = useState(original?.linkedSites ?? []);
   const [username, setUsername] = useState(original?.username ?? "");
   const [password, setPassword] = useState(() => original?.password ?? generatePassword(16, Object.values(groups)));
   const [description, setDescription] = useState(original?.description ?? "");
@@ -46,7 +47,8 @@ function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; 
     if (saving || !valid) return;
     setSaving(true);
     setError("");
-    const data = { url: url.trim(), username, password, description, otp: otp.value, passkeys };
+    const data = { url: url.trim(), username, password, description, otp: otp.value, passkeys,
+      linkedSites: linkedSites.filter(site => site !== credentialOrigin(url.trim())) };
     try {
       await withCurrentLogins((_, append) => append(original
         ? updatePasswordCred(original, data) : createNewPasswordCred(data), original));
@@ -69,9 +71,18 @@ function LoginForm({ original, defaultUrl }: { original?: PasswordAdditionCred; 
         required onChange={event => setUrl(event.target.value)} />
       {url && <span className="hint font-normal">A base domain includes its HTTPS subdomains. Enter a specific sign-in host to limit Fill to that host.</span>}
     </label>
-    {original && defaultUrl && credentialOrigin(url) !== defaultUrl &&
+    {linkedSites.length > 0 && <section className="surface space-y-1">
+      <h2>Additional websites</h2>
+      <p className="hint">Keyvault suggests this same login at each address below. Remove an address and save to stop suggesting it there.</p>
+      {linkedSites.map(site => <div key={site} className="row">
+        <bdi dir="ltr">{site}</bdi>
+        <button type="button" aria-label={"Remove " + site} className="text-action shrink-0 py-2"
+          onClick={() => setLinkedSites(list => list.filter(url => url !== site))}>Remove</button>
+      </div>)}
+    </section>}
+    {original && defaultUrl && !linkedSites.includes(defaultUrl) && credentialOrigin(url) !== defaultUrl &&
       <button type="button" className="text-action text-left -mt-2" onClick={() => setUrl(defaultUrl)}>
-        Use current site · <bdi>{defaultUrl}</bdi>
+        Replace website with · <bdi>{defaultUrl}</bdi>
       </button>}
     <label className="field">Username
       <Input id="username" placeholder="Email or username" spellCheck={false} value={username}

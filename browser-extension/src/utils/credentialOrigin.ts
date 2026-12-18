@@ -10,13 +10,19 @@ export function credentialOrigin(url?: string): string | null {
   } catch { return null; }
 }
 
+// Linked addresses are exact origins, even when a linked host is a base domain.
+export function validLinkedSites(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length > 0 && new Set(value).size === value.length &&
+    value.every(site => typeof site === "string" && credentialOrigin(site) === site);
+}
+
 // Only a registrable base (including private suffix rules) can suggest
 // another host. Label the actual target on that button, including for
 // historical bare hostnames where the original scheme and port were lost.
-export function loginMatch(url: string, origin: string | null) {
+export function loginMatch(url: string, origin: string | null, linkedSites?: readonly string[]) {
   if (!url || !origin || credentialOrigin(origin) !== origin) return "none";
   const saved = credentialOrigin(url);
-  if (saved === origin) return "exact";
+  if (saved === origin || linkedSites?.includes(origin)) return "exact";
   const site = new URL(origin);
   const host = saved ? new URL(saved).host : url.toLowerCase();
   if (site.port || !/^[a-z0-9.-]+$/.test(host) || !host.includes(".")) return "none";

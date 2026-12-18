@@ -279,7 +279,7 @@ async function profile(moving = false) {
       await chrome.storage.local.set({
         step: "3",
         jwk: JSON.stringify(await crypto.subtle.exportKey("jwk", key)),
-        credsByUrl: JSON.stringify({ "previous.test": [[old]] }),
+        credsByUrl: JSON.stringify({ "previous.test": [[{ ...old, linkedSites: ["https://secondary.example.org"] }]] }),
         pendingCreds: JSON.stringify([{ ...old, id: 102, url: "queued.test", username: "pending login" }]),
       });
     });
@@ -810,6 +810,12 @@ async function runVaultScenario() {
   const d = await restore(join(temp, "old.json"));
   await d.visible("prior login");
   await d.visible("pending login");
+  const search = d.panel.getByLabel("Search credentials");
+  await search.fill("secondary.example.org");
+  await d.visible("prior login");
+  await d.panel.getByText("pending login", { exact: true }).waitFor({ state: "hidden" });
+  await search.fill("");
+  console.log("PASS linked websites survived GitHub vault migration and restore");
   assert.deepEqual(errors, []);
   console.log("PASS moved and restored both existing and pending credentials. Zero blockchain requests.");
   for (const context of profiles.splice(0)) await context.close();

@@ -28,7 +28,7 @@ export const Credentials = ({github = false}: {github?: boolean}) => {
   const { site, all } = useMemo(() => {
     const exact: typeof logins = [], related: typeof logins = [], other: typeof logins = [];
     for (const login of entries ?? []) {
-      const match = loginMatch(login.url, origin);
+      const match = loginMatch(login.url, origin, login.linkedSites);
       if (match === "exact") exact.push(login);
       else if (match === "host" && login.hasPassword) related.push(login);
       else other.push(login);
@@ -43,7 +43,7 @@ export const Credentials = ({github = false}: {github?: boolean}) => {
   const notes = useNoteMatches(entries, query);
   const thisSite = !!origin && (scope ? scope === "site" : view !== "All Credentials");
   const matches = (thisSite ? site : all).filter(login =>
-    notes?.has(login.id) || [login.url, login.username].some(text => text?.toLowerCase().includes(query)));
+    notes?.has(login.id) || [login.url, login.username, ...(login.linkedSites ?? [])].some(text => text?.toLowerCase().includes(query)));
 
   async function refreshVault() {
     setRefresh("Checking chain…");
