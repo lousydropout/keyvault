@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "installCommand": "bun install --frozen-lockfile",
+  "installCommand": "rm -rf ./node_modules && bun install --frozen-lockfile --linker=isolated --filter keyvault",
   "buildCommand": "bun run build",
   "outputDirectory": "dist",
   "redirects": [

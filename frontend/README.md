@@ -29,6 +29,12 @@ The test uses temporary browser profiles, a simulated wallet and a local contrac
 - [App](src/App.tsx) presents wallet, extension and approval progress. A URL such as `/?chain=base_8453` selects the expected destination before a batch arrives.
 - [Network configuration](src/chainConfig.ts) must match the [extension](../browser-extension/src/constants/chains.ts) and [deployment table](../README.md#deployments).
 - [Message handling](src/hooks/useMessage.ts) and the [submission machine](src/machines/batchSubmission.machine.ts) coordinate wallet validation, batching and retries. See the [publication checks](../docs/papers/technical-paper.md#blockchain-publication).
-- `/updatePublicKey` publishes a messaging public key. `/terms` carries its own dated version history.
+- `/updatePublicKey` publishes a messaging public key. `/terms` redirects to the [shared terms](https://www.blockchainkeyvault.com/terms).
 
-Vercel builds this directory separately. Keep the shared [wire codec](src/lib/wire.ts) inside the build root.
+## Vercel builds
+
+Vercel runs [the install and build commands](vercel.json) from `frontend/`. Bun discovers the root workspace when it is present and uses the standalone lockfile when only this directory is available. Keep the [wire codec](src/lib/wire.ts) inside the build root.
+
+The deployment discards the restored `frontend/node_modules` directory before installing the wallet with isolated dependency links. A stale package there can shadow the workspace copy even after a frozen install. In particular, viem needs the `@noble/hashes` 1.x export for `./sha3` while other workspaces use 2.x. Keep both versions scoped to their consumers.
+
+Run `node scripts/test-wallet-build.mjs` from the repository root to exercise the production commands in a temporary workspace, first clean and then with a stale dependency. This leaves your local install untouched.
