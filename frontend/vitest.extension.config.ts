@@ -12,7 +12,6 @@ export default defineConfig({
   resolve: {
     dedupe: ["react", "react-dom"],
     alias: {
-      "@vitest/coverage-v8": createRequire(import.meta.url).resolve("@vitest/coverage-v8"),
       "@": path.resolve(__dirname, "../browser-extension/src"),
       "webextension-polyfill": extensionRequire.resolve("webextension-polyfill"),
     },
@@ -24,6 +23,7 @@ export default defineConfig({
     include: ["../frontend/test/extension-hooks/**/*.test.{ts,tsx}"],
     coverage: {
       include: ["src/**/*.{ts,tsx,js}"],
+      exclude: ["src/**/*.test.*", "src/**/__tests__/**", "src/**/*.d.ts"],
       reporter: ["text", "json-summary", "html"],
       reportsDirectory: "./coverage/hooks",
     },

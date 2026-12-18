@@ -6,6 +6,10 @@ import {
   vaultFrequency, verifyPassphrase,
 } from "@/utils/localVault";
 import { clearRememberedKeys, recall } from "@/utils/rememberedKey";
+import { generateKey, parseEncryptedText } from "@/utils/encryption";
+import { basePasswordCred, decryptEntry } from "@/utils/credentials";
+import { browserJournal, journalField } from "@/sync/browserJournal";
+import { SyncProtocol, serialize } from "@/sync/protocol";
 import { browserGrant, screenGrant, duration, type Frequency } from "@/utils/unlockPolicy";
 
 const password = "example local passphrase";
@@ -249,4 +253,23 @@ it("retains the only copy of the key when an automatic vault finishes setup as t
   await expect(create("device")).rejects.toThrow("cancelled");
   expect(await resumeVault()).toBe("open");
   expect(await reveal("pendingCreds", local.pendingCreds)).toBe("saved login");
+});
+
+it("restores versioned credentials only with the matching trusted vault and epoch", async () => {
+  await create("device");
+  const scope = { vault: crypto.randomUUID(), epoch: 1 };
+  const key = await generateKey();
+  const sync = new SyncProtocol(scope, key, browserJournal(scope));
+  const login = { ...basePasswordCred, id: 1, url: "example.org", password: "example password" };
+  const wire = parseEncryptedText(serialize(await sync.save(login)));
+  expect(JSON.stringify(local[journalField])).not.toContain(login.password);
+  expect(await decryptEntry(key, wire)).toEqual({ success: true, creds: [login] });
+
+  for (const mismatched of [{ ...scope, epoch: 2 }, { ...scope, vault: crypto.randomUUID() }]) {
+    local[journalField] = await protect(journalField, JSON.stringify({ scope: mismatched }));
+    expect((await decryptEntry(key, wire)).success).toBe(false);
+  }
+  delete local[journalField];
+  expect((await decryptEntry(key, wire)).success).toBe(false);
+  expect(await decryptEntry(key, wire, 0, scope)).toEqual({ success: true, creds: [login] });
 });

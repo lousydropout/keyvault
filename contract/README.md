@@ -4,15 +4,9 @@ Note: All commands below are meant to be run inside this directory. If, we consi
 
 ## Installation
 
-For whatever reason, `Viem` did not work well with the `Hardhat` localnet (at least for `keyvault`). However, `Viem` seems to have no issues with `Foundry`'s `Anvil`. Luckily, `Hardhat` appears to be fully compitable with `Foundry's Anvil` as far as our needs are concerned.
+Use Node.js 24 LTS and Bun. From the repository root, run `bun install --frozen-lockfile` and `bun run test:contract`. The tests use Hardhat 3 and Node’s test runner on an isolated network. They require no wallet, deployment key or running RPC server. For a local deployment with the extension and web app, also install [Foundry](https://book.getfoundry.sh/getting-started/installation) for Anvil.
 
-So, `Foundry` is currently a prerequisite for local testing. To install `Foundry`, please follow the instructions located at [https://book.getfoundry.sh/getting-started/installation](https://book.getfoundry.sh/getting-started/installation).
-
-Beyond which, please run
-
-```bash
-$ bun install
-```
+The tracked Ignition deployments use Hardhat 3 metadata. Each `build-info-v2` folder retains the previous compiler output. For a separate Hardhat 2 deployment directory, back it up and run `bun run hardhat ignition migrate <deployment-id>` once from `contract/` before checking its status.
 
 ## Running locally
 
@@ -42,24 +36,15 @@ This project is deployed on both **Astar** and **Base** networks. You can also d
 | Base | `0xfF8810ab83DD4404E71a917c4925e8f686Ab75F5` |
 | Localhost | `0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512` |
 
-To deploy, first you'll need to provide `Hardhat` the private key of whatever account you want to deploy from. This is to be provided locally via the `Hardhat` cli. This way, you won't accidentally commit and push your private key to GitHub or the likes.
+Hardhat 3 reads `PRIVATE_KEY` and `BASESCAN_API_KEY` through configuration variables. It does not import Hardhat 2’s variable store. The following commands are only for an intentional deployment to a live network. Choose a network and a separate deployment ID, then verify the account and network before confirming the transaction.
 
-1. store your private key as a `hardhat variable`:
+1. Run `bun run hardhat keystore set PRIVATE_KEY` and enter the deployment key at the prompt. Keep it out of command history and source files.
+2. Use the network name `shibuya`, `astar`, `base` or `baseSepolia` in the deployment command.
    ```bash
-   $ bunx hardhat var set PRIVATE_KEY
+   bun run hardhat ignition deploy ignition/modules/Keyvault.ts \
+     --network <network> --deployment-id <deployment-id>
    ```
-   and paste your private key when prompted.
-2. deploy using `Hardhat` by
-   ```bash
-   $ bunx hardhat \
-      ignition deploy ignition/modules/Keyvault.ts \
-      --network <shibuya, astar, or base> \
-      --deployment-id <some-id>
-   ```
-3. delete the record of your private key from `Hardhat`:
-   ```bash
-   $ bunx hardhat var delete PRIVATE_KEY
-   ```
+3. Run `bun run hardhat keystore delete PRIVATE_KEY` if the stored key is no longer needed.
 
 ## Debugging locally
 
@@ -91,14 +76,14 @@ After deploying `keyvault` to the anvil localnet, you can also interact with the
 To do so, simply run
 
 ```bash
-$ bun run hardhat console
+bun run hardhat console --network localhost
 ```
 
 To then grab and interact with the deployed `Keyvault` smart contract, run
 
 ```typescript
-$ Keyvault = await ethers.getContractFactory("Keyvault")
-$ keyvault = Keyvault.attach("0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512")  # grabs the specific `Keyvault` contract at provided address
+const { ethers } = await hre.network.create()
+const keyvault = await ethers.getContractAt("Keyvault", "0xe7f1725E7734CE288F8367e1Bb143E90bb3F0512")
 ```
 
 You can then interact with the smart contract as you wish.

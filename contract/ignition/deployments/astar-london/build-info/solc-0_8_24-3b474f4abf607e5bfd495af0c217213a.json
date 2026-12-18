@@ -1,0 +1,38 @@
+{
+  "id": "solc-0_8_24-3b474f4abf607e5bfd495af0c217213a",
+  "_format": "hh3-sol-build-info-1",
+  "solcVersion": "0.8.24",
+  "solcLongVersion": "0.8.24+commit.e11b9ed9",
+  "input": {
+    "language": "Solidity",
+    "sources": {
+      "contracts/Keyvault.sol": {
+        "content": "// SPDX-License-Identifier: GPL-3.0\npragma solidity ^0.8.24;\n\n/**\n * @title Keyvault\n * @author lousydropout\n * @notice A contract for storing encrypted secrets and public keys.\n * @custom:beta This contract and the dApp that uses this contract are currently in beta testing.\n */\ncontract Keyvault {\n    mapping(address => uint256) public numEntries;\n    mapping(address => string[]) private entries;\n    mapping(address => string) public pubKey;\n\n    /**\n     * @dev Stores an entry for the message sender.\n     * @param entry The entry to store.\n     */\n    function storeEntry(string memory entry) public {\n        uint256 num = numEntries[msg.sender];\n        if (num < entries[msg.sender].length) {\n            entries[msg.sender][num] = entry;\n        } else {\n            entries[msg.sender].push(entry);\n        }\n        numEntries[msg.sender]++;\n    }\n\n    /**\n     * @dev Retrieves an entry for a specified account and index.\n     * @param account: The address of the account.\n     * @param n The index of the entry.\n     * @return The stored entry.\n     */\n    function getEntry(address account, uint256 n) public view returns (string memory) {\n        if (n >= numEntries[account]) return \"\";\n        return entries[account][n];\n    }\n\n    /**\n     * @dev Retrieves multiple entries for a specified account starting from an index with a limit.\n     * @param account The address of the account.\n     * @param startFrom The starting index.\n     * @param limit The number of entries to retrieve.\n     * @return An array of stored entries.\n     */\n    function getEntries(address account, uint256 startFrom, uint256 limit) public view returns (string[] memory) {\n        uint256 num = numEntries[account];\n        if (startFrom >= num) return new string[](0);\n\n        uint256 endIndex = startFrom + limit > num ? num : startFrom + limit;\n\n        string[] memory result = new string[](endIndex - startFrom);\n        for (uint256 i = startFrom; i < endIndex; i++) {\n            result[i - startFrom] = entries[account][i];\n        }\n\n        return result;\n    }\n\n    /**\n     * @dev Resets the number of entries for the message sender.\n     */\n    function resetEntries() public {\n        numEntries[msg.sender] = 0;\n    }\n\n    /**\n     * @dev Stores a public key for the message sender.\n     * @param pubkey The public key to store.\n     */\n    function storePubkey(string memory pubkey) public {\n        pubKey[msg.sender] = pubkey;\n    }\n}\n"
+      }
+    },
+    "settings": {
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "evmVersion": "london",
+      "outputSelection": {
+        "*": {
+          "*": [
+            "abi",
+            "evm.bytecode",
+            "evm.deployedBytecode",
+            "evm.methodIdentifiers",
+            "metadata"
+          ],
+          "": [
+            "ast"
+          ]
+        }
+      }
+    }
+  },
+  "userSourceNameMap": {
+    "contracts/Keyvault.sol": "contracts/Keyvault.sol"
+  }
+}

@@ -2,12 +2,12 @@ import browser from "webextension-polyfill";
 import { protect, reveal, saveVaultData, sessionId } from "../utils/localVault";
 import { emptyJournal, type Scope, type Store } from "./protocol";
 
-const field = "syncJournalV1";
+export const journalField = "syncJournalV1";
 
 // One vault per browser profile. The local vault encrypts the journal again
 // because it also contains private routing information and transaction state.
 export function browserJournal(scope: Scope): Store {
-  return protectedStore(field, emptyJournal(scope));
+  return protectedStore(journalField, emptyJournal(scope));
 }
 
 export function protectedStore<State>(field: string, initial: State) {
@@ -36,11 +36,4 @@ export function protectedStore<State>(field: string, initial: State) {
       });
     },
   };
-}
-
-export async function storedScope(): Promise<Scope> {
-  const stored = await browser.storage.local.get([field]);
-  const original = await reveal(field, stored[field]);
-  if (!original) throw new Error("Restore the trusted sync vault and key epoch first");
-  return JSON.parse(String(original)).scope;
 }

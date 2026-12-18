@@ -107,3 +107,14 @@ it("validates matching passphrases and lets a device-only profile add protection
   expect(vaultFrequency()).toBe("day");
   expect(screen.queryByLabelText("New passphrase")).toBeNull();
 });
+
+it("returns to idle locking after leaving automatic access and preserves an active choice", () => {
+  const change = vi.fn();
+  const view = render(<ProtectionChoice value="device" change={change} disabled={false} />);
+  fireEvent.click(button("Passphrase"));
+  expect(change).toHaveBeenCalledWith("idle");
+  view.rerender(<ProtectionChoice value="week" change={change} disabled={false} />);
+  fireEvent.click(button("Passphrase"));
+  expect(change).toHaveBeenCalledTimes(1);
+  expect(screen.getByLabelText("Ask for passphrase")).toHaveValue("week");
+});

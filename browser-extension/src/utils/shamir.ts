@@ -54,7 +54,6 @@ function hexify(arr: Uint8Array): string {
   for (let i = 0; i < arr.length; i++) {
     // `i` is a numerical counter for the loop and is never changed outside of there
     // therefore `i` is numerical, and is safe to use as an array index
-    // eslint-disable-next-line security/detect-object-injection
     const code = arr[i];
     s += HexEncodeArray[code >>> 4];
     s += HexEncodeArray[code & 0x0f];
@@ -67,7 +66,6 @@ function dehexify(str: string): Uint8Array {
   for (let i = 0; i < arr.length; i++) {
     // `i` is a numerical counter for the loop and is never changed outside of there
     // therefore `i` is numerical, and is safe to use as an array index
-    // eslint-disable-next-line security/detect-object-injection
     arr[i] = parseInt(str.slice(2 * i, 2 * i + 2), 16);
   }
   return arr;
@@ -107,7 +105,6 @@ function decrypt(
   // Convert Buffer to Uint8Array for tweetnacl
   const key = new Uint8Array(keyBuffer);
   // This is a false positive, `secretbox.open` is unrelated to `fs.open`
-  // eslint-disable-next-line security/detect-non-literal-fs-filename
   return crypto.secretbox.open(data, nonce, key);
 }
 

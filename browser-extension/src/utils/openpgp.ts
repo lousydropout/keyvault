@@ -14,7 +14,6 @@ import {
   readSignature,
   sign,
   verify,
-  type MaybeArray,
   type VerifyMessageResult,
 } from "openpgp";
 import { logger } from "@/utils/logger";
@@ -34,7 +33,7 @@ const reformatKey = (key: string): string =>
 const genKey = async () => {
   const { privateKey, publicKey } = await generateKey({
     type: "ecc",
-    curve: "p384",
+    curve: "nistP384",
     userIDs: [{ name: "anon", email: "anon@abc.xyz" }],
     format: "armored",
   });
@@ -91,7 +90,7 @@ const signMessage = async ({
   detached = true,
 }: {
   message: string;
-  privateKeys: MaybeArray<PrivateKey>;
+  privateKeys: PrivateKey | PrivateKey[];
   detached?: boolean;
 }): Promise<string> => {
   return sign({
@@ -111,7 +110,7 @@ const parseVerificationResult = async (
   try {
     await verified; // throws on invalid signature
     return { isValid: true, signedBy: keyID.toHex() };
-  } catch (e: unknown) {
+  } catch {
     return { isValid: false, signedBy: keyID.toHex() };
   }
 };
@@ -123,7 +122,7 @@ const verifyDetachedSignature = async ({
 }: {
   message: string;
   signature: string;
-  publicKeys: MaybeArray<PublicKey>;
+  publicKeys: PublicKey | PublicKey[];
 }): Promise<{
   isValid: boolean;
   signedBy: string;
@@ -144,7 +143,7 @@ const verifySignedMessage = async ({
   publicKeys,
 }: {
   signedMessage: string;
-  publicKeys: MaybeArray<PublicKey>;
+  publicKeys: PublicKey | PublicKey[];
 }): Promise<{
   isValid: boolean;
   signedBy: string;
@@ -163,7 +162,7 @@ const signClearTextMessage = async ({
   privateKeys,
 }: {
   message: string;
-  privateKeys: MaybeArray<PrivateKey>;
+  privateKeys: PrivateKey | PrivateKey[];
 }) => {
   const text = message;
   const unsignedMessage = await createCleartextMessage({ text });
@@ -211,7 +210,7 @@ const decryptMessage = async ({
   try {
     await signatures[0].verified;
     return { isValid: true, plaintext, signedBy };
-  } catch (e) {
+  } catch {
     return {
       isValid: false,
       plaintext,

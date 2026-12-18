@@ -1,7 +1,7 @@
 import react from "@vitejs/plugin-react";
 import { readFileSync, writeFileSync, existsSync } from "fs";
 import path from "path";
-import copy from "rollup-plugin-copy";
+import { execFileSync } from "node:child_process";
 import { defineConfig, loadEnv } from "vite";
 
 // Plugin to inline ES module imports in background.js and contentScript.js for Chrome
@@ -147,29 +147,26 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     react(),
-    copy({
-      targets: [
-        {
-          src:
-            mode === "firefox"
-              ? "manifests/manifest.firefox.json"
-              : "manifests/manifest.chrome.json",
-          ...(mode === "chrome-local" && {
-            transform(contents: Buffer) {
-              const manifest = JSON.parse(contents.toString());
-              manifest.content_scripts.find((item: { js: string[] }) =>
-                item.js.includes("contentScript.js")).matches.push("http://localhost/*");
-              if (loadEnv(mode, __dirname).VITE_GITHUB_CLIENT_ID)
-                manifest.host_permissions.push("https://github.com/*");
-              return JSON.stringify(manifest, null, 2);
-            },
-          }),
-          dest: "dist",
-          rename: "manifest.json",
-        },
-      ],
-      hook: "writeBundle",
-    }),
+    {
+      name: "extension-manifest",
+      generateBundle() {
+        const browser = mode === "firefox" ? "firefox" : "chrome";
+        const file = path.resolve(__dirname, `manifests/manifest.${browser}.json`);
+        this.addWatchFile(file);
+        const manifest = JSON.parse(readFileSync(file, "utf8"));
+        if (mode === "chrome-local") {
+          manifest.content_scripts.find((item: { js: string[] }) =>
+            item.js.includes("contentScript.js")).matches.push("http://localhost/*");
+          if (loadEnv(mode, __dirname).VITE_GITHUB_CLIENT_ID)
+            manifest.host_permissions.push("https://github.com/*");
+        }
+        this.emitFile({ type: "asset", fileName: "manifest.json", source: JSON.stringify(manifest, null, 2) });
+      },
+      writeBundle() {
+        if (mode === "firefox" && this.meta.watchMode)
+          execFileSync("bun", ["run", "zip"], { stdio: "inherit" });
+      },
+    },
     inlineImportsInChromeScripts(mode === "chrome-local" ? "chrome" : mode),
   ],
   build: {
@@ -194,12 +191,11 @@ export default defineConfig(({ mode }) => ({
           if (chunkInfo.name === "contentScript") return "contentScript.js";
           return `assets/[name].js`;
         },
-        // Ensure background and contentScript don't share chunks with side_panel
-        manualChunks: (id) => {
-          // Keep background script dependencies separate
-          if (id.includes("background") || id.includes("contentScript")) {
-            return null; // Inline into the entry file
-          }
+        manualChunks(id) {
+          if (id.includes("/node_modules/openpgp/")) return "openpgp";
+          if (id.includes("/node_modules/@radix-ui/") || id.includes("/node_modules/lucide-react/")) return "ui";
+          if (id.includes("/node_modules/viem/")) return "viem";
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "react";
         },
       },
     },

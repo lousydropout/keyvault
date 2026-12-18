@@ -31,7 +31,7 @@ Optional and off by default. Local edits stay in this browser until you choose a
 
 ## Installation
 
-Install [Bun](https://bun.sh/docs/installation) and Node.js, then install the workspace dependencies from the repository root.
+Install [Bun](https://bun.sh/docs/installation) and Node.js 24 LTS, then install the workspace dependencies from the repository root.
 
 ```bash
 git clone git@github.com:lousydropout/keyvault.git

@@ -116,7 +116,7 @@ describe("Password credentials", () => {
 
     const shortened = shorten(w);
     expect(shortened).toEqual(wExpected);
-    expect(shortened).not.toBeNull;
+    expect(shortened).not.toBeNull();
 
     if (shortened) {
       const recovered = recover(shortened);
@@ -138,7 +138,7 @@ describe("Password credentials", () => {
 
     const shortened = shorten(xDeleted);
     expect(shortened).toEqual(xExpected);
-    expect(shortened).not.toBeNull;
+    expect(shortened).not.toBeNull();
 
     if (shortened) {
       const recovered = recover(shortened);
@@ -370,7 +370,7 @@ describe("Credential Chain Reconstruction - Edge Cases", () => {
   it("should handle credentials with mixed types (only password creds are included)", () => {
     const passwordCred: PasswordCred = {
       version: CURRENT_VERSION,
-      id: parseInt("password1", 16),
+      id: 1,
       type: 0,
       timestamp: 1,
       url: "https://example.com",
@@ -381,13 +381,13 @@ describe("Credential Chain Reconstruction - Edge Cases", () => {
     };
     const keypairCred = {
       version: CURRENT_VERSION,
-      id: parseInt("keypair1", 16),
-      type: 1,
+      id: 2,
+      type: 1 as const,
       timestamp: 2,
       publicKey: "pubkey",
       privateKey: "privkey",
     };
-    const credsByUrl = getCredsByUrl([passwordCred, keypairCred as any]);
+    const credsByUrl = getCredsByUrl([passwordCred, keypairCred]);
     // Only password creds should be included
     expect(credsByUrl).toEqual({
       "https://example.com": [[passwordCred]],

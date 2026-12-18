@@ -1,3 +1,4 @@
+import type { Encrypted } from "@/utils/encryption";
 import { getHostname } from "@/utils/getHostname";
 import { base, astar, hardhat } from "viem/chains";
 import { afterEach, beforeEach, describe, expect, it, jest, spyOn } from "bun:test";
@@ -85,7 +86,7 @@ describe("getEntries chainId parameter", () => {
     const pubkey = "0x0000000000000000000000000000000000000001" as const;
 
     expect(await getEntries(pubkey, 0, 1, astar.id)).toEqual([{ iv: "1234567890123456", ciphertext: "ciphertext" }]);
-    expect(requests[0].url).toBe(getChainConfig(astar.id).apiUrl);
+    expect(requests[0].url).toBe(new URL(getChainConfig(astar.id).apiUrl).href);
     expect(requests[0].to.toLowerCase()).toBe(getChainConfig(astar.id).address.toLowerCase());
   });
 
@@ -94,7 +95,7 @@ describe("getEntries chainId parameter", () => {
     const pubkey = "0x0000000000000000000000000000000000000001" as const;
 
     expect(await getEntries(pubkey, 0, 1, base.id)).toEqual([{ iv: "1234567890123456", ciphertext: "ciphertext" }]);
-    expect(requests[0].url).toBe(getChainConfig(base.id).apiUrl);
+    expect(requests[0].url).toBe(new URL(getChainConfig(base.id).apiUrl).href);
     expect(requests[0].to.toLowerCase()).toBe(getChainConfig(base.id).address.toLowerCase());
   });
 
@@ -103,7 +104,7 @@ describe("getEntries chainId parameter", () => {
     const pubkey = "0x0000000000000000000000000000000000000001" as const;
 
     expect(await getEntries(pubkey, 0, 1, hardhat.id)).toEqual([{ iv: "1234567890123456", ciphertext: "ciphertext" }]);
-    expect(requests[0].url).toBe(getChainConfig(hardhat.id).apiUrl);
+    expect(requests[0].url).toBe(new URL(getChainConfig(hardhat.id).apiUrl).href);
     expect(requests[0].to.toLowerCase()).toBe(getChainConfig(hardhat.id).address.toLowerCase());
   });
 
@@ -124,7 +125,7 @@ describe("getNumEntries chainId parameter", () => {
 
     for (const chainId of [astar.id, base.id, hardhat.id]) {
       expect(await getNumEntries(pubkey, chainId)).toBe(1);
-      expect(requests.at(-1)?.url).toBe(getChainConfig(chainId).apiUrl);
+      expect(requests.at(-1)?.url).toBe(new URL(getChainConfig(chainId).apiUrl).href);
     }
   });
 
@@ -143,7 +144,7 @@ describe("updateEncrypteds chainId parameter", () => {
   it("should accept chainId as last parameter", async () => {
     const { updateEncrypteds } = await import("@/utils/getEntries");
     const pubkey = "0x0000000000000000000000000000000000000001" as const;
-    const encrypteds: any[] = [];
+    const encrypteds: Encrypted[] = [];
     const setNumEntries = jest.fn();
     const setEncrypteds = jest.fn();
 
@@ -154,10 +155,10 @@ describe("updateEncrypteds chainId parameter", () => {
     expect(requests.map((request) => request.functionName)).toEqual(["numEntries", "getEntries"]);
   });
 
-  it("should throw for invalid chain ID", async () => {
+  it("leaves an empty list unchanged if the chain is unsupported", async () => {
     const { updateEncrypteds } = await import("@/utils/getEntries");
     const pubkey = "0x0000000000000000000000000000000000000001" as const;
-    const encrypteds: any[] = [];
+    const encrypteds: Encrypted[] = [];
     const setNumEntries = jest.fn();
     const setEncrypteds = jest.fn();
 
@@ -171,8 +172,9 @@ describe("updateEncrypteds chainId parameter", () => {
       99999
     );
 
-    // setNumEntries should still be called with 0
     expect(setNumEntries).toHaveBeenCalledWith(0);
+    expect(setEncrypteds).not.toHaveBeenCalled();
+    expect(requests).toEqual([]);
   });
 });
 

@@ -9,7 +9,7 @@ import { authorize } from "./device";
 
 type Account = { owner: string; token: string };
 type Props = { setup?: boolean; name?: string; onConnect: (account: Account) => Promise<void> | void };
-const clientId = import.meta.env.VITE_GITHUB_CLIENT_ID;
+const clientId = import.meta.env.VITE_GITHUB_CLIENT_ID ?? "";
 export function Connect({ setup, name, onConnect }: Props) {
   const [token, setToken] = useState("");
   const [code, setCode] = useState("");

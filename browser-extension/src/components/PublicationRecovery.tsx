@@ -3,7 +3,6 @@ import { useBrowserStoreLocal } from "../hooks/useBrowserStore";
 import { getChainConfig, getDappUrlWithChain } from "../constants/chains";
 import { PUBKEY } from "../constants/hookVariables";
 import { browserJournal } from "../sync/browserJournal";
-import { publishToBrowser } from "../sync/browserPublication";
 import { fromIntent, type Outbox } from "../sync/publication";
 import { SyncProtocol, type Journal } from "../sync/protocol";
 import { Button } from "./ui/button";
@@ -32,6 +31,7 @@ export function PublicationRecovery({ cryptoKey }: { cryptoKey: CryptoKey | null
         ? new SyncProtocol(journal.scope, cryptoKey, browserJournal(journal.scope)) : undefined;
       const request = pending ?? (protocol && await fromIntent(protocol, job.id));
       if (!request) throw new Error("Unlock the journal first.");
+      const { publishToBrowser } = await import("../sync/browserPublication");
       await publishToBrowser(request, protocol);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Unable to check publication.");

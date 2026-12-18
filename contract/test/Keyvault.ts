@@ -1,6 +1,8 @@
-import { loadFixture } from "@nomicfoundation/hardhat-toolbox/network-helpers";
+import { describe, it } from "node:test";
 import { expect } from "chai";
-import hre from "hardhat";
+import { network } from "hardhat";
+
+const { ethers, networkHelpers } = await network.create();
 
 describe("Keyvault", function () {
   // We define a fixture to reuse the same setup in every test.
@@ -8,9 +10,9 @@ describe("Keyvault", function () {
   // and reset Hardhat Network to that snapshot in every test.
   async function deployKeyvaultFixture() {
     // Contracts are deployed using the first signer/account by default
-    const [owner, otherAccount] = await hre.ethers.getSigners();
+    const [owner, otherAccount] = await ethers.getSigners();
 
-    const Keyvault = await hre.ethers.getContractFactory("Keyvault");
+    const Keyvault = await ethers.getContractFactory("Keyvault");
     const keyvault = await Keyvault.deploy();
 
     return { keyvault, owner, otherAccount };
@@ -18,7 +20,7 @@ describe("Keyvault", function () {
 
   describe("Deployment", function () {
     it("Should store and retrieve an entry", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       const entry = "my secret entry";
       await keyvault.storeEntry(entry);
@@ -27,7 +29,7 @@ describe("Keyvault", function () {
     });
 
     it("Should store and retrieve multiple entries", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       const entries = ["entry1", "entry2", "entry3"];
       for (const entry of entries) {
@@ -39,7 +41,7 @@ describe("Keyvault", function () {
     });
 
     it("Should store and retrieve a public key", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       const pubkey = "my public key";
       await keyvault.storePubkey(pubkey);
@@ -50,7 +52,7 @@ describe("Keyvault", function () {
 
   describe("Edge Cases", function () {
     it("Should store entry with empty string", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       await keyvault.storeEntry("");
       expect(await keyvault.getEntry(owner.address, 0)).to.equal("");
@@ -58,7 +60,7 @@ describe("Keyvault", function () {
     });
 
     it("Should store entry with very long string", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       const longString = "a".repeat(10000);
       await keyvault.storeEntry(longString);
@@ -66,14 +68,14 @@ describe("Keyvault", function () {
     });
 
     it("Should return empty string for invalid index", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       expect(await keyvault.getEntry(owner.address, 0)).to.equal("");
       expect(await keyvault.getEntry(owner.address, 999)).to.equal("");
     });
 
     it("Should return empty array when startFrom >= numEntries", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       await keyvault.storeEntry("entry1");
       const result = await keyvault.getEntries(owner.address, 1, 10);
@@ -81,7 +83,7 @@ describe("Keyvault", function () {
     });
 
     it("Should return partial results when limit > available entries", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       await keyvault.storeEntry("entry1");
       await keyvault.storeEntry("entry2");
@@ -90,7 +92,7 @@ describe("Keyvault", function () {
     });
 
     it("Should handle pagination edge case: startFrom + limit > numEntries", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       await keyvault.storeEntry("entry1");
       await keyvault.storeEntry("entry2");
@@ -100,14 +102,14 @@ describe("Keyvault", function () {
     });
 
     it("Should store pubkey with empty string", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       await keyvault.storePubkey("");
       expect(await keyvault.pubKey(owner.address)).to.equal("");
     });
 
     it("Should store pubkey with very long string", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       const longPubkey = "x".repeat(5000);
       await keyvault.storePubkey(longPubkey);
@@ -117,7 +119,7 @@ describe("Keyvault", function () {
 
   describe("resetEntries", function () {
     it("Should reset numEntries to 0", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       await keyvault.storeEntry("entry1");
       await keyvault.storeEntry("entry2");
@@ -128,7 +130,7 @@ describe("Keyvault", function () {
     });
 
     it("Should allow storing new entries after reset", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       await keyvault.storeEntry("entry1");
       await keyvault.resetEntries();
@@ -139,10 +141,10 @@ describe("Keyvault", function () {
     });
 
     it("Should not affect entries from other accounts", async function () {
-      const { keyvault, owner, otherAccount } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner, otherAccount } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       await keyvault.storeEntry("owner entry");
-      await keyvault.connect(otherAccount).storeEntry("other entry");
+      await keyvault.connect(otherAccount).getFunction("storeEntry")("other entry");
 
       await keyvault.resetEntries();
 
@@ -154,7 +156,7 @@ describe("Keyvault", function () {
 
   describe("Pagination", function () {
     it("Should paginate with startFrom=0, limit=1", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       await keyvault.storeEntry("entry1");
       await keyvault.storeEntry("entry2");
@@ -165,7 +167,7 @@ describe("Keyvault", function () {
     });
 
     it("Should paginate with startFrom=1, limit=2", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       await keyvault.storeEntry("entry1");
       await keyvault.storeEntry("entry2");
@@ -176,7 +178,7 @@ describe("Keyvault", function () {
     });
 
     it("Should return empty array when limit=0", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       await keyvault.storeEntry("entry1");
       const result = await keyvault.getEntries(owner.address, 0, 0);
@@ -184,7 +186,7 @@ describe("Keyvault", function () {
     });
 
     it("Should handle pagination with startFrom beyond numEntries", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       await keyvault.storeEntry("entry1");
       const result = await keyvault.getEntries(owner.address, 10, 5);
@@ -192,7 +194,7 @@ describe("Keyvault", function () {
     });
 
     it("Should paginate through many entries", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       // Store 20 entries
       for (let i = 0; i < 20; i++) {
@@ -215,10 +217,10 @@ describe("Keyvault", function () {
 
   describe("Multiple Users", function () {
     it("Should store entries independently for different accounts", async function () {
-      const { keyvault, owner, otherAccount } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner, otherAccount } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       await keyvault.storeEntry("owner entry");
-      await keyvault.connect(otherAccount).storeEntry("other entry");
+      await keyvault.connect(otherAccount).getFunction("storeEntry")("other entry");
 
       expect(await keyvault.numEntries(owner.address)).to.equal(1);
       expect(await keyvault.numEntries(otherAccount.address)).to.equal(1);
@@ -227,21 +229,21 @@ describe("Keyvault", function () {
     });
 
     it("Should allow multiple users to store pubkeys independently", async function () {
-      const { keyvault, owner, otherAccount } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner, otherAccount } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       await keyvault.storePubkey("owner pubkey");
-      await keyvault.connect(otherAccount).storePubkey("other pubkey");
+      await keyvault.connect(otherAccount).getFunction("storePubkey")("other pubkey");
 
       expect(await keyvault.pubKey(owner.address)).to.equal("owner pubkey");
       expect(await keyvault.pubKey(otherAccount.address)).to.equal("other pubkey");
     });
 
     it("Should retrieve entries for specific account only", async function () {
-      const { keyvault, owner, otherAccount } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner, otherAccount } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       await keyvault.storeEntry("owner1");
       await keyvault.storeEntry("owner2");
-      await keyvault.connect(otherAccount).storeEntry("other1");
+      await keyvault.connect(otherAccount).getFunction("storeEntry")("other1");
 
       const ownerEntries = await keyvault.getEntries(owner.address, 0, 10);
       const otherEntries = await keyvault.getEntries(otherAccount.address, 0, 10);
@@ -253,7 +255,7 @@ describe("Keyvault", function () {
 
   describe("Gas Optimization", function () {
     it("Should handle single entry storage", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       const tx = await keyvault.storeEntry("single entry");
       // Transaction should be sent successfully
@@ -262,7 +264,7 @@ describe("Keyvault", function () {
     });
 
     it("Should handle multiple entries storage", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       const entries = ["entry1", "entry2", "entry3"];
       for (const entry of entries) {
@@ -274,7 +276,7 @@ describe("Keyvault", function () {
     });
 
     it("Should handle various entry sizes", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       await keyvault.storeEntry(""); // Empty
       await keyvault.storeEntry("a"); // Single character

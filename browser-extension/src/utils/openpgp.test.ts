@@ -19,7 +19,6 @@ describe("PGP Module Unit Tests", () => {
 
   let privateKey_2: PrivateKey;
   let publicKey_2: PublicKey;
-  let keyId_2: string;
 
   beforeAll(async () => {
     // Generate key pair before running tests
@@ -28,12 +27,9 @@ describe("PGP Module Unit Tests", () => {
     publicKey_1 = await importPublicKey(keyPair_1.publicKey);
     keyId_1 = keyPair_1.keyId;
 
-    console.log("publicKey_1: ", publicKey_1.armor());
-
     const keyPair_2 = await genKey();
     privateKey_2 = await importPrivateKey(keyPair_2.privateKey);
     publicKey_2 = await importPublicKey(keyPair_2.publicKey);
-    keyId_2 = keyPair_2.keyId;
   });
 
   test("should generate a valid key pair", async () => {

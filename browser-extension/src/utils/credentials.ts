@@ -1,3 +1,5 @@
+import { decodeEntry, type Scope } from "../sync/protocol";
+import { scopeForKey } from "../sync/vaultKeys";
 import { isOtp, type Otp } from "./otp";
 import { isPasskeyList, type Passkey } from "./passkeys";
 import { Encrypted, decrypt, encrypt } from "@/utils/encryption";
@@ -466,14 +468,13 @@ export const decryptEntry = async (
   cryptoKey: CryptoKey,
   encrypted: Encrypted,
   entryIndex: number = 0,
-  trustedScope?: import("../sync/protocol").Scope,
+  trustedScope?: Scope,
   strict = false
 ): Promise<DecryptEntryResult> => {
   try {
     if (encrypted.wire !== undefined) {
-      const { decodeEntry } = await import("../sync/protocol");
-      const scope = trustedScope ?? (await import("../sync/vaultKeys")).scopeForKey(cryptoKey)
-        ?? await (await import("../sync/browserJournal")).storedScope();
+      const scope = trustedScope ?? scopeForKey(cryptoKey)
+        ?? await (await import("../sync/storedScope")).storedScope();
       const { credential } = await decodeEntry(cryptoKey, scope, encrypted.wire);
       return { success: true, creds: [credential] };
     }

@@ -31,6 +31,8 @@ export const queryState = vi.fn((_seconds: number, reply: (state: string) => voi
 vi.mock("webextension-polyfill", () => ({ default: { get storage() { return storage; } } }));
 
 beforeEach(() => {
+  permission.mockReset();
+  queryState.mockReset();
   storage.local.clear();
   storage.session.clear();
   vi.stubGlobal("crypto", webcrypto);

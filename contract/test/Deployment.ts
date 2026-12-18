@@ -1,6 +1,8 @@
-import { loadFixture } from "@nomicfoundation/hardhat-toolbox/network-helpers";
+import { describe, it } from "node:test";
 import { expect } from "chai";
-import hre from "hardhat";
+import { network } from "hardhat";
+
+const { ethers, networkHelpers } = await network.create();
 
 /**
  * Deployment Verification Tests
@@ -11,8 +13,8 @@ import hre from "hardhat";
  */
 describe("Deployment Verification", function () {
   async function deployKeyvaultFixture() {
-    const [owner, user] = await hre.ethers.getSigners();
-    const Keyvault = await hre.ethers.getContractFactory("Keyvault");
+    const [owner, user] = await ethers.getSigners();
+    const Keyvault = await ethers.getContractFactory("Keyvault");
     const keyvault = await Keyvault.deploy();
 
     return { keyvault, owner, user };
@@ -20,14 +22,14 @@ describe("Deployment Verification", function () {
 
   describe("Contract Deployment", function () {
     it("should deploy contract with valid address", async function () {
-      const { keyvault } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       const address = await keyvault.getAddress();
       expect(address).to.match(/^0x[a-fA-F0-9]{40}$/);
     });
 
     it("should initialize with zero entries for any account", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       const numEntries = await keyvault.numEntries(owner.address);
       expect(numEntries).to.equal(0);
@@ -36,7 +38,7 @@ describe("Deployment Verification", function () {
 
   describe("Contract Interaction", function () {
     it("should store and retrieve a credential entry", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       const testCredential = JSON.stringify({
         name: "Test Site",
@@ -55,7 +57,7 @@ describe("Deployment Verification", function () {
     });
 
     it("should retrieve multiple credentials via getEntries", async function () {
-      const { keyvault, owner } = await loadFixture(deployKeyvaultFixture);
+      const { keyvault, owner } = await networkHelpers.loadFixture(deployKeyvaultFixture);
 
       const credentials = [
         JSON.stringify({ name: "Site A", url: "https://a.com" }),
@@ -83,7 +85,7 @@ describe("Deployment Verification", function () {
     it("should deploy via Ignition module pattern", async function () {
       // This test verifies the deployment pattern used by Hardhat Ignition
       // by deploying directly with the same contract factory approach
-      const Keyvault = await hre.ethers.getContractFactory("Keyvault");
+      const Keyvault = await ethers.getContractFactory("Keyvault");
       const keyvault = await Keyvault.deploy();
       await keyvault.waitForDeployment();
 
@@ -92,7 +94,7 @@ describe("Deployment Verification", function () {
 
       // Verify contract is functional after deployment
       const numEntries = await keyvault.numEntries(
-        (await hre.ethers.getSigners())[0].address
+        (await ethers.getSigners())[0].address
       );
       expect(numEntries).to.equal(0);
     });

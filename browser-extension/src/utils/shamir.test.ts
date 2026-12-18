@@ -30,6 +30,8 @@ test("properly deserializes metadata", () => {
   });
 });
 
+// This exercises all six orders with the real scrypt work factor. Coverage
+// instrumentation can take the combined run past Bun's five-second default.
 test("works with any 2 shards out of 3", () => {
   const shards = share({
     data: "Secret message",
@@ -51,7 +53,7 @@ test("works with any 2 shards out of 3", () => {
       reconstruct([parsed[i], parsed[j]], "correct horse battery staple")
     ).toBe("Secret message");
   });
-});
+}, 15_000);
 
 test("fails with incorrect password", () => {
   const shards = share({

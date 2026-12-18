@@ -104,3 +104,19 @@ it("shows an issued HOTP only for its saved revision and never advances on copy"
   view.rerender(<AuthenticatorCode cred={{ ...rows[1], timestamp: rows[1].timestamp + 1 }} />);
   expect(screen.queryByLabelText("Copy one-time code")).toBeNull();
 });
+
+it("removes the previous TOTP when generation fails and retries at the next interval", async () => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(29_999);
+  render(<AuthenticatorCode cred={{ ...login, otp: parseOtp(secret) }} />);
+  expect(await screen.findByText("755224")).toBeVisible();
+  vi.spyOn(crypto.subtle, "sign").mockRejectedValueOnce(new Error("unavailable"));
+  now.mockReturnValue(30_000);
+  fireEvent(document, new Event("visibilitychange"));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Code unavailable");
+  expect(screen.queryByText("755224")).toBeNull();
+  expect(screen.queryByLabelText("Copy one-time code")).toBeNull();
+  now.mockReturnValue(60_000);
+  fireEvent(document, new Event("visibilitychange"));
+  expect(await screen.findByText("359152")).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+});

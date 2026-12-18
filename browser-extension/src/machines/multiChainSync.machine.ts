@@ -1,3 +1,5 @@
+import { wireText } from "../../../shared/wire";
+import { getChainConfig } from "../constants/chains";
 import { setup, assign, fromPromise } from "xstate";
 import { discoverAccounts, ChainAccountInfo } from "@/utils/discoverAccounts";
 import { getChainWithMostEntries } from "@/utils/enabledChainsUtils";
@@ -158,8 +160,6 @@ const syncToChainActor = fromPromise<SyncOutput, SyncInput>(
     const { targetChainId, deltaEntries, address, numEntries } = input;
     if (deltaEntries.length) {
       const { publishToBrowser } = await import("../sync/browserPublication");
-      const { getChainConfig } = await import("../constants/chains");
-      const { wireText } = await import("../../../shared/wire");
       await publishToBrowser({
         id: crypto.randomUUID(), chainId: targetChainId, wallet: address,
         contract: getChainConfig(targetChainId).address, startIndex: numEntries,

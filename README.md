@@ -228,7 +228,7 @@ GitHub mode connects the browser extension directly to the GitHub REST API. The 
 
 ### GitHub only
 
-Install Bun and run these commands from the repository root.
+Use [Bun](https://bun.sh) and Node.js 24 LTS. Run these commands from the repository root.
 
 ```sh
 bun install --frozen-lockfile
@@ -239,7 +239,7 @@ bun run build
 Load `browser-extension/dist` as an unpacked extension and follow [GitHub vault setup](#github-vault). For Firefox, run `bun run build-firefox` and follow the [browser instructions](browser-extension/README.md).
 
 ### Blockchain development prerequisites
-- Node.js 18+ and bun
+- Node.js 24 LTS and Bun
 - [Foundry](https://book.getfoundry.sh/getting-started/installation) for local blockchain
 - MetaMask or compatible Web3 wallet
 - Firefox Developer Edition (for Firefox users) or Chromium-based browser (Chrome, Brave, etc.)
@@ -396,7 +396,7 @@ The contract appends encrypted entries. GitHub mode replaces a signed, encrypted
 cd contract
 bun run local:node      # Start local blockchain
 bun run local:deploy    # Deploy to localhost
-bun run hardhat console # Interactive contract debugging
+bun run hardhat console --network localhost # Interactive contract debugging
 ```
 
 ### Frontend Development
@@ -415,6 +415,14 @@ bun run local:chrome  # Developer build with localhost testing
 bun run build-firefox # Firefox archive
 bun test              # Run test suite
 ```
+
+### Dependency checks
+
+Install from the root `bun.lock` with `bun install --frozen-lockfile`. When updating packages, also refresh the root `package-lock.json` in a separate clean checkout with `npm install --package-lock-only --ignore-scripts`. Running `npm ci` in a Bun checkout replaces its installed dependencies.
+
+Use `bun audit --production` to check runtime packages and `bun audit` to include development tools. Run `npm audit --omit=dev` to check the production tree in the npm lockfile.
+
+The root Zod 4 dependency keeps the optional ABI validation peer on the patched release. Hardhat and its plugins still require Zod 3 for contract development. Track [the upstream advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) when updating Hardhat. The `ws` override keeps ethers and viem on a shared patched 8.x version.
 
 ### Testing
 
