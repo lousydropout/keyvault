@@ -1,4 +1,5 @@
 import { activeSite, type ActiveSite } from "../utils/activeSite";
+import { sessionExpired, sessionId } from "../utils/localVault";
 import { Fingerprint, LockKeyhole, Pencil, Trash2, UserRound } from "lucide-react";
 import { useState } from "react";
 import { CopyButton } from "@/components/CopyButton";
@@ -40,11 +41,15 @@ export function CredentialCard({ cred, tab }: {
       await withCurrentLogins((_, append) => append(deletePasswordCred(cred), cred));
     } catch { setError("Could not delete. Check for newer changes before retrying."); setDeleting(false); }
   }
-  async function fill() {
+  async function fill(event: React.MouseEvent<HTMLButtonElement>) {
     if (!canFill || tab?.id === undefined) return;
+    const button = event.currentTarget;
+    const session = sessionId();
     setError("");
     try {
       const current = await activeSite();
+      // The panel may have locked or closed while the tab answered.
+      if (!button.isConnected || session !== sessionId() || sessionExpired()) return;
       if (current.id !== tab.id || current.origin !== origin) throw new Error("Wrong site");
       await chrome.tabs.sendMessage(tab.id, {
         type: "FROM_EXTENSION", action: "fillCredentials", expectedOrigin: origin,

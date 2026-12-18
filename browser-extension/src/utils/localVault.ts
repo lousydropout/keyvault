@@ -7,12 +7,18 @@ import { generateKey, unwrapKey, wrapKey, base64ToBuffer, bufferToBase64 } from 
 
 export const HEADER = "localVaultV1";
 export const TIMED_ACCESS = "keyvaultTimedAccess";
-const fields = ["githubPrimaryV1", "automaticCacheV1", "syncSigningV1", "publicationV1", "syncJournalV1", "jwk", "pendingCreds", "credsByUrl", "credentials", "keypairs",
+const fields = ["localContactsV1", "githubPrimaryV1", "automaticCacheV1", "syncSigningV1", "publicationV1", "syncJournalV1", "jwk", "pendingCreds", "credsByUrl", "credentials", "keypairs",
   "secretShares", "private_key", "githubRepos", "credToBeEdited"];
 export const protectedField = (key: string) => fields.includes(key);
 type PasswordHeader = { version: 1; password: string; recovery: string; id?: string; frequency?: Exclude<Frequency, "device">; proof?: Box };
 type Header = PasswordHeader | { version: 2; id: string; frequency: "device"; proof: Box };
 type Box = { sealed: 1; iv: string; data: string };
+// The shared writer must reject new fields until their storage policy is explicit.
+// "encrypteds" already contains the wallet's encrypted wire envelopes.
+const metadata = new Set(["step", "pubkey", "chainId", "enabledChainIds", "numEntries", "devMode",
+  "modified", "modifiedEncrypteds", "encrypteds", "passkeyMode", "passkeyPopup"]);
+// Only accept immutable boxes produced for this field during this session.
+const prepared = new WeakMap<Box, { field: string; session: number }>();
 const vaultLock = "keyvault:local-vault";
 type OpenVault = { key: CryptoKey; header: Header; start: number };
 let active: OpenVault | null = null;
@@ -50,7 +56,10 @@ async function open(key: CryptoKey, field: string, value: unknown) {
 }
 export async function protect(field: string, value: unknown) {
   if (!active || sessionExpired()) throw new Error("Vault locked");
-  return seal(active.key, field, value);
+  const session = sessionId();
+  const box = Object.freeze(await seal(active.key, field, value));
+  prepared.set(box, { field, session });
+  return box;
 }
 export async function reveal(field: string, value: unknown) {
   if (!active || sessionExpired()) throw new Error("Vault locked");
@@ -73,9 +82,18 @@ async function checkSession(session: number) {
 
 export function saveVaultData(area: "local" | "session", values: Record<string, unknown>) {
   const session = sessionId();
+  const updates = { ...values };
   return navigator.locks.request(vaultLock, async () => {
     await checkSession(session);
-    await browser.storage[area].set(values);
+    for (const [field, value] of Object.entries(updates)) {
+      if (protectedField(field)) {
+        const record = prepared.get(value as Box);
+        if (record?.field !== field || record.session !== session) throw new Error("Expected protected vault data");
+      } else if (typeof value !== "string" || !(area === "session" ? field === "view" : metadata.has(field))) {
+        throw new Error("Unclassified storage field");
+      }
+    }
+    await browser.storage[area].set(updates);
   });
 }
 

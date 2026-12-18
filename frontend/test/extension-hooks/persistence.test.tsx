@@ -93,27 +93,27 @@ describe("mounted extension persistence", () => {
     await migrate();
     let finish!: () => void;
     storage.writeGate = () => new Promise<void>((resolve) => { finish = resolve; });
-    const { result } = renderHook(() => useBrowserStoreLocal<string[]>("pending", []));
+    const { result } = renderHook(() => useBrowserStoreLocal<string[]>("enabledChainIds", []));
     await waitFor(() => expect(result.current[2]).toBe(true));
     let write!: Promise<void>;
     await act(async () => { write = result.current[1](["new"]); });
     expect(result.current[0]).toEqual([]);
-    expect(storage.values.pending).toBeUndefined();
+    expect(storage.values.enabledChainIds).toBeUndefined();
     await act(async () => { finish(); await write; });
     expect(result.current[0]).toEqual(["new"]);
   });
 
   it("preserves saved state on failure and allows a subsequent retry", async () => {
     await migrate();
-    storage.values.pending = JSON.stringify(["existing"]);
-    const { result } = renderHook(() => useBrowserStoreLocal<string[]>("pending", []));
+    storage.values.enabledChainIds = JSON.stringify(["existing"]);
+    const { result } = renderHook(() => useBrowserStoreLocal<string[]>("enabledChainIds", []));
     await waitFor(() => expect(result.current[2]).toBe(true));
     storage.writeGate = async () => { throw new Error("Quota exceeded"); };
     await act(async () => {
       await expect(result.current[1]((previous) => [...previous, "new"])).rejects.toThrow("Quota exceeded");
     });
     expect(result.current[0]).toEqual(["existing"]);
-    expect(JSON.parse(storage.values.pending as string)).toEqual(["existing"]);
+    expect(JSON.parse(storage.values.enabledChainIds as string)).toEqual(["existing"]);
     expect(result.current[3]?.message).toBe("Quota exceeded");
     storage.writeGate = undefined;
     await act(async () => { await result.current[1]((previous) => [...previous, "new"]); });
@@ -123,23 +123,23 @@ describe("mounted extension persistence", () => {
 
   it("rejects writes when cross-context locking is unavailable", async () => {
     Object.defineProperty(navigator, "locks", { configurable: true, value: undefined });
-    const { result } = renderHook(() => useBrowserStoreLocal<string[]>("pending", []));
+    const { result } = renderHook(() => useBrowserStoreLocal<string[]>("enabledChainIds", []));
     await waitFor(() => expect(result.current[2]).toBe(true));
     await act(async () => {
       await expect(result.current[1](["new"])).rejects.toThrow("Web Locks");
     });
-    expect(storage.values.pending).toBeUndefined();
+    expect(storage.values.enabledChainIds).toBeUndefined();
     expect(result.current[0]).toEqual([]);
   });
 
   it("does not overwrite a change event with an older initial read", async () => {
     let finish!: () => void;
-    storage.values.pending = JSON.stringify(["old"]);
+    storage.values.enabledChainIds = JSON.stringify(["old"]);
     storage.readGate = () => new Promise<void>((resolve) => { finish = resolve; });
-    const { result } = renderHook(() => useBrowserStoreLocal<string[]>("pending", []));
+    const { result } = renderHook(() => useBrowserStoreLocal<string[]>("enabledChainIds", []));
     await act(async () => {
-      storage.values.pending = JSON.stringify(["new"]);
-      storage.listeners.forEach((listener) => listener({ pending: { newValue: storage.values.pending } }, "local"));
+      storage.values.enabledChainIds = JSON.stringify(["new"]);
+      storage.listeners.forEach((listener) => listener({ enabledChainIds: { newValue: storage.values.enabledChainIds } }, "local"));
       finish();
     });
     expect(result.current[0]).toEqual(["new"]);
@@ -147,20 +147,20 @@ describe("mounted extension persistence", () => {
   });
   it("preserves two functional additions made in one render", async () => {
     await migrate();
-    const { result } = renderHook(() => useBrowserStoreLocal<string[]>("pending", []));
+    const { result } = renderHook(() => useBrowserStoreLocal<string[]>("enabledChainIds", []));
     await waitFor(() => expect(result.current[2]).toBe(true));
     await act(async () => {
       result.current[1]((previous) => [...previous, "first"]);
       result.current[1]((previous) => [...previous, "second"]);
     });
     expect(result.current[0]).toEqual(["first", "second"]);
-    expect(JSON.parse(storage.values.pending as string)).toEqual(["first", "second"]);
+    expect(JSON.parse(storage.values.enabledChainIds as string)).toEqual(["first", "second"]);
   });
 
   it("preserves additions from two mounted consumers before change events arrive", async () => {
     await migrate();
-    const first = renderHook(() => useBrowserStoreLocal<string[]>("pending", []));
-    const second = renderHook(() => useBrowserStoreLocal<string[]>("pending", []));
+    const first = renderHook(() => useBrowserStoreLocal<string[]>("enabledChainIds", []));
+    const second = renderHook(() => useBrowserStoreLocal<string[]>("enabledChainIds", []));
     await waitFor(() => {
       expect(first.result.current[2]).toBe(true);
       expect(second.result.current[2]).toBe(true);
@@ -169,18 +169,18 @@ describe("mounted extension persistence", () => {
       first.result.current[1]((previous) => [...previous, "first"]);
       second.result.current[1]((previous) => [...previous, "second"]);
     });
-    expect(JSON.parse(storage.values.pending as string)).toEqual(["first", "second"]);
+    expect(JSON.parse(storage.values.enabledChainIds as string)).toEqual(["first", "second"]);
     expect(first.result.current[0]).toEqual(["first", "second"]);
     expect(second.result.current[0]).toEqual(["first", "second"]);
   });
 
   it("restores a persisted revision after unmount and remount", async () => {
     await migrate();
-    const first = renderHook(() => useBrowserStoreLocal<string[]>("pending", []));
+    const first = renderHook(() => useBrowserStoreLocal<string[]>("enabledChainIds", []));
     await waitFor(() => expect(first.result.current[2]).toBe(true));
     await act(async () => first.result.current[1](["saved-locally"]));
     first.unmount();
-    const second = renderHook(() => useBrowserStoreLocal<string[]>("pending", []));
+    const second = renderHook(() => useBrowserStoreLocal<string[]>("enabledChainIds", []));
     await waitFor(() => expect(second.result.current[2]).toBe(true));
     expect(second.result.current[0]).toEqual(["saved-locally"]);
   });

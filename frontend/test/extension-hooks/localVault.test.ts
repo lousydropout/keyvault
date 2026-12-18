@@ -16,6 +16,30 @@ const password = "example local passphrase";
 const header = () => local[HEADER] as { id: string; password: string; recovery: string; frequency: Frequency };
 const create = (choice: Frequency, code = newRecoveryCode()) => unlockVault("create", password, code, choice);
 
+it("rejects accidental plaintext, forged boxes and unclassified writes before persisting any field", async () => {
+  await create("device");
+  for (const field of ["credentials", "pendingCreds", "localContactsV1", "githubPrimaryV1", "keypairs", "jwk"]) {
+    await expect(saveVaultData("local", { step: "3", [field]: "secret" })).rejects.toThrow("protected");
+    expect(local[field]).toBeUndefined();
+  }
+  expect(local.step).toBeUndefined();
+  await expect(saveVaultData("local", { futureLogins: "secret" })).rejects.toThrow("Unclassified");
+  await expect(saveVaultData("session", { credToBeEdited: "secret" })).rejects.toThrow("protected");
+  await expect(saveVaultData("local", { jwk: { sealed: 1, data: "secret" } })).rejects.toThrow("protected");
+});
+
+it("accepts only boxes for the same field and unlock, even when the vault key has not changed", async () => {
+  await create("device");
+  const box = await protect("localContactsV1", "private phonebook");
+  await expect(saveVaultData("local", { pendingCreds: box })).rejects.toThrow("protected");
+  await saveVaultData("local", { localContactsV1: box });
+  expect(JSON.stringify(local)).not.toContain("private phonebook");
+  closeVault();
+  expect(await resumeVault()).toBe("open");
+  expect(await reveal("localContactsV1", local.localContactsV1)).toBe("private phonebook");
+  await expect(saveVaultData("local", { localContactsV1: box })).rejects.toThrow("protected");
+});
+
 it("offers setup only for an empty profile and refuses to replace an existing vault", async () => {
   expect(await hasVault()).toBe(false);
   expect(await resumeVault()).toBe("create");

@@ -74,6 +74,88 @@ async function update(value) {
   await btn("Change protection").waitFor();
 }
 const header = () => panel.evaluate(async () => (await chrome.storage.local.get("localVaultV1")).localVaultV1);
+
+// Exercise the shipped isolated world with a synthetic site. The test debugger
+// only selects a context, and the reads themselves use that context's APIs.
+async function checkCredentialBoundary() {
+  const site = await context.newPage();
+  const devtools = await context.newCDPSession(site);
+  const worlds = new Set();
+  devtools.on("Runtime.executionContextCreated", ({ context }) => {
+    if (context.auxData?.type === "isolated") worlds.add(context.id);
+  });
+  devtools.on("Runtime.executionContextsCleared", () => worlds.clear());
+  await devtools.send("Runtime.enable");
+  await site.route("https://**/*", route => route.fulfill({
+    contentType: "text/html",
+    body: '<form><input autocomplete="username"><input type="password"></form>',
+  }));
+  await site.goto("https://studio.example/login");
+  await site.bringToFront();
+  await btn("Fill").waitFor();
+  await panel.evaluate(() => chrome.storage.session.set({ boundaryTest: "session-only" }));
+  const id = new URL(address).host;
+  assert.equal(await site.evaluate(() => localStorage.getItem("pendingCreds")), null);
+  assert.equal(await site.evaluate(() => typeof window.chrome?.storage), "undefined");
+  let checked = false;
+  for (const contextId of worlds) {
+    const evaluate = async expression => {
+      const { result, exceptionDetails } = await devtools.send("Runtime.evaluate", {
+        expression, contextId, awaitPromise: true, returnByValue: true,
+      });
+      assert(!exceptionDetails, "Could not check the isolated context");
+      return result.value;
+    };
+    if (await evaluate("globalThis.chrome?.runtime?.id") !== id) continue;
+    for (const area of ["local", "session"]) {
+      const denied = await evaluate(`(async () => {
+        const area = chrome.storage?.${area};
+        if (!area) return true;
+        try { await area.get(null); return false; }
+        catch (error) { return /access|permission/i.test(error.message); }
+      })()`);
+      assert(denied, "Content script could read " + area + " storage");
+    }
+    checked = true;
+  }
+  assert(checked, "Keyvault's content script was not inspected");
+  await panel.evaluate(() => chrome.storage.session.remove("boundaryTest"));
+  const input = site.locator('[type="password"]');
+  assert.equal(await input.inputValue(), "");
+  await btn("Fill").evaluate(button => button.click());
+  await site.waitForFunction(() => document.querySelector('[type="password"]').value !== "");
+  assert.equal(await input.inputValue(), "fictional password");
+  await site.goto("https://other.studio.example/login");
+  await btn("Fill").waitFor({ state: "hidden" });
+  assert.equal(await input.inputValue(), "");
+  await site.goto("https://studio.example/login");
+  await btn("Fill").waitFor();
+  // Pause the active-site response to reproduce a lock during a fill.
+  await btn("Fill").evaluate(async button => {
+    const send = chrome.tabs.sendMessage.bind(chrome.tabs);
+    let arrived;
+    const waiting = new Promise(resolve => { arrived = resolve; });
+    const hold = new Promise(resolve => { window.releaseOrigin = resolve; });
+    window.fillRequests = 0;
+    chrome.tabs.sendMessage = async (tab, message, options) => {
+      if (message.action === "fillCredentials") window.fillRequests++;
+      const reply = await send(tab, message, options);
+      if (message.action === "readOrigin") { arrived(); await hold; }
+      return reply;
+    };
+    button.click();
+    await waiting;
+  });
+  await btn("Lock vault").evaluate(button => button.click());
+  await text("Unlock Keyvault");
+  await panel.evaluate(() => window.releaseOrigin());
+  assert.equal(await panel.evaluate(() => window.fillRequests), 0);
+  assert.equal(await input.inputValue(), "");
+  await site.close();
+  await panel.reload();
+  await unlock();
+  console.log("PASS page and content-script storage isolation, exact-origin fill and cancellation on lock");
+}
 try {
   await start();
   const manifest = await worker.evaluate(() => chrome.runtime.getManifest());
@@ -131,6 +213,7 @@ try {
   await start();
   await panel.goto(address);
   await text("alex@studio.example");
+  await checkCredentialBoundary();
   await panel.evaluate(() => {
     const now = Date.now();
     Date.now = () => now + 3_600_001;
