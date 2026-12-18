@@ -1,5 +1,9 @@
 # KeyVault Browser extension
 
+[User guide](../docs/guide/keyvault-user-guide.md) · [Privacy policy](../PRIVACY.md) · [Chrome permissions](../README.md#what-chrome-can-access)
+
+Use `bun run build` for the Chrome release. Use `bun run local:chrome` for the localhost wallet, SQLite test server or optional OAuth device flow. Both write to `dist/`. Rebuild the release after running development tests.
+
 ## Authenticator codes and passkeys
 
 See the [setup, sign-in and backup guide](../README.md#authenticator-codes-and-passkeys) for step-by-step instructions.
@@ -13,7 +17,7 @@ The panel binds each request to the active top-level HTTPS origin, checks the re
 
 After local setup, choose **Use GitHub** for wallet-free creation and restore. To move the current vault, use **Settings → Move vault to GitHub**. Follow the [repository setup, sync and restore instructions](../README.md#github-vault). If a GitHub tab fails to open, choose **Copy link** or follow the [manual steps](../README.md#if-a-github-tab-does-not-open). Create the private repo on GitHub first, then choose **My private repo is ready**. Select **Only select repositories** and pick just the vault repo. Under **Permissions → Repositories → Add permissions**, search for **Contents**, check it and close the menu. Set **Access** on the Contents row to **Read and write**. Leave the required Metadata permission at **Read-only**. GitHub should show **Repositories 2** and **Account 0**. Leave Administration off. Keep the vault backup JSON outside the repository.
 
-For optional [GitHub OAuth device sign-in](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow), register an OAuth app with device flow enabled. Build with `VITE_GITHUB_CLIENT_ID=YOUR_PUBLIC_CLIENT_ID bun run build` from this directory. Never put a client secret in an extension. The device flow requests the broad `repo` scope. For single-repository access, use a fine-grained token. Reconnect when access expires.
+For optional [GitHub OAuth device sign-in](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow), register an OAuth app with device flow enabled. Build with `VITE_GITHUB_CLIENT_ID=YOUR_PUBLIC_CLIENT_ID bun run local:chrome` from this directory. Never put a client secret in an extension. The device flow requests the broad `repo` scope. For single-repository access, use a fine-grained token. Reconnect when access expires.
 
 To test a restore in the same browser, first verify sync and download the vault backup file. **Settings → Log out** erases local Keyvault data, including unsynced edits and saved tokens. Follow the [logout and GitHub restore guide](../README.md#log-out-and-test-a-github-restore). Use **Lock vault** to keep the local copy.
 
@@ -122,7 +126,7 @@ Then, to install the add-on,
 2. Ensure that `Developer mode` is `enabled`.
 3. Click on `Load unpacked` and select the `keyvault/browser-extension/dist/` directory.
 
-For an existing installation, [upgrade the same unpacked folder](../README.md#upgrading-an-unpacked-extension) and use **Reload**. Verify **v0.4.5** in the panel before setting up a passphrase. Keep your recovery code and vault backup separately. A previous build cannot read migrated storage.
+For an existing installation, [upgrade the same unpacked folder](../README.md#upgrading-an-unpacked-extension) and use **Reload**. Verify **v0.4.6** in the panel before setting up a passphrase. Keep your recovery code and vault backup separately. A previous build cannot read migrated storage.
 
 ## Credential Storage Architecture
 
@@ -225,89 +229,14 @@ When user clicks "Push":
 | `side_panel/sync.tsx` | Passes `encrypteds`, `pendingCreds`, and `cryptoKey` to MultiChainSync |
 | `components/MultiChainSync.tsx` | Encrypts `pendingCreds` on push, calculates sync status |
 | `machines/multiChainSync.machine.ts` | XState machine for sync status discovery and push |
-| `side_panel/addCred.tsx` | Adds new credentials to `pendingCreds` |
+| `side_panel/loginForm.tsx` | Adds new credentials to `pendingCreds` |
 | `side_panel/main.tsx` | Provides `cryptoKey` to Sync page |
 | `utils/credentials.ts` | `encryptEntries()` - encrypts Cred[] into Encrypted |
 
-## Process for transmitting data from React app to chrome extension side panel
+## How Chrome pages and the side panel communicate
 
-### Process Overview
+The active tab supplies its origin through an isolated top-frame script. The panel uses the tab ID and origin to decide whether a login matches. **Fill** checks the active site again and the receiving script checks the expected HTTPS origin before writing to fields. Site matching does not require the full tab URL, title or a list of visited pages.
 
-1. **React App Sends Data**: The React app sends data (e.g., ciphertext) to the extension's content script using `window.postMessage`. This is triggered by a user action, such as clicking a submit button.
+Passkey messages use a port opened for the selected top frame. The panel verifies the origin, request and local passphrase. The wallet bridge checks the configured origin and correlates replies with the pending publication ID. The extension checks chain confirmation separately.
 
-   ```jsx
-   // Inside the React app
-   const sendData = (ciphertext) => {
-     window.postMessage(
-       { type: "FROM_PAGE", ciphertext },
-       window.location.origin
-     );
-   };
-   ```
-
-2. **Content Script Receives Data**: The extension's content script listens for messages from the page. Upon receiving a message, it verifies the origin to ensure security, then sends the data to the background script or directly updates `chrome.storage.local`, depending on your architecture.
-
-   ```javascript
-   // Inside the content script
-   window.addEventListener("message", (event) => {
-     if (
-       event.origin === window.location.origin &&
-       event.data.type === "FROM_PAGE"
-     ) {
-       chrome.runtime.sendMessage({ ciphertext: event.data.ciphertext });
-     }
-   });
-   ```
-
-3. **Background Script / Storage Update**: The background script listens for messages from the content script and updates `chrome.storage.local` with the received data. Alternatively, the content script might update the storage directly.
-
-   ```javascript
-   // Inside the background script or content script
-   chrome.runtime.onMessage.addListener((message) => {
-     if (message.ciphertext) {
-       chrome.storage.local.set({ ciphertext: message.ciphertext });
-     }
-   });
-   ```
-
-### Custom Hook for Side Panel
-
-The `useBrowserStore` custom hook abstracts interactions with `browser.storage.local` (using webextension-polyfill), enabling components (like those in the side panel) to easily get and set stored values. It also listens for changes in storage to update the component state in real time.
-
-- **Hook Definition**: The hook uses `useState` to manage local state, `useEffect` to fetch the initial value from storage, another `useEffect` to listen for storage changes, and a final `useEffect` to update storage when the state changes.
-
-  ```typescript
-  function useBrowserStore<T>(key: string, defaultValue: T, persist: boolean = false) {
-    const [value, setValue] = useState<T>(defaultValue);
-
-    // Fetch initial value from storage
-    // Listen for storage changes  
-    // Update storage when the state changes
-
-    return [value, setValue, hasLoaded];
-  }
-  ```
-
-- **Real-Time Updates**: Includes logic to listen for changes in `browser.storage.local` or `browser.storage.session` using `browser.storage.onChanged.addListener`, ensuring that the component state reflects the latest stored values.
-- **Persistence Options**: Supports both session storage (default) and local storage via the `persist` parameter.
-
-### Graceful Error Handling with Promises
-
-When sending messages within the extension (e.g., from content script to background script or from the React app through a direct `chrome.runtime.sendMessage` call), use promise-based error handling to gracefully handle situations where the receiving end isn't available.
-
-```javascript
-chrome.runtime.sendMessage({ ciphertext }).catch((error) => {
-  console.log(
-    "Receiving end does not exist, message will be processed when available."
-  );
-});
-```
-
-### Putting It All Together
-
-- The React app sends user input to the content script.
-- The content script forwards this input to the background script or directly to storage.
-- The side panel uses the `useBrowserStore` hook to automatically fetch and display the stored data. The hook also ensures the side panel's state stays updated with any changes in storage, offering a reactive UI without manual refreshes.
-- Error handling mechanisms are in place to ensure the extension behaves gracefully, even when parts of it are not active or available.
-
-This process outlines a robust method for data transmission in a Chrome extension, leveraging modern React practices and Chrome's extension capabilities to create a seamless user experience.
+The Chrome service worker enables the side panel and restricts local storage access to trusted extension contexts. Content scripts cannot read the vault directly. See [Chrome release verification](../docs/releases/chrome-0.4.6.md) for the permission inventory and review steps.

@@ -2,6 +2,14 @@
 
 Keyvault encrypts your logins in the browser. Choose a [private GitHub repository](#github-vault) or a blockchain for storage. GitHub works without a wallet, smart contract, sync server or database account. The extension can also [generate TOTP and HOTP codes and create or use passkeys](#authenticator-codes-and-passkeys).
 
+[Chrome user guide](docs/guide/keyvault-user-guide.md) · [PDF guide](output/pdf/keyvault-user-guide.pdf) · [Restore after logout](#restore-on-another-device) · [Privacy policy](PRIVACY.md)
+
+## What Chrome can access
+
+The v0.4.6 release uses `storage` for local and session data, `sidePanel` for the vault and `https://api.github.com/*` for repository operations. It has no `tabs`, `activeTab`, externally connectable pages or HTTP matches. Chrome may still warn that Keyvault can read and change data on websites. Its packaged scripts run on top-level HTTPS pages so the unlocked panel can match the active origin, fill a login you select and handle passkeys when enabled for that tab. The extension does not save a browsing history.
+
+The host permission list is not a list of all network destinations. Blockchain mode contacts network providers and can use an HTTPS sync server you choose. See the [privacy policy](PRIVACY.md) for what is sent, retained and deleted. The Chrome release excludes developer-only localhost access and optional GitHub OAuth device sign-in.
+
 ## Local vault and recovery
 
 The passphrase unlocks the local copy of your vault. On first setup, Keyvault encrypts your saved logins, pending changes, vault key and GitHub settings (including the access token) in this browser. It retains the key used for existing encrypted backups. Protecting this browser alone does not upload anything. Your existing storage choice stays in place until you explicitly switch.
@@ -14,7 +22,7 @@ For a new device, keep your [vault backup](docs/reviews/2026-12-13-vault-secret.
 
 1. Keep a current copy of your vault key and an encrypted credential export. A backup of the extension folder contains program files only.
 2. In Chrome, check **Extensions → Keyvault → Details → Loaded from**. Rebuild or copy the Chrome build into that same folder. Close other Keyvault panels, click **Reload** on the existing extension and refresh any open sign-in pages. Loading a separate worktree as a new extension can open a separate vault.
-3. Look for **Keyvault v0.4.5** in the panel. When upgrading from unprotected storage, **Protect this browser** asks for a local passphrase of at least 15 characters. Use the eye beside each field to check what you typed. Reveal or copy the recovery code, save it privately and select **Encrypt local vault**. If you close setup before submitting, save the new code shown the next time you open the panel. Older builds cannot open this encrypted storage. Avoid downgrading in place.
+3. Look for **Keyvault v0.4.6** in the panel. When upgrading from unprotected storage, **Protect this browser** asks for a local passphrase of at least 15 characters. Use the eye beside each field to check what you typed. Reveal or copy the recovery code, save it privately and select **Encrypt local vault**. If you close setup before submitting, save the new code shown the next time you open the panel. Older builds cannot open this encrypted storage. Avoid downgrading in place.
 4. Open **Vault → All** to find your logins. Search checks sites, usernames and notes. **This site** and **Fill** require an exact HTTPS origin. If you have older entries saved as hostnames, use the pencil to edit the website to its full, verified HTTPS address. The panel locks after five minutes of inactivity or when you select **Lock vault**.
 
 ## GitHub vault
@@ -68,9 +76,15 @@ For a temporary lock, choose **Lock vault**. To stop syncing and keep the local 
 
 ### Restore on another device
 
-1. Install Keyvault in a fresh profile and protect the browser with a local passphrase. This can differ from the original browser’s passphrase.
-2. Choose **Use GitHub → Restore**. Connect the GitHub account that owns the repo with a repository token, enter its name and choose **Check repository**.
-3. Select the original vault backup JSON from **Settings → Download vault backup**, then **Restore from GitHub**. The extension downloads, verifies and decrypts the history locally. Check **Vault → All** for your logins.
+Use these steps after **Log out** or on a new device. If the panel says **Unlock Keyvault**, your local vault still exists. Unlock it with that browser’s passphrase or use its recovery code.
+
+1. On **Protect this browser**, set a local passphrase of at least 15 characters and save the new recovery code. Check the box and select **Encrypt local vault**. Skip this step if you already see **Choose your storage**.
+2. Choose **Use GitHub → Restore**. Leave the existing private repository in place. Use a valid token for that repo or [make a new fine-grained token](#set-up-or-move-a-vault) with **Contents → Read and write** for that repo alone.
+3. Paste the token in **Repository token** and choose **Connect GitHub**. Verify the owner, enter the repository name alone (for example `keyvault`) and select **Check repository**.
+4. Under **Choose your vault backup**, select the original `keyvault_backup.json` or legacy `encryption_key.json`. If another browser still opens the vault, get a fresh copy there via **Settings → Download vault backup**. Keep that browser intact.
+5. Select **Restore from GitHub**. Keyvault reads `keyvault-v1.json` from the repo and verifies and decrypts the history locally. Check **Vault → All** for a recent login and **Sync → Verified on GitHub** before retiring the old copy.
+
+A dated `keyvault_credentials_*.encrypted.json` is a separate login export. Use **Settings → Import CSV or encrypted JSON** with the matching vault key to recover missing entries. Import skips existing website and username pairs. The repository file, login export, passphrase and recovery code cannot replace the private key file.
 
 For an older, manual GitHub backup, select **Import an older backup with numbered .enc files** before checking the repo. Select the matching key file and choose **Import and start sync**. Keyvault keeps the originals and creates the signed vault file. Compare the restored entries with a trusted copy because older backups may be incomplete.
 
@@ -140,7 +154,7 @@ While the panel is open and unlocked, Keyvault exchanges signed, encrypted edits
 
 ### Try it on one computer
 
-1. Use a disposable Chromium profile. Load the unpacked extension, enter a test wallet address and create a new vault. Save the **vault backup** separately for the second profile. Use fake logins only. The first transfer links this profile to the server URL and wallet.
+1. Run `bun run local:chrome` in `browser-extension` for the developer build. In a disposable Chromium profile, load the unpacked extension, enter a test wallet address and create a new vault. Save the **vault backup** separately for the second profile. Use fake logins only. The first transfer links this profile to the server URL and wallet.
 2. Open **Sync → Set up automatic sync → Local test → Download setup file**. Save the signed public file as `~/Downloads/keyvault-cache-policy.json`. It authorizes the test vault and extension. Never send the private vault backup to the server.
 3. From the root of this checkout with Bun and the project dependencies installed, run the following command. Leave it running.
 
@@ -156,7 +170,7 @@ Choose **Turn off** in each test profile, then press Ctrl+C in the terminal. Thi
 
 ### Connect to a server you already have
 
-Choose **Sync → Set up automatic sync → Existing server**. Ask the operator for the HTTPS URL ending in `/sync`. They need the signed public setup file from **Setting up the server yourself?** to authorize your extension and vault. Select **Enable sync**. A second device needs its extension origin authorized too. The bundled test launcher accepts one origin at a time.
+Choose **Sync → Set up automatic sync**. In the developer build, select **Existing server**. Ask the operator for the HTTPS URL ending in `/sync`. They need the signed public setup file from **Setting up the server yourself?** to authorize your extension and vault. Select **Enable sync**. A second device needs its extension origin authorized too. The bundled test launcher accepts one origin at a time.
 
 The server operator chooses the storage backend. A hosted service can use Turso. Only the operator needs database credentials. Do not paste a database token, repository URL or wallet website into the server field. **Turn off** stops future checks in this profile and leaves existing server copies in place.
 
@@ -254,9 +268,7 @@ Load `browser-extension/dist` as an unpacked extension and follow [GitHub vault 
    ```
 
 ### Production Usage
-- Frontend: Access the deployed frontend at your production URL
-- Network: Ensure wallet is connected to Astar network
-- Extension: Load the production build of the browser extension
+Build Chrome with `bun run build` in `browser-extension`. Choose [GitHub](#github-vault) for wallet-free sync. For blockchain publication, connect the same wallet on [the wallet site](https://dapp.blockchainkeyvault.com) and select the matching Astar or Base network. See [Publish to a blockchain](docs/guide/keyvault-user-guide.md#publish-to-a-blockchain).
 
 ## Project Structure
 
@@ -272,7 +284,7 @@ Keyvault encrypts revisions locally and syncs them through the storage provider 
 ### Security Approach
 - **Client-Side Encryption**: All encryption/decryption occurs in the browser extension using AES-GCM
 - **Revision history** retains earlier encrypted changes. GitHub mode checks for concurrent edits and rollback against the local checkpoint.
-- **Public Key Infrastructure**: Enables secure sharing of credentials between users
+- **OpenPGP** supports signed, encrypted messages between wallet addresses in blockchain mode.
 - **Blockchain publication** requires wallet approval. GitHub mode uses repository authorization instead.
 
 ## Data Structure and Storage
@@ -322,21 +334,17 @@ The system also supports:
 - **New Credentials**: Get a new randomly generated `id`
 - **Updated Credentials**: Keep the same `id` but get a new `timestamp`
 - **Deleted Credentials**: Create a deletion record with the same `id` and `isDeleted: true`
-```
 
-### Storage Process
+### Blockchain Storage Process
 1. **Compression**: Credentials are shortened using the `createKeyShortener` utility, which converts objects to compact arrays by removing keys and trimming trailing null/undefined values
 2. **Bundling**: Multiple shortened credentials are bundled together into arrays
 3. **Serialization**: Bundles are serialized using MessagePack for efficient binary encoding
 4. **Encryption**: Serialized bundles are encrypted using AES-GCM with unique initialization vectors (IVs)
 5. **On-Chain Storage**: Encrypted blobs are stored as base64-encoded strings in the smart contract's `entries` mapping
 
-### Append-Only Model
-This design ensures:
-- **Immutability**: Complete audit trail of all credential changes
-- **Consistency**: No race conditions when accessing from multiple devices  
-- **Traceability**: Full history of credential lifecycle
-- **Chain Integrity**: Credentials with the same `id` form chronological chains, allowing reconstruction of complete credential history
+### Revision history
+
+The contract appends encrypted entries. GitHub mode replaces a signed, encrypted history file using the previous file revision to check for concurrent writes. Other devices can create conflicting edits. Resolve these in **Sync**. Removing a login leaves earlier revisions in history. A repository owner can delete or rewrite the GitHub copy, so keep independent backups.
 
 ## Encryption Details
 
@@ -388,7 +396,9 @@ bun run lint           # Code linting
 ### Browser Extension Development
 ```bash
 cd browser-extension
-bun dev               # Build extension for both Firefox and Chromium
+bun run build         # Chrome release, HTTPS sites only
+bun run local:chrome  # Developer build with localhost testing
+bun run build-firefox # Firefox archive
 bun test              # Run test suite
 ```
 
@@ -414,6 +424,8 @@ cd frontend && bun run test              # Frontend tests (uses vitest)
 # From the repository root:
 bun run test:extension-hooks
 bun run test:contract
+bun run test:authenticators  # Chrome permissions, site matching, OTP and passkeys
+bun run test:github-vault    # Private repo, logout and restore using a mock API
 
 # Note: Running `bun test` at root will discover all test files
 # but frontend tests will fail because they need jsdom.
