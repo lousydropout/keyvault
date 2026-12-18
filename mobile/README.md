@@ -65,14 +65,16 @@ If your extension shows **Download encryption key** in place of **Download vault
 
 | Action | What to use |
 | --- | --- |
-| **Import from extension** | Use the updated extension's **Settings → Export as Encrypted JSON**. Separately use **Download vault backup**. On the phone choose the encrypted JSON first, then the original `keyvault_backup.json` or `encryption_key.json`. Review the count and accounts before importing. |
-| **Export for extension** | Select the intended extension vault's key file. The phone encrypts the web logins with that key. Save the resulting JSON, then select **Settings → Import from File** in the unlocked extension. |
+| **Import from extension** | Use the updated extension's **Settings → Export encrypted JSON**. Separately use **Download vault backup**. On the phone choose the encrypted JSON first, then the original `keyvault_backup.json` or `encryption_key.json`. Review the count and accounts before importing. |
+| **Export for extension** | Select the intended extension vault's key file. The phone encrypts the web logins with that key. Save the resulting JSON, then select **Settings → Import CSV or encrypted JSON** in the unlocked extension. |
 | **Create encrypted backup** | Record the newly generated recovery code, confirm its last four characters and save the encrypted mobile file. Every export has a different code. Keep each file and its code separately. |
 | **Restore a backup** | Create or unlock the destination vault. Choose the mobile file, enter its matching recovery code, unlock, review and import. This keeps mobile IDs, favorites, notes and Android app links. Check the links on the new device. |
 
 The browser's [vault backup](../docs/reviews/2026-12-13-vault-secret.md) is an **unencrypted key** with decryption and sync signing authority. The phone uses it in memory for the selected transfer. Protect it during transfer, check the destination before exporting, and remove temporary copies. A browser recovery code, mobile recovery code and vault backup key are three distinct things.
 
-Imports add new logins. Existing IDs or matching site/app and username pairs are skipped, including conflicts. Reconcile password changes manually. An older file can reintroduce a deleted login. Use a fresh export and verify the list. Encrypted transfers with Chrome 0.5.0 preserve authenticator setup keys, HOTP counters and passkeys, including logins without passwords. The mobile preview stores these for backup only. Use Chrome to generate codes or sign in with passkeys. A backup is a snapshot. Check the latest HOTP counter before using a restored login. Phone-to-extension export declines app-only logins and multiline fields to avoid losing data in the browser CSV reader. Use the mobile archive for a full copy.
+Imports add new logins. Existing IDs or matching site/app and username pairs are skipped, including conflicts. Reconcile password changes manually. An older file can reintroduce a deleted login. Use a fresh export and verify the list.
+
+Encrypted transfers with Chrome 0.5.0 preserve authenticator setup keys, HOTP counters and passkeys, including logins without passwords. The mobile preview stores these for backup only. It does not connect to your GitHub vault. Use Chrome to generate codes or sign in with passkeys. A backup is a snapshot. Check the latest HOTP counter before using a restored login. Phone-to-extension export declines app-only logins and multiline fields to avoid losing data in the browser CSV reader. Use the mobile archive for a full copy.
 
 ## Storage and limitations
 

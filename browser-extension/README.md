@@ -1,4 +1,4 @@
-# KeyVault Browser extension
+# Keyvault browser extension
 
 [User guide](../docs/guide/keyvault-user-guide.md) · [Privacy policy](../PRIVACY.md) · [Chrome permissions](../README.md#what-chrome-can-access)
 
@@ -19,7 +19,7 @@ The panel binds each request to the active top-level HTTPS origin, checks the re
 
 ## GitHub primary storage
 
-After local setup, choose **Use GitHub** for wallet-free creation and restore. To move the current vault, use **Settings → Move vault to GitHub**. Follow the [repository setup, sync and restore instructions](../README.md#github-vault). If a GitHub tab fails to open, choose **Copy link** or follow the [manual steps](../README.md#if-a-github-tab-does-not-open). Create the private repo on GitHub first, then choose **My private repo is ready**. Select **Only select repositories** and pick just the vault repo. Under **Permissions → Repositories → Add permissions**, search for **Contents**, check it and close the menu. Set **Access** on the Contents row to **Read and write**. Leave the required Metadata permission at **Read-only**. GitHub should show **Repositories 2** and **Account 0**. Leave Administration off. Keep the vault backup JSON outside the repository.
+Choose **Use GitHub** for a new vault or restore. Follow the [repository and permission guide](../docs/guide/keyvault-user-guide.md#connect-a-private-repository). Create the private repository before requesting a token. See [manual navigation](../README.md#if-a-github-tab-does-not-open) if a tab fails to open.
 
 For optional [GitHub OAuth device sign-in](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow), register an OAuth app with device flow enabled. Build with `VITE_GITHUB_CLIENT_ID=YOUR_PUBLIC_CLIENT_ID bun run local:chrome` from this directory. Never put a client secret in an extension. The device flow requests the broad `repo` scope. For single-repository access, use a fine-grained token. Reconnect when access expires.
 
@@ -46,7 +46,7 @@ bun install --frozen-lockfile
 Run these commands from the repository root.
 
 ```bash
-bun run test                      # All five suites
+bun run test                      # All six workspace suites
 bun run test:browser-extension    # Bun unit tests
 bun run test:extension-hooks      # Vitest with jsdom
 bun run typecheck:extension       # Extension and both test suites
@@ -79,135 +79,11 @@ The panel test seeds synthetic legacy storage, checks in-place encryption and ve
 
 From `browser-extension/`, run `bun run build-firefox` for `packages/keyvault-firefox.zip` or `bun run build` for an unpacked Chromium/Brave build in `dist/`. Both commands write to `dist/`, so build Chromium last if you need both outputs.
 
-For whatever reason(s), Firefox and Chromium-based browsers (i.e. Brave, Chrome, Chromium) expect different formats for their browser extensions. Firefox expects a `XPI` file for the Mozilla-approved version and a `zip` file otherwise (Developer edition). For Chromium-based browsers, you have to provide the path to the directory containing your extracted files.
+For Chromium, follow the [installation steps](../README.md#start-here) using `dist/`. For an existing installation, follow [upgrading an unpacked extension](../README.md#upgrading-an-unpacked-extension). Test Firefox builds as temporary add-ons in an isolated development profile. The Chrome guide describes the Chromium build.
 
-## Loading the keyvault extension into Firefox Developer Edition
+## Credential storage
 
-Note: "Mozilla requires all extensions to be signed by Mozilla in order for them to be installable in Release and Beta versions of Firefox." (see https://wiki.mozilla.org/Add-ons/Extension_Signing.) As far as I know, [Firefox Developer Edition](https://www.mozilla.org/en-US/firefox/developer/) will work. So, at the current time, using `keyvault` will assume you have `Firefox Developer Edition` installed.
-
-First, we need to disable requiring signatures for Add-ons.
-
-1. On Firefox, go to [about:config](about:config),
-2. type in `xpinstall.signatures.required` and set it to `false`.
-
-Then, to install the add-on,
-
-1. On Firefox, go to [about:addons](about:addons).
-2. To the right of `Manage Your Extensions`, there is a Settings/Gear icon. Click on it.
-3. Select `Install Add-on From File...` and select `keyvault/browser-extension/packages/keyvault-firefox.zip`.
-
-## Loading the keyvault extension into a Chromium browser (e.g. Chrome and Brave)
-
-1. Go to [chrome://extensions/](chrome://extensions/)
-2. Ensure that `Developer mode` is `enabled`.
-3. Click on `Load unpacked` and select the `keyvault/browser-extension/dist/` directory.
-
-For an existing installation, [upgrade the same unpacked folder](../README.md#upgrading-an-unpacked-extension) and use **Reload**. Verify **v0.5.0** in the panel before choosing protection. Keep any local recovery code and your vault backup separately. A previous build cannot read migrated storage.
-
-## Credential Storage Architecture
-
-GitHub mode uses a signed encrypted revision log and a local checkpoint. See the [GitHub storage design](../docs/plans/github-storage.md). The sections below describe blockchain mode.
-
-### Storage Keys
-
-| Key | Type | Purpose |
-|-----|------|---------|
-| `encrypteds` | `Encrypted[]` | Credentials synced to blockchain (encrypted entries from chain) |
-| `pendingCreds` | `Cred[]` | New credentials added locally, not yet pushed to any chain |
-| `credentials` | `Cred[]` | Decrypted credentials for display |
-
-### Credential Lifecycle
-
-```
-┌─────────────────────────────────────────────────────────────────────┐
-│                        LOCAL (Browser Storage)                       │
-├─────────────────────────────────────────────────────────────────────┤
-│                                                                     │
-│   User adds credential                                              │
-│          │                                                          │
-│          ▼                                                          │
-│   ┌──────────────┐                                                  │
-│   │ pendingCreds │  ◄── Plain Cred[] objects (unencrypted)         │
-│   └──────────────┘                                                  │
-│          │                                                          │
-│          │ User clicks "Push" on Sync page                          │
-│          ▼                                                          │
-│   ┌──────────────────────────────────────────────────┐              │
-│   │ Extension encrypts using encryptEntries()        │              │
-│   │ (requires cryptoKey from useCryptoKeyManager)    │              │
-│   └──────────────────────────────────────────────────┘              │
-│          │                                                          │
-│          ▼                                                          │
-│   ┌──────────────────────────────────────────────────┐              │
-│   │ Sends Encrypted[] to frontend dApp via Chrome    │              │
-│   │ messaging, dApp submits to blockchain            │              │
-│   └──────────────────────────────────────────────────┘              │
-│          │                                                          │
-│          ▼                                                          │
-├─────────────────────────────────────────────────────────────────────┤
-│                        BLOCKCHAIN                                    │
-│   ┌──────────────────────────────────────────────────┐              │
-│   │ Smart Contract stores encrypted entry            │              │
-│   │ (Astar, Base, or localhost)                      │              │
-│   └──────────────────────────────────────────────────┘              │
-├─────────────────────────────────────────────────────────────────────┤
-│                        LOCAL (after sync)                            │
-│          │                                                          │
-│          │ Extension fetches entries from chain                      │
-│          ▼                                                          │
-│   ┌──────────────┐                                                  │
-│   │  encrypteds  │  ◄── Synced entries from blockchain              │
-│   └──────────────┘                                                  │
-│          │                                                          │
-│          │ Decrypted for display                                    │
-│          ▼                                                          │
-│   ┌──────────────┐                                                  │
-│   │ credentials  │  ◄── Merged view: encrypteds + pendingCreds     │
-│   └──────────────┘                                                  │
-│                                                                     │
-└─────────────────────────────────────────────────────────────────────┘
-```
-
-### Sync Status Calculation
-
-The Sync page determines if a chain is "behind" by comparing:
-
-```
-// Pending credentials are bundled into 1 entry when encrypted
-pendingEntryCount = pendingCreds.length > 0 ? 1 : 0
-localEntryCount = encrypteds.length + pendingEntryCount
-
-maxEntries = max(blockchain entries across all chains, localEntryCount)
-
-For each chain:
-  behind = maxEntries - chain.numEntries
-  status = behind === 0 ? "up-to-date" : "behind"
-```
-
-This ensures:
-1. **New local credentials** show chains as "behind" (need to push)
-2. **Cross-chain sync** shows chains behind if another chain has more entries
-3. **Fully synced** shows "Up to date" only when all chains match local count
-
-### Push Flow
-
-When user clicks "Push":
-1. Calculate `deltaFromEncrypteds` = existing encrypted entries the chain is missing
-2. If `pendingCreds.length > 0` and `cryptoKey` exists:
-   - Encrypt all pending credentials into one entry: `encryptEntries(cryptoKey, pendingCreds)`
-   - Add to delta
-3. Send combined delta to frontend dApp via Chrome messaging
-
-### Key Files
-
-| File | Responsibility |
-|------|----------------|
-| `side_panel/sync.tsx` | Passes `encrypteds`, `pendingCreds`, and `cryptoKey` to MultiChainSync |
-| `components/MultiChainSync.tsx` | Encrypts `pendingCreds` on push, calculates sync status |
-| `machines/multiChainSync.machine.ts` | XState machine for sync status discovery and push |
-| `side_panel/loginForm.tsx` | Adds new credentials to `pendingCreds` |
-| `side_panel/main.tsx` | Provides `cryptoKey` to Sync page |
-| `utils/credentials.ts` | `encryptEntries()` - encrypts Cred[] into Encrypted |
+Read the [technical paper](../docs/papers/technical-paper.md) for local field protection, GitHub replication and wallet publication. The [mathematics](../docs/papers/mathematics.md) covers key derivation and authentication.
 
 ## How Chrome pages and the side panel communicate
 

@@ -14,7 +14,7 @@ Keyvault stores passwords in an encrypted vault on your phone. Choose a login to
 
 <img src="locked.png" width="216" alt="Keyvault lock screen with the Unlock Keyvault button" />
 
-## In this guide
+### In this guide
 
 - [Save and manage passwords](#save-and-manage-passwords)
 - [Fill passwords in Android apps](#fill-passwords-in-android-apps)
@@ -132,13 +132,13 @@ Keep the original vault until you have checked the restored copy. A mobile backu
 
 ## Move logins between phone and browser
 
-Transfers with the Keyvault browser extension are manual. For a full copy of the phone vault, use a [mobile backup](#back-up-and-restore-your-vault).
+Each transfer is a one-time copy. Later changes stay on the device where you make them. For a full copy of the phone vault, use a [mobile backup](#back-up-and-restore-your-vault).
 
 > **Protect the extension key.** The extension’s **Download vault backup** creates an unencrypted key file. It can decrypt the exported passwords. A current master key can also sign sync updates. Keep the key private and separate from the encrypted export. Never send the two together.
 
 ### From the extension to your phone
 
-1. Unlock the updated browser extension. In **Settings**, select **Export as Encrypted JSON**. This creates a dated file ending in `.encrypted.json`. Avoid the unencrypted CSV option.
+1. Unlock the updated browser extension. In **Settings**, select **Export encrypted JSON**. This creates a dated file ending in `.encrypted.json`. Avoid the unencrypted CSV option.
 2. Select **Download vault backup** for that same vault. The key is named `keyvault_backup.json` or, for an older vault, `encryption_key.json`. Transfer each file to the phone separately using a private method.
 3. On your phone, open **Settings → Backups & transfers → Import from extension**. Select the **encrypted export first**.
 4. Tap **Choose vault key** and select the matching key file. Authenticate, review the list and tap **Import logins**. Check a known entry in **Vault**.
@@ -147,12 +147,14 @@ Transfers with the Keyvault browser extension are manual. For a full copy of the
 
 1. Obtain the key file for the **destination** extension vault. On the phone, tap **Settings → Backups & transfers → Export for extension**.
 2. Choose that key file, authenticate and save the encrypted JSON. Give it a distinct name, such as `for-browser.json`.
-3. Transfer the encrypted JSON to your computer. Unlock the destination extension, open **Settings → Import from File** and choose that file. Check the imported and skipped counts, then verify the new accounts.
+3. Transfer the encrypted JSON to your computer. Unlock the destination extension, open **Settings → Import CSV or encrypted JSON** and choose that file. Check the imported and skipped counts, then verify the new accounts.
 4. Remove temporary transfer copies, especially the unencrypted key on the phone. Keep your protected original recovery materials.
 
 ### What carries over
 
-Browser transfers include web addresses, usernames, passwords and notes. Encrypted transfers with Chrome 0.5.0 preserve authenticator setup keys, HOTP counters and passkeys, including logins without passwords. The mobile preview stores these for backup only. Use Chrome to generate codes or sign in with passkeys. A backup is a snapshot. Check the latest HOTP counter before using a restored login. Favorites and Android links stay in the mobile backup. An app-only login or any field with a line break blocks the whole phone-to-browser export. Keep your entries intact and use a mobile backup in that case.
+Browser transfers include web addresses, usernames, passwords and notes.
+
+Encrypted transfers with Chrome 0.5.0 preserve authenticator setup keys, HOTP counters and passkeys, including logins without passwords. The mobile preview stores these for backup only. It does not connect to your GitHub vault. Use Chrome to generate codes or sign in with passkeys. A backup is a snapshot. Check the latest HOTP counter before using a restored login. Favorites and Android links stay in the mobile backup. An app-only login or any field with a line break blocks the whole phone-to-browser export. Keep your entries intact and use a mobile backup in that case.
 
 ## Troubleshoot common problems
 

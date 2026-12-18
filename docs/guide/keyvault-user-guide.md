@@ -1,8 +1,8 @@
 # Keyvault user guide
 
-Chrome extension **0.5.0 preview** · December 2026
+Chrome extension **0.5.0 preview** · [Download the ZIP](https://github.com/lousydropout/keyvault/releases/download/v0.5.0/keyvault-chrome-0.5.0.zip) · [PDF](../../output/pdf/keyvault-user-guide.pdf)
 
-> **Installed from the Chrome Web Store?** Check the version in Chrome’s **Extensions → Manage extensions → Keyvault → Details**. For 0.2.0, use the [desktop guide](https://www.blockchainkeyvault.com/docs). Before upgrading, keep your installation and [save the encryption key and an encrypted export](https://www.blockchainkeyvault.com/docs#files) in separate places. GitHub vaults, authenticator codes, passkeys and the unlock choices below are preview features.
+> **Check your version.** For 0.2.0, use the [wallet guide](https://www.blockchainkeyvault.com/docs). Before upgrading, [save the key and encrypted export](https://www.blockchainkeyvault.com/docs#files) separately. Keep your original installation.
 
 [Setup](#set-up-your-vault) · [GitHub](#connect-a-private-repository) · [Logins](#save-and-fill-logins) · [Codes](#add-an-authenticator) · [Passkeys](#use-a-passkey) · [Backups](#back-up-your-passwords) · [Sync](#sync-between-browsers) · [Logout](#lock-or-log-out) · [Restore](#restore-access) · [Blockchain](#publish-to-a-blockchain)
 
@@ -14,9 +14,14 @@ Keyvault keeps your logins in Chrome’s side panel. You can sync them through y
 
 ### Open the side panel
 
-1. Open Chrome’s Extensions menu and choose **Keyvault Password Manager**. Check the version beside the logo. The [Chrome Web Store](https://chromewebstore.google.com/detail/keyvault-password-manager/mgdcnfdccekpbegddnhalbibogjohfoo) may show an earlier release. For an unpacked build, check that the version in the manifest matches this guide.
-2. On **Protect this browser**, keep **Passphrase** (recommended) and choose [when to ask](#lock-or-log-out). Enter at least 15 characters twice. Save your recovery code outside this profile, check the box and select **Encrypt local vault**.
-3. To skip the passphrase, select **No passphrase**, read the warning, check the box and choose **Continue without passphrase**. Anyone using this profile can open the vault. There’s no local recovery code.
+For a first install, extract the ZIP. In `chrome://extensions` turn on **Developer mode**, click **Load unpacked** and select the folder with `manifest.json`. For an existing copy, follow the [upgrade steps](../../README.md#upgrading-an-unpacked-extension).
+
+Open **Extensions → Keyvault Password Manager**. Check for **0.5.0** beside the logo.
+
+### Protect this browser
+
+- **Passphrase** (recommended). Choose [when to ask](#lock-or-log-out). Enter at least 15 characters twice, save your recovery code outside the profile, check the box and choose **Encrypt local vault**.
+- **No passphrase**. Read the warning, check the box and choose **Continue without passphrase**. Anyone using this profile can open the vault. There’s no local recovery code.
 
 ### Choose your next step
 
@@ -39,11 +44,11 @@ Create the repository before requesting a token. GitHub can only limit the token
 ### Give access to one repository
 
 1. Select **Create a token on GitHub**. On the [fine-grained token form](https://github.com/settings/personal-access-tokens/new), set a name, owner and expiration. Choose **Only select repositories** and select just the vault repo.
-2. Under **Repositories → Add permissions**, search for **Contents**, check it and close the menu. Set **Contents** to **Read and write**. Leave **Metadata** at **Read-only** and **Administration** off.
+2. Under **Repositories → Add permissions**, search for **Contents**, check it and close the menu. Set **Contents** to **Read and write**. Leave **Metadata** at **Read-only** and **Administration** off. Check for two repository permissions and zero account permissions.
 3. Select **Generate token**. Paste it into **Repository token**, select **Connect GitHub**, verify the owner and name, then **Check repository**.
 4. Choose **Download vault backup**. Save the file outside GitHub, then choose **Create GitHub vault** or **Switch to GitHub**.
 
-> **No new tab?** Choose **Copy link**, open a new tab and paste the address. **Tab didn’t open? Continue manually** shows the GitHub menu path.
+> **No new tab?** Choose **Copy link**, open a new tab and paste the address. Or go to GitHub **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
 
 ## Save and fill logins
 
@@ -206,7 +211,7 @@ Choose this route for wallet-approved publication of encrypted records. You can 
 
 ### Publish pending edits
 
-In **Sync → Manual uploads**, choose **Open** for the target network. Check [the wallet site](https://dapp.blockchainkeyvault.com) and connect the same account. Keep that tab active and select **Push** in the panel. Review the account, network and fees before approving. Base uses ETH and Astar uses ASTR. Check confirmation before retrying an interrupted transaction.
+In **Sync → Manual uploads**, choose **Open** for the target network. Connect the same account on the [wallet site](https://dapp.blockchainkeyvault.com). When you see **Ready for updates**, keep that tab active and choose **Push** in the panel. Review the account, network and fees before approving. Base uses ETH and Astar uses ASTR. Check confirmation before retrying an interrupted transaction.
 
 ### Share pending edits
 

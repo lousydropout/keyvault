@@ -35,7 +35,7 @@ To reopen the demo, run just the last line. Here, `codex` is a label for the sim
 
 ## Try the command line
 
-This optional exercise shows both sides of a request. Use two terminals at the repository root. You can skip this exercise if you only want the desktop demo.
+Open two terminals at the repository root. If you skipped the desktop demo, first run `bun install --frozen-lockfile` and `bun run build:agent`. This demo uses sample data and needs no graphical desktop.
 
 ### 1. Start the host in terminal A
 
@@ -89,7 +89,7 @@ Run the host from a trusted build the agent cannot edit. Keep your terminal, dis
 
 ### Save a dedicated token
 
-Choose a short-lived token with the narrowest available permissions. For [GitHub checks](https://docs.github.com/en/rest/checks/runs#list-check-runs-for-a-git-reference), grant **Checks** read access on the selected repository. For [Vercel deployments](https://vercel.com/docs/rest-api/deployments/list-deployments), use a token authorized for the project and team. Run only the commands for the providers you need.
+Create a short-lived token for the host. Keep the browser vault’s repository token separate. For [GitHub checks](https://docs.github.com/en/rest/checks/runs#list-check-runs-for-a-git-reference), grant **Checks** read access on the selected repository. For [Vercel deployments](https://vercel.com/docs/rest-api/deployments/list-deployments), use a token authorized for the project and team. Run only the commands for the providers you need.
 
 ```sh
 node agent-cli/dist/keyvault-host.cjs set github
@@ -107,14 +107,14 @@ node agent-cli/dist/keyvault-host.cjs serve codex \
   --github example/project --ref main --ttl 15m --desktop
 ```
 
-For Vercel alone, use your project ID and, if applicable, your team ID. To enable both providers in one session, include both sets of options in one command.
+For Vercel alone, use the Project ID from project settings and, if applicable, your team ID. To enable both providers in one session, include both sets of options in one command.
 
 ```sh
 node agent-cli/dist/keyvault-host.cjs serve codex \
   --vercel prj_example --team team_example --ttl 15m --desktop
 ```
 
-Use a simple ref without slashes, or a full commit SHA to pin one revision. A branch can move. A Vercel grant covers the project's environments, including production status. The agent cannot deploy or change the selected targets.
+Use a simple ref without slashes, or a full commit SHA to pin one revision. A branch can move. A Vercel grant covers the project's environments, including production status. The agent cannot deploy or change targets. Omit `--allow` to review each request. Adding it preapproves the selected reads for the session.
 
 ## Connect an isolated agent
 
