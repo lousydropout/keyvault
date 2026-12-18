@@ -9,7 +9,8 @@ import { CopyButton } from "./CopyButton";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
-const testEndpoint = "http://127.0.0.1:8787/sync";
+const localAllowed = import.meta.env.MODE !== "chrome";
+const testEndpoint = localAllowed ? "http://127.0.0.1:8787/sync" : "";
 
 type Props = {
   keys: Keys;
@@ -30,7 +31,7 @@ function Step({ number, title, children }: { number: number; title: string; chil
 
 export function SyncSetup({ keys, wallet, save, cancel }: Props) {
   const [journal, , loaded, readError] = useBrowserStoreLocal<Journal | null>("syncJournalV1", null);
-  const [custom, setCustom] = useState(false);
+  const [custom, setCustom] = useState(!localAllowed);
   const [address, setAddress] = useState("");
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState("");
@@ -80,7 +81,7 @@ export function SyncSetup({ keys, wallet, save, cancel }: Props) {
         url = new URL(endpoint);
         cache = httpCache(url.href, policyFor(keys), keys.signing);
       } catch {
-        setError("Use an HTTPS address or http://127.0.0.1 with the path /sync. Remove any tokens or query parameters.");
+        setError("Use an HTTPS address with the path /sync. Remove any tokens or query parameters.");
         return;
       }
       // A missing server or wrong policy must leave automatic uploads off.
@@ -110,11 +111,11 @@ export function SyncSetup({ keys, wallet, save, cancel }: Props) {
       {mismatch && <p role="alert">Switch back to the original wallet to reconnect.</p>}
       {download}
     </> : <>
-      <div className="segments" role="group" aria-label="Sync setup">
+      {localAllowed && <div className="segments" role="group" aria-label="Sync setup">
         <button disabled={checking} aria-pressed={!custom} onClick={() => { setCustom(false); setError(""); }}>Local test</button>
         <button disabled={checking} aria-pressed={custom} onClick={() => { setCustom(true); setError(""); }}>Existing server</button>
-      </div>
-      {localTest ? <>
+      </div>}
+      {localAllowed && localTest ? <>
         <p className="hint">Test on this computer in a separate browser profile. Use a new vault and fake logins. The test server uses local SQLite.</p>
         <ol className="space-y-4">
           <Step number={1} title="Get the public setup file">

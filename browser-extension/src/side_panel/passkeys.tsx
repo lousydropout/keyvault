@@ -1,3 +1,4 @@
+import { activeSite } from "../utils/activeSite";
 import { Fingerprint } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -87,8 +88,8 @@ export function PasskeyControl({ tabId, origin, credsUrl }: Props) {
       if (session !== sessionId() || current.current !== target) throw new Error("Cancelled");
     }
     async function checkTab() {
-      const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (active?.id !== tabId || credentialOrigin(active.url) !== origin) throw new Error("Wrong site");
+      const active = await activeSite();
+      if (active?.id !== tabId || credentialOrigin(active.origin) !== origin) throw new Error("Wrong site");
       check();
     }
     await verifyPassphrase(password);

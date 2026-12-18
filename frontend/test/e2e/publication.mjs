@@ -60,7 +60,7 @@ async function prepareApps() {
   writeFileSync(join(extension, "profile.html"), '<script type="module" src="./profile.ts"></script>');
   const config = join(extension, "vite.config.ts");
   writeFileSync(config, readFileSync(config, "utf8").replace("input: {", 'input: { profile: path.resolve(__dirname, "profile.html"),'));
-  execFileSync("./node_modules/.bin/vite", ["build", "--mode", "chrome", "--logLevel", "error"], { cwd: extension });
+  execFileSync("./node_modules/.bin/vite", ["build", "--mode", "chrome-local", "--logLevel", "error"], { cwd: extension });
   const options = { root: resolve("frontend"), logLevel: "error", build: { outDir: join(tmp, "website"), emptyOutDir: true } };
   execFileSync("./node_modules/.bin/vite", ["build", "--outDir", options.build.outDir, "--emptyOutDir", "--logLevel", "error"], { cwd: "frontend" });
   server = await preview({ ...options, preview: { host: "127.0.0.1", port: 5173, strictPort: true } });

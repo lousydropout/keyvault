@@ -1,3 +1,4 @@
+import { activeSite, type ActiveSite } from "../utils/activeSite";
 import { Fingerprint, LockKeyhole, Pencil, Trash2, UserRound } from "lucide-react";
 import { useState } from "react";
 import { CopyButton } from "@/components/CopyButton";
@@ -15,7 +16,7 @@ const colors = ["bg-violet-400/15 text-violet-300", "bg-sky-400/15 text-sky-300"
 
 export function CredentialCard({ cred, tab }: {
   cred: PasswordAdditionCred;
-  tab: chrome.tabs.Tab | undefined;
+  tab: ActiveSite | undefined;
 }) {
   const [, setView] = useBrowserStore<View>(VIEW, "Current Page");
   const [, setCredToBeEdited] = useBrowserStore<PasswordAdditionCred>(CRED_TO_BE_EDITED, basePasswordCred);
@@ -24,7 +25,7 @@ export function CredentialCard({ cred, tab }: {
   const [deleting, setDeleting] = useState(false);
   const origin = credentialOrigin(cred.url);
   const site = origin ? new URL(origin).host : cred.url || "Login";
-  const canFill = !!cred.password && !!origin && origin === credentialOrigin(tab?.url) && tab?.id !== undefined;
+  const canFill = !!cred.password && !!origin && origin === credentialOrigin(tab?.origin) && tab?.id !== undefined;
 
   async function edit() {
     try {
@@ -42,6 +43,8 @@ export function CredentialCard({ cred, tab }: {
     if (!canFill || tab?.id === undefined) return;
     setError("");
     try {
+      const current = await activeSite();
+      if (current.id !== tab.id || current.origin !== origin) throw new Error("Wrong site");
       await chrome.tabs.sendMessage(tab.id, {
         type: "FROM_EXTENSION", action: "fillCredentials", expectedOrigin: origin,
         username: cred.username, password: cred.password,

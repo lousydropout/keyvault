@@ -25,14 +25,17 @@ export const CHAIN_CONFIGS: Record<number, ChainConfig> = {
     dappUrl: "https://dapp.blockchainkeyvault.com",
     name: "Base",
   },
-  [hardhat.id]: {
+};
+
+if (import.meta.env?.MODE !== "chrome") {
+  CHAIN_CONFIGS[hardhat.id] = {
     chain: hardhat,
     address: localKeyvaultAddress,
     apiUrl: "http://localhost:8545",
     dappUrl: "http://localhost:5173",
     name: "Localhost",
-  },
-};
+  };
+}
 
 export const SUPPORTED_CHAIN_IDS = Object.keys(CHAIN_CONFIGS).map(Number);
 export const DEFAULT_CHAIN_ID = astar.id;

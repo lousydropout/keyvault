@@ -3,7 +3,7 @@ import { serialize, type Cache, type Envelope, type Scope } from "./protocol";
 
 export function httpCache(endpoint: string, policy: Policy, vaultSigner?: Signer): Cache {
   const url = new URL(endpoint);
-  if (url.protocol !== "https:" && !(url.protocol === "http:" && url.hostname === "127.0.0.1"))
+  if (url.protocol !== "https:" && !(import.meta.env?.MODE !== "chrome" && url.protocol === "http:" && url.hostname === "127.0.0.1"))
     throw new Error("Cache requires HTTPS or loopback");
   if (url.username || url.password || url.search || url.hash || url.pathname !== "/sync")
     throw new Error("Invalid cache endpoint");

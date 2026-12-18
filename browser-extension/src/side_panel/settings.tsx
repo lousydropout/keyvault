@@ -1,3 +1,4 @@
+import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CopyButton } from "@/components/CopyButton";
@@ -340,13 +341,14 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
         Download vault backup
       </Button>
     </section>
-    {!github && <section className="surface row">
+    {!github && import.meta.env.MODE !== "chrome" && <section className="surface row">
       <div>
         <label htmlFor="dev-mode" className="flex items-center gap-2 font-medium"><Globe size={16} />Developer mode</label>
         <p className="hint mt-1">Enable localhost for testing.</p>
       </div>
       <Switch id="dev-mode" checked={devMode} onCheckedChange={handleDevModeChange} />
     </section>}
+    <PrivacyNotice />
     <LogoutSection github={github} pending={github?.pending ?? pendingCreds.length} download={downloadBackup} />
   </main>;
 };

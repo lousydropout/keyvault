@@ -1,3 +1,4 @@
+import { activeSite } from "../utils/activeSite";
 import { createChainClient } from "../config";
 import { getChainConfig } from "../constants/chains";
 import { protectedStore } from "./browserJournal";
@@ -13,8 +14,8 @@ export async function publishToBrowser(request: Publication, protocol?: SyncProt
       throw new Error("Contract configuration changed");
     const origin = new URL(config.dappUrl).origin;
     async function activeTab() {
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (!tab?.id || !tab.url || new URL(tab.url).origin !== origin)
+      const tab = await activeSite();
+      if (tab.id === undefined || tab.origin !== origin)
         throw new Error("Open the configured Keyvault website in the active tab first.");
       return tab.id;
     }

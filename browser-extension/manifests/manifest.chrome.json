@@ -1,23 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Keyvault Password Manager",
-  "version": "0.4.5",
-  "description": "An encrypted password manager with GitHub or blockchain storage.",
-  "permissions": ["storage", "activeTab", "sidePanel", "tabs"],
-  "host_permissions": [
-    "http://localhost:5173/*",
-    "https://dev.blockchainkeyvault.com/*",
-    "https://dapp.blockchainkeyvault.com/*",
-    "https://github.com/*",
-    "https://api.github.com/*"
-  ],
-  "externally_connectable": {
-    "matches": [
-      "http://localhost:5173/*",
-      "https://dev.blockchainkeyvault.com/*",
-      "https://dapp.blockchainkeyvault.com/*"
-    ]
-  },
+  "version": "0.4.6",
+  "description": "Manage passwords, one-time codes and passkeys in Chrome. Sync an encrypted vault with a private GitHub repository or blockchain.",
+  "permissions": ["storage", "sidePanel"],
+  "host_permissions": ["https://api.github.com/*"],
   "action": {
     "default_icon": {
       "16": "icons/icon16.png",
@@ -42,13 +29,15 @@
       "run_at": "document_start"
     },
     {
-      "matches": ["<all_urls>"],
-      "js": ["contentScript.js"]
+      "matches": ["https://*/*"],
+      "js": ["contentScript.js"],
+      "run_at": "document_start"
     }
   ],
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
+    "128": "icons/icon128.png",
     "192": "icons/icon192.png"
   }
 }

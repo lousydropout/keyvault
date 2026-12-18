@@ -3,6 +3,7 @@ import browser from "webextension-polyfill";
 import { closeVault, hasVault, HEADER, logoutVault, newRecoveryCode, unlockVault } from "@/utils/localVault";
 import { Lock, ShieldCheck, KeyRound } from "lucide-react";
 import { CopyButton } from "@/components/CopyButton";
+import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { Button } from "@/components/ui/button";
 import { SecretInput, useSecretVisibility } from "@/components/SecretInput";
 
@@ -147,6 +148,7 @@ export function VaultGate({ children }: { children: ReactNode }) {
       <label className="flex items-center gap-2 cursor-pointer"><input className="w-4 h-4" required type="checkbox" /> I saved my recovery code</label>
     </section>}
     {error && <p role="alert">{error}</p>}
+    {creating && <PrivacyNotice />}
     <Button disabled={busy} type="submit"><Lock size={16} />{busy ? "Working…" : creating ? "Encrypt local vault" : changing ? "Reset passphrase" : "Unlock"}</Button>
     {!creating && <Button type="button" variant="outline" disabled={busy} onClick={() => {
       setError(""); setMode(changing ? "unlock" : "recover");

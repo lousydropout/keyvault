@@ -1,4 +1,5 @@
-import { useCallback } from "react";
+import { hardhat } from "viem/chains";
+import { useCallback, useMemo } from "react";
 import { useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import {
   enabledChainsHelpers,
@@ -14,9 +15,12 @@ const STORAGE_KEY = "enabledChainIds";
  * Chain IDs are stored as an array of numbers.
  */
 export const useEnabledChains = () => {
-  const [enabledChainIds, setEnabledChainIds, hasLoaded] = useBrowserStoreLocal<
+  const [savedIds, setEnabledChainIds, hasLoaded] = useBrowserStoreLocal<
     number[]
   >(STORAGE_KEY, []);
+
+  const enabledChainIds = useMemo(() => import.meta.env?.MODE === "chrome"
+    ? savedIds.filter(id => id !== hardhat.id) : savedIds, [savedIds]);
 
   const addChain = useCallback(
     (chainId: number) => {

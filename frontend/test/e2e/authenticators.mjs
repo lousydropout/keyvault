@@ -18,11 +18,21 @@ const hash = data => createHash("sha256").update(data).digest();
 
 try {
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
+  const manifest = await worker.evaluate(() => chrome.runtime.getManifest());
+  assert.deepEqual(manifest.permissions.sort(), ["sidePanel", "storage"]);
+  assert.deepEqual(manifest.host_permissions, ["https://api.github.com/*"]);
+  assert.equal(manifest.externally_connectable, undefined);
+  for (const script of manifest.content_scripts) {
+    assert.deepEqual(script.matches, ["https://*/*"]);
+    assert(!script.all_frames);
+  }
   await worker.evaluate(() => chrome.storage.local.set({ step: "3" }));
   const panel = context.pages()[0];
   panel.on("pageerror", e => console.error("Panel", e.message));
   await panel.setViewportSize({ width: 390, height: 800 });
   await panel.goto("chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html");
+  const policy = panel.getByRole("link", { name: "Privacy policy" });
+  assert.equal(await policy.getAttribute("href"), "https://github.com/lousydropout/keyvault/blob/main/PRIVACY.md");
   const button = name => panel.getByRole("button", { name, exact: true });
   const password = panel.locator('[name="password"]');
   await panel.getByRole("checkbox").check();
@@ -33,9 +43,16 @@ try {
 
   const site = await context.newPage();
   site.on("pageerror", e => console.error("Site", e.message));
-  await site.route(origin + "/**", route => route.fulfill({ contentType: "text/html", body: "<title>Test RP</title>" }));
-  await site.goto(origin);
+  await site.route("**/*", route => route.fulfill({ contentType: "text/html",
+    body: '<title>Test RP</title><input autocomplete="username"><input type="password">' }));
+  await site.goto(origin + "/login?private=never-forward#secret");
   await site.bringToFront();
+  const observed = await panel.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    return [typeof tab.url, await chrome.tabs.sendMessage(tab.id,
+      { type: "FROM_EXTENSION", action: "readOrigin" }, { frameId: 0 })];
+  });
+  assert.deepEqual(observed, ["undefined", origin]);
   await site.evaluate(() => { window.before = navigator.credentials.get; });
   await button("Use passkeys on this tab").click();
   await panel.getByText(/Ready\. Create/).waitFor();
@@ -171,6 +188,20 @@ try {
   await panel.getByText("HOTP", { exact: true }).waitFor();
   console.log("Verified OTP setup, HOTP advancement, replacement with TOTP and removal.");
   console.log("Verified registration, cancellation, lock, encrypted persistence and ES256 assertion.");
+  await button("Edit login").click();
+  await panel.locator("#password-input").fill("example only");
+  await button("Update credential").click();
+  await button("Fill").click();
+  await site.waitForFunction(() => document.querySelector("input[type=password]").value === "example only");
+  assert.equal(await site.locator("[autocomplete=username]").inputValue(), "alice");
+  for (const destination of ["https://other.example.test", "http://login.example.test"]) {
+    await site.goto(destination);
+    await button("Fill").waitFor({ state: "hidden" });
+    assert.equal(await site.locator("input[type=password]").inputValue(), "");
+  }
+  await site.goto(origin);
+  await button("Fill").waitFor();
+  console.log("Verified release permissions, origin-only matching and HTTPS fill after navigation.");
 } finally {
   await context.close();
 }

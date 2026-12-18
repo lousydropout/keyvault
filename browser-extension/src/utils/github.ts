@@ -113,6 +113,7 @@ const fetchRepoEntryCount = async (
 ): Promise<number> => {
   const url = `https://api.github.com/repos/${owner}/${repo}/contents/entries`;
   const response = await fetch(url, {
+    redirect: "error", credentials: "omit", cache: "no-store",
     headers: {
       Authorization: `Bearer ${pat}`,
       Accept: "application/vnd.github+json",
@@ -272,6 +273,7 @@ export const pushEntriesToGitHub = async (
     });
 
     const response = await fetch(apiUrl, {
+      redirect: "error", credentials: "omit", cache: "no-store",
       method: "PUT",
       headers: {
         Authorization: `Bearer ${repo.pat}`,

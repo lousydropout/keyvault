@@ -26,4 +26,4 @@ The current design uploads the entire encrypted log after changes. The file limi
 
 ## Verification
 
-Run `bun run test` and `bun run test:github-vault` from the repository root. The browser test uses isolated Chromium profiles and a mock API. It checks private creation, restore, tampering, offline changes, concurrent edits, deletion, disconnection, migration and the absence of blockchain requests. To exercise the optional OAuth flow against the mock, use `VITE_GITHUB_CLIENT_ID=synthetic-client GITHUB_TEST_DEVICE=1 bun run test:github-vault`. Rebuild without the synthetic client ID afterwards.
+Run `bun run test` and `bun run test:github-vault` from the repository root. The browser test uses isolated Chromium profiles and a mock API. It checks private creation, restore, tampering, offline changes, concurrent edits, deletion, disconnection, migration and the absence of blockchain requests. To exercise the optional OAuth flow against the mock, use `(cd browser-extension && VITE_GITHUB_CLIENT_ID=synthetic-client bun run local:chrome) && GITHUB_TEST_DEVICE=1 node frontend/test/e2e/github-vault.mjs`. Rebuild without the synthetic client ID afterwards.

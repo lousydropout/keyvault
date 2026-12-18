@@ -61,7 +61,7 @@ export const PubkeyRequest = ({ setStep, onGitHub }: PubkeyRequestProps) => {
       <section className="surface space-y-3">
       <h2 className="flex gap-2 items-center"><Wallet size={18} className="text-violet-300" />Blockchain</h2>
       <p className="hint">
-        Enter the public wallet address for chain sync. Never enter a private key or seed phrase.
+        Keyvault checks your public address with Astar and Base. Publishing makes encrypted records and transaction details public. Never enter a private key or seed phrase.
       </p>
       <Input
         type="text"

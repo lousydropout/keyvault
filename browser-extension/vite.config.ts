@@ -2,7 +2,7 @@ import react from "@vitejs/plugin-react";
 import { readFileSync, writeFileSync, existsSync } from "fs";
 import path from "path";
 import copy from "rollup-plugin-copy";
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 
 // Plugin to inline ES module imports in background.js and contentScript.js for Chrome
 // Chrome service workers and content scripts cannot use ES module imports
@@ -137,6 +137,8 @@ const inlineImportsInChromeScripts = (buildMode: string) => {
 };
 
 export default defineConfig(({ mode }) => ({
+  // The distributable Chrome build never embeds the optional OAuth device flow.
+  define: mode === "chrome" ? { "import.meta.env.VITE_GITHUB_CLIENT_ID": "undefined" } : {},
   base: "./",
   resolve: {
     alias: {
@@ -152,13 +154,23 @@ export default defineConfig(({ mode }) => ({
             mode === "firefox"
               ? "manifests/manifest.firefox.json"
               : "manifests/manifest.chrome.json",
+          ...(mode === "chrome-local" && {
+            transform(contents: Buffer) {
+              const manifest = JSON.parse(contents.toString());
+              manifest.content_scripts.find((item: { js: string[] }) =>
+                item.js.includes("contentScript.js")).matches.push("http://localhost/*");
+              if (loadEnv(mode, __dirname).VITE_GITHUB_CLIENT_ID)
+                manifest.host_permissions.push("https://github.com/*");
+              return JSON.stringify(manifest, null, 2);
+            },
+          }),
           dest: "dist",
           rename: "manifest.json",
         },
       ],
       hook: "writeBundle",
     }),
-    inlineImportsInChromeScripts(mode),
+    inlineImportsInChromeScripts(mode === "chrome-local" ? "chrome" : mode),
   ],
   build: {
     rollupOptions: {
@@ -167,11 +179,11 @@ export default defineConfig(({ mode }) => ({
         side_panel: path.resolve(__dirname, "side_panel/index.html"),
         background: path.resolve(
           __dirname,
-          `src/scripts/background.${mode}.ts`
+          `src/scripts/background.${mode === "chrome-local" ? "chrome" : mode}.ts`
         ),
         contentScript: path.resolve(
           __dirname,
-          `src/scripts/contentScript.${mode}.js`
+          `src/scripts/contentScript.${mode === "chrome-local" ? "chrome" : mode}.js`
         ),
       },
       output: {

@@ -41,6 +41,7 @@ export function Connect({ setup, name, onConnect }: Props) {
       It can create repositories on your account before you can select one. Keyvault discards it after creation.
       If you don’t have one, go back and create the repo on GitHub.
     </p> : <GitHubTokenGuide name={name} />}
+    <p className="hint">Keyvault sends this token to GitHub to verify your account. {setup ? "Use a separate token for sync." : "It encrypts your saved token in this browser."}</p>
     <SecretInput id="github-access" label={setup ? "One-time setup token" : "Repository token"}
       value={token} disabled={busy} onChange={e => setToken(e.target.value)} />
     <Button className="w-full" disabled={busy || !token.trim()} onClick={() => connect()}>
