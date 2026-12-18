@@ -2,10 +2,12 @@ import { PublicationRecovery } from "@/components/PublicationRecovery";
 import { useRef } from "react";
 import { MultiChainSync } from "@/components/MultiChainSync";
 import { GitHubSync } from "@/components/GitHubSync";
-import { useBrowserStoreLocal } from "@/hooks/useBrowserStore";
+import { useBrowserStoreLocal, useStoreSelection } from "@/hooks/useBrowserStore";
 import { ENCRYPTEDS, PENDING_CREDS } from "@/constants/hookVariables";
 import { Encrypted } from "@/utils/encryption";
 import { Cred } from "@/utils/credentials";
+
+const countRows = (rows: Cred[]) => rows.length;
 
 type SyncProps = {
   cryptoKey: CryptoKey | null;
@@ -24,7 +26,7 @@ type SyncProps = {
  */
 export const Sync = ({ cryptoKey }: SyncProps) => {
   const [encrypteds, , encryptedsLoaded, historyError] = useBrowserStoreLocal<Encrypted[]>(ENCRYPTEDS, []);
-  const [pendingCreds, , pendingLoaded, pendingError] = useBrowserStoreLocal<Cred[]>(PENDING_CREDS, []);
+  const [pendingCount = 0, , pendingLoaded, pendingError] = useStoreSelection(PENDING_CREDS, [], countRows);
   const [devMode] = useBrowserStoreLocal<boolean>("devMode", false);
 
   // GitHubSync registers its triggerDiscover function here so the chain
@@ -39,7 +41,7 @@ export const Sync = ({ cryptoKey }: SyncProps) => {
     githubDiscoverRef.current = triggerDiscover;
   };
 
-  // Discovery must include decrypted pending changes on its first run.
+  // Discovery must include the pending count on its first run.
   if (pendingError || historyError) return <p role="alert" className="page">Unable to load sync data.</p>;
   if (!pendingLoaded || !encryptedsLoaded) return <p className="page" role="status">Loading sync data…</p>;
 
@@ -47,22 +49,22 @@ export const Sync = ({ cryptoKey }: SyncProps) => {
     <main className="page">
       <div className="space-y-1">
         <h2 className="text-lg">Manual uploads</h2>
-        <p className="hint">{pendingCreds.length
-          ? pendingCreds.length + (pendingCreds.length === 1 ? " change" : " changes") + " awaiting blockchain confirmation"
+        <p className="hint">{pendingCount
+          ? pendingCount + (pendingCount === 1 ? " change" : " changes") + " awaiting blockchain confirmation"
           : "No pending local changes"}</p>
       </div>
       <PublicationRecovery cryptoKey={cryptoKey} />
       <MultiChainSync
         sourceEncrypteds={encrypteds}
         devMode={devMode}
-        pendingCreds={pendingCreds}
+        pendingCount={pendingCount}
         cryptoKey={cryptoKey}
         onRefreshGitHub={handleGitHubRefresh}
       />
       <GitHubSync
         sourceEncrypteds={encrypteds}
         encryptedsLoaded={encryptedsLoaded}
-        pendingCreds={pendingCreds}
+        pendingCount={pendingCount}
         cryptoKey={cryptoKey}
         onRefreshRequest={handleGitHubRefreshRequest}
       />

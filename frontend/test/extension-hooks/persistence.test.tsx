@@ -1,3 +1,4 @@
+import { indexLogin } from "@/utils/loginIndex";
 import { VaultGate } from "../../../browser-extension/src/side_panel/VaultGate";
 import { closeVault, logoutVault, saveVaultData, unlockVault, protect, reveal, newRecoveryCode, HEADER } from "../../../browser-extension/src/utils/localVault";
 import { webcrypto } from "node:crypto";
@@ -233,7 +234,7 @@ describe("mounted extension persistence", () => {
     };
     storage.values[PENDING_CREDS] = JSON.stringify([edit]);
     await migrate();
-    const { getByRole } = render(createElement(CredentialCard, { cred: edit, tab: undefined }));
+    const { getByRole } = render(createElement(CredentialCard, { cred: await indexLogin(edit), tab: undefined }));
     const button = getByRole("button", { name: "Delete login" });
     await waitFor(() => expect(button).not.toBeDisabled());
     await act(async () => { fireEvent.click(button); });

@@ -12,14 +12,14 @@ endobj
 <<
 /Type /Pages
 /Count 15
-/Kids [ 4 0 R 42 0 R 54 0 R 61 0 R 63 0 R 66 0 R 72 0 R 77 0 R 81 0 R 84 0 R 103 0 R 117 0 R 119 0 R 122 0 R 128 0 R ]
+/Kids [ 4 0 R 42 0 R 54 0 R 63 0 R 65 0 R 68 0 R 74 0 R 79 0 R 83 0 R 86 0 R 105 0 R 119 0 R 121 0 R 124 0 R 130 0 R ]
 >>
 endobj
 3 0 obj
 <<
 /Type /Catalog
 /Pages 2 0 R
-/Outlines 133 0 R
+/Outlines 135 0 R
 >>
 endobj
 4 0 obj
@@ -1486,13 +1486,13 @@ endobj
 /ProcSet [ /ImageB /ImageC /ImageI /PDF /Text ]
 >>
 /MediaBox [ 0 0 595.276 841.89 ]
-/Annots [ 56 0 R 57 0 R 58 0 R 59 0 R 60 0 R ]
+/Annots [ 56 0 R 57 0 R 58 0 R 59 0 R 60 0 R 61 0 R 62 0 R ]
 /Parent 2 0 R
 >>
 endobj
 55 0 obj
 <<
-/Length 8026
+/Length 9303
 >>
 stream
 q
@@ -1510,20 +1510,24 @@ BT
 0.33333 0.20392 0.68626 rg 0.33333 0.20392 0.68626 RG
  [-256(lo)3(gin)-256(edit)2(or)]TJ
 0.18825 0.20392 0.29805 rg 0.18825 0.20392 0.29805 RG
- [-256(ho)1(lds)-256(the)-256(username)-256(and)-256(passw)7(or)19(d)-256(in)-256(R)33(eact)-256(sta)6(t)3(e.)-299(S)7(a)10(ving)-256(adds)-256(a)-256(r)21(e)11(vision)-256(t)2(o)-256(the)]TJ 0.347 -15.253 Td [(encryp)7(t)2(ed)-256(local)-256(queue.)-299(D)7(ecryp)7(t)2(ed)-256(da)7(ta)-256(also)-256(e)6(xists)-256(during)-256(import,)-256(sear)21(ch,)-256(s)9(ync,)-256(O)32(TP)-256(g)8(ener)8(a)6(tion)-256(and)]TJ 0 -15.253 Td [(passk)29(e)13(y)-256(oper)8(a)6(tions.)-299(T)9(he)-256(curr)20(en)7(t)-256(panel)-256(can)-256(hold)-256(whole)-256(decryp)7(t)2(ed)-256(hist)3(ories.)-299(A)-256(mask)29(ed)-256(passw)7(or)19(d)]TJ 0 -15.252 Td [(r)21(educ)9(es)-247(visual)-247(e)7(xposur)20(e)-246(only)35(.)-296(J)20(a)11(v)11(a)9(S)3(crip)6(t)-246(canno)9(t)-247(pr)21(omise)-247(tha)6(t)-246(e)11(v)14(ery)-247(old)-246(string)-247(is)-247(immedia)7(t)2(ely)-246(er)8(ased.)]TJ
+ [-256(ho)1(lds)-256(the)-256(username)-256(and)-256(passw)7(or)19(d)-256(in)-256(R)33(eact)-256(sta)6(t)3(e.)-299(S)7(a)10(ving)-256(adds)-256(a)-256(r)21(e)11(vision)-256(t)2(o)-256(the)]TJ 0.347 -15.253 Td [(encryp)7(t)2(ed)-256(local)-256(queue.)-299(T)9(he)-256(de)11(v)14(elopmen)7(t)-256(build)-256(still)-256(decryp)6(ts)-256(whole)-256(c)9(ollections)-256(during)-256(inde)7(xing.)]TJ 0 -15.253 Td [(S)26(ync,)-256(import)-256(and)-256(e)7(xport)-256(can)-256(also)-256(pr)20(oc)9(ess)-256(man)13(y)-256(plain)7(t)2(e)7(xt)-256(r)20(ec)9(or)20(ds)-256(a)6(t)-256(onc)9(e.)]TJ -0.347 -21.23 Td [(T)8(he)]TJ
+0.33333 0.20392 0.68626 rg 0.33333 0.20392 0.68626 RG
+ [-235(lo)2(gin)-236(list)]TJ
+0.18825 0.20392 0.29805 rg 0.18825 0.20392 0.29805 RG
+ [-236(k)29(eeps)-236(sit)2(es,)-240(usernames,)-240(r)21(e)11(vision)-236(ID)8(s,)-240(timestamps)-235(and)-236(displa)12(y)-236(me)3(tada)7(ta.)-292(I)14(t)-236(seals)-236(curr)21(en)7(t)]TJ 0.347 -15.253 Td [(lo)3(gins,)-256(no)9(t)2(es)-256(and)-256(O)32(TP)-256(se)4(ttings)-256(separ)8(a)6(t)3(ely)-256(in)-256(memory)-256(under)-256(the)-256(pr)20(o)11(\034le)-256(k)29(e)13(y)35(.)-299(E)6(ach)-256(bo)22(x)-256(authen)7(tica)7(t)2(es)]TJ 0 -15.253 Td [(the)-256(\034eld,)-256(lo)3(gin)-256(ID)-256(and)-256(r)20(e)11(vision)-256(time.)-299(A)-256(no)9(t)3(e)-256(sear)20(ch)-256(opens)-256(no)9(t)3(es)-256(one)-256(a)6(t)-256(a)-256(time.)-298(A)-256(timer)-256(opens)-256(O)32(TP)]TJ 0 -15.252 Td [(se)4(ttings)-256(t)2(o)-256(g)8(ener)8(a)7(t)2(e)-256(a)-256(c)9(ode.)-299(T)9(he)-256(c)9(ode)-256(itself)-256(r)20(emains)-256(visible.)-298(F)2(ill)-256(and)-256(edit)-256(open)-256(the)-256(select)2(ed)-256(lo)3(gin.)]TJ 0 -15.253 Td [(L)37(ock)-256(in)10(v)11(alida)7(t)2(es)-256(the)-256(session.)-299(J)20(a)11(v)11(a)9(S)3(crip)6(t)-256(canno)9(t)-256(guar)8(an)7(t)3(ee)-256(immedia)6(t)3(e)-256(er)8(asur)20(e)-256(o)11(f)-256(old)-256(strings.)]TJ
 0.33333 0.20392 0.68626 rg 0.33333 0.20392 0.68626 RG
 /F64 11.9552 Tf 0 -28.892 Td [(R)34(elease)-243(t)4(o)-243(a)-243(w)8(ebsit)4(e)]TJ
 0.18825 0.20392 0.29805 rg 0.18825 0.20392 0.29805 RG
 0.18825 0.20392 0.29805 rg 0.18825 0.20392 0.29805 RG
 0.33333 0.20392 0.68626 rg 0.33333 0.20392 0.68626 RG
-/F64 11.5567 Tf 3.031 -25.216 Td [(1.)]TJ
+/F64 11.5567 Tf 3.031 -25.215 Td [(1.)]TJ
 0.18825 0.20392 0.29805 rg 0.18825 0.20392 0.29805 RG
 0.18825 0.20392 0.29805 rg 0.18825 0.20392 0.29805 RG
 /F67 11.5567 Tf 14.555 0 Td [(T)9(he)]TJ
 0.33333 0.20392 0.68626 rg 0.33333 0.20392 0.68626 RG
  [-256(activ)14(e-sit)2(e)-256(check)]TJ
 0.18825 0.20392 0.29805 rg 0.18825 0.20392 0.29805 RG
- [-256(asks)-256(the)-256(isola)7(t)2(ed)-256(t)3(op-fr)8(ame)-256(scrip)6(t)-256(f)17(or)-256(the)-256(origin.)-299(A)-256(sa)10(v)14(ed)-256(URL)-256(must)]TJ 0.347 -15.252 Td [(r)21(esolv)14(e)-256(t)2(o)-256(an)-256(e)7(xplicit)-256(HTTPS)-256(origin.)-299(P)16(a)6(ths)-256(do)-256(no)9(t)-256(distinguish)-256(security)-256(boundaries.)-298(A)-256(subdomain)]TJ 0 -15.253 Td [(or)-256(a)-256(di\033)17(er)20(en)7(t)-256(e)5(\033)17(ectiv)14(e)-256(port)-256(chang)8(es)-256(the)-256(origin.)]TJ
+ [-256(asks)-256(the)-256(isola)7(t)2(ed)-256(t)3(op-fr)8(ame)-256(scrip)6(t)-256(f)17(or)-256(the)-256(origin.)-299(A)-256(sa)10(v)14(ed)-256(URL)-256(must)]TJ 0.347 -15.253 Td [(r)21(esolv)14(e)-256(t)2(o)-256(an)-256(e)7(xplicit)-256(HTTPS)-256(origin.)-299(P)16(a)6(ths)-256(do)-256(no)9(t)-256(distinguish)-256(security)-256(boundaries.)-298(A)-256(subdomain)]TJ 0 -15.253 Td [(or)-256(a)-256(di\033)17(er)20(en)7(t)-256(e)5(\033)17(ectiv)14(e)-256(port)-256(chang)8(es)-256(the)-256(origin.)]TJ
 0.18825 0.20392 0.29805 rg 0.18825 0.20392 0.29805 RG
 0.33333 0.20392 0.68626 rg 0.33333 0.20392 0.68626 RG
 /F64 11.5567 Tf -14.902 -20.234 Td [(2.)]TJ
@@ -1543,15 +1547,19 @@ BT
 0.33333 0.20392 0.68626 rg 0.33333 0.20392 0.68626 RG
  0.347 -15.253 Td [(c)9(on)7(t)3(en)7(t)-256(scrip)6(t)]TJ
 0.18825 0.20392 0.29805 rg 0.18825 0.20392 0.29805 RG
- [-256(checks)-256(the)-256(e)7(xt)2(ension)-256(sender)41(,)-256(t)2(op)-256(fr)8(ame,)-256(HTTPS)-256(and)-256(curr)21(en)7(t)-256(origin)-256(be)5(f)16(or)21(e)]TJ 0 -15.253 Td [(inserting)-256(the)-256(v)11(alues.)-299(T)9(he)-256(sit)2(e)-256(can)-256(r)21(ead)-256(them)-256(thr)20(ough)-256(the)-256(DOM)-256(without)-256(w)6(aiting)-256(f)17(or)-256(submission.)]TJ -0.347 -15.252 Td [(T)8(he)-255(pag)8(e)-256(r)20(ec)9(eiv)14(es)-256(neither)-256(the)-256(v)11(ault)-256(k)29(e)13(y)-256(nor)-256(the)-256(r)20(est)-256(o)11(f)-256(the)-256(cr)21(eden)7(tial)-256(r)20(ec)9(or)20(d)-256(in)-256(this)-256(messag)8(e.)]TJ
+ [-256(checks)-256(the)-256(e)7(xt)2(ension)-256(sender)41(,)-256(t)2(op)-256(fr)8(ame,)-256(HTTPS)-256(and)-256(curr)21(en)7(t)-256(origin)-256(be)5(f)16(or)21(e)]TJ 0 -15.252 Td [(inserting)-256(the)-256(v)11(alues.)-299(T)9(he)-256(sit)2(e)-256(can)-256(r)21(ead)-256(them)-256(thr)20(ough)-256(the)-256(DOM)-256(without)-256(w)6(aiting)-256(f)17(or)-256(submission.)]TJ -0.347 -15.253 Td [(T)8(he)-255(pag)8(e)-256(r)20(ec)9(eiv)14(es)-256(neither)-256(the)-256(v)11(ault)-256(k)29(e)13(y)-256(nor)-256(the)-256(r)20(est)-256(o)11(f)-256(the)-256(cr)21(eden)7(tial)-256(r)20(ec)9(or)20(d)-256(in)-256(this)-256(messag)8(e.)]TJ
 0.33333 0.20392 0.68626 rg 0.33333 0.20392 0.68626 RG
 /F64 11.9552 Tf -18.22 -28.892 Td [(W)7(her)15(e)-243(further)-243(pr)14(o)10(t)4(ection)-243(ma)7(tt)4(er)2(s)]TJ
 0.18825 0.20392 0.29805 rg 0.18825 0.20392 0.29805 RG
-/F67 11.5567 Tf 0.241 -21.23 Td [(A)-256(c)9(ompr)21(omised)-256(w)7(ebsit)2(e)-256(can)-256(cap)7(tur)20(e)-256(wha)7(t)-256(the)-256(user)-256(r)20(eleases)-256(t)3(o)-256(it.)-299(A)-256(malicious)-256(e)6(xt)3(ension)-256(upda)6(t)3(e)-256(or)]TJ 0.393 -15.253 Td [(c)9(ompr)21(omised)-256(privileg)8(ed)-256(br)20(o)8(w)4(ser)-256(c)9(on)7(t)2(e)7(xt)-256(c)9(ould)-256(ac)9(c)9(ess)-256(the)-256(en)7(tir)20(e)-256(unlock)29(ed)-256(v)11(ault.)-299(I)15(sola)6(ting)-256(st)3(or)8(ag)8(e)]TJ 0 -15.253 Td [(alone)-256(canno)9(t)-256(pr)21(e)11(v)14(en)7(t)-256(tha)6(t.)-299(R)33(e)11(vie)5(w)-256(privileg)8(ed)-256(messag)8(e)-256(handler)3(s,)-256(dependencies,)-256(builds)-256(and)-256(upda)6(t)3(es)]TJ 0 -15.253 Td [(as)-256(part)-256(o)11(f)-256(the)-256(security)-256(boundary)35(.)-299(R)33(educing)-256(the)-256(number)-256(o)11(f)-256(decryp)6(t)3(ed)-256(r)20(ec)9(or)20(ds)-256(held)-256(b)13(y)-256(the)-256(panel)-256(is)-256(a)]TJ 0 -15.253 Td [(futur)21(e)-249(har)19(dening)-249(g)8(oal.)-296(C)10(op)13(ying)-249(t)3(o)-249(the)-249(clipboar)20(d)-249(and)-249(e)7(xporting)-249(plain)7(t)2(e)7(xt)-249(CS)13(V)-249(cr)21(ea)6(t)3(e)-249(separ)8(a)7(t)2(e)-249(c)9(opies)]TJ 0 -15.252 Td [(outside)-256(tha)7(t)-256(boundary)35(.)]TJ -0.347 -21.231 Td [(T)8(he)-256(Chr)21(omium)-256(t)2(est)-255(in)]TJ
+/F67 11.5567 Tf 0.241 -21.23 Td [(A)-256(c)9(ompr)21(omised)-256(w)7(ebsit)2(e)-256(can)-256(cap)7(tur)20(e)-256(wha)7(t)-256(the)-256(user)-256(r)20(eleases)-256(t)3(o)-256(it.)-299(A)-256(malicious)-256(e)6(xt)3(ension)-256(upda)6(t)3(e)-256(or)]TJ 0.393 -15.253 Td [(c)9(ompr)21(omised)-256(privileg)8(ed)-256(br)20(o)8(w)4(ser)-256(c)9(on)7(t)2(e)7(xt)-256(c)9(ould)-256(ac)9(c)9(ess)-256(the)-256(en)7(tir)20(e)-256(unlock)29(ed)-256(v)11(ault.)-299(I)15(sola)6(ting)-256(st)3(or)8(ag)8(e)]TJ 0 -15.253 Td [(alone)-256(canno)9(t)-256(pr)21(e)11(v)14(en)7(t)-256(tha)6(t.)-299(R)33(e)11(vie)5(w)-256(privileg)8(ed)-256(messag)8(e)-256(handler)3(s,)-256(dependencies,)-256(builds)-256(and)-256(upda)6(t)3(es)]TJ 0 -15.253 Td [(as)-256(part)-256(o)11(f)-256(the)-256(security)-256(boundary)35(.)-299(C)10(op)13(ying)-256(t)3(o)-256(the)-256(clipboar)19(d)-256(and)-256(e)7(xporting)-256(plain)7(t)2(e)7(xt)-256(CS)13(V)-256(cr)20(ea)7(t)2(e)]TJ 0 -15.252 Td [(separ)8(a)7(t)2(e)-256(c)9(opies)-256(outside)-256(tha)7(t)-256(boundary)35(.)]TJ -0.347 -21.231 Td [(T)8(he)-256(Chr)21(omium)-256(t)2(est)-255(in)]TJ
 0.33333 0.20392 0.68626 rg 0.33333 0.20392 0.68626 RG
  [-256(pr)20(o)9(t)3(ection.mjs)]TJ
 0.18825 0.20392 0.29805 rg 0.18825 0.20392 0.29805 RG
- [-256(checks)-256(the)-256(pag)8(e)-256(and)-256(isola)6(t)3(ed)-256(scrip)6(t)-256(separ)8(a)7(t)2(ely)38(,)-256(then)-256(t)2(ests)-256(a)]TJ 0.347 -15.253 Td [(ma)7(t)2(ching)-256(sit)3(e,)-256(ano)9(ther)-256(subdomain)-256(and)-256(a)-256(lock)-256(during)-256(the)-256(origin)-256(check.)-299(S)26(yn)7(the)3(tic)-256(t)3(ests)-256(establish)]TJ 0 -15.252 Td [(beha)11(vior)-256(f)16(or)-256(the)-256(t)3(est)2(ed)-256(build)-256(and)-256(br)21(o)7(w)4(ser)-256(only)35(.)]TJ
+ [-256(checks)-256(the)-256(pag)8(e)-256(and)-256(isola)6(t)3(ed)-256(scrip)6(t)-256(separ)8(a)7(t)2(ely)38(,)-256(then)-256(t)2(ests)-256(a)]TJ 0.347 -15.253 Td [(ma)7(t)2(ching)-256(sit)3(e,)-256(ano)9(ther)-256(subdomain)-256(and)-256(a)-256(lock)-256(during)-256(the)-256(origin)-256(check.)-299(A)]TJ
+0.33333 0.20392 0.68626 rg 0.33333 0.20392 0.68626 RG
+ [-256(separ)8(a)6(t)3(e)-256(t)2(est)]TJ
+0.18825 0.20392 0.29805 rg 0.18825 0.20392 0.29805 RG
+ [-256(looks)-256(f)17(or)]TJ 0 -15.252 Td [(s)9(yn)7(the)4(tic)-245(passw)7(or)20(ds)-244(and)-245(no)9(t)3(es)-244(in)-244(the)-245(idle)-244(panel')23(s)-244(J)20(a)10(v)11(a)9(S)3(crip)7(t)-245(heap)-244(a)8(ft)2(er)-244(garbag)8(e)-244(c)9(ollection.)-295(I)15(t)-245(canno)9(t)]TJ 0 -15.253 Td [(establish)-256(wha)7(t)-256(r)20(emains)-256(in)-256(br)21(o)7(w)4(ser)-256(bu\033)17(er)3(s,)-256(o)9(ther)-256(pr)20(oc)9(esses)-256(or)-256(activ)14(e)-256(oper)8(a)7(tions.)]TJ
 0 g 0 G
 0.18825 0.20392 0.29805 rg 0.18825 0.20392 0.29805 RG
 ET
@@ -1643,12 +1651,12 @@ endobj
 /Border [ 0 0 0 ]
 /H /I
 /C [ 0 1 1 ]
-/Rect [ 87.014 603.085 173.792 615.588 ]
+/Rect [ 68.849 651.215 112.699 663.663 ]
 /Subtype /Link
 /A <<
 /Type /Action
 /S /URI
-/URI (https\072\057\057github\056com\057lousydropout\057keyvault\057blob\057main\057browser\055extension\057src\057utils\057activeSite\056ts)
+/URI (https\072\057\057github\056com\057lousydropout\057keyvault\057blob\057main\057browser\055extension\057src\057utils\057loginIndex\056ts)
 >>
 >>
 endobj
@@ -1658,12 +1666,12 @@ endobj
 /Border [ 0 0 0 ]
 /H /I
 /C [ 0 1 1 ]
-/Rect [ 220.759 552.345 297.344 565.155 ]
+/Rect [ 87.014 536.096 173.792 548.6 ]
 /Subtype /Link
 /A <<
 /Type /Action
 /S /URI
-/URI (https\072\057\057github\056com\057lousydropout\057keyvault\057blob\057main\057browser\055extension\057src\057side\137panel\057credentialCard\056tsx)
+/URI (https\072\057\057github\056com\057lousydropout\057keyvault\057blob\057main\057browser\055extension\057src\057utils\057activeSite\056ts)
 >>
 >>
 endobj
@@ -1673,12 +1681,12 @@ endobj
 /Border [ 0 0 0 ]
 /H /I
 /C [ 0 1 1 ]
-/Rect [ 65.125 486.353 137.186 498.801 ]
+/Rect [ 220.759 485.357 297.344 498.166 ]
 /Subtype /Link
 /A <<
 /Type /Action
 /S /URI
-/URI (https\072\057\057github\056com\057lousydropout\057keyvault\057blob\057main\057browser\055extension\057src\057scripts\057contentScript\056chrome\056js)
+/URI (https\072\057\057github\056com\057lousydropout\057keyvault\057blob\057main\057browser\055extension\057src\057side\137panel\057credentialCard\056tsx)
 >>
 >>
 endobj
@@ -1688,7 +1696,22 @@ endobj
 /Border [ 0 0 0 ]
 /H /I
 /C [ 0 1 1 ]
-/Rect [ 159.46 308.231 234.011 320.679 ]
+/Rect [ 65.125 419.364 137.186 431.813 ]
+/Subtype /Link
+/A <<
+/Type /Action
+/S /URI
+/URI (https\072\057\057github\056com\057lousydropout\057keyvault\057blob\057main\057browser\055extension\057src\057scripts\057contentScript\056chrome\056js)
+>>
+>>
+endobj
+61 0 obj
+<<
+/Type /Annot
+/Border [ 0 0 0 ]
+/H /I
+/C [ 0 1 1 ]
+/Rect [ 159.46 256.495 234.011 268.943 ]
 /Subtype /Link
 /A <<
 /Type /Action
@@ -1697,10 +1720,25 @@ endobj
 >>
 >>
 endobj
-61 0 obj
+62 0 obj
+<<
+/Type /Annot
+/Border [ 0 0 0 ]
+/H /I
+/C [ 0 1 1 ]
+/Rect [ 408.144 241.242 475.784 253.691 ]
+/Subtype /Link
+/A <<
+/Type /Action
+/S /URI
+/URI (https\072\057\057github\056com\057lousydropout\057keyvault\057blob\057main\057frontend\057test\057e2e\057credential\055memory\056mjs)
+>>
+>>
+endobj
+63 0 obj
 <<
 /Type /Page
-/Contents 62 0 R
+/Contents 64 0 R
 /Resources <<
 /Font <<
 /F1 6 0 R
@@ -1716,7 +1754,7 @@ endobj
 /Parent 2 0 R
 >>
 endobj
-62 0 obj
+64 0 obj
 <<
 /Length 8287
 >>
@@ -1898,10 +1936,10 @@ Q
 
 endstream
 endobj
-63 0 obj
+65 0 obj
 <<
 /Type /Page
-/Contents 64 0 R
+/Contents 66 0 R
 /Resources <<
 /Font <<
 /F1 6 0 R
@@ -1913,11 +1951,11 @@ endobj
 /ProcSet [ /ImageB /ImageC /ImageI /PDF /Text ]
 >>
 /MediaBox [ 0 0 595.276 841.89 ]
-/Annots [ 65 0 R ]
+/Annots [ 67 0 R ]
 /Parent 2 0 R
 >>
 endobj
-64 0 obj
+66 0 obj
 <<
 /Length 6943
 >>
@@ -2013,7 +2051,7 @@ Q
 
 endstream
 endobj
-65 0 obj
+67 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -2028,10 +2066,10 @@ endobj
 >>
 >>
 endobj
-66 0 obj
+68 0 obj
 <<
 /Type /Page
-/Contents 67 0 R
+/Contents 69 0 R
 /Resources <<
 /Font <<
 /F1 6 0 R
@@ -2044,11 +2082,11 @@ endobj
 /ProcSet [ /ImageB /ImageC /ImageI /PDF /Text ]
 >>
 /MediaBox [ 0 0 595.276 841.89 ]
-/Annots [ 68 0 R 69 0 R 70 0 R 71 0 R ]
+/Annots [ 70 0 R 71 0 R 72 0 R 73 0 R ]
 /Parent 2 0 R
 >>
 endobj
-67 0 obj
+69 0 obj
 <<
 /Length 10424
 >>
@@ -2291,7 +2329,7 @@ Q
 
 endstream
 endobj
-68 0 obj
+70 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -2306,7 +2344,7 @@ endobj
 >>
 >>
 endobj
-69 0 obj
+71 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -2321,7 +2359,7 @@ endobj
 >>
 >>
 endobj
-70 0 obj
+72 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -2336,7 +2374,7 @@ endobj
 >>
 >>
 endobj
-71 0 obj
+73 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -2351,10 +2389,10 @@ endobj
 >>
 >>
 endobj
-72 0 obj
+74 0 obj
 <<
 /Type /Page
-/Contents 73 0 R
+/Contents 75 0 R
 /Resources <<
 /Font <<
 /F1 6 0 R
@@ -2367,11 +2405,11 @@ endobj
 /ProcSet [ /ImageB /ImageC /ImageI /PDF /Text ]
 >>
 /MediaBox [ 0 0 595.276 841.89 ]
-/Annots [ 74 0 R 75 0 R 76 0 R ]
+/Annots [ 76 0 R 77 0 R 78 0 R ]
 /Parent 2 0 R
 >>
 endobj
-73 0 obj
+75 0 obj
 <<
 /Length 7345
 >>
@@ -2483,7 +2521,7 @@ Q
 
 endstream
 endobj
-74 0 obj
+76 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -2498,7 +2536,7 @@ endobj
 >>
 >>
 endobj
-75 0 obj
+77 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -2513,7 +2551,7 @@ endobj
 >>
 >>
 endobj
-76 0 obj
+78 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -2528,10 +2566,10 @@ endobj
 >>
 >>
 endobj
-77 0 obj
+79 0 obj
 <<
 /Type /Page
-/Contents 78 0 R
+/Contents 80 0 R
 /Resources <<
 /Font <<
 /F1 6 0 R
@@ -2544,11 +2582,11 @@ endobj
 /ProcSet [ /ImageB /ImageC /ImageI /PDF /Text ]
 >>
 /MediaBox [ 0 0 595.276 841.89 ]
-/Annots [ 79 0 R 80 0 R ]
+/Annots [ 81 0 R 82 0 R ]
 /Parent 2 0 R
 >>
 endobj
-78 0 obj
+80 0 obj
 <<
 /Length 7106
 >>
@@ -2683,7 +2721,7 @@ Q
 
 endstream
 endobj
-79 0 obj
+81 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -2698,7 +2736,7 @@ endobj
 >>
 >>
 endobj
-80 0 obj
+82 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -2713,10 +2751,10 @@ endobj
 >>
 >>
 endobj
-81 0 obj
+83 0 obj
 <<
 /Type /Page
-/Contents 82 0 R
+/Contents 84 0 R
 /Resources <<
 /Font <<
 /F1 6 0 R
@@ -2729,11 +2767,11 @@ endobj
 /ProcSet [ /ImageB /ImageC /ImageI /PDF /Text ]
 >>
 /MediaBox [ 0 0 595.276 841.89 ]
-/Annots [ 83 0 R ]
+/Annots [ 85 0 R ]
 /Parent 2 0 R
 >>
 endobj
-82 0 obj
+84 0 obj
 <<
 /Length 7380
 >>
@@ -2858,7 +2896,7 @@ Q
 
 endstream
 endobj
-83 0 obj
+85 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -2873,16 +2911,16 @@ endobj
 >>
 >>
 endobj
-84 0 obj
+86 0 obj
 <<
 /Type /Page
-/Contents 85 0 R
+/Contents 87 0 R
 /Resources <<
 /Font <<
 /F1 6 0 R
-/F112 86 0 R
-/F126 91 0 R
-/F133 96 0 R
+/F112 88 0 R
+/F126 93 0 R
+/F133 98 0 R
 /F2+0 7 0 R
 /F3+0 11 0 R
 /F64 15 0 R
@@ -2891,11 +2929,11 @@ endobj
 /ProcSet [ /ImageB /ImageC /ImageI /PDF /Text ]
 >>
 /MediaBox [ 0 0 595.276 841.89 ]
-/Annots [ 101 0 R 102 0 R ]
+/Annots [ 103 0 R 104 0 R ]
 /Parent 2 0 R
 >>
 endobj
-85 0 obj
+87 0 obj
 <<
 /Length 7203
 >>
@@ -3018,19 +3056,19 @@ Q
 
 endstream
 endobj
-86 0 obj
+88 0 obj
 <<
 /Type /Font
 /Subtype /Type1
 /BaseFont /JAWBVF+CMMI12
-/FontDescriptor 87 0 R
+/FontDescriptor 89 0 R
 /FirstChar 58
 /LastChar 80
-/Widths 89 0 R
-/ToUnicode 90 0 R
+/Widths 91 0 R
+/ToUnicode 92 0 R
 >>
 endobj
-87 0 obj
+89 0 obj
 <<
 /Type /FontDescriptor
 /FontName /JAWBVF+CMMI12
@@ -3043,10 +3081,10 @@ endobj
 /StemV 65
 /XHeight 431
 /CharSet (\057F\057P\057period)
-/FontFile 88 0 R
+/FontFile 90 0 R
 >>
 endobj
-88 0 obj
+90 0 obj
 <<
 /Length1 1426
 /Length2 6322
@@ -3093,10 +3131,10 @@ S^¶_2◊ó~ky∞zvggBS'¥
 {:´ö;ò¯H®‚P∏Ù<∑Öß2]«Ánôø·“ˇ 3˝Hô
 endstream
 endobj
-89 0 obj
+91 0 obj
 [ 272 272 761.6 489.6 761.6 489.6 516.9 734 743.9 700.5 813 724.8 633.8 772.4 811.3 431.9 541.2 833 666.2 947.3 784.1 748.3 631.1 ]
 endobj
-90 0 obj
+92 0 obj
 <<
 /Filter /FlateDecode
 /Length 696
@@ -3106,19 +3144,19 @@ x⁄mTMo‚0ΩÁWxï⁄≈$Å
 !Ÿ	ë8l[ïjµWHL7IPá˛˚ı¨V=MûﬂÃºÒs˜Îu;—U∑∑ı»Ÿõ=wóæ¥ìÏ˜Ó››Â]yil;<[[Ÿj<=?±◊æ+∑v`˜Ÿ&ﬂ¥ı‡»õ∂<^*;≤~&˚Q∑ÅÇ>Ï˛›˛ùîMS9Ÿ_Í„P∑Ú{=È«sÊ@ˆdîÙ«ˆÁ∫küòx‰ú;`›VY◊`ås4ΩJa”Q‹°n´˛™áÌ°.íUu9\ﬂËY6Ó>êº˝<∂Ÿ¥á.Z.ŸÙÕûá˛ì4>D”óæ≤}›~∞˚Ø“‹—ˆr:-d0≠V¨≤W—Õˇºk,õ˛8„çÛ˛y≤L“ª∫ Æ≤Á”Æ¥˝Æ˝∞—íÛ[≈*≤mıÌLrü≤?å‹‘q˘•„ï‚5F8@†öà=ê @ä)&∞ †	»8 ‘πÄ¬≈Rx uÄD∫\j2 HóÜ ™°–VÅ¡π0CzL]¯¬b∞ctëI	©g$`ht—ã0ú∆\FÑ·å0√§ÜsÍêá·jd<óI Í6úªıÒzgÛÒ∫Àª˛ÍW§q»êí£+óü#ˆïÒÃ«kƒﬁ.âb™sùèrÈÖ§ö·ÊƒÁÜbÔméX˙æÑKﬂ7«µHﬂ7GÈ˚Ñ˚ænbß>&j ÿêµ‰uúÅØº˙ïÒ1‹Vô˜ï‚‹„‚µ«âOu$’üqWËS/%1{\¯xB!Äß‘K(hH©óT–ñÊûÉªJ©œÅœØv◊‹Î¡=k¸“2¯•UKœÇ_:~È$¯•”‡ó÷¡/ùøå~ôE+7øËÀ¢/	ˇlÏ°€“(/}Ôˆ	-+ZXuko˚Ï‘ùêE?ZÑ„Ê≈€K˝£˚ÉŒ
 endstream
 endobj
-91 0 obj
+93 0 obj
 <<
 /Type /Font
 /Subtype /Type1
 /BaseFont /ZEYRYD+CMR12
-/FontDescriptor 92 0 R
+/FontDescriptor 94 0 R
 /FirstChar 40
 /LastChar 61
-/Widths 94 0 R
-/ToUnicode 95 0 R
+/Widths 96 0 R
+/ToUnicode 97 0 R
 >>
 endobj
-92 0 obj
+94 0 obj
 <<
 /Type /FontDescriptor
 /FontName /ZEYRYD+CMR12
@@ -3131,10 +3169,10 @@ endobj
 /StemV 65
 /XHeight 431
 /CharSet (\057equal\057four\057one\057parenleft\057parenright\057plus\057six\057three\057two)
-/FontFile 93 0 R
+/FontFile 95 0 R
 >>
 endobj
-93 0 obj
+95 0 obj
 <<
 /Length1 1511
 /Length2 7226
@@ -3173,10 +3211,10 @@ KVÆH∂Cü‚L ?é˜ûÇõ_˝◊ÏÊï[ö[ûz §\áòı_h˙ÕÓóS≈±öKÃ@≥Ã€èÖÇ=Œ}«r≥>r/ÇÑc>vªw<üD˜
 ñπrriÔl;	}»ù3óÆè◊ß˝q‰»[â•XÛ&H}iïcò#Ö∑Ü0eÊï,—∫GcÚ∂ﬂÂŒN} z 3dLc·ö,Ë« 1ÜÜe«ôóWü¯°Ô3Q2¥ìô;ò<ÕpòR4	õVíèï≈Göí<:(äŸÓiÈ⁄tôiµÏæ•ÚqH™?vâdv0(”Ω¶NñÌà¿ Äy{l√ºFs’qs’U”9ù„"Î%ΩŒ¸˜√Ã#˘FØ*M e›‰¸v≠ûÔ*['	£2m°ÎÕŒûΩaù-ïyΩ;oÕµMuéÀô?~∫.‘P[I0•÷V∞Àr™cäºÑO‘èæ¨’õ˚Å3»Í˘¢lù#u˝©øáúÓ∆Ñv˝=•òû`M®©2Ôîí_ït•zô˚ˆ≈˛n¡-’X©É‰déÅB◊j∫.úw3>µ 'ÿ∏ì≈◊[ ‘—ÈXJQßî,çqiÏy‰EmmÙ≤GÂ{V„FIçº9ﬂOöX∑≥’ç^[°ﬂ1<üô4˘¶äÊ‡$–%Nl$∞í(S∫¶€˙ƒÂDO	›ó	¿â≤◊ú?ñöµqS8vÆx˘™ıÛYàÚñ;u©w∫ÚÌ'ü)óÀhÎäú7™∑ßìKQÒÜµ±}-ı˜ÚD9…«’'›˘≈ ıÉÍ› !T…ñ∑wzNß≈6@¨∞xÁ"èW…?ΩdÍÅçCÈ§wAÇ›Ÿ6ÜwE‡ù¸Õë0Aê¶∞€˚∫êùÂ‹—ı∂ºA~ı	:¬ü¿ü}÷ƒXÈ»§{ì	ùˇbfM∏∫†îÕ≈ „˚?≈Ù»ë
 endstream
 endobj
-94 0 obj
+96 0 obj
 [ 380.8 380.8 489.6 761.6 272 326.4 272 489.6 489.6 489.6 489.6 489.6 489.6 489.6 489.6 489.6 489.6 489.6 272 272 272 761.6 ]
 endobj
-95 0 obj
+97 0 obj
 <<
 /Filter /FlateDecode
 /Length 739
@@ -3190,19 +3228,19 @@ xNk«y„π„–"ú7¡ø _•„ìßÃq
 }n‘ÃÁFE>7*ˆπQâœçR>7ä≤¢†G]º;~ÓÛ§ä€<©Ú6OöﬂÊIãØy“ÚkûtËÛ§g>O:Úy“±œìN|ûÙ‹ÁI/|û¥Úy“⁄ÁIg>O:˜y“Öœì.}û2ÓÛî	üßL˙<e≥Îùπ_æ˚•„m¬;z}ı™sﬂ€—=∂Ó°√◊¥Ê˙ª#Vπè{»«øå^ ‡/+ê®Z
 endstream
 endobj
-96 0 obj
+98 0 obj
 <<
 /Type /Font
 /Subtype /Type1
 /BaseFont /CJHTVA+CMEX10
-/FontDescriptor 97 0 R
+/FontDescriptor 99 0 R
 /FirstChar 24
 /LastChar 25
-/Widths 99 0 R
-/ToUnicode 100 0 R
+/Widths 101 0 R
+/ToUnicode 102 0 R
 >>
 endobj
-97 0 obj
+99 0 obj
 <<
 /Type /FontDescriptor
 /FontName /CJHTVA+CMEX10
@@ -3215,10 +3253,10 @@ endobj
 /StemV 47
 /XHeight 431
 /CharSet (\057ceilingleftbigg\057ceilingrightbigg)
-/FontFile 98 0 R
+/FontFile 100 0 R
 >>
 endobj
-98 0 obj
+100 0 obj
 <<
 /Length1 1415
 /Length2 5937
@@ -3247,10 +3285,10 @@ il|˜NmV6πõºÅ Õ(ÌF •€ˆÂ–ª∑∂÷üSÒV8™?ÆZ9HÕl∑“¨Pÿi93ﬂµÏƒR†b(èvÕF4Eﬁ¢S.Ãß≤{
 ¬ª<◊6ŒÛ‘uí‰±ÕÑ%„éaz	ô°Á[êKÊã˝7˚O'¨j[˝Â#π;^ø,å)ê¶§íz≠H'√Fc;ÔŒf¨,c·•ì¢€qÜÈ ØDLçxê‰5ó	πE)nÅÁı€àh€î“[zÍ8.eà?F˛˘éO 
 endstream
 endobj
-99 0 obj
+101 0 obj
 [ 583.3 583.3 ]
 endobj
-100 0 obj
+102 0 obj
 <<
 /Filter /FlateDecode
 /Length 494
@@ -3265,7 +3303,7 @@ t˜
 k£(Do9÷r·,¬qºB?"té˝EDqÏ)bbúW$ƒËYÃËMª>sb◊gEÏjqﬁ(åÊ√◊poø$Ó›}Idoå›∑ún-p!J˜˝mÍ´‹œ-˛¯O√”[·˝Lá
 endstream
 endobj
-101 0 obj
+103 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -3280,7 +3318,7 @@ endobj
 >>
 >>
 endobj
-102 0 obj
+104 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -3295,16 +3333,16 @@ endobj
 >>
 >>
 endobj
-103 0 obj
+105 0 obj
 <<
 /Type /Page
-/Contents 104 0 R
+/Contents 106 0 R
 /Resources <<
 /Font <<
 /F1 6 0 R
 /F2+0 7 0 R
 /F3+0 11 0 R
-/F34 105 0 R
+/F34 107 0 R
 /F64 15 0 R
 /F67 25 0 R
 /F75 44 0 R
@@ -3312,11 +3350,11 @@ endobj
 /ProcSet [ /ImageB /ImageC /ImageI /PDF /Text ]
 >>
 /MediaBox [ 0 0 595.276 841.89 ]
-/Annots [ 110 0 R 111 0 R 112 0 R 113 0 R 114 0 R 115 0 R 116 0 R ]
+/Annots [ 112 0 R 113 0 R 114 0 R 115 0 R 116 0 R 117 0 R 118 0 R ]
 /Parent 2 0 R
 >>
 endobj
-104 0 obj
+106 0 obj
 <<
 /Length 7718
 >>
@@ -3463,19 +3501,19 @@ Q
 
 endstream
 endobj
-105 0 obj
+107 0 obj
 <<
 /Type /Font
 /Subtype /Type1
 /BaseFont /KAYNOZ+CMSY10
-/FontDescriptor 106 0 R
+/FontDescriptor 108 0 R
 /FirstChar 0
 /LastChar 33
-/Widths 108 0 R
-/ToUnicode 109 0 R
+/Widths 110 0 R
+/ToUnicode 111 0 R
 >>
 endobj
-106 0 obj
+108 0 obj
 <<
 /Type /FontDescriptor
 /FontName /KAYNOZ+CMSY10
@@ -3488,10 +3526,10 @@ endobj
 /StemV 40
 /XHeight 431
 /CharSet (\057arrowright\057minus)
-/FontFile 107 0 R
+/FontFile 109 0 R
 >>
 endobj
-107 0 obj
+109 0 obj
 <<
 /Length1 1402
 /Length2 6044
@@ -3536,10 +3574,10 @@ n˙‡ˆ≈ä∑r…/,<»Ò'7w»˜Írh∏?*xˇD÷úÂµ{‰Û∞¸åöÿÏÎî©í˙÷Eæ¯[7öôTiøã<]/"˚áx;%Â˝•á
 <Tu≥Q5îôõ+j6Ä6Z¥ºZå+ﬁ+eÑTPØ3‰;Q•∆P]æ™Ø⁄Ω@Ÿé+úÄé‡Ø˚«\ƒMπebﬁa`π¿˜,§8Óôh6'“9´z~e+0]]r£ÏÓ<˘ñµEÓls◊w,2öÊ èáô<
 endstream
 endobj
-108 0 obj
+110 0 obj
 [ 777.8 277.8 777.8 500 777.8 500 777.8 777.8 777.8 777.8 777.8 777.8 777.8 1000 500 500 777.8 777.8 777.8 777.8 777.8 777.8 777.8 777.8 777.8 777.8 777.8 777.8 1000 1000 777.8 777.8 1000 1000 ]
 endobj
-109 0 obj
+111 0 obj
 <<
 /Filter /FlateDecode
 /Length 900
@@ -3551,7 +3589,7 @@ Mﬂäyu˚>€.N€Ò5K)WbπŸ¨ä8ˆ≠i«[û_Æπu ïM˙—zQ≠ä•“)VÜÄ⁄(TÿÄ‡ xø‡ﬁ¢†ûjyã∞
 d—äc™CZC˘<£7√3J gÛzÃn¯˛H»∞Ì·ÃYÅ…ö‰TúØaÖäÔØ∆,_ªú-üóOÎ87À}Í€K‘¥‹óLlπoKÒöÚ+ g≠JÃ‚.æGZyÛ∫ãVèc≠48∏íÔº‰ÿWt˘]Õ:P~`è·åÒ±ñrZéq.nÕ1]««‡SˇÊ/©ﬂPï˝Ôuˆø7ŸˇæÃ˛˜Uˆø∑Ÿˇﬁeˇ˚:˚?»Ïˇ†≤ˇÉŒ˛&˚?îŸˇ!dˇá&˚ø1yñ¶ºÕH∑ún5˛π„)∫Ω›yö“ìBÔΩx#Ü1ﬁû¥√˛Ä]ÙGo·ıÒ≈◊èMÒ?ÆXÍ
 endstream
 endobj
-110 0 obj
+112 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -3566,7 +3604,7 @@ endobj
 >>
 >>
 endobj
-111 0 obj
+113 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -3581,7 +3619,7 @@ endobj
 >>
 >>
 endobj
-112 0 obj
+114 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -3596,7 +3634,7 @@ endobj
 >>
 >>
 endobj
-113 0 obj
+115 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -3611,7 +3649,7 @@ endobj
 >>
 >>
 endobj
-114 0 obj
+116 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -3626,7 +3664,7 @@ endobj
 >>
 >>
 endobj
-115 0 obj
+117 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -3641,7 +3679,7 @@ endobj
 >>
 >>
 endobj
-116 0 obj
+118 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -3656,10 +3694,10 @@ endobj
 >>
 >>
 endobj
-117 0 obj
+119 0 obj
 <<
 /Type /Page
-/Contents 118 0 R
+/Contents 120 0 R
 /Resources <<
 /Font <<
 /F1 6 0 R
@@ -3676,7 +3714,7 @@ endobj
 /Parent 2 0 R
 >>
 endobj
-118 0 obj
+120 0 obj
 <<
 /Length 7141
 >>
@@ -3800,10 +3838,10 @@ Q
 
 endstream
 endobj
-119 0 obj
+121 0 obj
 <<
 /Type /Page
-/Contents 120 0 R
+/Contents 122 0 R
 /Resources <<
 /Font <<
 /F1 6 0 R
@@ -3815,11 +3853,11 @@ endobj
 /ProcSet [ /ImageB /ImageC /ImageI /PDF /Text ]
 >>
 /MediaBox [ 0 0 595.276 841.89 ]
-/Annots [ 121 0 R ]
+/Annots [ 123 0 R ]
 /Parent 2 0 R
 >>
 endobj
-120 0 obj
+122 0 obj
 <<
 /Length 8626
 >>
@@ -4023,7 +4061,7 @@ Q
 
 endstream
 endobj
-121 0 obj
+123 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -4038,10 +4076,10 @@ endobj
 >>
 >>
 endobj
-122 0 obj
+124 0 obj
 <<
 /Type /Page
-/Contents 123 0 R
+/Contents 125 0 R
 /Resources <<
 /Font <<
 /F1 6 0 R
@@ -4054,11 +4092,11 @@ endobj
 /ProcSet [ /ImageB /ImageC /ImageI /PDF /Text ]
 >>
 /MediaBox [ 0 0 595.276 841.89 ]
-/Annots [ 124 0 R 125 0 R 126 0 R 127 0 R ]
+/Annots [ 126 0 R 127 0 R 128 0 R 129 0 R ]
 /Parent 2 0 R
 >>
 endobj
-123 0 obj
+125 0 obj
 <<
 /Length 7772
 >>
@@ -4181,7 +4219,7 @@ Q
 
 endstream
 endobj
-124 0 obj
+126 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -4196,7 +4234,7 @@ endobj
 >>
 >>
 endobj
-125 0 obj
+127 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -4211,7 +4249,7 @@ endobj
 >>
 >>
 endobj
-126 0 obj
+128 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -4226,7 +4264,7 @@ endobj
 >>
 >>
 endobj
-127 0 obj
+129 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -4241,10 +4279,10 @@ endobj
 >>
 >>
 endobj
-128 0 obj
+130 0 obj
 <<
 /Type /Page
-/Contents 129 0 R
+/Contents 131 0 R
 /Resources <<
 /Font <<
 /F1 6 0 R
@@ -4257,11 +4295,11 @@ endobj
 /ProcSet [ /ImageB /ImageC /ImageI /PDF /Text ]
 >>
 /MediaBox [ 0 0 595.276 841.89 ]
-/Annots [ 130 0 R ]
+/Annots [ 132 0 R ]
 /Parent 2 0 R
 >>
 endobj
-129 0 obj
+131 0 obj
 <<
 /Length 11052
 >>
@@ -4510,7 +4548,7 @@ Q
 
 endstream
 endobj
-130 0 obj
+132 0 obj
 <<
 /Type /Annot
 /Border [ 0 0 0 ]
@@ -4525,42 +4563,26 @@ endobj
 >>
 >>
 endobj
-131 0 obj
+133 0 obj
 <<
 /D [ 4 0 R /Fit ]
 /S /GoTo
->>
-endobj
-132 0 obj
-<<
-/A 131 0 R
-/Title (Abstract and scope)
-/Parent 133 0 R
-/Count 0
-/Next 135 0 R
->>
-endobj
-133 0 obj
-<<
-/First 132 0 R
-/Count 17
-/Last 165 0 R
 >>
 endobj
 134 0 obj
 <<
-/D [ 4 0 R /Fit ]
-/S /GoTo
+/A 133 0 R
+/Title (Abstract and scope)
+/Parent 135 0 R
+/Count 0
+/Next 137 0 R
 >>
 endobj
 135 0 obj
 <<
-/A 134 0 R
-/Title (Component boundaries)
-/Prev 132 0 R
-/Parent 133 0 R
-/Count 0
-/Next 137 0 R
+/First 134 0 R
+/Count 17
+/Last 167 0 R
 >>
 endobj
 136 0 obj
@@ -4572,57 +4594,57 @@ endobj
 137 0 obj
 <<
 /A 136 0 R
-/Title (Local persistence)
-/Prev 135 0 R
-/Parent 133 0 R
+/Title (Component boundaries)
+/Prev 134 0 R
+/Parent 135 0 R
 /Count 0
 /Next 139 0 R
 >>
 endobj
 138 0 obj
 <<
-/D [ 42 0 R /Fit ]
+/D [ 4 0 R /Fit ]
 /S /GoTo
 >>
 endobj
 139 0 obj
 <<
 /A 138 0 R
-/Title (What isolates a saved password\077)
+/Title (Local persistence)
 /Prev 137 0 R
-/Parent 133 0 R
+/Parent 135 0 R
 /Count 0
 /Next 141 0 R
 >>
 endobj
 140 0 obj
 <<
-/D [ 54 0 R /Fit ]
+/D [ 42 0 R /Fit ]
 /S /GoTo
 >>
 endobj
 141 0 obj
 <<
 /A 140 0 R
-/Title (From the side panel to a sign\055in form)
+/Title (What isolates a saved password\077)
 /Prev 139 0 R
-/Parent 133 0 R
+/Parent 135 0 R
 /Count 0
 /Next 143 0 R
 >>
 endobj
 142 0 obj
 <<
-/D [ 61 0 R /Fit ]
+/D [ 54 0 R /Fit ]
 /S /GoTo
 >>
 endobj
 143 0 obj
 <<
 /A 142 0 R
-/Title (Profile lifecycle and key rotation)
+/Title (From the side panel to a sign\055in form)
 /Prev 141 0 R
-/Parent 133 0 R
+/Parent 135 0 R
 /Count 0
 /Next 145 0 R
 >>
@@ -4636,121 +4658,121 @@ endobj
 145 0 obj
 <<
 /A 144 0 R
-/Title (Repository setup and migration)
+/Title (Profile lifecycle and key rotation)
 /Prev 143 0 R
-/Parent 133 0 R
+/Parent 135 0 R
 /Count 0
 /Next 147 0 R
 >>
 endobj
 146 0 obj
 <<
-/D [ 66 0 R /Fit ]
+/D [ 65 0 R /Fit ]
 /S /GoTo
 >>
 endobj
 147 0 obj
 <<
 /A 146 0 R
-/Title (GitHub replication)
+/Title (Repository setup and migration)
 /Prev 145 0 R
-/Parent 133 0 R
+/Parent 135 0 R
 /Count 0
 /Next 149 0 R
 >>
 endobj
 148 0 obj
 <<
-/D [ 72 0 R /Fit ]
+/D [ 68 0 R /Fit ]
 /S /GoTo
 >>
 endobj
 149 0 obj
 <<
 /A 148 0 R
-/Title (One revision log on two storage systems)
+/Title (GitHub replication)
 /Prev 147 0 R
-/Parent 133 0 R
+/Parent 135 0 R
 /Count 0
 /Next 151 0 R
 >>
 endobj
 150 0 obj
 <<
-/D [ 77 0 R /Fit ]
+/D [ 74 0 R /Fit ]
 /S /GoTo
 >>
 endobj
 151 0 obj
 <<
 /A 150 0 R
-/Title (Numbered batches and checkpoints)
+/Title (One revision log on two storage systems)
 /Prev 149 0 R
-/Parent 133 0 R
+/Parent 135 0 R
 /Count 0
 /Next 153 0 R
 >>
 endobj
 152 0 obj
 <<
-/D [ 81 0 R /Fit ]
+/D [ 79 0 R /Fit ]
 /S /GoTo
 >>
 endobj
 153 0 obj
 <<
 /A 152 0 R
-/Title (Concurrent edits and lost replies)
+/Title (Numbered batches and checkpoints)
 /Prev 151 0 R
-/Parent 133 0 R
+/Parent 135 0 R
 /Count 0
 /Next 155 0 R
 >>
 endobj
 154 0 obj
 <<
-/D [ 84 0 R /Fit ]
+/D [ 83 0 R /Fit ]
 /S /GoTo
 >>
 endobj
 155 0 obj
 <<
 /A 154 0 R
-/Title (Snapshot size and work per edit)
+/Title (Concurrent edits and lost replies)
 /Prev 153 0 R
-/Parent 133 0 R
+/Parent 135 0 R
 /Count 0
 /Next 157 0 R
 >>
 endobj
 156 0 obj
 <<
-/D [ 103 0 R /Fit ]
+/D [ 86 0 R /Fit ]
 /S /GoTo
 >>
 endobj
 157 0 obj
 <<
 /A 156 0 R
-/Title (Blockchain publication)
+/Title (Snapshot size and work per edit)
 /Prev 155 0 R
-/Parent 133 0 R
+/Parent 135 0 R
 /Count 0
 /Next 159 0 R
 >>
 endobj
 158 0 obj
 <<
-/D [ 117 0 R /Fit ]
+/D [ 105 0 R /Fit ]
 /S /GoTo
 >>
 endobj
 159 0 obj
 <<
 /A 158 0 R
-/Title (Revision ancestry and cache signatures)
+/Title (Blockchain publication)
 /Prev 157 0 R
-/Parent 133 0 R
+/Parent 135 0 R
 /Count 0
 /Next 161 0 R
 >>
@@ -4764,46 +4786,62 @@ endobj
 161 0 obj
 <<
 /A 160 0 R
-/Title (From publication intent to finality)
+/Title (Revision ancestry and cache signatures)
 /Prev 159 0 R
-/Parent 133 0 R
+/Parent 135 0 R
 /Count 0
 /Next 163 0 R
 >>
 endobj
 162 0 obj
 <<
-/D [ 122 0 R /Fit ]
+/D [ 121 0 R /Fit ]
 /S /GoTo
 >>
 endobj
 163 0 obj
 <<
 /A 162 0 R
-/Title (Authentication and other clients)
+/Title (From publication intent to finality)
 /Prev 161 0 R
-/Parent 133 0 R
+/Parent 135 0 R
 /Count 0
 /Next 165 0 R
 >>
 endobj
 164 0 obj
 <<
-/D [ 128 0 R /Fit ]
+/D [ 124 0 R /Fit ]
 /S /GoTo
 >>
 endobj
 165 0 obj
 <<
 /A 164 0 R
-/Title (Verification)
+/Title (Authentication and other clients)
 /Prev 163 0 R
-/Parent 133 0 R
+/Parent 135 0 R
+/Count 0
+/Next 167 0 R
+>>
+endobj
+166 0 obj
+<<
+/D [ 130 0 R /Fit ]
+/S /GoTo
+>>
+endobj
+167 0 obj
+<<
+/A 166 0 R
+/Title (Verification)
+/Prev 165 0 R
+/Parent 135 0 R
 /Count 0
 >>
 endobj
 xref
-0 166
+0 168
 0000000000 65535 f 
 0000000015 00000 n 
 0000000186 00000 n 
@@ -4859,123 +4897,125 @@ xref
 0000148897 00000 n 
 0000149182 00000 n 
 0000149483 00000 n 
-0000149764 00000 n 
-0000157843 00000 n 
-0000158152 00000 n 
-0000158453 00000 n 
-0000158768 00000 n 
-0000159084 00000 n 
-0000159373 00000 n 
-0000159619 00000 n 
-0000167959 00000 n 
-0000168212 00000 n 
-0000175208 00000 n 
-0000175508 00000 n 
-0000175794 00000 n 
-0000186272 00000 n 
-0000186567 00000 n 
-0000186866 00000 n 
-0000187165 00000 n 
-0000187462 00000 n 
-0000187741 00000 n 
-0000195139 00000 n 
-0000195432 00000 n 
-0000195733 00000 n 
-0000195997 00000 n 
-0000196269 00000 n 
-0000203428 00000 n 
-0000203727 00000 n 
-0000204026 00000 n 
-0000204291 00000 n 
-0000211724 00000 n 
-0000211958 00000 n 
-0000212259 00000 n 
-0000219515 00000 n 
-0000219673 00000 n 
-0000219913 00000 n 
-0000227320 00000 n 
-0000227468 00000 n 
-0000228237 00000 n 
-0000228394 00000 n 
-0000228692 00000 n 
-0000237049 00000 n 
-0000237191 00000 n 
-0000238003 00000 n 
-0000238162 00000 n 
-0000238417 00000 n 
-0000245425 00000 n 
-0000245457 00000 n 
-0000246025 00000 n 
-0000246321 00000 n 
-0000246607 00000 n 
-0000246936 00000 n 
-0000254708 00000 n 
-0000254869 00000 n 
-0000255114 00000 n 
-0000262232 00000 n 
-0000262444 00000 n 
-0000263418 00000 n 
-0000263699 00000 n 
-0000263998 00000 n 
-0000264268 00000 n 
-0000264577 00000 n 
-0000264864 00000 n 
-0000265157 00000 n 
-0000265466 00000 n 
-0000265726 00000 n 
-0000272921 00000 n 
-0000273177 00000 n 
-0000281857 00000 n 
-0000282156 00000 n 
-0000282448 00000 n 
-0000290274 00000 n 
-0000290569 00000 n 
-0000290869 00000 n 
-0000291152 00000 n 
-0000291433 00000 n 
-0000291701 00000 n 
-0000302808 00000 n 
-0000303102 00000 n 
-0000303152 00000 n 
-0000303253 00000 n 
-0000303315 00000 n 
-0000303365 00000 n 
-0000303482 00000 n 
-0000303532 00000 n 
-0000303646 00000 n 
-0000303697 00000 n 
-0000303828 00000 n 
-0000303879 00000 n 
-0000304016 00000 n 
-0000304067 00000 n 
-0000304198 00000 n 
-0000304249 00000 n 
-0000304376 00000 n 
-0000304427 00000 n 
-0000304542 00000 n 
-0000304593 00000 n 
-0000304729 00000 n 
-0000304780 00000 n 
-0000304909 00000 n 
-0000304960 00000 n 
-0000305090 00000 n 
-0000305141 00000 n 
-0000305269 00000 n 
-0000305321 00000 n 
-0000305440 00000 n 
-0000305492 00000 n 
-0000305627 00000 n 
-0000305679 00000 n 
-0000305811 00000 n 
-0000305863 00000 n 
-0000305992 00000 n 
-0000306044 00000 n 
+0000149778 00000 n 
+0000159134 00000 n 
+0000159443 00000 n 
+0000159744 00000 n 
+0000160043 00000 n 
+0000160358 00000 n 
+0000160674 00000 n 
+0000160963 00000 n 
+0000161263 00000 n 
+0000161509 00000 n 
+0000169849 00000 n 
+0000170102 00000 n 
+0000177098 00000 n 
+0000177398 00000 n 
+0000177684 00000 n 
+0000188162 00000 n 
+0000188457 00000 n 
+0000188756 00000 n 
+0000189055 00000 n 
+0000189352 00000 n 
+0000189631 00000 n 
+0000197029 00000 n 
+0000197322 00000 n 
+0000197623 00000 n 
+0000197887 00000 n 
+0000198159 00000 n 
+0000205318 00000 n 
+0000205617 00000 n 
+0000205916 00000 n 
+0000206181 00000 n 
+0000213614 00000 n 
+0000213848 00000 n 
+0000214149 00000 n 
+0000221405 00000 n 
+0000221563 00000 n 
+0000221803 00000 n 
+0000229210 00000 n 
+0000229358 00000 n 
+0000230127 00000 n 
+0000230284 00000 n 
+0000230582 00000 n 
+0000238939 00000 n 
+0000239081 00000 n 
+0000239893 00000 n 
+0000240053 00000 n 
+0000240309 00000 n 
+0000247318 00000 n 
+0000247351 00000 n 
+0000247919 00000 n 
+0000248215 00000 n 
+0000248501 00000 n 
+0000248830 00000 n 
+0000256602 00000 n 
+0000256763 00000 n 
+0000257008 00000 n 
+0000264126 00000 n 
+0000264338 00000 n 
+0000265312 00000 n 
+0000265593 00000 n 
+0000265892 00000 n 
+0000266162 00000 n 
+0000266471 00000 n 
+0000266758 00000 n 
+0000267051 00000 n 
+0000267360 00000 n 
+0000267620 00000 n 
+0000274815 00000 n 
+0000275071 00000 n 
+0000283751 00000 n 
+0000284050 00000 n 
+0000284342 00000 n 
+0000292168 00000 n 
+0000292463 00000 n 
+0000292763 00000 n 
+0000293046 00000 n 
+0000293327 00000 n 
+0000293595 00000 n 
+0000304702 00000 n 
+0000304996 00000 n 
+0000305046 00000 n 
+0000305147 00000 n 
+0000305209 00000 n 
+0000305259 00000 n 
+0000305376 00000 n 
+0000305426 00000 n 
+0000305540 00000 n 
+0000305591 00000 n 
+0000305722 00000 n 
+0000305773 00000 n 
+0000305910 00000 n 
+0000305961 00000 n 
+0000306092 00000 n 
+0000306143 00000 n 
+0000306270 00000 n 
+0000306321 00000 n 
+0000306436 00000 n 
+0000306487 00000 n 
+0000306623 00000 n 
+0000306674 00000 n 
+0000306803 00000 n 
+0000306854 00000 n 
+0000306984 00000 n 
+0000307035 00000 n 
+0000307163 00000 n 
+0000307215 00000 n 
+0000307334 00000 n 
+0000307386 00000 n 
+0000307521 00000 n 
+0000307573 00000 n 
+0000307705 00000 n 
+0000307757 00000 n 
+0000307886 00000 n 
+0000307938 00000 n 
 trailer
 <<
-/Size 166
+/Size 168
 /Root 3 0 R
 /Info 1 0 R
 >>
 startxref
-306139
+308033
 %%EOF

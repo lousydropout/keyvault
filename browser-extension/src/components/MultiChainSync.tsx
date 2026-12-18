@@ -12,7 +12,7 @@ import { Hex } from "viem";
 import { Encrypted } from "@/utils/encryption";
 import { filterChainIdsByDevMode } from "@/utils/enabledChainsUtils";
 import { MultiChainSyncView } from "@/components/MultiChainSyncView";
-import { Cred, encryptEntries } from "@/utils/credentials";
+import { preparePending } from "@/utils/loginIndex";
 
 /**
  * Props for the container component.
@@ -20,7 +20,7 @@ import { Cred, encryptEntries } from "@/utils/credentials";
 type MultiChainSyncProps = {
   sourceEncrypteds?: Encrypted[];
   devMode?: boolean;
-  pendingCreds?: Cred[];
+  pendingCount: number;
   cryptoKey?: CryptoKey | null;
   /**
    * Optional callback invoked when the user clicks "Refresh Status".
@@ -38,13 +38,13 @@ type MultiChainSyncProps = {
 export const MultiChainSync = ({
   sourceEncrypteds = [],
   devMode = false,
-  pendingCreds = [],
+  pendingCount,
   cryptoKey = null,
   onRefreshGitHub,
 }: MultiChainSyncProps) => {
   // Total local entries = synced entries + 1 if there are pending creds to encrypt
-  // Each push of pendingCreds becomes one new encrypted entry
-  const pendingEntryCount = pendingCreds.length > 0 ? 1 : 0;
+  // Each batch of pending changes becomes one new encrypted entry
+  const pendingEntryCount = pendingCount > 0 ? 1 : 0;
   const totalLocalCredentialCount = sourceEncrypteds.length + pendingEntryCount;
   const { enabledChainIds, hasLoaded } = useEnabledChains();
   const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
@@ -97,10 +97,7 @@ export const MultiChainSync = ({
     setPreparing(true);
     setPrepareError("");
     try {
-      if (pendingCreds.length) {
-        if (!cryptoKey) throw new Error();
-        deltaFromEncrypteds.push(await encryptEntries(cryptoKey, pendingCreds));
-      }
+      deltaFromEncrypteds.push(...await preparePending(cryptoKey, pendingCount));
       send({ type: "SYNC", targetChainId, deltaEntries: deltaFromEncrypteds, prefix: sourceEncrypteds.slice(0, targetStatus.numEntries), address: pubkey as Hex });
     } catch { setPrepareError("Could not encrypt pending changes. Check your vault key."); }
     finally { setPreparing(false); }

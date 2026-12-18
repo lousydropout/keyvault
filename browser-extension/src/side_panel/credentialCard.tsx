@@ -1,4 +1,5 @@
 import { activeSite, type ActiveSite } from "../utils/activeSite";
+import { openLogin, type LoginSummary } from "../utils/loginIndex";
 import { sessionExpired, sessionId } from "../utils/localVault";
 import { Fingerprint, LockKeyhole, Pencil, Trash2, UserRound } from "lucide-react";
 import { useState } from "react";
@@ -6,7 +7,7 @@ import { CopyButton } from "@/components/CopyButton";
 import { View } from "@/components/header";
 import { Button } from "@/components/ui/button";
 import { CRED_TO_BE_EDITED, VIEW } from "@/constants/hookVariables";
-import { useBrowserStore } from "@/hooks/useBrowserStore";
+import { useBrowserStore, useStoreWriter } from "@/hooks/useBrowserStore";
 import { credentialOrigin } from "@/utils/credentialOrigin";
 import { basePasswordCred, deletePasswordCred, type PasswordAdditionCred } from "@/utils/credentials";
 import { withCurrentLogins } from "@/utils/loginStore";
@@ -17,28 +18,29 @@ const colors = ["bg-violet-400/15 text-violet-300", "bg-sky-400/15 text-sky-300"
   "bg-teal-400/15 text-teal-300", "bg-orange-400/15 text-orange-300"];
 
 export function CredentialCard({ cred, tab }: {
-  cred: PasswordAdditionCred;
+  cred: LoginSummary;
   tab: ActiveSite | undefined;
 }) {
   const [, setView] = useBrowserStore<View>(VIEW, "Current Page");
-  const [, setCredToBeEdited] = useBrowserStore<PasswordAdditionCred>(CRED_TO_BE_EDITED, basePasswordCred);
+  const setCredToBeEdited = useStoreWriter<PasswordAdditionCred>(CRED_TO_BE_EDITED, basePasswordCred, false);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const origin = credentialOrigin(cred.url);
   const site = origin ? new URL(origin).host : cred.url || "Login";
-  const canFill = !!cred.password && !!origin && origin === credentialOrigin(tab?.origin) && tab?.id !== undefined;
+  const canFill = cred.hasPassword && !!origin && origin === credentialOrigin(tab?.origin) && tab?.id !== undefined;
 
   async function edit() {
     try {
-      await setCredToBeEdited(cred);
+      await setCredToBeEdited(await openLogin(cred));
       await setView("Edit Credential");
     } catch { setError("Unable to open login for editing."); }
   }
   async function remove() {
     setDeleting(true);
     try {
-      await withCurrentLogins((_, append) => append(deletePasswordCred(cred), cred));
+      const login = await openLogin(cred);
+      await withCurrentLogins((_, append) => append(deletePasswordCred(login), login));
     } catch { setError("Could not delete. Check for newer changes before retrying."); setDeleting(false); }
   }
   async function fill(event: React.MouseEvent<HTMLButtonElement>) {
@@ -47,13 +49,14 @@ export function CredentialCard({ cred, tab }: {
     const session = sessionId();
     setError("");
     try {
+      const login = await openLogin(cred);
       const current = await activeSite();
       // The panel may have locked or closed while the tab answered.
       if (!button.isConnected || session !== sessionId() || sessionExpired()) return;
       if (current.id !== tab.id || current.origin !== origin) throw new Error("Wrong site");
       await chrome.tabs.sendMessage(tab.id, {
         type: "FROM_EXTENSION", action: "fillCredentials", expectedOrigin: origin,
-        username: cred.username, password: cred.password,
+        username: cred.username, password: login.password,
       }, { frameId: 0 });
     } catch { setError("Could not fill this page. Reload the site and try again."); }
   }
@@ -77,10 +80,10 @@ export function CredentialCard({ cred, tab }: {
       <bdi className="flex-1 min-w-0">{cred.username || "No username"}</bdi>
       {cred.username && <CopyButton value={cred.username} label="Copy username" />}
     </div>
-    {cred.password && <div className="row -mr-1">
+    {cred.hasPassword && <div className="row -mr-1">
       <LockKeyhole size={15} className="text-muted-foreground" />
       <span className="flex-1 tracking-[.16em] text-muted-foreground">••••••••</span>
-      <CopyButton value={cred.password} label="Copy password" />
+      <CopyButton value={async () => (await openLogin(cred)).password} label="Copy password" />
     </div>}
     {cred.passkeys?.map(key => <div className="flex gap-2 items-center text-violet-200 text-[13px] py-1" key={key.id}>
       <Fingerprint size={16} /><span>Passkey · {key.rpId} · <bdi>{key.username}</bdi></span>

@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Cloud, RefreshCw, ArrowRight } from "lucide-react";
 import { useBrowserStoreLocal } from "../hooks/useBrowserStore";
-import type { Cred } from "../utils/credentials";
 import type { Encrypted } from "../utils/encryption";
 import { cacheField, syncBrowser, type Connection, type Keys } from "../sync/browserSync";
 import { SyncSetup } from "./SyncSetup";
 import { Button } from "./ui/button";
 
 type Props = {
-  keys: Keys; wallet: string; chainId: number | null; history: Encrypted[]; pending: Cred[];
+  keys: Keys; wallet: string; chainId: number | null; history: Encrypted[]; pending: { count: number } | undefined;
   connection: Connection | null; visible: boolean; refresh: () => Promise<void>;
   report: (blocked: boolean) => void;
 };

@@ -8,15 +8,15 @@ import { Hex } from "viem";
 import { Button } from "@/components/ui/button";
 import { View } from "@/components/header";
 import { KEYPAIRS, PENDING_CREDS, PUBKEY, VIEW } from "@/constants/hookVariables";
-import { useBrowserStore, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
+import { useBrowserStore, useBrowserStoreLocal, useStoreWriter } from "@/hooks/useBrowserStore";
 import { createKeypairCred, Cred, KeypairCred } from "@/utils/credentials";
 import { getPublicKey } from "@/utils/getPublicKey";
 import { genKey } from "@/utils/openpgp";
-import { useChain } from "./chain";
+import { useChainInfo } from "./chain";
 
 export function GenerateKeypair({ github = false }: { github?: boolean }) {
-  const { chainId, chainConfig } = useChain();
-  const [, setPending] = useBrowserStoreLocal<Cred[]>(PENDING_CREDS, []);
+  const { chainId, chainConfig } = useChainInfo();
+  const setPending = useStoreWriter<Cred[]>(PENDING_CREDS, []);
   const [pairs, setPairs, loaded, failure] = useBrowserStoreLocal<KeypairCred[]>(KEYPAIRS, []);
   const [wallet] = useBrowserStoreLocal<string>(PUBKEY, "");
   const [, setView] = useBrowserStore<View>(VIEW, "Generate Keypair");

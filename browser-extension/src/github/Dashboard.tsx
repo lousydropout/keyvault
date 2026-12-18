@@ -6,7 +6,7 @@ import { CheckCircle2, Github, RefreshCw } from "lucide-react";
 import { Header, type View } from "../components/header";
 import { Button } from "../components/ui/button";
 import { PENDING_CREDS, VIEW } from "../constants/hookVariables";
-import { useBrowserStore, useBrowserStoreLocal } from "../hooks/useBrowserStore";
+import { useBrowserStore, useBrowserStoreLocal, useStoreSelection } from "../hooks/useBrowserStore";
 import { useCryptoKeyManager } from "../hooks/useCryptoKey";
 import { AutomaticPasskeys } from "../side_panel/passkeys";
 import { Credentials } from "../side_panel/credentials";
@@ -18,6 +18,7 @@ import { Connect } from "./Connect";
 import { changeAccess, primaryField, syncPrimary, type Primary } from "./storage";
 import { download } from "../utils/utility";
 import { sessionId, sessionExpired } from "../utils/localVault";
+import { readPending } from "../utils/loginIndex";
 import { createReceipt, factorWarnings, type Resolution, type Conflict } from "./history";
 
 function Revision({ row }: { row: Cred }) {
@@ -42,9 +43,11 @@ function Revision({ row }: { row: Cred }) {
   </div>;
 }
 
+const summary = (rows: Cred[]) => ({ count: rows.length });
+
 export function GitHubDashboard() {
   const [config, , ready, failureReading] = useBrowserStoreLocal<Primary | null>(primaryField, null);
-  const [rows, , loaded, rowsError] = useBrowserStoreLocal<Cred[]>(PENDING_CREDS, []);
+  const [rows, , loaded, rowsError] = useStoreSelection(PENDING_CREDS, [], summary);
   const [, , , , , keys] = useCryptoKeyManager();
   const [view, setView] = useBrowserStore<View>(VIEW, "All Credentials");
   const [error, setError] = useState("");
@@ -56,7 +59,7 @@ export function GitHubDashboard() {
   const [keep, setKeep] = useState<Resolution["keep"]>({});
   const connected = !!config?.token;
   const needsUpgrade = !!config && !config.point.verified;
-  const pending = rows.length - (config?.point.count ?? 0);
+  const pending = (rows?.count ?? 0) - (config?.point.count ?? 0);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const sync = useCallback(async (choice?: Resolution) => {
     if (!keys || !loaded || !connected || running.current) return;
@@ -110,7 +113,7 @@ export function GitHubDashboard() {
     if (!keys || !config || running.current) return;
     const started = sessionId();
     try {
-      const receipt = await createReceipt(repo, keys, rows, config.point);
+      const receipt = await createReceipt(repo, keys, await readPending(), config.point);
       if (mounted.current && started === sessionId() && !sessionExpired())
         download(receipt, "keyvault-checkpoint-" + config.point.count + ".json");
     } catch (cause) { setError(failure(cause)); }

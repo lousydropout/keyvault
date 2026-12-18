@@ -148,6 +148,8 @@ See the [automatic sync guide](docs/reviews/2026-12-13-automatic-sync.md) for ho
 
 ## Design papers
 
+In the development build, the idle credential list retains display information and encrypted copies of current logins. Indexing and sync can still decrypt entire collections. Run `bun run test:credential-memory` to check for retained synthetic passwords and notes in a disposable Chromium profile after garbage collection. This test cannot prove secure erasure or protect an unlocked vault from compromised extension code.
+
 The [2024 design](docs/papers/white-paper.md#the-idea-behind-the-first-vault) explains why encrypted revisions fit a chain or a private repository. The technical paper shows [how numbered files and group checkpoints work](docs/papers/technical-paper.md#numbered-batches-and-checkpoints) and [what the browser reveals during fill](docs/papers/technical-paper.md#from-the-side-panel-to-a-sign-in-form).
 
 **Development build only.** [Tools → Contacts](docs/guide/keyvault-user-guide.md#use-encrypted-contacts) supports manual OpenPGP exchange, full fingerprint verification and removal of trust. GitHub vaults sync contacts encrypted. Wallet contacts stay in this browser. Automatic message detection and Shamir recovery remain [planned](docs/plans/openpgp-and-recovery.md). See the [0.7.0 checklist](docs/releases/chrome-0.7.0.md).

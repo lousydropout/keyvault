@@ -65,7 +65,7 @@ export function parsePasskeyRequest(input: unknown, origin: string): PasskeyRequ
   return { ...base, kind, username, userHandle, credProps: data.credProps === true };
 }
 
-export function matchesRequest(request: PasskeyRequest, key: Passkey) {
+export function matchesRequest(request: PasskeyRequest, key: Pick<Passkey, "id" | "rpId">) {
   return key.rpId === request.rpId && (request.ids.includes(key.id) ||
     (request.kind === "get" && request.ids.length === 0));
 }

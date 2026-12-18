@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { View } from "@/components/header";
 import { KEYPAIRS, PENDING_CREDS, VIEW } from "@/constants/hookVariables";
-import { useBrowserStore, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
+import { useBrowserStore, useBrowserStoreLocal, useStoreSelection } from "@/hooks/useBrowserStore";
 import { protectedStore } from "@/sync/browserJournal";
 import { sessionExpired, sessionId } from "@/utils/localVault";
 import type { ContactCred, Cred, KeypairCred } from "@/utils/credentials";
@@ -209,9 +209,11 @@ function Details({ contact, save, field, pair, duplicate, openKeys }: {
   </>;
 }
 
+const contactsOnly = (rows: Cred[]) => rows.filter(row => row.type === 3);
+
 export default function ContactBook({ github = false, blocked = false }: { github?: boolean; blocked?: boolean }) {
   const field = github ? PENDING_CREDS : localContacts;
-  const [rows, , ready, failure] = useBrowserStoreLocal<Cred[]>(field, []);
+  const [rows = [], , ready, failure] = useStoreSelection(field, [], contactsOnly);
   const [pairs, , keysReady, keyFailure] = useBrowserStoreLocal<KeypairCred[]>(KEYPAIRS, []);
   const [, setView] = useBrowserStore<View>(VIEW, "Contacts");
   const [selected, select] = useState<number | "new">();

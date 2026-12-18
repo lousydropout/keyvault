@@ -121,7 +121,7 @@ export function addPart(parts: Part[], next: Part) {
   return result;
 }
 
-export function loginEntry(login: Login): Entry {
+export function loginEntry(login: Pick<Login, "url" | "username" | "otp">): Entry {
   check(login.otp && isOtp(login.otp));
   let issuer = login.url.replace(/^Authenticator · /, "");
   // Keep paths, queries and URL credentials out of QR codes and backups.

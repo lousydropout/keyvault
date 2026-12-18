@@ -1,23 +1,28 @@
 import { CREDENTIALS, ENCRYPTEDS, MODIFIED, PENDING_CREDS } from "@/constants/hookVariables";
 import { CHAIN_CONFIGS, DEFAULT_CHAIN_ID, SUPPORTED_CHAIN_IDS, isValidChainId, getChainConfig } from "@/constants/chains";
-import { useBrowserStoreLocal } from "@/hooks/useBrowserStore";
+import { useBrowserStoreLocal, useStoreSelection, useStoreWriter } from "@/hooks/useBrowserStore";
 import { createChainClient, createChainContract } from "@/config";
 import { Cred } from "@/utils/credentials";
 import { Encrypted } from "@/utils/encryption";
 import { useMemo, useCallback } from "react";
 import { hardhat, astar } from "viem/chains";
 
+const hasChanges = (rows: Cred[]) => rows.length > 0;
+
+export function useChainInfo() {
+  const [id] = useBrowserStoreLocal("chainId", DEFAULT_CHAIN_ID);
+  const chainId = isValidChainId(id) ? id : DEFAULT_CHAIN_ID;
+  return { chainId, chainConfig: getChainConfig(chainId) };
+}
+
 export const useChain = () => {
   const [storedChainId, setStoredChainId] = useBrowserStoreLocal<number>(
     "chainId",
     DEFAULT_CHAIN_ID
   );
-  const [_creds, setCreds] = useBrowserStoreLocal<Cred[]>(CREDENTIALS, []);
-  const [_encrypteds, setEncrypteds] = useBrowserStoreLocal<Encrypted[]>(
-    ENCRYPTEDS,
-    []
-  );
-  const [pendingCreds] = useBrowserStoreLocal<Cred[]>(PENDING_CREDS, []);
+  const setCreds = useStoreWriter<Cred[]>(CREDENTIALS, []);
+  const setEncrypteds = useStoreWriter<Encrypted[]>(ENCRYPTEDS, []);
+  const [pending] = useStoreSelection(PENDING_CREDS, [], hasChanges);
   const [modified, setModified] = useBrowserStoreLocal<boolean>(
     MODIFIED,
     false
@@ -32,7 +37,7 @@ export const useChain = () => {
   const contract = useMemo(() => createChainContract(chainId), [chainId]);
 
   // Check if there's unsaved data that would be lost
-  const hasUnsavedData = pendingCreds.length > 0 || modified;
+  const hasUnsavedData = pending !== false || modified;
 
   const switchChain = useCallback((newChainId: number, force: boolean = false) => {
     if (!SUPPORTED_CHAIN_IDS.includes(newChainId)) {

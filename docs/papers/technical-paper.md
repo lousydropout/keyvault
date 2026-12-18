@@ -52,7 +52,9 @@ Field names, lengths, unlock policy, wallet address, network choices and counter
 
 ### Capture and persistence
 
-The [login editor](../../browser-extension/src/side_panel/loginForm.tsx) holds the username and password in React state. Saving adds a revision to the encrypted local queue. Decrypted data also exists during import, search, sync, OTP generation and passkey operations. The current panel can hold whole decrypted histories. A masked password reduces visual exposure only. JavaScript cannot promise that every old string is immediately erased.
+The [login editor](../../browser-extension/src/side_panel/loginForm.tsx) holds the username and password in React state. Saving adds a revision to the encrypted local queue. The development build still decrypts whole collections during indexing. Sync, import and export can also process many plaintext records at once.
+
+The [login list](../../browser-extension/src/utils/loginIndex.ts) keeps sites, usernames, revision IDs, timestamps and display metadata. It seals current logins, notes and OTP settings separately in memory under the profile key. Each box authenticates the field, login ID and revision time. A note search opens notes one at a time. A timer opens OTP settings to generate a code. The code itself remains visible. Fill and edit open the selected login. Lock invalidates the session. JavaScript cannot guarantee immediate erasure of old strings.
 
 ### Release to a website
 
@@ -62,9 +64,9 @@ The [login editor](../../browser-extension/src/side_panel/loginForm.tsx) holds t
 
 ### Where further protection matters
 
-A compromised website can capture what the user releases to it. A malicious extension update or compromised privileged browser context could access the entire unlocked vault. Isolating storage alone cannot prevent that. Review privileged message handlers, dependencies, builds and updates as part of the security boundary. Reducing the number of decrypted records held by the panel is a future hardening goal. Copying to the clipboard and exporting plaintext CSV create separate copies outside that boundary.
+A compromised website can capture what the user releases to it. A malicious extension update or compromised privileged browser context could access the entire unlocked vault. Isolating storage alone cannot prevent that. Review privileged message handlers, dependencies, builds and updates as part of the security boundary. Copying to the clipboard and exporting plaintext CSV create separate copies outside that boundary.
 
-The Chromium test in [protection.mjs](../../frontend/test/e2e/protection.mjs) checks the page and isolated script separately, then tests a matching site, another subdomain and a lock during the origin check. Synthetic tests establish behavior for the tested build and browser only.
+The Chromium test in [protection.mjs](../../frontend/test/e2e/protection.mjs) checks the page and isolated script separately, then tests a matching site, another subdomain and a lock during the origin check. A [separate test](../../frontend/test/e2e/credential-memory.mjs) looks for synthetic passwords and notes in the idle panel’s JavaScript heap after garbage collection. It cannot establish what remains in browser buffers, other processes or active operations.
 
 ## Profile lifecycle and key rotation
 

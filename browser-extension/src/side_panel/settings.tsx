@@ -3,7 +3,8 @@ import { BrowserImport } from "../components/BrowserImport";
 import { SensitiveExport } from "../components/SensitiveExport";
 import { PasskeySettings } from "./passkeys";
 import { ProtectionSettings } from "@/components/Protection";
-import { vaultFrequency } from "@/utils/localVault";
+import { readLatest } from "@/utils/loginIndex";
+import { sessionId, sessionExpired, vaultFrequency } from "@/utils/localVault";
 import { PrivacyNotice } from "@/components/PrivacyNotice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +25,7 @@ import {
   PENDING_CREDS,
   PUBKEY,
 } from "@/constants/hookVariables";
-import { useBrowserStoreLocal } from "@/hooks/useBrowserStore";
+import { useBrowserStoreLocal, useStoreSelection } from "@/hooks/useBrowserStore";
 import { useCryptoKeyManager } from "@/hooks/useCryptoKey";
 import { useEnabledChains } from "@/hooks/useEnabledChains";
 import {
@@ -127,20 +128,23 @@ function LogoutSection({ github, pending, download }: {
   </section>;
 }
 
+const rowCount = (rows: Cred[]) => rows.length;
+
+// Only the explicit import/transfer workflow needs a live comparison against
+// existing records. Unmount it on close to release both collections.
+function ImportLogins({ children }: { children: (logins: import("@/utils/credentials").PasswordAdditionCred[]) => React.ReactNode }) {
+  const [confirmed, , ready, failure] = useBrowserStoreLocal<CredsByUrl>(CREDS_BY_URL, {});
+  const [pending, , loaded, error] = useBrowserStoreLocal<Cred[]>(PENDING_CREDS, []);
+  const logins = useMemo(() => flattenCredsByUrl(mergeCredsByUrl(confirmed, getCredsByUrl(pending)))
+    .filter(isPasswordAdditionCred), [confirmed, pending]);
+  if (failure || error) return <p role="alert">Cannot read saved logins. Reopen the vault.</p>;
+  return ready && loaded ? children(logins) : <p role="status">Checking logins…</p>;
+}
+
 export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; onGitHub?: () => void; canMove?: boolean}) => {
   const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
   const [backup, , cryptoKey] = useCryptoKeyManager();
-  const [credsByUrl, , confirmedLoaded] = useBrowserStoreLocal<CredsByUrl>(CREDS_BY_URL, {});
-  const [pendingCreds, setPendingCreds, pendingLoaded] = useBrowserStoreLocal<Cred[]>(
-    PENDING_CREDS,
-    []
-  );
-
-  const loaded = confirmedLoaded && pendingLoaded;
-  // Export the current login only, including pending changes and deletions.
-  const allCreds = useMemo(() => {
-    return flattenCredsByUrl(mergeCredsByUrl(credsByUrl, getCredsByUrl(pendingCreds)));
-  }, [credsByUrl, pendingCreds]);
+  const [pendingCount, setPendingCreds, loaded] = useStoreSelection<Cred[], number>(PENDING_CREDS, [], rowCount);
   const [, setModifiedEncrypteds] = useBrowserStoreLocal<boolean>(
     MODIFIED_ENCRYPTEDS,
     false
@@ -191,17 +195,19 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
     discover();
   }, [github?.repo, pubkey]);
 
-  const handleExportCSV = () => {
-    const csv = credentialsToCSV(allCreds);
+  const prepareCSV = async () => {
+    const csv = credentialsToCSV(await readLatest());
     const timestamp = new Date().toISOString().split("T")[0];
-    downloadCSV(csv, `keyvault_credentials_${timestamp}.csv`);
+    return () => downloadCSV(csv, `keyvault_credentials_${timestamp}.csv`);
   };
 
   const handleExportEncryptedJSON = async () => {
     if (!cryptoKey) {
       return;
     }
-    const encrypted = await encryptLoginBackup(cryptoKey, allCreds);
+    const session = sessionId();
+    const encrypted = await encryptLoginBackup(cryptoKey, await readLatest());
+    if (sessionId() !== session || sessionExpired()) return;
     const timestamp = new Date().toISOString().split("T")[0];
     downloadJSON(encrypted, `keyvault_credentials_${timestamp}.encrypted.json`);
   };
@@ -242,7 +248,7 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
         return;
       }
 
-      const newCreds = mergeImportedCredentials(allCreds, importedCreds);
+      const newCreds = mergeImportedCredentials(await readLatest(), importedCreds);
       const skippedCount = importedCreds.length - newCreds.length;
 
       if (newCreds.length === 0) {
@@ -284,11 +290,11 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
   const downloadBackup = backup && cryptoKey
     ? () => downloadJSON(backup, "format" in backup ? "keyvault_backup.json" : "encryption_key.json")
     : undefined;
-  if (wizard === "authenticators") return <Suspense fallback={<p role="status">Loading authenticators…</p>}><AuthenticatorTransfer logins={allCreds.filter(isPasswordAdditionCred)}
+  if (wizard) return <ImportLogins>{logins => wizard === "authenticators" ? <Suspense fallback={<p role="status">Loading authenticators…</p>}><AuthenticatorTransfer logins={logins}
     repo={github?.repo} vaultKey={cryptoKey} download={downloadJSON}
-    close={() => { setWizard(undefined); window.scrollTo(0, 0); }} /></Suspense>;
-  if (wizard) return <BrowserImport logins={allCreds.filter(isPasswordAdditionCred)} github={github}
-    close={() => { setWizard(undefined); window.scrollTo(0, 0); }} />;
+    close={() => { setWizard(undefined); window.scrollTo(0, 0); }} /></Suspense> :
+    <BrowserImport logins={logins} github={github}
+    close={() => { setWizard(undefined); window.scrollTo(0, 0); }} />}</ImportLogins>;
   return <main className="page">
     <h1>Settings</h1>
     <PasskeySettings />
@@ -338,7 +344,7 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
       <details>
         <summary className="hint">Export unencrypted CSV</summary>
         <p className="hint my-2">This file exposes your passwords and omits authenticator keys and passkeys.</p>
-        <SensitiveExport csv disabled={!loaded} download={handleExportCSV} />
+        <SensitiveExport csv disabled={!loaded} prepare={prepareCSV} />
       </details>
     </section>
     <section className="surface space-y-3">
@@ -355,6 +361,6 @@ export const Settings = ({github, onGitHub, canMove}: {github?: GitHubStatus; on
     </section>}
     <ProtectionSettings />
     <PrivacyNotice />
-    <LogoutSection github={github} pending={github?.pending ?? pendingCreds.length} download={downloadBackup} />
+    <LogoutSection github={github} pending={github?.pending ?? pendingCount ?? 0} download={downloadBackup} />
   </main>;
 };

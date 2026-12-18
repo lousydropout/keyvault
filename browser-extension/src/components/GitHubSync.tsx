@@ -3,23 +3,23 @@ import { useCallback, useEffect, useState } from "react";
 import { useGitHubRepos } from "@/hooks/useGitHubRepos";
 import { githubSyncMachine } from "@/machines/githubSync.machine";
 import { Encrypted } from "@/utils/encryption";
-import { Cred, encryptEntries } from "@/utils/credentials";
+import { preparePending } from "@/utils/loginIndex";
 import { GitHubSyncView } from "@/components/GitHubSyncView";
 
 type GitHubSyncProps = {
   sourceEncrypteds: Encrypted[];
   encryptedsLoaded: boolean;
-  pendingCreds: Cred[];
+  pendingCount: number;
   cryptoKey: CryptoKey | null;
   onRefreshRequest: (triggerDiscover: () => void) => void;
 };
 
-export function GitHubSync({ sourceEncrypteds, encryptedsLoaded, pendingCreds, cryptoKey, onRefreshRequest }: GitHubSyncProps) {
+export function GitHubSync({ sourceEncrypteds, encryptedsLoaded, pendingCount, cryptoKey, onRefreshRequest }: GitHubSyncProps) {
   const { githubRepos, hasLoaded } = useGitHubRepos();
   const [state, send] = useMachine(githubSyncMachine, { input: { githubRepos } });
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
-  const hasPendingCreds = pendingCreds.length > 0;
+  const hasPendingCreds = pendingCount > 0;
   const discover = useCallback(() => {
     setError("");
     send({ type: "DISCOVER", localCredentialCount: sourceEncrypteds.length, hasPendingCreds, githubRepos });
@@ -36,8 +36,7 @@ export function GitHubSync({ sourceEncrypteds, encryptedsLoaded, pendingCreds, c
     setError("");
     setPreparing(true);
     try {
-      if (hasPendingCreds && !cryptoKey) throw new Error();
-      const newEntries = hasPendingCreds && cryptoKey ? [await encryptEntries(cryptoKey, pendingCreds)] : [];
+      const newEntries = await preparePending(cryptoKey, pendingCount);
       send({ type: "SYNC", targetUrl, confirmedEntries: sourceEncrypteds, newEntries });
     } catch { setError("Could not encrypt this backup. Check your vault key."); }
     finally { setPreparing(false); }

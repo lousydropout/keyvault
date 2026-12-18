@@ -1,3 +1,4 @@
+import { readPending } from "@/utils/loginIndex";
 import { Contacts } from "./contacts";
 import { GitHubSetup } from "../github/Setup";
 import { GitHubDashboard } from "../github/Dashboard";
@@ -19,7 +20,7 @@ import {
   VIEW,
 } from "@/constants/hookVariables";
 import { DASHBOARD, SETUP_ENCRYPTION_KEY, WELCOME } from "@/constants/steps";
-import { useBrowserStore, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
+import { useBrowserStore, useBrowserStoreLocal, useStoreWriter, useStoreSelection } from "@/hooks/useBrowserStore";
 import { useCryptoKeyManager } from "@/hooks/useCryptoKey";
 import { useEnabledChains } from "@/hooks/useEnabledChains";
 import { useSourceChain } from "@/hooks/useSourceChain";
@@ -63,6 +64,11 @@ export const Root = () => {
   return <WalletRoot onGitHub={() => setGitHub(true)} />;
 };
 
+// A new object signals automatic sync even on a same-count change.
+const pendingSignal = (rows: Cred[]) => ({ count: rows.length });
+const rebuild = async (key: CryptoKey, entries: Encrypted[]) =>
+  decryptAndCategorizeEntries(key, entries, await readPending());
+
 const WalletRoot = ({ onGitHub }: { onGitHub: () => void }) => {
   const [step, setStep, stepLoaded] = useBrowserStoreLocal<number>(STEP, WELCOME);
   const [view] = useBrowserStore<View>(VIEW, "Current Page");
@@ -73,19 +79,11 @@ const WalletRoot = ({ onGitHub }: { onGitHub: () => void }) => {
     ENCRYPTEDS,
     []
   );
-  const [_credsByUrl, setCredsByUrl] = useBrowserStoreLocal<CredsByUrl>(
-    CREDS_BY_URL,
-    {}
-  );
-  const [pendingCreds, setPendingCreds, pendingCredsLoaded] =
-    useBrowserStoreLocal<Cred[]>(PENDING_CREDS, []);
-  const [_keypairs, setKeypairs] = useBrowserStoreLocal<KeypairCred[]>(
-    KEYPAIRS,
-    []
-  );
-  const [_secretShares, setSecretShares] = useBrowserStoreLocal<
-    SecretShareCred[]
-  >(SECRET_SHARES, []);
+  const setCredsByUrl = useStoreWriter<CredsByUrl>(CREDS_BY_URL, {});
+  const [pending, setPendingCreds, pendingCredsLoaded] =
+    useStoreSelection(PENDING_CREDS, [] as Cred[], pendingSignal);
+  const setKeypairs = useStoreWriter<KeypairCred[]>(KEYPAIRS, []);
+  const setSecretShares = useStoreWriter<SecretShareCred[]>(SECRET_SHARES, []);
   const [decryptionErrors, setDecryptionErrors] = useState<DecryptionError[]>(
     []
   );
@@ -107,13 +105,13 @@ const WalletRoot = ({ onGitHub }: { onGitHub: () => void }) => {
   useEffect(() => {
     if (!connection || !cryptoKey || !pendingCredsLoaded || !encryptedsLoaded || step !== DASHBOARD) return;
     let active = true;
-    void decryptAndCategorizeEntries(cryptoKey, encrypteds, pendingCreds).then(result => {
+    void rebuild(cryptoKey, encrypteds).then(result => {
       if (!active || result.errors.length) return;
       void setKeypairs(result.keypairs);
       void setSecretShares(result.secretShares);
     });
     return () => { active = false; };
-  }, [connection, cryptoKey, pendingCredsLoaded, encryptedsLoaded, step, encrypteds, pendingCreds, setKeypairs, setSecretShares]);
+  }, [connection, cryptoKey, pendingCredsLoaded, encryptedsLoaded, step, encrypteds, pending, setKeypairs, setSecretShares]);
 
   // Retry failed decryptions
   const retryFailed = async () => {
@@ -147,11 +145,7 @@ const WalletRoot = ({ onGitHub }: { onGitHub: () => void }) => {
           setCredsByUrl(syncedCredsByUrl);
 
           // Include pending records when rebuilding the other categories.
-          return decryptAndCategorizeEntries(
-            cryptoKey as CryptoKey,
-            encrypteds,
-            pendingCreds
-          );
+          return rebuild(cryptoKey as CryptoKey, encrypteds);
         })
         .then((decrypted) => {
           if (!connection) {
@@ -205,11 +199,7 @@ const WalletRoot = ({ onGitHub }: { onGitHub: () => void }) => {
           if (!connection) await setPendingCreds(onChainResult.reconcilePending);
 
           // Include pending records when rebuilding the other categories.
-          return decryptAndCategorizeEntries(
-            cryptoKey as CryptoKey,
-            updatedEncrypteds,
-            pendingCreds
-          );
+          return rebuild(cryptoKey as CryptoKey, updatedEncrypteds);
         })
         .then((decrypted) => {
           if (!connection) {
@@ -267,7 +257,7 @@ const WalletRoot = ({ onGitHub }: { onGitHub: () => void }) => {
           </div>}
           {cacheLoaded && keys && pubkey && pendingCredsLoaded && encryptedsLoaded &&
             <AutomaticSync keys={keys} wallet={pubkey} chainId={sourceChainId} history={encrypteds}
-              pending={pendingCreds} connection={connection} visible={view === "Sync"}
+              pending={pending} connection={connection} visible={view === "Sync"}
               refresh={discoverSourceChain} report={setBlocked} />}
           {view === "Sync" && cacheLoaded && (!connection || !blocked) && <Sync cryptoKey={cryptoKey} />}
           {decryptionErrors.length > 0 && (

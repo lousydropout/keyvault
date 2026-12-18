@@ -13,7 +13,7 @@ import { protectedStore } from "@/sync/browserJournal";
 import { Cred, KeypairCred } from "@/utils/credentials";
 import { getPublicKey } from "@/utils/getPublicKey";
 import { decryptMessage, encryptMessage, importPrivateKey, importPublicKey } from "@/utils/openpgp";
-import { useChain } from "./chain";
+import { useChainInfo } from "./chain";
 
 export function EncryptDecrypt() {
   const [keys, , loaded, error] = useBrowserStoreLocal<KeypairCred[]>(KEYPAIRS, []);
@@ -40,7 +40,7 @@ export function EncryptDecrypt() {
 }
 
 function MessageForm({ encrypt, pair }: { encrypt: boolean; pair: KeypairCred }) {
-  const { chainId, chainConfig } = useChain();
+  const { chainId, chainConfig } = useChainInfo();
   const [address, setAddress] = useState("");
   const [message, setMessage] = useState("");
   const [result, setResult] = useState("");

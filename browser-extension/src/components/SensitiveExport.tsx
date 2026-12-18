@@ -9,9 +9,10 @@ type Props = {
   csv?: boolean;
   disabled?: boolean;
   download?: () => void;
+  prepare?: () => Promise<() => void>;
 };
 
-export function SensitiveExport({ qr, csv, disabled, download }: Props) {
+export function SensitiveExport({ qr, csv, disabled, download, prepare }: Props) {
   const [session, setSession] = useState<number>();
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -27,9 +28,9 @@ export function SensitiveExport({ qr, csv, disabled, download }: Props) {
     setError(false);
   }
 
-  if (session === undefined || session !== sessionId() || disabled || !download)
+  if (session === undefined || session !== sessionId() || disabled || (!download && !prepare))
     return <Button type="button" variant={qr ? "ghost" : csv ? "outline" : "secondary"} className="w-full"
-      disabled={disabled || !download} onClick={() => { cancel(); setSession(sessionId()); }}>
+      disabled={disabled || (!download && !prepare)} onClick={() => { cancel(); setSession(sessionId()); }}>
       {qr ? <QrCode size={15}/> : <Download size={15}/>}{label}
     </Button>;
 
@@ -45,9 +46,12 @@ export function SensitiveExport({ qr, csv, disabled, download }: Props) {
       setBusy(true);
       setError(false);
       try {
-        await exportSensitive(session, proof, () => {
-          if (attempt.current === token && form.isConnected) download();
-        });
+        const active = () => attempt.current === token && form.isConnected;
+        await exportSensitive(session, proof, () => { if (active()) download?.(); }, prepare && (async () => {
+          if (!active()) throw new Error("Cancelled");
+          const release = await prepare();
+          return () => { if (active()) release(); };
+        }));
         if (attempt.current === token) cancel();
       } catch {
         if (attempt.current !== token) return;

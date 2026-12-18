@@ -44,15 +44,18 @@ function params(field: string, iv: ArrayBuffer) {
 }
 async function seal(key: CryptoKey, field: string, value: unknown): Promise<Box> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = await crypto.subtle.encrypt(params(field, iv.buffer), key,
-    new TextEncoder().encode(JSON.stringify(value)));
-  return { sealed: 1, iv: bufferToBase64(iv.buffer), data: bufferToBase64(data) };
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  try {
+    const data = await crypto.subtle.encrypt(params(field, iv.buffer), key, bytes);
+    return { sealed: 1, iv: bufferToBase64(iv.buffer), data: bufferToBase64(data) };
+  } finally { bytes.fill(0); }
 }
 async function open(key: CryptoKey, field: string, value: unknown) {
   const box = value as Box;
   if (box?.sealed !== 1) throw new Error("Invalid protected record");
   const plain = await crypto.subtle.decrypt(params(field, base64ToBuffer(box.iv)), key, base64ToBuffer(box.data));
-  return JSON.parse(new TextDecoder().decode(plain)) as unknown;
+  try { return JSON.parse(new TextDecoder().decode(plain)) as unknown; }
+  finally { new Uint8Array(plain).fill(0); }
 }
 export async function protect(field: string, value: unknown) {
   if (!active || sessionExpired()) throw new Error("Vault locked");
@@ -308,7 +311,7 @@ async function verifiedKey(password: string) {
 // Authorize one synchronous download, never a reusable grant. A passphrase-free
 // confirmation is valid only for a device header in the original session.
 export async function exportSensitive(session: number, proof: { password: string } | { deviceConfirmed: true },
-  download: () => void) {
+  download: () => void, prepare?: () => Promise<() => void>) {
   if (!active || sessionId() !== session || sessionExpired()) throw new Error("Vault session ended");
   if (active.header.version === 1) {
     if (!("password" in proof) || !proof.password) throw new Error("Passphrase required");
@@ -316,9 +319,12 @@ export async function exportSensitive(session: number, proof: { password: string
   } else if (!("deviceConfirmed" in proof) || proof.deviceConfirmed !== true) {
     throw new Error("Confirmation required");
   }
+  // Authorize before decrypting the export. Recheck the session under the
+  // vault lock after asynchronous preparation, immediately before release.
+  const release = prepare ? await prepare() : download;
   await navigator.locks.request(vaultLock, async () => {
     await checkSession(session);
     if (sessionId() !== session || sessionExpired()) throw new Error("Vault session ended");
-    download();
+    release();
   });
 }

@@ -1,40 +1,36 @@
 import { KeyRound, Plus, RefreshCw, Search, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Hex } from "viem";
 import { View } from "@/components/header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CREDS_BY_URL, NUM_ENTRIES, PENDING_CREDS, PUBKEY, VIEW } from "@/constants/hookVariables";
+import { NUM_ENTRIES, PUBKEY, VIEW } from "@/constants/hookVariables";
 import { useBrowserStore, useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import { useCurrentTab } from "@/hooks/useCurrentTab";
 import { credentialOrigin } from "@/utils/credentialOrigin";
-import {
-  Cred, CredsByUrl, flattenCredsByUrl, getCredsByUrl, isPasswordAdditionCred, mergeCredsByUrl,
-} from "@/utils/credentials";
+import { useLoginIndex, useNoteMatches } from "@/hooks/useLoginIndex";
 import { getNumEntries } from "@/utils/getNumEntries";
-import { useChain } from "./chain";
+import { useChainInfo } from "./chain";
 import { CredentialCard } from "./credentialCard";
 import { ManualPasskeys } from "./passkeys";
 
 export const Credentials = ({github = false}: {github?: boolean}) => {
-  const [confirmed, , loaded, loadError] = useBrowserStoreLocal<CredsByUrl>(CREDS_BY_URL, {});
-  const [pending, , pendingLoaded, pendingError] = useBrowserStoreLocal<Cred[]>(PENDING_CREDS, []);
+  const { logins: entries, error: loadError } = useLoginIndex();
+  const logins = entries ?? [];
   const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
   const [, setNumEntries] = useBrowserStoreLocal<number>(NUM_ENTRIES, -1);
   const [view, setView] = useBrowserStore<View>(VIEW, github ? "All Credentials" : "Current Page");
-  const { chainId } = useChain();
+  const { chainId } = useChainInfo();
   const [tab, origin] = useCurrentTab();
   const [search, setSearch] = useState("");
   const [refresh, setRefresh] = useState("");
   const [scope, setScope] = useState<"all" | "site">();
-  const merged = useMemo(() => mergeCredsByUrl(confirmed, getCredsByUrl(pending)), [confirmed, pending]);
-  const logins = useMemo(() => flattenCredsByUrl(merged).filter(isPasswordAdditionCred)
-    .sort((a, b) => a.url.localeCompare(b.url) || a.username.localeCompare(b.username)), [merged]);
   const site = logins.filter(login => origin && credentialOrigin(login.url) === origin);
   const query = search.trim().toLowerCase();
+  const notes = useNoteMatches(entries, query);
   const thisSite = !!origin && (scope ? scope === "site" : view !== "All Credentials");
   const matches = (thisSite ? site : logins).filter(login =>
-    [login.url, login.username, login.description].some(text => text?.toLowerCase().includes(query)));
+    notes?.has(login.id) || [login.url, login.username].some(text => text?.toLowerCase().includes(query)));
 
   async function refreshVault() {
     setRefresh("Checking chain…");
@@ -70,8 +66,8 @@ export const Credentials = ({github = false}: {github?: boolean}) => {
     </div>
     {refresh && <p role="status" className="hint">{refresh}</p>}
     {thisSite && tab?.id !== undefined && <ManualPasskeys key={tab.id + origin} tabId={tab.id} origin={origin} />}
-    {loadError || pendingError ? <p role="alert">Could not read saved logins. Reopen the vault to retry.</p> :
-      !loaded || !pendingLoaded ? <p role="status">Loading logins…</p> :
+    {loadError ? <p role="alert">Could not read saved logins. Reopen the vault to retry.</p> :
+      !entries ? <p role="status">Loading logins…</p> :
       matches.length ? <div className="space-y-3">
         {matches.map(cred => <CredentialCard key={cred.id} cred={cred} tab={tab} />)}
       </div> : <div className="text-center py-7 px-4 space-y-2">

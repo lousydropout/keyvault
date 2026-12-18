@@ -3,7 +3,8 @@ import { SecretInput } from "@/components/SecretInput";
 import { useEffect, useState } from "react";
 import { Copy } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { updatePasswordCred, type PasswordAdditionCred } from "@/utils/credentials";
+import { openLogin, openOtp, type LoginSummary } from "@/utils/loginIndex";
+import { updatePasswordCred } from "@/utils/credentials";
 import { withCurrentLogins } from "@/utils/loginStore";
 import { advanceHotp, otpCode, parseOtp, type Otp } from "@/utils/otp";
 
@@ -86,10 +87,18 @@ function Code({ code, copy }: { code: string; copy: () => Promise<string> }) {
   </button>;
 }
 
-function TimedCode({ otp }: { otp: Otp & { type: "totp" } }) {
+// A clock tick can refresh many cards. Open only one seed at a time.
+let nextCode = Promise.resolve();
+function currentCode(cred: LoginSummary) {
+  const result = nextCode.then(async () => otpCode(await openOtp(cred)));
+  nextCode = result.then(() => {}, () => {});
+  return result;
+}
+
+function TimedCode({ cred, period }: { cred: LoginSummary; period: number }) {
   const [seconds, setSeconds] = useState(() => Math.floor(Date.now() / 1000));
   const [code, setCode] = useState("");
-  const step = Math.floor(seconds / otp.period);
+  const step = Math.floor(seconds / period);
   useEffect(() => {
     const tick = () => setSeconds(Math.floor(Date.now() / 1000));
     const timer = setInterval(tick, 1000);
@@ -99,24 +108,24 @@ function TimedCode({ otp }: { otp: Otp & { type: "totp" } }) {
   useEffect(() => {
     let active = true;
     setCode("");
-    void otpCode(otp).then(value => { if (active) setCode(value); })
+    void currentCode(cred).then(value => { if (active) setCode(value); })
       .catch(() => { if (active) setCode("Error"); });
     return () => { active = false; };
-  }, [otp, step]);
+  }, [cred, step]);
   return <div className="flex items-center justify-between gap-3">
-    <span>TOTP · {otp.period - seconds % otp.period}s</span>
+    <span>TOTP · {period - seconds % period}s</span>
     {code === "Error" ? <span role="alert">Code unavailable</span> :
-      code && <Code code={code} copy={() => otpCode(otp)} />}
+      code && <Code code={code} copy={() => currentCode(cred)} />}
   </div>;
 }
 
-export function AuthenticatorCode({ cred }: { cred: PasswordAdditionCred }) {
+export function AuthenticatorCode({ cred }: { cred: LoginSummary }) {
   const [issued, setIssued] = useState<{ code: string; timestamp: number }>();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const otp = cred.otp;
   if (!otp) return null;
-  if (otp.type === "totp") return <TimedCode otp={otp} />;
+  if (otp.type === "totp") return <TimedCode cred={cred} period={otp.period!} />;
 
   async function generate() {
     if (busy || !otp) return;
@@ -124,9 +133,11 @@ export function AuthenticatorCode({ cred }: { cred: PasswordAdditionCred }) {
     setFailed(false);
     setIssued(undefined);
     try {
-      const next = updatePasswordCred(cred, { otp: advanceHotp(otp) });
-      const code = await otpCode(otp);
-      await withCurrentLogins((_, append) => append(next, cred));
+      const login = await openLogin(cred);
+      if (login.otp?.type !== "hotp") throw new Error("Invalid counter");
+      const next = updatePasswordCred(login, { otp: advanceHotp(login.otp) });
+      const code = await otpCode(login.otp);
+      await withCurrentLogins((_, append) => append(next, login));
       setIssued({ code, timestamp: next.timestamp });
     } catch { setFailed(true); }
     finally { setBusy(false); }

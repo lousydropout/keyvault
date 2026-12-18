@@ -7,13 +7,13 @@ import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { SecretInput } from "@/components/SecretInput";
-import { CREDS_BY_URL, PENDING_CREDS } from "@/constants/hookVariables";
+import { useLoginIndex } from "@/hooks/useLoginIndex";
+import { openLogin, type LoginSummary } from "@/utils/loginIndex";
 import { useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import { useCurrentTab } from "@/hooks/useCurrentTab";
 import { credentialOrigin } from "@/utils/credentialOrigin";
 import {
-  createNewPasswordCred, flattenCredsByUrl, isPasswordAdditionCred, updatePasswordCred,
-  getCredsByUrl, mergeCredsByUrl, type Cred, type CredsByUrl, type PasswordAdditionCred,
+  createNewPasswordCred, updatePasswordCred, type PasswordAdditionCred,
 } from "@/utils/credentials";
 import { sessionId, sessionExpired, vaultFrequency, verifyPassphrase } from "@/utils/localVault";
 import { withCurrentLogins } from "@/utils/loginStore";
@@ -182,7 +182,7 @@ function PasskeyControl({ tabId, origin, automatic }: Props & { automatic: boole
 }
 
 export async function approvePasskey(request: PasskeyRequest, password: string, selection: string,
-  base: PasswordAdditionCred | undefined, current: () => boolean, checkDocument: () => Promise<void>,
+  base: LoginSummary | undefined, current: () => boolean, checkDocument: () => Promise<void>,
   freshUnlock = false) {
   const session = sessionId();
   function check() {
@@ -197,13 +197,14 @@ export async function approvePasskey(request: PasskeyRequest, password: string, 
   if (verified && !freshUnlock) await verifyPassphrase(password);
   await checkTab();
   if (request.kind === "create") {
+    const original = base && await openLogin(base);
     const { passkey, response } = await createPasskey(request, verified);
     await checkTab();
     await withCurrentLogins((logins, append) => {
       check();
       if (matchingKeys(logins, request).length) throw new Error("Excluded passkey");
-      if (base) {
-        append(updatePasswordCred(base, { passkeys: [...(base.passkeys ?? []), passkey] }), base);
+      if (original) {
+        append(updatePasswordCred(original, { passkeys: [...(original.passkeys ?? []), passkey] }), original);
       } else {
         append(createNewPasswordCred({
           url: request.origin, username: request.username, password: "", description: "", passkeys: [passkey],
@@ -226,14 +227,13 @@ export async function approvePasskey(request: PasskeyRequest, password: string, 
 type PromptProps = {
   freshUnlock?: boolean;
   request: PasskeyRequest;
-  approve: (password: string, selection: string, base?: PasswordAdditionCred) => Promise<void>;
+  approve: (password: string, selection: string, base?: LoginSummary) => Promise<void>;
   cancel: (native: boolean) => void;
 };
 
 export function PasskeyDialog(props: PromptProps) {
   const { request, cancel } = props;
-  const [confirmed, , loaded, loadError] = useBrowserStoreLocal<CredsByUrl>(CREDS_BY_URL, {});
-  const [pending, , pendingLoaded, pendingError] = useBrowserStoreLocal<Cred[]>(PENDING_CREDS, []);
+  const { logins, error: loadError } = useLoginIndex();
   const [busy, setBusy] = useState(false);
   return <AlertDialog open onOpenChange={open => { if (!open && !busy) cancel(false); }}>
     <AlertDialogContent className="w-[calc(100%-2rem)] max-w-sm max-h-[90vh] overflow-y-auto rounded-xl p-4">
@@ -248,10 +248,10 @@ export function PasskeyDialog(props: PromptProps) {
           {request.kind === "create" && <p>Account · <bdi>{request.username}</bdi></p>}
         </div>
       </AlertDialogDescription>
-      {loadError || pendingError ? <p role="alert">Could not read saved logins.</p> :
-        !loaded || !pendingLoaded ? <p role="status">Checking logins…</p> :
+      {loadError ? <p role="alert">Could not read saved logins.</p> :
+        !logins ? <p role="status">Checking logins…</p> :
         <PasskeyPrompt {...props} busy={busy} setBusy={setBusy}
-          logins={flattenCredsByUrl(mergeCredsByUrl(confirmed, getCredsByUrl(pending))).filter(isPasswordAdditionCred)} />}
+          logins={logins} />}
       <div className="flex justify-between gap-2">
         <button type="button" className="text-action" onClick={() => cancel(true)} disabled={busy}>Use browser instead</button>
         <AlertDialogCancel className="mt-0" disabled={busy}>Deny</AlertDialogCancel>
@@ -261,11 +261,11 @@ export function PasskeyDialog(props: PromptProps) {
 }
 
 function PasskeyPrompt({ request, logins, approve, freshUnlock, busy, setBusy }: PromptProps & {
-  logins: PasswordAdditionCred[]; busy: boolean; setBusy: (value: boolean) => void;
+  logins: LoginSummary[]; busy: boolean; setBusy: (value: boolean) => void;
 }) {
   const [error, setError] = useState(false);
   const create = request.kind === "create";
-  const keys = matchingKeys(logins, request);
+  const keys = logins.flatMap(login => login.passkeys ?? []).filter(key => matchesRequest(request, key));
   const candidates = logins.filter(login => credentialOrigin(login.url) === request.origin);
   const [selection, setSelection] = useState(() => create
     ? String(candidates.find(login => login.username === request.username)?.id ?? "new")

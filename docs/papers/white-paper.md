@@ -40,7 +40,7 @@ Sam types into the extension’s side panel. The form needs the actual password 
 
 ### When Sam unlocks
 
-The panel decrypts records so it can search, display codes and fill a selected login. The dots on a password card hide it from view. They do not remove it from memory. An attacker who controls the unlocked extension could read many logins, authenticator seeds and software passkeys together. A stolen vault key plus matching records creates a separate risk, even if this browser is locked.
+The development build briefly decrypts batches to build the login list. It keeps sites and usernames visible and encrypts the passwords and notes in memory between uses. The panel can still open a login to fill it. Search, sync and imports may also expose plaintext in memory. An attacker who controls the unlocked extension could read many logins, authenticator seeds and software passkeys together. A stolen vault key plus matching records creates a separate risk, even if this browser is locked.
 
 ### When Sam chooses Fill
 

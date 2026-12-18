@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import encode from "qr";
-import type { PasswordAdditionCred } from "@/utils/credentials";
+import { openOtp, type LoginSummary } from "@/utils/loginIndex";
 import { sessionExpired, sessionId } from "@/utils/localVault";
 import { loginEntry, setupLink } from "@/utils/otpTransfer";
 import { SensitiveExport } from "./SensitiveExport";
 import { Button } from "./ui/button";
 
-export function AuthenticatorQr({ login }: { login: PasswordAdditionCred }) {
-  const [shown, setShown] = useState<{ pixels: boolean[][]; session: number; until: number }>();
+export function AuthenticatorQr({ login }: { login: LoginSummary }) {
+  const [shown, setShown] = useState<{ pixels: boolean[][]; counter?: string; session: number; until: number }>();
   const canvas = useRef<HTMLCanvasElement>(null);
   const hide = () => setShown(undefined);
   useEffect(() => {
@@ -37,15 +37,20 @@ export function AuthenticatorQr({ login }: { login: PasswordAdditionCred }) {
       ctx.clearRect(0, 0, size, size);
     };
   }, [shown]);
-  if (!shown) return <SensitiveExport qr download={() => {
+  if (!shown) return <SensitiveExport qr prepare={async () => {
     if (document.hidden || !document.hasFocus()) throw new Error();
-    const pixels = encode(setupLink(loginEntry(login)), "raw", { border: 4 });
-    setShown({ pixels, session: sessionId(), until: Date.now() + 30000 });
+    const otp = await openOtp(login);
+    const pixels = encode(setupLink(loginEntry({ url: login.url, username: login.username, otp })), "raw", { border: 4 });
+    const counter = otp.type === "hotp" ? otp.counter : undefined;
+    return () => {
+      if (document.hidden || !document.hasFocus()) throw new Error();
+      setShown({ pixels, counter, session: sessionId(), until: Date.now() + 30000 });
+    };
   }} />;
   return <div className="space-y-2">
     <canvas aria-label="Authenticator setup QR" ref={canvas} className="w-full max-w-xs mx-auto" style={{ imageRendering: "pixelated" }} />
     <p className="hint">Scan in your other app. Check a code before removing the original. Hides after 30 seconds.</p>
-    {login.otp?.type === "hotp" && <p className="hint text-amber-200">Next counter {login.otp.counter}. Use only one app to generate HOTP codes.</p>}
+    {shown.counter !== undefined && <p className="hint text-amber-200">Next counter {shown.counter}. Use only one app to generate HOTP codes.</p>}
     <Button type="button" className="w-full" variant="outline" onClick={hide}>Hide QR</Button>
   </div>;
 }
