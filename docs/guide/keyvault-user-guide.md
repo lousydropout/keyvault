@@ -1,6 +1,8 @@
 # Keyvault user guide
 
-Chrome extension 0.5.0 · December 2026
+Chrome extension **0.5.0 preview** · December 2026
+
+> **Installed from the Chrome Web Store?** Check the version in Chrome’s **Extensions → Manage extensions → Keyvault → Details**. For 0.2.0, use the [desktop guide](https://www.blockchainkeyvault.com/docs). Before upgrading, keep your installation and [save the encryption key and an encrypted export](https://www.blockchainkeyvault.com/docs#files) in separate places. GitHub vaults, authenticator codes, passkeys and the unlock choices below are preview features.
 
 [Setup](#set-up-your-vault) · [GitHub](#connect-a-private-repository) · [Logins](#save-and-fill-logins) · [Codes](#add-an-authenticator) · [Passkeys](#use-a-passkey) · [Backups](#back-up-your-passwords) · [Sync](#sync-between-browsers) · [Logout](#lock-or-log-out) · [Restore](#restore-access) · [Blockchain](#publish-to-a-blockchain)
 
@@ -12,7 +14,7 @@ Keyvault keeps your logins in Chrome’s side panel. You can sync them through y
 
 ### Open the side panel
 
-1. Open Chrome’s Extensions menu and choose **Keyvault Password Manager**. Check the version beside the logo. The [Chrome Web Store](https://chromewebstore.google.com/detail/keyvault-password-manager/mgdcnfdccekpbegddnhalbibogjohfoo) may show an earlier release. For an unpacked build, follow the [installation instructions](https://github.com/lousydropout/keyvault#quick-start).
+1. Open Chrome’s Extensions menu and choose **Keyvault Password Manager**. Check the version beside the logo. The [Chrome Web Store](https://chromewebstore.google.com/detail/keyvault-password-manager/mgdcnfdccekpbegddnhalbibogjohfoo) may show an earlier release. For an unpacked build, check that the version in the manifest matches this guide.
 2. On **Protect this browser**, keep **Passphrase** (recommended) and choose [when to ask](#lock-or-log-out). Enter at least 15 characters twice. Save your recovery code outside this profile, check the box and select **Encrypt local vault**.
 3. To skip the passphrase, select **No passphrase**, read the warning, check the box and choose **Continue without passphrase**. Anyone using this profile can open the vault. There’s no local recovery code.
 

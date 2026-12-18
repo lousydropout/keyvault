@@ -1,6 +1,20 @@
 # Keyvault Password Manager privacy policy
 
-Chrome extension 0.5.0 · Updated December 17, 2026
+Chrome extension · Updated December 17, 2026
+
+## Which version do you use?
+
+Check **Manage extensions → Keyvault → Details** in Chrome. The [Chrome Web Store release (0.2.0)](https://www.blockchainkeyvault.com/docs) uses wallet storage. The **0.5.0 preview** adds GitHub as a primary vault, local protection options, authenticator codes and passkeys.
+
+### Chrome Web Store 0.2.0
+
+The extension keeps your wallet address, vault key and pending changes in browser storage. This version does not require a local passphrase. Someone with access to the profile may be able to read your logins. The extension uses tab information to match the current site and can run its fill script on permitted pages, including HTTP pages. When you fill a login, the page can read the values.
+
+The extension queries blockchain providers with your public address and communicates with the wallet site for publication. Published encrypted entries, addresses and transaction details are public and may be permanent. Network services receive connection information such as your IP address. The message tool looks up public keys and handles message text on your device. Removing the extension clears its local copy but leaves downloads, clipboard contents and public records in place. [Back up the key and encrypted logins](https://www.blockchainkeyvault.com/docs#files) before removing the extension.
+
+## Chrome extension 0.5.0 preview
+
+The following sections describe the preview build.
 
 Keyvault helps you store, fill, sync and recover sign-in credentials. You choose where your encrypted vault goes. You can use a private GitHub repository without a wallet. Blockchain storage and a separate sync server are optional.
 
