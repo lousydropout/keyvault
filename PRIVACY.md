@@ -1,6 +1,6 @@
 # Keyvault Password Manager privacy policy
 
-Chrome extension · Updated December 17, 2026
+Chrome extension · Updated December 18, 2026
 
 ## Which version do you use?
 
@@ -34,7 +34,7 @@ Chrome gives Keyvault its own [extension storage area](https://developer.chrome.
 
 ## What you share with a website
 
-**Fill** finds sign-in fields and puts the chosen username and password into the matching HTTPS page. The site and scripts running on it can read those fields. Verify the address before filling. Keyvault does not submit the form.
+**Fill** finds sign-in fields and puts the chosen username and password into the matching HTTPS page. The site and scripts running on it can read those fields. Verify the address before filling. Keyvault does not submit the form. In the updated development build, Fill skips plain-text password targets, password creation fields and ambiguous password choices. A site still controls its own form and can read any information you fill.
 
 **Passkeys.** The unlocked panel handles supported WebAuthn requests from the active HTTPS tab in Automatic mode. In Manual mode and 0.5.0, **Use passkeys on this tab** connects Keyvault to that page. Disabled leaves requests to the browser. Keyvault checks the site, account, credential IDs and challenge. After you confirm, the site receives registration data including the public key, or a signed sign-in response. The site does not receive the passkey private key. Software passkeys and authenticator secrets travel inside your encrypted vault if you sync or export it.
 
@@ -52,9 +52,11 @@ GitHub receives your access token over HTTPS to authenticate API requests, read 
 
 Primary GitHub sync writes a signed, encrypted revision history to your private repository. The 0.6.1 source build uses a signed index and encrypted batches. File names reveal batch numbers and grouped ranges. Earlier files and deleted credentials can remain encrypted in Git history. Keyvault checks for updates after edits and every minute while the panel is open and unlocked. GitHub and people with repository access can see the account, repository, branch, file and commit metadata, timing, sizes and encrypted data. In blockchain mode, the older GitHub backup option checks repository status and uploads encrypted entries when you choose **Push**. See [GitHub’s privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
+**Repository visibility.** In the updated development build, primary sync and manual wallet backups check repository privacy before uploads. A check cannot tell whether someone previously made the repository public or will change its visibility later. Copies may survive in clones, caches and [detached public forks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/what-happens-to-forks-when-a-repository-is-deleted-or-changes-visibility). If someone copies only the encrypted records, they still need the matching key to read your credentials. Keep that key outside the repository. A person who later obtains it may read earlier records, including deleted credentials.
+
 ### Blockchain and optional server sync
 
-- Entering a wallet address lets Keyvault query Astar and Base network providers for public contract data. Requests can include wallet addresses, public keys, contract addresses and transaction hashes. The wallet site receives the publication details, including encrypted entries or a public message key, for wallet approval. Approved blockchain transactions are public and may be permanent. Network participants can see the address, encrypted records, public keys you publish, fees and timing.
+- In the development build, expanding **Settings → Wallet and storage** checks network providers. Other wallet setup and sync actions can also contact them. Entering a wallet address lets Keyvault query Astar and Base network providers for public contract data. Requests can include wallet addresses, public keys, contract addresses and transaction hashes. The wallet site receives the publication details, including encrypted entries or a public message key, for wallet approval. Approved blockchain transactions are public and may be permanent. Network participants can see the address, encrypted records, public keys you publish, fees and timing.
 - If you enable automatic server sync, the HTTPS server you specify receives signed requests, a vault identifier, encrypted edits and sync metadata. Its operator may use a database such as Turso. The server can see when and how much data is exchanged. No sync server is enabled by default. Turning it off stops new exchanges after any request in progress.
 - The optional message tool processes message text locally and looks up the other wallet’s public key on the network. You decide where to send the result. Message keys saved in your vault are included in its encrypted history.
 

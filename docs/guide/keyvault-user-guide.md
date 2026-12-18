@@ -4,6 +4,10 @@ Chrome extension **0.5.0 preview** · [Download the ZIP](https://github.com/lous
 
 > **Using the 0.6.1 source build?** This guide also covers automatic passkey prompts and the [GitHub storage upgrade](#upgrade-github-storage). The 0.5.0 ZIP uses the earlier storage format.
 
+> **Settings in the development build.** Browser protection appears first. Expand **Passkeys** for approval options, **Wallet and storage** for chains and GitHub backups, **Import and export** for transfers and login files, or **Vault backup** for the separate key file. Use Enter or Space to open or close a section. **Log out** clears this browser’s local vault. **Lock vault** keeps it.
+>
+> In wallet mode, opening **Wallet and storage** checks network status. Manual GitHub backups require a private repository that is not a fork. The manual format accepts up to 999 files. If a push would exceed this, export encrypted JSON and save the key file separately. Primary GitHub vaults use a different format.
+
 > **Check your version.** For 0.2.0, use the [wallet guide](https://www.blockchainkeyvault.com/docs). Before upgrading, [save the key and encrypted export](https://www.blockchainkeyvault.com/docs#files) separately. Keep your original installation.
 
 [Setup](#set-up-your-vault) · [GitHub](#connect-a-private-repository) · [Logins](#save-and-fill-logins) · [Codes](#add-an-authenticator) · [Passkeys](#use-a-passkey) · [Backups](#back-up-your-passwords) · [Sync](#sync-between-browsers) · [Logout](#lock-or-log-out) · [Restore](#restore-access) · [Blockchain](#publish-to-a-blockchain)
@@ -66,6 +70,8 @@ Open the sign-in page and verify the address before working with a password. The
 
 ### Fill or edit a login
 
+The development build skips ambiguous password fields, plain-text password inputs and password creation fields. If Fill cannot identify a sign-in field, check the HTTPS site and sign-in form. Only copy a password manually if you trust that site. Clipboard history may retain the password.
+
 1. Choose **This site**, check the account and select **Fill**. Verify the fields before submitting the website’s form. The page can read whatever you fill.
 2. To find any login, select **All** and search by site, username or notes. Use the pencil to edit and select **Update credential**. Editing the vault does not change the password on the site.
 3. Use the trash icon and **Confirm delete** to remove a login and its saved sign-in methods. Check that you can still sign in first.
@@ -90,7 +96,7 @@ A login can store one authenticator setup key. Keep the website’s recovery cod
 The Chrome and Brave password CSV leaves out authenticators. The following transfer tools are available in the **updated 0.6.1 source build**. Keep your old app and independent recovery codes until you have tested each account.
 
 1. On your phone, open [Google Authenticator](https://support.google.com/accounts/answer/1066447). Choose **Transfer accounts → Export accounts**, unlock the app and select accounts. Keep the QR codes private.
-2. In Keyvault, open **Settings → Transfer authenticators → Camera**. Allow camera access and hold one QR in view. For multiple codes, select **Camera** again for each remaining code from that export. Keyvault waits for all parts before showing a preview. **Start over** discards an incomplete batch.
+2. In Keyvault, open **Settings → Import and export → Transfer authenticators → Camera**. Allow camera access and hold one QR in view. For multiple codes, select **Camera** again for each remaining code from that export. Keyvault waits for all parts before showing a preview. **Start over** discards an incomplete batch.
 3. Check each account. Choose **Save separately** for a code-only entry, select a login under **Attach to login**, or choose **Skip**. Only logins without an authenticator are available. The same secret is skipped even if the counter or label differs. Check the current HOTP counter before switching apps.
 4. Click **Save**, then find the accounts under **Vault → All**. Test a code on each site. Changes follow the vault’s usual sync settings.
 
@@ -108,9 +114,9 @@ Keyvault rebuilds a standard `otpauth://` QR from the saved settings and current
 
 ### Back up just the authenticators
 
-Choose **Settings → Transfer authenticators → Export authenticators**. Keep the encrypted `keyvault-authenticators.json` separate from your vault key file. It contains account labels and code settings, including the secret and next HOTP counter. It excludes login passwords, notes and passkeys.
+Choose **Settings → Import and export → Transfer authenticators → Export authenticators**. Keep the encrypted `keyvault-authenticators.json` separate from your vault key file. It contains account labels and code settings, including the secret and next HOTP counter. It excludes login passwords, notes and passkeys.
 
-In a browser using the same vault key, choose **Settings → Transfer authenticators → Restore authenticators**. Review the accounts and select where to save them. A local passphrase or recovery code alone cannot open this file. The backup supports up to 1,000 authenticators and 8 MiB. For a full vault, use [the encrypted login export](#what-happens-to-my-authenticator).
+In a browser using the same vault key, choose **Settings → Import and export → Transfer authenticators → Restore authenticators**. Review the accounts and select where to save them. A local passphrase or recovery code alone cannot open this file. The backup supports up to 1,000 authenticators and 8 MiB. For a full vault, use [the encrypted login export](#what-happens-to-my-authenticator).
 
 ### Use the right kind of code
 

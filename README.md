@@ -29,6 +29,8 @@ Check the version in **Extensions → Manage extensions → Keyvault → Details
 
 A manual GitHub upload from wallet mode is a one-way backup. Use **Settings → Move vault to GitHub** for two-way GitHub sync. Earlier public transactions and remote copies remain.
 
+In the **development build**, expand **Wallet and storage** first. The manual wallet backup requires a private repository that is not a fork. Use a dedicated repository. The older `entries/` format supports up to 999 files. If a backup would exceed this limit, export encrypted JSON and save the key separately. A new repository helps only when the history to upload fits within the limit. This limit applies to manual backups only.
+
 ## Local vault and recovery
 
 **Who can read a password?** Keyvault uses [Chrome’s extension storage](https://developer.chrome.com/docs/extensions/reference/api/storage), separate from a website’s local storage. The Chrome worker restricts local access to trusted extension contexts. Keyvault also encrypts credentials under a profile key. An unlocked panel can read them, and a site can read the login you fill even before you submit it. Use a passphrase and a short inactivity lock on shared computers. See the [credential walkthrough](docs/papers/white-paper.md#who-can-read-a-saved-password) and [technical controls](docs/papers/technical-paper.md#what-isolates-a-saved-password).
@@ -91,7 +93,7 @@ Complete local setup, choose **Use GitHub → Restore**, connect a valid token a
 
 ## Import passwords from Chrome or Brave
 
-In the updated 0.6.1 source build, open **Settings → Import from Chrome or Brave**. Follow the [import guide](docs/guide/keyvault-user-guide.md#import-passwords-from-chrome-or-brave) to export a password CSV, preview it locally and resolve conflicts. Keyvault skips duplicates and leaves conflicting accounts unchanged unless you choose otherwise. **Confirm import** queues your selections for encrypted storage. Verify the result, then delete the plaintext file. Passkeys and authenticator keys require separate setup.
+In the updated 0.6.1 source build, open **Settings → Import and export → Import from Chrome or Brave**. Follow the [import guide](docs/guide/keyvault-user-guide.md#import-passwords-from-chrome-or-brave) to export a password CSV, preview it locally and resolve conflicts. Keyvault skips duplicates and leaves conflicting accounts unchanged unless you choose otherwise. **Confirm import** queues your selections for encrypted storage. Verify the result, then delete the plaintext file. Passkeys and authenticator keys require separate setup.
 
 ## Authenticator codes and passkeys
 
@@ -145,6 +147,10 @@ Choose **Sync → Set up automatic sync**. In the developer build, select **Exis
 The server operator chooses the storage backend. A hosted service can use Turso. Only the operator needs database credentials. Do not paste a database token, repository URL or wallet website into the server field. **Turn off** stops future checks in this profile and leaves existing server copies in place.
 
 See the [automatic sync guide](docs/reviews/2026-12-13-automatic-sync.md) for hosted staging, conflict resolution and confirmation, and [signed cache access](docs/reviews/2026-12-13-vault-secret.md) for authentication details.
+
+## Internal review
+
+See the [December 18 extension review](docs/reviews/2026-12-18-extension-review.md) for findings, screenshots, test coverage and remaining risks. This is a project self-review.
 
 ## Design papers
 

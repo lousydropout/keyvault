@@ -2,6 +2,8 @@
 
 **Planning · Release on hold.** Track work here until the candidate passes review. Keep the public download and version labels accurate while review is pending.
 
+See the [internal security, UX, storage and privacy review](../reviews/2026-12-18-extension-review.md). This covers the development build. The release candidate still needs the checks below.
+
 ## Product
 
 - [ ] Complete the [encrypted phonebook and OpenPGP messaging](../plans/openpgp-and-recovery.md), including key changes, withdrawal of trust, interoperable backups and optional discovery.
