@@ -125,16 +125,13 @@ async function preview(panel, label) {
 
 // Exercise an explicit browser error and the case where the browser reports
 // success but the user cannot see a tab. Keep all URLs and clipboard writes local.
-async function checkManualLink(panel, name, kind, blocked) {
+async function checkManualLink(panel, name, kind, blocked, repoName = "keyvault") {
   const link = panel.getByRole("link", { name, exact: true });
   const url = await link.getAttribute("href");
   const expected =
     kind === "repository"
-      ? "https://github.com/new"
-      : "https://github.com/settings/personal-access-tokens/new?" +
-        (kind === "setup"
-          ? "name=Keyvault+setup&administration=write&expires_in=1"
-          : "name=Keyvault+sync&contents=write");
+      ? "https://github.com/new?owner=@me&visibility=private&name=" + repoName
+      : "https://github.com/settings/personal-access-tokens/new?name=Keyvault+sync";
   assert.equal(url, expected);
   await panel.evaluate((block) => {
     window.openAttempt = null;
@@ -156,7 +153,9 @@ async function checkManualLink(panel, name, kind, blocked) {
   if (blocked) await guide.getByText(/couldn’t open a new tab/).waitFor();
   if (kind !== "repository") {
     assert.match(await guide.textContent(), /Developer settings.*Fine-grained tokens/);
-    assert.match(await guide.textContent(), kind === "setup" ? /Administration/ : /Contents/);
+    const steps = await panel.getByRole("list").textContent();
+    assert.match(steps, /Only select repositories.*Contents → Read and write/);
+    assert.match(steps, /All repositories is off and Administration is absent/);
   }
   await preview(panel, "github-manual-" + kind);
   await panel
@@ -259,6 +258,7 @@ async function checkDisk(p) {
 async function restore(fileName) {
   const b = await profile();
   await b.click("Restore");
+  assert.equal(await b.panel.getByRole("link", { name: "Create on GitHub" }).count(), 0);
   await b.connect();
   await b.click("Check repository");
   if (fileName === backup) {
@@ -284,14 +284,33 @@ async function restore(fileName) {
 try {
   const a = await profile();
   await preview(a.panel, "github-new");
-  await checkManualLink(a.panel, "Create on GitHub", "repository", false);
-  await checkManualLink(a.panel, "Create a token on GitHub", "sync", false);
-  await a.click("Create a repo in Keyvault");
-  await checkManualLink(a.panel, "Create a token on GitHub", "setup", true);
+  const ready = "My private repo is ready";
+  const nameInput = a.panel.getByLabel("Repository name", { exact: true });
+  assert.equal(await a.panel.getByRole("link", { name: /token/i }).count(), 0);
+  assert.equal(await a.panel.locator("#github-access").count(), 0);
+  await nameInput.fill("bad/name&visibility=public");
+  assert(await a.button(ready).isDisabled());
+  assert.equal(await a.panel.getByRole("link", { name: "Create on GitHub" }).count(), 0);
+  await nameInput.fill("my-vault");
+  await checkManualLink(a.panel, "Create on GitHub", "repository", false, "my-vault");
+  await a.click(ready);
+  await a.visible("my-vault");
+  await preview(a.panel, "github-token");
+  await checkManualLink(a.panel, "Create a token on GitHub", "sync", true);
+  assert(!exists);
+  await a.click("Back");
+  assert.equal(await nameInput.inputValue(), "my-vault");
+  await nameInput.fill("keyvault");
+  console.log("PASS private repo first, name carried over, no prefilled token permissions");
   console.log("PASS visible manual instructions and copyable links after rejected and invisible tabs");
+  await a.panel.getByText("Advanced · Create via API").click();
+  await a.click("Use a creation token");
+  assert.equal(await a.panel.getByRole("link", { name: /token/i }).count(), 0);
   await a.connect(true);
   await preview(a.panel, "github-create");
   await a.click("Create private repository");
+  await a.panel.getByText(/Revoke the setup token/).waitFor();
+  assert.equal(await a.panel.getByLabel("Repository token", { exact: true }).inputValue(), "");
   if (device) {
     await a.panel.getByText("Sign in with a GitHub device code").click();
     await a.click("Get device code");
@@ -402,6 +421,11 @@ try {
   for (const context of profiles.splice(0)) await context.close();
   file = undefined;
   const c = await profile(true);
+  await preview(c.panel, "github-move");
+  assert.equal(await c.panel.getByRole("link", { name: /token/i }).count(), 0);
+  await checkManualLink(c.panel, "Create on GitHub", "repository", true);
+  await c.click(ready);
+  await checkManualLink(c.panel, "Create a token on GitHub", "sync", false);
   await c.connect();
   await c.click("Check repository");
   await c.download(join(temp, "old.json"));

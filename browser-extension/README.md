@@ -11,7 +11,7 @@ The panel binds each request to the active top-level HTTPS origin, checks the re
 
 ## GitHub primary storage
 
-After local setup, choose **Use GitHub** for wallet-free creation and restore. To move the current vault, use **Settings → Move vault to GitHub**. Follow the [repository setup, sync and restore instructions](../README.md#github-vault). If a GitHub tab fails to open, choose **Copy link** or follow the [manual steps](../README.md#if-a-github-tab-does-not-open). The default build supports fine-grained tokens. Keep the vault backup JSON outside the repository.
+After local setup, choose **Use GitHub** for wallet-free creation and restore. To move the current vault, use **Settings → Move vault to GitHub**. Follow the [repository setup, sync and restore instructions](../README.md#github-vault). If a GitHub tab fails to open, choose **Copy link** or follow the [manual steps](../README.md#if-a-github-tab-does-not-open). Create the private repo on GitHub first, then choose **My private repo is ready**. Use one fine-grained token with **Only select repositories** for that repo and **Contents → Read and write**. Leave Administration off. Keep the vault backup JSON outside the repository.
 
 For optional [GitHub OAuth device sign-in](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow), register an OAuth app with device flow enabled. Build with `VITE_GITHUB_CLIENT_ID=YOUR_PUBLIC_CLIENT_ID bun run build` from this directory. Never put a client secret in an extension. The device flow requests the broad `repo` scope. For single-repository access, use a fine-grained token. Reconnect when access expires.
 
@@ -120,7 +120,7 @@ Then, to install the add-on,
 2. Ensure that `Developer mode` is `enabled`.
 3. Click on `Load unpacked` and select the `keyvault/browser-extension/dist/` directory.
 
-For an existing installation, [upgrade the same unpacked folder](../README.md#upgrading-an-unpacked-extension) and use **Reload**. Verify **v0.4.1** in the panel before setting up a passphrase. Keep your recovery code and vault backup separately. A previous build cannot read migrated storage.
+For an existing installation, [upgrade the same unpacked folder](../README.md#upgrading-an-unpacked-extension) and use **Reload**. Verify **v0.4.2** in the panel before setting up a passphrase. Keep your recovery code and vault backup separately. A previous build cannot read migrated storage.
 
 ## Credential Storage Architecture
 

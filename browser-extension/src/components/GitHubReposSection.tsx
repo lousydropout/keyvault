@@ -134,7 +134,7 @@ export function GitHubReposSection({ githubRepos, addRepo, removeRepo, hasLoaded
       <summary className="text-violet-300">How to set up a GitHub backup</summary>
       <ol className="list-decimal pl-5 mt-2 space-y-2">
         <li>Create a private repository for encrypted backups.<GitHubLink page="repository" /></li>
-        <li>Grant Contents read and write only for this repository.<GitHubLink page="sync" /></li>
+        <li>After creation, choose <strong>Only select repositories</strong>, select the backup repo and grant <strong>Contents → Read and write</strong>.<GitHubLink page="sync" /></li>
         <li>Add the URL and token below. Open Sync and choose Push under GitHub Repositories.</li>
       </ol>
     </details>

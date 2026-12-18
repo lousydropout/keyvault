@@ -14,7 +14,7 @@ For a new device, keep your [vault backup](docs/reviews/2026-12-13-vault-secret.
 
 1. Keep a current copy of your vault key and an encrypted credential export. A backup of the extension folder contains program files only.
 2. In Chrome, check **Extensions → Keyvault → Details → Loaded from**. Rebuild or copy the Chrome build into that same folder. Close other Keyvault panels, click **Reload** on the existing extension and refresh any open sign-in pages. Loading a separate worktree as a new extension can open a separate vault.
-3. Look for **Keyvault v0.4.1** in the panel. When upgrading from unprotected storage, **Protect this browser** asks for a local passphrase of at least 15 characters. Use the eye beside each field to check what you typed. Reveal or copy the recovery code, save it privately and select **Encrypt local vault**. If you close setup before submitting, save the new code shown the next time you open the panel. Older builds cannot open this encrypted storage. Avoid downgrading in place.
+3. Look for **Keyvault v0.4.2** in the panel. When upgrading from unprotected storage, **Protect this browser** asks for a local passphrase of at least 15 characters. Use the eye beside each field to check what you typed. Reveal or copy the recovery code, save it privately and select **Encrypt local vault**. If you close setup before submitting, save the new code shown the next time you open the panel. Older builds cannot open this encrypted storage. Avoid downgrading in place.
 4. Open **Vault → All** to find your logins. Search checks sites, usernames and notes. **This site** and **Fill** require an exact HTTPS origin. If you have older entries saved as hostnames, use the pencil to edit the website to its full, verified HTTPS address. The panel locks after five minutes of inactivity or when you select **Lock vault**.
 
 ## GitHub vault
@@ -24,17 +24,31 @@ Choose this option for automatic sync and restore through a personal, private re
 ### Set up or move a vault
 
 1. In a new browser profile, protect the browser and choose **Use GitHub → New vault**. For a vault already in this browser, use **Settings → Move vault to GitHub**. First, check that the logins you want are present, save an encrypted export and turn off automatic server sync if enabled.
-2. Choose a dedicated private repository that you own. You can use [GitHub’s new repository page](https://github.com/new) and select **Private**, or choose **Create a repo in Keyvault**. The in-extension option uses a separate one-day [setup token with Administration write permission](https://docs.github.com/en/rest/repos/repos#create-a-repository-for-the-authenticated-user). Confirm your account and repository name, choose **Create private repository**, then revoke the setup token. Keyvault discards it after creation. Creating the repo on GitHub yourself avoids granting Keyvault that permission.
-3. Use **Create a token on GitHub** to make a [fine-grained repository token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens). Choose **Only select repositories**, select your vault repo and grant **Contents → Read and write**. Paste this token in **Repository token**, choose **Connect GitHub**, enter the repo name only and select **Check repository**.
-4. Select **Download vault backup** and keep that private key file somewhere safe outside the repo. Choose **Create GitHub vault** or **Switch to GitHub**. The extension writes a signed, encrypted file named `keyvault-v1.json` and checks the uploaded bytes. An existing vault file is never replaced during setup.
-5. Open **Sync** and check for **Verified on GitHub**. Migration copies the vault on this browser, including pending edits. This profile stops using blockchain sync. The original chain records and manual backups stay in place.
+2. Enter a repository name, for example `keyvault`. Choose **Create on GitHub**. Check the name, your personal account and **Private** visibility on [GitHub’s new repository page](https://github.com/new?owner=@me&visibility=private&name=keyvault). Turn on **Add README** to initialize the default branch, then click **Create repository**. If you already have a dedicated private repo, just enter its name in Keyvault.
+3. Return to Keyvault, check that the name matches and choose **My private repo is ready**. GitHub can only grant access to a specific repository once it exists. This flow needs one token.
+4. Choose **Create a token on GitHub**. On the [fine-grained token form](https://github.com/settings/personal-access-tokens/new?name=Keyvault+sync), use your personal account as **Resource owner** and choose an expiration. Keyvault prefills only the token name. Review these settings before generating it.
+
+   | GitHub setting | What to choose |
+   | --- | --- |
+   | Repository access | **Only select repositories** and select just the private vault repo |
+   | Add permissions → Contents | **Read and write** |
+   | Metadata | Leave the required **Read-only** access |
+   | Administration | Leave it off |
+
+5. Check that **All repositories** is off. Choose **Generate token**. Copy it into **Repository token** in Keyvault, choose **Connect GitHub**, confirm the repository name and choose **Check repository**. Keyvault checks ownership and privacy. Review the token’s scope on GitHub yourself.
+6. Choose **Download vault backup** and keep that private key file somewhere safe outside the repo. Choose **Create GitHub vault** or **Switch to GitHub**. The extension writes a signed, encrypted file named `keyvault-v1.json` and checks the uploaded bytes. An existing vault file is never replaced during setup.
+7. Open **Sync** and check for **Verified on GitHub**. Migration copies the vault on this browser, including pending edits. This profile stops using blockchain sync. The original chain records and manual backups stay in place.
+
+If an older setup link requested **Administration** across all repositories, close that form. If you already generated the temporary **Keyvault setup** token, [revoke that token on GitHub](https://github.com/settings/personal-access-tokens). Keep your separate, repository-specific sync token.
+
+**Advanced · Create via API** is optional. Use it only if you already have a short-lived token limited to [Repository creation](https://docs.github.com/en/rest/repos/repos#create-a-repository-for-the-authenticated-user) write access. It can create repositories on your account. Confirm the account and name, choose **Create private repository**, then revoke the setup token. Keyvault discards it after creation. Continue with step 4 for the separate sync token.
 
 ### If a GitHub tab does not open
 
-Choose **Copy link** beside the GitHub action, open a browser tab with Ctrl+T (⌘T on a Mac), paste the address and press Enter. **Tab didn’t open? Continue manually** also shows the full address and instructions for that step. You can select and copy the address yourself if clipboard access fails.
+Choose **Copy link** beside the GitHub action, open a browser tab with Ctrl+T (⌘T on a Mac), paste the address and press Enter. **Tab didn’t open? Continue manually** also shows the full address and menu path. You can select and copy the address yourself if clipboard access fails.
 
-- To create the repository on GitHub, go to [github.com/new](https://github.com/new), select your personal account, name the repo, choose **Private** and click **Create repository**. Return to Keyvault and choose **Use an existing repository** if you were in the in-extension creation flow.
-- To create either token, go to [GitHub’s fine-grained token form](https://github.com/settings/personal-access-tokens/new). You can reach it from your profile picture under **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**. Use the permission for the current step above, then click **Generate token**. Paste the generated token into Keyvault. The link you copied earlier is only the address of the form.
+- To open the repository form manually, choose **+ → New repository** on GitHub and follow step 2.
+- To open the token form manually, choose your GitHub profile picture → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**. Name it **Keyvault sync** and follow steps 4 and 5. Paste the generated token into Keyvault. The link you copied earlier is only the address of the form.
 
 ### Restore on another device
 

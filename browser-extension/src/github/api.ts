@@ -12,8 +12,11 @@ export function failure(error: unknown) {
   return error instanceof GitHubError ? error.message :
     "Could not reach GitHub or save locally. Check your connection and browser storage, then retry.";
 }
+export function validName(name: string) {
+  return /^[A-Za-z0-9_.-]{1,100}$/.test(name) && !/^\.+$/.test(name);
+}
 export function checkName(name: string) {
-  if (!/^[A-Za-z0-9_.-]{1,100}$/.test(name) || /^\.+$/.test(name))
+  if (!validName(name))
     throw new GitHubError("Enter just a repository name using letters, digits, dots, underscores or hyphens.");
 }
 const validOwner = (owner: string) => /^[a-z0-9][a-z0-9-]{0,38}$/i.test(owner);
@@ -52,7 +55,7 @@ export function github(token: string, active: () => boolean = () => true) {
     if (status === 429 || (status === 403 && response.headers.get("x-ratelimit-remaining") === "0"))
       throw new GitHubError("GitHub’s request limit was reached. Try again later.", status);
     if (status === 403) throw new GitHubError(method === "POST"
-      ? "GitHub denied creation. Check Administration write access or create the private repository on GitHub."
+      ? "GitHub denied creation. Go back and create the private repository on GitHub, then connect it."
       : "GitHub denied access. Check the repository and Contents permissions.", status);
     if (status === 404) throw new GitHubError("Repository or vault file unavailable. Check its name and token access.", status);
     if (status === 422 && method === "POST")

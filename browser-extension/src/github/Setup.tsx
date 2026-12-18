@@ -1,19 +1,19 @@
 import { GitHubLink } from "./GitHubLink";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, Download, Github, LockKeyhole } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Download, Github, LockKeyhole } from "lucide-react";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { useCryptoKeyManager } from "../hooks/useCryptoKey";
 import { createVaultBackup, openVaultKeys, type VaultBackup } from "../sync/vaultKeys";
 import { download } from "../utils/utility";
-import { failure, github, GitHubError, sameRepository, type Repository } from "./api";
+import { failure, github, GitHubError, sameRepository, validName, type Repository } from "./api";
 import { Connect } from "./Connect";
 import { install, type SetupMode } from "./storage";
 
 export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () => void }) {
   const [stored] = useCryptoKeyManager();
   const [mode, setMode] = useState<SetupMode>(moving ? "move" : "create");
-  const [provision, setProvision] = useState(false);
+  const [step, setStep] = useState<"repository" | "provision" | "connect">("repository");
   const [created, setCreated] = useState<Repository>();
   const [name, setName] = useState("keyvault");
   const [account, setAccount] = useState<{owner: string; token: string}>();
@@ -27,9 +27,20 @@ export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () =>
   const active = () => mounted.current;
   const backup = moving ? stored : candidate;
   const creating = mode === "create" || moving;
-  function reset(next: SetupMode, createRepo = false) {
-    setMode(next); setProvision(createRepo); setCreated(undefined); setAccount(undefined);
+  const provision = step === "provision";
+  const repoName = name.trim();
+  function reset(next: SetupMode) {
+    setMode(next); setStep(next === "create" || next === "move" ? "repository" : "connect");
+    setCreated(undefined); setAccount(undefined);
     setRepo(undefined); setCandidate(undefined); setError(""); setDownloaded(false);
+  }
+  function back() {
+    setError("");
+    if (repo) {
+      setRepo(undefined); setCandidate(undefined); setDownloaded(false);
+    } else if (account) setAccount(undefined);
+    else if (creating && step !== "repository") reset(mode);
+    else cancel();
   }
   async function run(task: () => Promise<void>) {
     if (busy) return;
@@ -42,14 +53,14 @@ export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () =>
     if (!account) return;
     const api = github(account.token, active);
     if (provision) {
-      const made = await api.create(account.owner, name.trim());
+      const made = await api.create(account.owner, repoName);
       setAccount(undefined);
       setCreated(made);
       setName(made.name);
-      setProvision(false);
+      setStep("connect");
       return;
     }
-    const target = await api.inspect(account.owner, name.trim());
+    const target = await api.inspect(account.owner, repoName);
     if (created) sameRepository(created, target);
     if (mode === "create") setCandidate(await createVaultBackup());
     setRepo(target);
@@ -66,7 +77,7 @@ export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () =>
   const title = moving ? "Move to GitHub" : mode === "create" ? "Create a vault" : "Restore your vault";
   return <main className="page mx-auto max-w-md">
     <button className="flex gap-1 items-center text-action w-fit" disabled={busy}
-      onClick={() => repo || account || provision ? reset(mode) : cancel()}><ArrowLeft size={15} />Back</button>
+      onClick={back}><ArrowLeft size={15} />Back</button>
     <div className="space-y-2">
       <div className="row"><h1>{title}</h1><Github className="text-violet-300" size={23}/></div>
       <p className="hint">{moving
@@ -77,26 +88,37 @@ export function GitHubSetup({ moving, cancel }: { moving: boolean; cancel: () =>
       <button aria-pressed={creating} disabled={busy} onClick={() => reset("create")}>New vault</button>
       <button aria-pressed={!creating} disabled={busy} onClick={() => reset("restore")}>Restore</button>
     </div>}
-    {!repo && <section className="surface space-y-3">
+    {step === "repository" && <section className="surface space-y-3">
+      <h2>1. Prepare a private repository</h2>
+      <p className="hint">GitHub can only limit a token to a repo that already exists. Create one first or enter the name of a private repo you own.</p>
+      <label className="field">Repository name
+        <Input value={name} onChange={event => setName(event.target.value)} autoComplete="off" maxLength={100} spellCheck={false} />
+      </label>
+      {validName(repoName) ? <>
+        <p className="hint">On GitHub, confirm your personal account and <strong>Private</strong> visibility. Turn on <strong>Add README</strong>, click <strong>Create repository</strong> and return here.</p>
+        <GitHubLink page="repository" name={repoName} />
+      </> : <p className="hint">Enter the name only, using letters, numbers, dots, underscores or hyphens.</p>}
+      <Button variant="outline" className="w-full" disabled={!validName(repoName)} onClick={() => setStep("connect")}>
+        My private repo is ready <ArrowRight size={15}/>
+      </Button>
+      <details className="hint space-y-2">
+        <summary className="text-action">Advanced · Create via API</summary>
+        <p>Only use this option if you already have a short-lived token for repository creation. The new repo can’t be selected until it exists.</p>
+        <Button variant="outline" className="w-full" disabled={!validName(repoName)} onClick={() => setStep("provision")}>Use a creation token</Button>
+      </details>
+    </section>}
+    {step !== "repository" && !repo && <section className="surface space-y-3">
       {created && <p role="status" className="text-emerald-300">Created {created.owner}/{created.name}. Revoke the setup token and connect with a new repository token.</p>}
-      <h2>{provision ? "Create a private repository" : "Connect a private repository"}</h2>
+      <h2>{provision ? "Create a private repository" : account ? "Confirm repository" : creating ? "2. Give access to one repo" : "Connect your vault repository"}</h2>
       {!creating && !account && <p className="hint">Use the GitHub account that owns your vault and have your private backup file ready.</p>}
-      {creating && !created && !account && <>
-        <p className="hint">{provision ? "Keyvault will ask you to confirm the account and name before creation."
-          : "Use a dedicated private repo you own. You can create one on GitHub or here in Keyvault."}</p>
-        <Button variant="outline" className="w-full" onClick={() => reset(mode, !provision)}>
-          {provision ? "Use an existing repository" : "Create a repo in Keyvault"}
-        </Button>
-        {!provision && <GitHubLink page="repository" />}
-      </>}
-      {!account ? <Connect key={mode + String(provision)} setup={provision} onConnect={setAccount} /> : <>
+      {!account ? <Connect key={mode + step} setup={provision} name={creating ? repoName : undefined} onConnect={setAccount} /> : <>
         <p className="flex items-center gap-1 text-emerald-300"><Check size={16}/>Connected as {account.owner}</p>
         <label className="field">Repository name
           <Input value={name} disabled={busy || !!created} onChange={event => setName(event.target.value)} autoComplete="off" spellCheck={false} />
         </label>
         {!creating && <label className="flex gap-2 items-start hint"><input type="checkbox" className="mt-1" checked={mode === "legacy"}
           onChange={e => setMode(e.target.checked ? "legacy" : "restore")} />Import an older backup with numbered .enc files</label>}
-        <Button className="w-full" disabled={busy || !name.trim()} onClick={() => run(selectRepository)}>
+        <Button className="w-full" disabled={busy || !repoName} onClick={() => run(selectRepository)}>
           <LockKeyhole size={15}/>{busy ? "Working…" : provision ? "Create private repository" : "Check repository"}
         </Button>
       </>}

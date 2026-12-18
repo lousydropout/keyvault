@@ -130,7 +130,7 @@ export function GitHubDashboard() {
           </details>
         </> : <>
           <p className="hint">Edits stay on this device. Reconnect {name} to resume.</p>
-          <Connect onConnect={async ({token}) => { await changeAccess(token, () => mounted.current); setError(""); }} />
+          <Connect name={repo.name} onConnect={async ({token}) => { await changeAccess(token, () => mounted.current); setError(""); }} />
         </>}
       </section>
       {review && <section className="surface space-y-3">
