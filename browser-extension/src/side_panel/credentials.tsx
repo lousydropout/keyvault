@@ -21,7 +21,7 @@ export const Credentials = ({github = false}: {github?: boolean}) => {
   const [, setNumEntries] = useBrowserStoreLocal<number>(NUM_ENTRIES, -1);
   const [view, setView] = useBrowserStore<View>(VIEW, github ? "All Credentials" : "Current Page");
   const { chainId } = useChainInfo();
-  const [tab, origin] = useCurrentTab();
+  const [tab, origin, retry] = useCurrentTab(true);
   const [search, setSearch] = useState("");
   const [refresh, setRefresh] = useState("");
   const [scope, setScope] = useState<"all" | "site">();
@@ -80,9 +80,15 @@ export const Credentials = ({github = false}: {github?: boolean}) => {
     {origin && site.length > 0 && !query && <p className="hint">
       Logins for <bdi className="font-medium text-foreground">{new URL(origin).host}</bdi>
     </p>}
-    {tab?.id !== undefined && !origin && logins.length > 0 && <p className="hint">
-      Open an HTTPS sign-in page to fill a login. If it’s already open, refresh the tab.
-    </p>}
+    {tab?.id !== undefined && !origin && logins.length > 0 && <div className="surface space-y-2">
+      <div className="row">
+        <strong>Can’t connect to this tab</strong>
+        <button className="text-action inline-flex items-center gap-1 shrink-0" onClick={retry}>
+          <RefreshCw size={14} />Retry
+        </button>
+      </div>
+      <p className="hint">On an HTTPS sign-in page, open Keyvault from the toolbar. If needed, allow site access for this page and refresh it.</p>
+    </div>}
     {refresh && <p role="status" className="hint">{refresh}</p>}
     {thisSite && tab?.id !== undefined && <ManualPasskeys key={tab.id + origin} tabId={tab.id} origin={origin} />}
     {loadError ? <p role="alert">Could not read saved logins. Reopen the vault to retry.</p> :

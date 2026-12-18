@@ -6,14 +6,19 @@ import { chromium } from "playwright-core";
 const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
 const context = await chromium.launchPersistentContext("", {
   channel: "chromium", headless: true,
-  args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
+  // The browser debugging pipe lets this disposable profile reload the
+  // unpacked build while keeping the synthetic site on the password step.
+  ignoreDefaultArgs: ["--disable-extensions"],
+  args: ["--enable-unsafe-extension-debugging", "--host-resolver-rules=MAP * ~NOTFOUND"],
 });
 context.setDefaultTimeout(10000);
 try {
+  const browser = await context.browser().newBrowserCDPSession();
+  const loaded = await browser.send("Extensions.loadUnpacked", { path: dist });
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   await worker.evaluate(() => {
     const urls = ["Apple", "apple.com", "https://browserbase.com/sign-in", "https://other.apple.com",
-      "https://a.example", "https://b.example", "https://c.example", "https://d.example"];
+      "https://api.github.com", "https://b.example", "https://c.example", "https://d.example"];
     return chrome.storage.local.set({ step: "3", pendingCreds: JSON.stringify(urls.map((url, id) => ({
       id: id + 1, type: 0, timestamp: 1000, url, username: "alex" + id + "@example.org",
       password: "synthetic" + id, description: "", version: 1, isDeleted: false,
@@ -98,6 +103,49 @@ try {
   assert.equal(await input.inputValue(), "");
   assert.deepEqual(await panel.evaluate(() => window.passwordSent), [false, true, false, true]);
   console.log("PASS ranked logins, email-first fill, password isolation, one-click domain fill and navigation");
+
+  // Reproduce an extension reload while the user is on step two. This
+  // synthetic origin already has host access, like a toolbar-granted tab.
+  await site.goto("https://api.github.com/sign-in");
+  await button("Fill").waitFor();
+  await site.evaluate(() => {
+    document.body.innerHTML = '<input type="password">';
+    window.stillOnPasswordStep = true;
+  });
+  const address = panel.url();
+  const tabId = await panel.evaluate(async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0].id);
+  const ungranted = await context.newPage();
+  await ungranted.route("**/*", route => route.fulfill({ contentType: "text/html", body: '<input type="password">' }));
+  await ungranted.goto("https://browserbase.com/sign-in");
+  await panel.close();
+  assert.deepEqual(await browser.send("Extensions.loadUnpacked", { path: dist }), loaded);
+  const reopened = await context.newPage();
+  await reopened.goto(address);
+  const connected = () => reopened.evaluate(id => chrome.tabs.sendMessage(id,
+    { type: "FROM_EXTENSION", action: "readOrigin" }, { frameId: 0 }).catch(() => null), tabId);
+  assert(!await connected(), "Pre-reload document should lack the extension listener");
+  await site.bringToFront();
+  const fill = reopened.getByRole("button", { name: "Fill", exact: true });
+  await fill.waitFor();
+  assert.equal(await connected(), "https://api.github.com");
+  assert(await site.evaluate(() => window.stillOnPasswordStep));
+  assert.equal(await input.inputValue(), "");
+  await fill.click();
+  await reopened.getByText(/Login filled/).waitFor();
+  assert.equal(await input.inputValue(), "synthetic4");
+  console.log("PASS reconnected the existing password step after an extension reload without refreshing the site");
+
+  await ungranted.bringToFront();
+  const retry = reopened.getByRole("button", { name: "Retry", exact: true });
+  await retry.waitFor();
+  assert.equal(await fill.count(), 0);
+  await retry.click();
+  await retry.waitFor();
+  assert.equal(await ungranted.locator("input").inputValue(), "");
+  await ungranted.reload();
+  await fill.waitFor();
+  assert.equal(await ungranted.locator("input").inputValue(), "");
+  console.log("PASS a tab without access stays unfilled and reconnects after page refresh");
 } finally {
   await context.close();
 }

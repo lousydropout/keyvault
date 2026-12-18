@@ -1,18 +1,28 @@
-import { useEffect, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { activeSite, type ActiveSite } from "@/utils/activeSite";
 import { credentialOrigin } from "@/utils/credentialOrigin";
 
-export function useCurrentTab(): [ActiveSite | undefined, string | null] {
+export function useCurrentTab(reconnect = false): [ActiveSite | undefined, string | null, () => void] {
   const [tab, setTab] = useState<ActiveSite>();
+  const [attempt, retry] = useReducer((n: number) => n + 1, 0);
 
   useEffect(() => {
     let revision = 0;
     let currentId: number | undefined;
-    function refresh() {
+    let timer: number | undefined;
+    function refresh(retried = false) {
+      window.clearTimeout(timer);
       const request = ++revision;
-      void activeSite().catch((): ActiveSite => ({})).then(site => {
+      void activeSite(reconnect).catch((): ActiveSite => ({})).then(site => {
         if (request !== revision) return;
         currentId = site.id;
+        // Activation can beat document_start. Retry once, also covering
+        // pages that keep loading subresources long after the form appears.
+        if (!site.origin && !retried) {
+          setTab({});
+          timer = window.setTimeout(() => refresh(true), 350);
+          return;
+        }
         setTab(site);
       });
     }
@@ -25,7 +35,9 @@ export function useCurrentTab(): [ActiveSite | undefined, string | null] {
       if (!info.active || (currentId !== undefined && id !== currentId)) return;
       if (change.status === "loading") {
         ++revision;
+        window.clearTimeout(timer);
         setTab(previous => previous && {});
+        timer = window.setTimeout(refresh, 250);
       } else if (change.status === "complete" || change.url) refresh();
     }
     refresh();
@@ -33,10 +45,11 @@ export function useCurrentTab(): [ActiveSite | undefined, string | null] {
     chrome.tabs.onUpdated.addListener(updated);
     return () => {
       ++revision;
+      window.clearTimeout(timer);
       chrome.tabs.onActivated.removeListener(activated);
       chrome.tabs.onUpdated.removeListener(updated);
     };
-  }, []);
+  }, [attempt, reconnect]);
 
-  return [tab, credentialOrigin(tab?.origin)];
+  return [tab, credentialOrigin(tab?.origin), retry];
 }

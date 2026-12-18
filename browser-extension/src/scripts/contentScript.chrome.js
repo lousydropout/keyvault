@@ -1,3 +1,9 @@
+// A toolbar invocation can restore this script in an already-open document.
+// Keep its bindings local and install at most one listener per live runtime.
+(function installKeyvault() {
+const runtime = globalThis.chrome?.runtime;
+if (!runtime?.onMessage || !runtime.id || globalThis.keyvaultFillRuntime === runtime) return;
+
 // Inject CSS style for visual feedback (only once)
 let styleInjected = false;
 function injectVisualFeedbackStyle() {
@@ -174,7 +180,6 @@ function handleMessage(msg, sender, sendResponse) {
   }
 }
 
-// One listener per document. A cached document keeps its listener, and an
-// unloaded one is discarded by the browser. Page lifecycle callbacks can
-// outlive the extension runtime when the extension is updated or reloaded.
-globalThis.chrome?.runtime?.onMessage?.addListener(handleMessage);
+runtime.onMessage.addListener(handleMessage);
+globalThis.keyvaultFillRuntime = runtime;
+})();

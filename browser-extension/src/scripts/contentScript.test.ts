@@ -28,7 +28,9 @@ for (const browser of ["chrome", "firefox"]) {
       addEventListener(name: string, fn: (event: { persisted: boolean }) => void) { events.set(name, fn); },
     };
     const location = new URL("https://example.test/login");
-    runInNewContext(source, { chrome, window, location, URL });
+    const context = { chrome, window, location, URL };
+    runInNewContext(source, context);
+    if (browser === "chrome") runInNewContext(source, context);
     expect(listeners.size).toBe(1);
     const [receive] = listeners;
     events.get("pagehide")?.({ persisted: true });

@@ -4,6 +4,11 @@
 
 See the [internal security, UX, storage and privacy review](../reviews/2026-12-18-extension-review.md). This covers the development build. The release candidate still needs the checks below.
 
+## Chrome store permission disclosures
+
+- **activeTab** gives Keyvault temporary access when the user invokes the extension on a tab. It lets the vault check the current HTTPS address when a page predates an extension reload and the normal content script cannot answer. The address is processed locally.
+- **scripting** lets Keyvault restore its bundled fill script in the isolated top frame of that tab if the script is missing and Chrome grants access. Reconnection sends no credentials. The user chooses a login before filling.
+
 ## Product
 
 - [ ] Complete the [encrypted phonebook and OpenPGP messaging](../plans/openpgp-and-recovery.md), including key changes, withdrawal of trust, interoperable backups and optional discovery.

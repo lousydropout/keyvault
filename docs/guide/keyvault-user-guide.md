@@ -142,7 +142,7 @@ The development build skips ambiguous password fields, plain-text password input
 
 In the development build, saving `example.com` or `https://example.com` allows manual filling on HTTPS subdomains such as `login.example.com`. Check the destination shown on the button. A subdomain can be run by someone else. Saving `https://login.example.com` limits filling to that host. A nonstandard port must match exactly.
 
-> **Fill unavailable?** Refresh the website after upgrading the extension. If the saved website is a label such as “Apple”, edit the login, verify **Use current site** and choose **Update credential**. Embedded sign-in forms may require manual entry.
+> **Fill unavailable?** After reloading the extension, click its toolbar icon on the sign-in tab and open **Vault**. The development build can reconnect to an open HTTPS page without restarting sign-in. If **Can’t connect to this tab** appears, check that the browser allows Keyvault on this site and choose **Retry**. Refresh the page if needed. If the saved website is a label such as “Apple”, edit the login, verify **Use current site** and choose **Update credential**. Embedded sign-in forms may require manual entry.
 
 ## Add an authenticator
 

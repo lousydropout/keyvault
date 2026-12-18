@@ -115,6 +115,8 @@ In the updated 0.6.1 source build, open **Settings → Import and export → Imp
 
 The v0.5.0 build uses `storage` for local and session data, `sidePanel` for the vault and `https://api.github.com/*` for repository operations. Only the screen-lock option requests Chrome’s optional `idle` permission. It has no `tabs`, `activeTab`, externally connectable pages or HTTP matches. Chrome may still warn that Keyvault can read and change data on websites. Its packaged scripts run on top-level HTTPS pages so the unlocked panel can match the active origin, fill a login you select and prompt for supported passkey requests according to your settings. The extension does not save a browsing history.
 
+The development Chrome build also declares `activeTab` and `scripting`. A toolbar click can grant temporary access to reconnect the bundled fill script on an already-open HTTPS tab after an extension reload. Keyvault checks the top frame’s live origin again before offering a login. It still requires a click to fill.
+
 The host permission list is not a list of all network destinations. Blockchain mode contacts network providers and can use an HTTPS sync server you choose. See the [privacy policy](PRIVACY.md) for what is sent, retained and deleted. The Chrome release excludes developer-only localhost access and optional GitHub OAuth device sign-in.
 
 ## Mobile app and password autofill
