@@ -356,7 +356,7 @@ Keep the key and the records separately. A new browser needs the original key fi
 
 In the development build, expand **Settings → Vault backup**. Choose **Download vault backup**. Save **keyvault_backup.json** or the older **encryption_key.json** in protected storage outside the vault repository. This file contains unencrypted key material. Anyone with it and the encrypted records can read the vault.
 
-**Updated 0.7.0 source build.** Enter this browser’s local passphrase and select **Confirm download** each time you download an existing key. This includes the logout dialog, moving to GitHub and resuming wallet setup. The first download during new key creation stays available immediately. **Cancel export** stops the request.
+**Updated 0.7.0 source build.** Enter this browser’s local passphrase and select **Confirm download** each time you download an existing key. This includes the logout dialog, moving to GitHub and resuming wallet setup. The first download during new key creation stays available immediately. Use **Cancel export** before confirming. Once the browser opens a Save dialog, locking Keyvault leaves it open. Choose **Cancel** in that dialog to prevent saving.
 
 If you chose **No passphrase**, read the warning and select **Confirm download** on a trusted device. Anyone who can open your profile can do this. The same rules apply to **Export unencrypted CSV → Download CSV**.
 
@@ -387,7 +387,7 @@ Check linked sites, field mappings and the latest HOTP counter before relying on
 
 ### Export passwords for another manager
 
-In **Settings → Import and export**, expand **Export unencrypted CSV**. Choose **Download CSV**, then **Confirm download** only on a trusted device. Choose **Cancel export** to stop before downloading. Anyone who can read the CSV can read the passwords and notes. Import it directly into the destination password manager. Avoid opening it in a spreadsheet, which may interpret saved text as formulas. Verify a login and remove the plaintext copies. Keep an encrypted backup separately for sign-in methods and data the CSV omits.
+In **Settings → Import and export**, expand **Export unencrypted CSV**. Choose **Download CSV**, then **Confirm download** only on a trusted device. If a Save dialog opens, cancel it directly. Locking Keyvault cannot recall the CSV. Anyone who can read the CSV can read the passwords and notes. Import it directly into the destination password manager. Avoid opening it in a spreadsheet, which may interpret saved text as formulas. Verify a login and remove the plaintext copies. Keep an encrypted backup separately for sign-in methods and data the CSV omits.
 
 ### Import passwords from Chrome or Brave
 

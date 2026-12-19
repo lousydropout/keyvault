@@ -283,3 +283,7 @@ The [seven CI suites](https://github.com/lousydropout/keyvault/actions/runs/5053
 ## A10 and F04 interrupted file operations
 
 Chromium and Brave passed `node frontend/test/e2e/cloud-storage.mjs --interrupt-export` on extracted 9d12419 on Linux with simulated S3. The fixture delayed delivery of the encrypted password-only CSV payload inside JSON. Navigating away from Settings and locking the vault each prevented the delayed download. A fresh export after unlock produced exactly one download. After deleting the synthetic login and syncing, the fixture held the JSON file read across lock and unlock. Releasing the old read left the vault empty. A fresh import added exactly one login. These checks stop before any OS save dialog.
+
+## A10 native Save dialog
+
+On Linux under Xvfb, Brave and Chromium ran extracted 9d12419 in disposable profiles with prompting enabled and browser-managed downloads. Confirm a synthetic CSV export with the local passphrase. While the native Save dialog is visible, trigger the panel’s Lock vault button programmatically and wait for Unlock Keyvault. In both browsers the dialog remained open. Accepting wrote one CSV containing the synthetic password. Repeating with Escape wrote no CSV. The test removed temporary profiles and files. The guide now explains when to cancel in the browser. This test covers a browser-owned download after confirmation, separately from the pending operations above.
