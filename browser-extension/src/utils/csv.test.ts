@@ -690,3 +690,16 @@ Site A,https://a.com,userA,passA,Note A
     });
   });
 });
+
+it("preserves formula-like text literally when transferring a password CSV", () => {
+  const login = createPasswordCred({
+    username: "+123456",
+    password: '=test, "quoted"',
+    description: "@account\nsecond line",
+  });
+  const result = parseCSV(credentialsToCSV([login]));
+  if (!result.success) throw Error(result.error);
+  expect(result.credentials).toMatchObject([{
+    username: login.username, password: login.password, description: login.description,
+  }]);
+});

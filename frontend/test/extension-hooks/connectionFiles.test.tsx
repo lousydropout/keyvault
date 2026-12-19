@@ -9,7 +9,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { button, click, startVault } from "./panelFixture";
 import { createVaultBackup, openVaultKeys, transferKeyFor } from "@/sync/vaultKeys";
-import { incomingConnectionsField, protect } from "@/utils/localVault";
+import { closeVault, incomingConnectionsField, protect, resumeVault } from "@/utils/localVault";
 import { SolidScreen } from "@/components/SolidScreen";
 import { mountConnectionFiles } from "@/side_panel/SyncConnections.solid";
 
@@ -133,4 +133,39 @@ it("refuses a stale or mismatched draft before any storage provider request", as
   await expect(applyConnections(keys, id, "github/42/main", () => true)).rejects.toThrow(/vault changed/);
   expect(network).not.toHaveBeenCalled();
   expect(local[primaryField]).toBeUndefined();
+});
+
+it.each(["current", "reopened"])("checks the session again after sealing connections (%s)", async state => {
+  const keys = await openVaultKeys(await createVaultBackup());
+  const point = { count: 0, digest: primary.digest, verified: {} };
+  local[primaryField] = await protect(primaryField, JSON.stringify({
+    repo: primary.repo, token: primary.access, checked: 0, point, vault: keys.scope.vault,
+  }));
+  const download = vi.fn();
+  render(<SolidScreen mount={mountConnectionFiles} props={{ keys, download }} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Export sync connections" }));
+  const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+  let resumed: string | undefined;
+  const seal = vi.spyOn(crypto.subtle, "encrypt").mockImplementationOnce(async (...args) => {
+    const result = await encrypt(...args);
+    if (state === "reopened") {
+      closeVault();
+      resumed = await resumeVault();
+    }
+    return result;
+  });
+  click("Confirm download");
+  if (state === "current") {
+    await screen.findByRole("button", { name: "Export sync connections" });
+    expect(download).toHaveBeenCalledOnce();
+    const [file, name] = download.mock.calls[0];
+    expect(name).toBe("keyvault_connections.encrypted.json");
+    expect(JSON.stringify(file)).not.toContain(primary.access);
+    expect((await openFile(keys.key, JSON.stringify(file))).connections[0].access).toBe(primary.access);
+  } else {
+    await screen.findByText(/Download failed/);
+    expect(resumed).toBe("open");
+    expect(download).not.toHaveBeenCalled();
+  }
+  expect(seal).toHaveBeenCalledOnce();
 });

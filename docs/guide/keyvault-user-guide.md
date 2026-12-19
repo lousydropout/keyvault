@@ -370,7 +370,7 @@ To recover an encrypted Keyvault export, open the vault with its matching key. O
 
 ### Export passwords for another manager
 
-In **Settings → Import and export**, expand **Export unencrypted CSV**. Confirm only on a trusted device. Anyone who can read the CSV can read the passwords. Import it into the destination, verify a login and remove the plaintext copies. Keep an encrypted backup separately for sign-in methods and data the CSV omits.
+In **Settings → Import and export**, expand **Export unencrypted CSV**. Confirm only on a trusted device. Anyone who can read the CSV can read the passwords and notes. Import it directly into the destination password manager. Avoid opening it in a spreadsheet, which may interpret saved text as formulas. Verify a login and remove the plaintext copies. Keep an encrypted backup separately for sign-in methods and data the CSV omits.
 
 ### Import passwords from Chrome or Brave
 

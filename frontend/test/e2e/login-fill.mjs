@@ -131,6 +131,16 @@ try {
   assert(!await site.evaluate(() => window.didSubmit));
   console.log("PASS closest parent ranks first and fills only the selected account on a nested host");
 
+  // A different origin taking over the password step must not inherit
+  // the username selection, even if that page has a matching form.
+  await site.goto("https://redirect.example/sign-in");
+  await site.evaluate(() => { document.body.innerHTML = '<input type="password">'; });
+  await button("This site (0)").waitFor();
+  assert.equal(await button("Fill").count(), 0);
+  assert.equal(await input.inputValue(), "");
+  assert.deepEqual(await panel.evaluate(() => window.passwordSent), [false, true, false, true, false]);
+  console.log("PASS D07 cross-origin password step does not inherit the previous login");
+
   // The menu permits a single explicit fill on another HTTPS site. Saving
   // that site is separate and must never release a login by itself.
   await site.goto("https://secondary.example.org/sign-in?ignored=1");
@@ -147,10 +157,43 @@ try {
   assert.equal(await input.inputValue(), "alex2@example.org");
   await button("This site (0)").waitFor();
   await site.evaluate(() => { document.body.innerHTML = '<input type="password">'; });
+  // Navigate after field discovery, before the final origin check.
+  await panel.evaluate(() => {
+    const send = chrome.tabs.sendMessage.bind(chrome.tabs);
+    let checked = false;
+    chrome.tabs.sendMessage = async (...args) => {
+      if (checked && args[1].action === "readOrigin") {
+        chrome.tabs.sendMessage = send;
+        await new Promise(resolve => { window.releaseProbe = resolve; });
+        const origin = await send(...args);
+        window.rechecked = origin;
+        return origin;
+      }
+      const result = await send(...args);
+      if (args[1].action === "checkLoginFields" && result === "password") checked = true;
+      return result;
+    };
+  });
+  const sentBefore = await panel.evaluate(() => window.passwordSent.length);
+  await actions.click();
+  await menu.getByRole("menuitem", { name: /Fill on this site/ }).click();
+  await panel.waitForFunction(() => !!window.releaseProbe);
+  await site.goto("https://replacement.example/sign-in");
+  await site.evaluate(() => { document.body.innerHTML = '<input type="password">'; });
+  await panel.evaluate(() => window.releaseProbe());
+  await panel.waitForFunction(() => window.rechecked === "https://replacement.example");
+  await button("This site (0)").waitFor();
+  assert.equal(await panel.evaluate(() => window.passwordSent.length), sentBefore);
+  assert.equal(await input.inputValue(), "");
+  console.log("PASS D08 navigation during a one-time fill cancels credential delivery");
+  await site.goto("https://secondary.example.org/sign-in");
+  await button("All sites (8)").click();
+  await site.evaluate(() => { document.body.innerHTML = '<input type="password">'; });
   await actions.click();
   await menu.getByRole("menuitem", { name: /Fill on this site/ }).click();
   await account.getByText(/Login filled/).waitFor();
   assert.equal(await input.inputValue(), "synthetic2");
+  assert.equal(await panel.evaluate(() => window.passwordSent.length), sentBefore + 1);
   await button("This site (0)").waitFor();
   await site.evaluate(() => { document.body.innerHTML = '<input type="email">'; });
   await actions.click();

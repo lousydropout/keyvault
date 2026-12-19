@@ -370,6 +370,7 @@ async function checkExports({ panel, click, button }, password) {
   assert.deepEqual(JSON.parse(await readFile(path, "utf8")), JSON.parse(await readFile(backup, "utf8")));
   await click("Import and export");
   await panel.getByText("Export unencrypted CSV", { exact: true }).click();
+  await panel.getByText(/Spreadsheet apps can treat saved text as formulas/).waitFor();
   await click("Download CSV");
   await button("Confirm download").waitFor();
   assert.equal(downloads.length, 1);
@@ -377,7 +378,12 @@ async function checkExports({ panel, click, button }, password) {
   await confirmExport(panel, password);
   const csvPath = join(temp, "settings.csv");
   await (await csv).saveAs(csvPath);
-  assert.match(await readFile(csvPath, "utf8"), /synthetic-password/);
+  // Exact contents exclude the authenticator seed, old login and provider tokens.
+  const exported = await readFile(csvPath, "utf8");
+  assert.deepEqual(exported.split(/\r?\n/), [
+    "name,url,username,password,note",
+    ",https://demo.test,second device,synthetic-password,",
+  ]);
   assert.equal(downloads.length, 2);
   panel.off("download", record);
   console.log("PASS separate key and CSV confirmations with " + (password ? "fresh passphrase" : "device warning"));

@@ -89,6 +89,7 @@ jobs:
       - name: Restore from synthetic providers in clean profiles
         if: matrix.suite == 'chromium'
         run: |
+          node frontend/test/e2e/github-vault.mjs
           node frontend/test/e2e/github-vault.mjs --connections
           node frontend/test/e2e/github-vault.mjs --backups
       - name: Check independent edits, device authorization and replacement authenticator enrollment

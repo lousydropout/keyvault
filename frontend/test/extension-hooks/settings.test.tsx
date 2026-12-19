@@ -10,7 +10,7 @@ import { createVaultBackup, openVaultKeys } from "@/sync/vaultKeys";
 import { encryptLoginBackup } from "@/utils/csv";
 import { readPending } from "@/utils/loginIndex";
 import { withCurrentLogins } from "@/utils/loginStore";
-import { protect } from "@/utils/localVault";
+import { closeVault, protect, resumeVault } from "@/utils/localVault";
 import { PUBKEY } from "@/constants/hookVariables";
 import { discoverAccounts } from "@/utils/discoverAccounts";
 
@@ -156,4 +156,59 @@ it("does not publish data after a storage subscription is disposed", async () =>
   await storage.local.set({ passkeyMode: JSON.stringify("manual") });
   expect(notify).not.toHaveBeenCalled();
   expect(fail).not.toHaveBeenCalled();
+});
+
+it("rejects an import begun before a lock even when the same vault has reopened", async () => {
+  const { choose, file } = await mountImport();
+  let release!: (text: string) => void;
+  choose(() => new Promise(resolve => { release = resolve; }));
+  expect(button("Import from Chrome or Brave")).toBeDisabled();
+  closeVault();
+  expect(await resumeVault()).toBe("open");
+  release(file);
+  await screen.findByText(/Could not import. Reopen the vault/);
+  expect(await readPending()).toEqual([alice]);
+  expect(document.body.textContent).not.toContain(bob.password);
+});
+
+it("exports encrypted JSON and restores it into empty storage with the original vault key", async () => {
+  const savedKey = await createVaultBackup();
+  const login = { ...alice, linkedSites: ["https://alternate.test"], password: '=test, "quoted"' };
+  await startVault([login]);
+  local.jwk = await protect("jwk", JSON.stringify(savedKey));
+  const view = render(<Settings github={cloud}/>);
+  click("Import and export");
+  await waitFor(() => expect(button("Export encrypted JSON")).toBeEnabled());
+  let blob!: Blob;
+  const revoke = vi.fn();
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL(value: Blob) { blob = value; return "blob:fixture"; }
+    static revokeObjectURL = revoke;
+  });
+  const download = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  click("Export encrypted JSON");
+  await waitFor(() => expect(download).toHaveBeenCalledOnce());
+  expect(revoke).toHaveBeenCalledWith("blob:fixture");
+  const text = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(blob);
+  });
+  expect(text).not.toMatch(/alice|quoted|alternate\.test|private memo/);
+  view.unmount();
+  closeVault();
+  storage.local.clear();
+  storage.session.clear();
+  await startVault([]);
+  local.jwk = await protect("jwk", JSON.stringify(savedKey));
+  render(<Settings github={cloud}/>);
+  click("Import and export");
+  await waitFor(() => expect(button("Export encrypted JSON")).toBeEnabled());
+  expect(await readPending()).toEqual([]);
+  fireEvent.change(screen.getByLabelText("Select encrypted JSON"),
+    { target: { files: [{ text: async () => text }] } });
+  await screen.findByText("Imported 1. Skipped 0 duplicates.");
+  expect(await readPending()).toMatchObject([{ username: login.username, password: login.password,
+    description: login.description, linkedSites: login.linkedSites }]);
 });

@@ -151,7 +151,8 @@ export function SettingsFiles(props: Props) {
       {failure() && <p role="alert">{failure()}</p>}
       <details>
         <summary class="hint">Export unencrypted CSV</summary>
-        <p class="hint my-2">This file exposes your passwords and omits additional websites, authenticator keys and passkeys.</p>
+        <p class="hint my-2">This file exposes your passwords and notes. It omits extra fields, additional websites, authenticator keys and passkeys.</p>
+        <p class="hint my-2">Import the CSV directly into a password manager. Spreadsheet apps can treat saved text as formulas.</p>
         <SensitiveExport csv disabled={!props.loaded} prepare={prepareCSV} />
       </details>
       <Show keyed when={props.github && props.keys}>{keys => <ConnectionFiles keys={keys} download={downloadJSON}/>}</Show>
