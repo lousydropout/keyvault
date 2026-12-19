@@ -28,11 +28,11 @@ Keyvault keeps your logins in Chrome’s side panel. You can sync them through y
 
 For a first install, extract the ZIP. In `chrome://extensions` turn on **Developer mode**, click **Load unpacked** and select the folder with `manifest.json`. For an existing copy, follow the [upgrade steps](../../README.md#upgrading-an-unpacked-extension).
 
-Open **Extensions → Keyvault Password Manager**. Check the version beside the logo. The 0.5.0 ZIP and development build have different setup options.
+Open **Extensions → Keyvault Password Manager** in the intended browser profile. Check the version beside the logo. For an upgrade, compare the ID in **Manage extensions** with the original installation. If it differs, stop and reopen the original extension before changing anything. Each ID has separate local storage. The 0.5.0 ZIP and development build have different setup options.
 
 ### Protect this browser
 
-- **Passphrase** (recommended). Choose [when to ask](#lock-or-log-out). Enter at least 15 characters twice, save your recovery code outside the profile, check the box and choose **Encrypt local vault**.
+- **Passphrase** (recommended). Choose [when to ask](#lock-or-log-out). Enter at least 15 characters twice, save your recovery code outside the profile, check the box and choose **Encrypt local vault**. If setup stays open, check that both entries match, meet the minimum length and that you acknowledged saving the code.
 - **No passphrase**. Read the warning, check the box and choose **Continue without passphrase**. Anyone using this profile can open the vault. There’s no local recovery code.
 
 ### Choose your next step
@@ -53,12 +53,18 @@ Create the repository before requesting a token. GitHub can only limit the token
 2. Enter a name such as **keyvault**. Spaces become hyphens. Choose **Create on GitHub**. On [GitHub](https://github.com/new), select your personal account, **Private** and **Add README**, then **Create repository**. You can also use a dedicated private repo you own.
 3. Return to Keyvault, confirm the name and choose **My private repo is ready**.
 
+**Already have a short-lived repository creation token?** Enter the name, expand **Advanced · Create via API** and choose **Use a creation token**. Enter the **One-time setup token**, choose **Connect GitHub** and check **Connected as** and the repository name before selecting **Create private repository**. When Keyvault confirms creation, revoke the setup token on GitHub. Continue below with a new token limited to the created repository.
+
 ### Give access to one repository
 
 1. Select **Create a token on GitHub**. On the [fine-grained token form](https://github.com/settings/personal-access-tokens/new), set a name, owner and expiration. Choose **Only select repositories** and select just the vault repo.
 2. Under **Repositories → Add permissions**, search for **Contents**, check it and close the menu. Set **Contents** to **Read and write**. Leave **Metadata** at **Read-only** and **Administration** off. Check for two repository permissions and zero account permissions.
 3. Select **Generate token**. Paste it into **Repository token**, select **Connect GitHub**, verify the owner and name, then **Check repository**.
 4. Choose **Download vault backup**. Save the file outside GitHub, then choose **Create GitHub vault** or **Switch to GitHub**.
+
+Before creating or switching vaults, check the owner and repository. Choose **Cancel** if either is wrong. After setup, open **Sync** and check for **Verified on GitHub**. Canceling setup leaves any repository you already created on GitHub. If the repository already holds your vault, use [Restore](#restore-access) with the original key.
+
+**Optional builds only.** The standard 0.7.0 package uses repository tokens. If your build offers **Sign in with a GitHub device code**, that option requests access to all private repositories. To use it, select **Get device code**, follow the GitHub link and verify the account and requested access before approving. If denied or expired, request a fresh code or use a repository token instead.
 
 > **No new tab?** Choose **Copy link**, open a new tab and paste the address. Or go to GitHub **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
 
@@ -406,9 +412,13 @@ The upgrade replaces `keyvault-v1.json` on the default branch with a signed, enc
 
 ### Check the latest copy
 
-1. Open **Sync** and check the repository name. Choose **Sync now** and wait for **Verified on GitHub**. If you were offline, keep the panel open until pending changes finish.
+1. Open **Sync** and check the repository name. Choose **Sync now** and wait for **Verified on GitHub**. If you were offline, reconnect and keep the panel open until pending changes finish. While a sync runs, **Sync now** is disabled. If the response was interrupted, retry with **Sync now** before re-entering edits.
 2. On the second browser, follow [Restore access](#restore-access) once. On later visits, unlock the panel and select **Sync now**.
 3. Check the newest login in **Vault → All sites**. When **Needs review** appears, compare the two versions. Choose **Keep this device** or **Keep GitHub version** for each conflict, then **Resolve and sync**.
+
+Edits to different logins can sync together. For a deletion conflict, keeping the deleted version removes the login. Keeping the edit brings it back. Verify that choice and any unrelated edits on both browsers after syncing each one.
+
+If a previously verified repository is empty, has changed identity or fails a history check, stop. Keep the local copy and last trusted checkpoint. Verify the owner, repository and branch and recover missing files from a trusted copy before retrying. Avoid initializing a fresh vault over that history.
 
 **Before you resolve a conflict in the updated 0.7.0 source build**, check the warnings under each version. Choosing a login can remove a passkey or replace an authenticator. Check that you can still sign in before continuing.
 
@@ -460,24 +470,26 @@ The old code stops working with the updated local data. Rotation cannot revoke p
 
 ### Choose when to unlock
 
-In **Settings → Browser protection**, choose **Change protection** and enter your current passphrase, or **Add passphrase**. Removing a passphrase cancels its recovery code.
+In **Settings → Browser protection**, choose **Change protection** and enter your current passphrase, or **Add passphrase**. In 0.7.0, use **Ask for passphrase** to choose the interval. When adding a passphrase, enter it twice and save the recovery code. To remove protection, select **No passphrase** and acknowledge the warning. Removing a passphrase cancels its recovery code.
+
+Choose **Save protection** and check for **Browser protection updated.** Verify the interval under **Browser protection**. Choose **Cancel** before saving to keep the previous settings.
 
 The default locks after five minutes of inactivity or when you close the panel. **Hourly**, **Daily**, **Weekly** and **Monthly (30 days)** count from your last unlock. A key stays on disk across restarts. Anyone using this profile can open the vault until it locks.
 
-**After browser restart** locks when Chrome fully exits or the extension reloads. **On screen lock or browser restart** also locks on a screensaver or screen lock. Allow Chrome’s optional idle permission for that choice.
+**After browser restart** locks when Chrome fully exits or the extension reloads. **On screen lock or browser restart** also locks on a screensaver or screen lock. Allow Chrome’s optional idle permission for that choice. If you decline, the existing setting stays in place. Save again to grant access or choose another interval. Revoking this permission while using screen lock locks open panels. Ordinary computer inactivity alone does not trigger this option.
 
 ### Clear this browser
 
 1. Check **Sync** for pending changes. In GitHub mode, wait for **Verified on GitHub**. Note the owner and repository name. If you want to test a restore, keep another working browser intact.
-2. In **Settings**, choose **Download vault backup** and **Export encrypted JSON**. Check both files. Make sure you can access GitHub independently and create a new token if needed.
-3. In the development build, expand **Settings → Log out** and choose **Review logout**. In 0.5.0, select **Log out** directly. Read the warning, check the acknowledgment and choose **Log out and clear local vault**. Unsynced edits will be lost.
+2. In 0.7.0, use **Settings → Vault backup → Download vault backup** and **Settings → Import and export → Export encrypted JSON**. Check both files. Make sure you can access GitHub independently and create a new token if needed.
+3. In the development build, expand **Settings → Log out** and choose **Review logout**. In 0.5.0, select **Log out** directly. If the warning lists pending changes, choose **Cancel** and finish syncing first. When ready, check the acknowledgment and choose **Log out and clear local vault**. Unsynced edits will be lost.
 4. When **Protect this browser** appears, follow [Restore access](#restore-access) to return to your vault.
 
 > **What gets cleared?** All Keyvault panels in this profile lose local keys, logins, tokens, settings and session data. Downloaded files, other profiles, GitHub files and blockchain records stay in place. Logging out does not revoke a token on GitHub.
 
 ## Restore access
 
-If you see [Unlock Keyvault](https://github.com/lousydropout/keyvault/blob/main/docs/guide/images/unlock.png), use your local passphrase. If you forgot it, choose **Use recovery code**, enter this browser’s code, and type a new passphrase twice. In the updated 0.7.0 build, save the replacement code and confirm you saved it. Select **Reset passphrase** to restore the five-minute lock. A cleared profile needs a restore instead.
+If you see [Unlock Keyvault](https://github.com/lousydropout/keyvault/blob/main/docs/guide/images/unlock.png), enter your local passphrase and choose **Unlock**. If it fails, the vault stays locked. Check the profile and retry before considering a reset. If you forgot it, choose **Use recovery code**, enter this browser’s code, and type a new passphrase twice. In the updated 0.7.0 build, save the replacement code and confirm you saved it. Select **Reset passphrase** to restore the five-minute lock. A cleared profile needs a restore instead.
 
 ![Restore from GitHub asks for the original private vault key file](images/restore.png)
 
@@ -485,8 +497,8 @@ If you see [Unlock Keyvault](https://github.com/lousydropout/keyvault/blob/main/
 
 1. Complete **Protect this browser**. If you use a passphrase, save the new recovery code.
 2. Choose **Use GitHub → Restore**. Paste a valid repository token or [create a replacement](#connect-a-private-repository). Choose **Connect GitHub**.
-3. Check the account, enter the repository name alone and select **Check repository**. For a legacy backup with numbered .enc files only, select the older backup option before checking.
-4. Select the original **keyvault_backup.json** or **encryption_key.json**. If another browser still opens the vault, use **Settings → Download vault backup** there.
+3. Check the account, enter the repository name alone and select **Check repository**. For a legacy backup with numbered .enc files only, select **Import an older backup with numbered .enc files** before checking. Compare the final file number with a trusted copy. A missing last file cannot be detected from the sequence alone.
+4. Select the original **keyvault_backup.json** or **encryption_key.json**. If another browser still opens the vault, use **Settings → Vault backup → Download vault backup** there in 0.7.0.
 5. In the updated 0.7.0 build, choose your latest **Checkpoint receipt**. If it fails, stop and check the repository, branch and other browser before proceeding. If you never saved one, acknowledge **Restore without a checkpoint**. A valid signature alone cannot establish that you received the latest records.
 6. Choose **Restore from GitHub**. For the older numbered-file import use **Import and start sync**. The receipt check is available for signed GitHub vaults. Check recent logins under **Vault → All sites** and verify the status in **Sync**.
 
