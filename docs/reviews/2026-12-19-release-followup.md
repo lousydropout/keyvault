@@ -648,3 +648,9 @@ Linux, clean Git archives, frozen Bun installs and synthetic data. For each brow
 | f1cd585 | `ede0f4930d4dd0166a9ad96f0cede71fbdf5ef1494844ce12e05b8ad4b203378` | authentication-feedback.mjs and browser-import.mjs, covering combined [OTP feedback](0.7.0-authentication-ux-final.md) and export focus |
 
 At 40ea56e, 20 mounted wallet cases failed on old button labels and a missing repository parser in the mock. With the test changes in 9b83173, the 29 focused cases passed. In frontend, `bun run test:extension-hooks --maxWorkers=2` passed all 382 tests across 32 files.
+
+### Local wallet and integrated Fill checks
+
+The clean 40ea56e archive with 9b83173 test selectors passed `bun run test:wallet-backups` and `bun run test:wallet-race` on local Hardhat. Three simulated GitHub backups produced no wallet writes, and one explicit publication confirmed all three revisions on both profiles. The 999-file limit retained the pending login. Twelve same-login cases, unrelated edits, acknowledgements and fresh restore passed.
+
+The UX session reported successful Orca announcements for keyboard Fill on ec53080, including repeated actions and ambiguous fields in Chrome and Brave. One Brave run queued duplicate speech for one-time Fill when focus returned, with one field update and no submission. The integrated de56fb1 build includes this change and the [backup action changes](0.7.0-storage-keyboard-final.md). Its unsigned ZIP SHA-256 is `7ab7b71f12403c34c8e8586b8af27249212eab609a561b1fa3ad4b9f6cacf71c`. Recheck before signing.
