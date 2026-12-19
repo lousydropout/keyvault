@@ -50,6 +50,18 @@ type ImportStatus =
   | { type: "success"; count: number; skipped: number }
   | { type: "error"; message: string };
 
+function CsvExport(props: { disabled: boolean; prepare: () => Promise<() => void> }) {
+  const [open, setOpen] = createSignal(false);
+  return <details onToggle={e => setOpen(e.currentTarget.open)}>
+    <summary class="hint">Export unencrypted CSV</summary>
+    <p class="hint my-2">This file exposes your passwords and notes. It omits extra fields, additional websites, authenticator keys and passkeys.</p>
+    <p class="hint my-2">Import the CSV directly into a password manager. Spreadsheet apps can treat saved text as formulas.</p>
+    <Show when={open()}>
+      <SensitiveExport csv disabled={props.disabled} prepare={props.prepare} />
+    </Show>
+  </details>;
+}
+
 export function SettingsFiles(props: Props) {
   const [status, setStatus] = createSignal<ImportStatus>({ type: "idle" });
   const [exportError, setExportError] = createSignal(false);
@@ -108,7 +120,7 @@ export function SettingsFiles(props: Props) {
         const additions = mergeImportedCredentials(current, imported);
         for (const login of additions) append(login);
         return additions.length;
-      });
+      }, () => active(key));
       if (count) props.modified();
       setStatus({ type: "success", count, skipped: imported.length - count });
     } catch {
@@ -149,12 +161,7 @@ export function SettingsFiles(props: Props) {
         Imported {result().count}. Skipped {result().skipped} duplicates.
       </p>}</Show>
       {failure() && <p role="alert">{failure()}</p>}
-      <details>
-        <summary class="hint">Export unencrypted CSV</summary>
-        <p class="hint my-2">This file exposes your passwords and notes. It omits extra fields, additional websites, authenticator keys and passkeys.</p>
-        <p class="hint my-2">Import the CSV directly into a password manager. Spreadsheet apps can treat saved text as formulas.</p>
-        <SensitiveExport csv disabled={!props.loaded} prepare={prepareCSV} />
-      </details>
+      <CsvExport disabled={!props.loaded} prepare={prepareCSV} />
       <Show keyed when={props.github && props.keys}>{keys => <ConnectionFiles keys={keys} download={downloadJSON}/>}</Show>
     </SettingsGroup>
     {!props.open && (exportError() || failure()) && <p role="alert">Open Import and export to review the error.</p>}

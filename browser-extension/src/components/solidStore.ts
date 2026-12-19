@@ -7,6 +7,9 @@ export function createSelection<T, V>(key: string, fallback: T, select: (value: 
   const [value, setValue] = createSignal<V>();
   const [ready, setReady] = createSignal(false);
   const [error, setError] = createSignal(false);
+  // An event handler on a detached form may still reference this accessor.
+  // Drop its last decrypted value once Solid has finished disposing the owner.
+  onCleanup(() => queueMicrotask(() => setValue(undefined)));
   onSettled(() => watchStore(area, key, () => fallback, select, next => {
     setValue(() => next);
     setReady(true);

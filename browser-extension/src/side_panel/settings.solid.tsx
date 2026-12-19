@@ -10,6 +10,7 @@ import { CREDS_BY_URL, MODIFIED_ENCRYPTEDS, PENDING_CREDS } from "@/constants/ho
 import { importsMachine } from "@/machines/settings.machine";
 import { enabledChainsHelpers } from "@/utils/enabledChainsUtils";
 import { iconModeField } from "@/utils/localVault";
+import { readLatest } from "@/utils/loginIndex";
 import type { IconMode } from "@/side_panel/iconAccess";
 import { protectedStore } from "@/sync/browserJournal";
 import type { Keys } from "@/sync/browserSync";
@@ -31,18 +32,17 @@ const AuthenticatorTransfer = lazy(async () => ({
 
 type Props = WalletOptions & { github?: CloudStatus; logout: (() => void) | null; keys: Keys | null };
 
-function ImportLogins(props: { authenticators: boolean; github?: CloudStatus; keys: Keys | null; close: () => void }) {
-  // Only an open import wizard needs both decrypted collections.
+const readLogins = async () => (await readLatest()).filter(isPasswordAdditionCred);
+
+function AuthenticatorLogins(props: { github?: CloudStatus; keys: Keys | null; close: () => void }) {
   const confirmed = createSelection(CREDS_BY_URL, {} as CredsByUrl, value => value);
   const pending = createSelection(PENDING_CREDS, [] as Cred[], value => value);
   const logins = createMemo(() => flattenCredsByUrl(mergeCredsByUrl(confirmed.value() ?? {}, getCredsByUrl(pending.value() ?? [])))
     .filter(isPasswordAdditionCred));
   return <Show when={confirmed.ready() && pending.ready()} fallback={confirmed.error() || pending.error()
     ? <p role="alert">Cannot read saved logins. Reopen the vault.</p> : <p role="status">Checking logins…</p>}>
-    <Loading fallback={<p role="status">{props.authenticators ? "Loading authenticators…" : "Loading password import…"}</p>}>
-      {props.authenticators
-        ? <AuthenticatorTransfer logins={logins()} repo={props.github?.repo} vaultKey={props.keys?.key ?? null} download={downloadJSON} close={props.close} />
-        : <BrowserImport logins={logins()} github={props.github} close={props.close} />}
+    <Loading fallback={<p role="status">Loading authenticators…</p>}>
+      <AuthenticatorTransfer logins={logins()} repo={props.github?.repo} vaultKey={props.keys?.key ?? null} download={downloadJSON} close={props.close} />
     </Loading>
   </Show>;
 }
@@ -94,8 +94,11 @@ export function Settings(props: Props) {
     };
   }
 
-  return <Show when={!wizard()} fallback={<ImportLogins authenticators={state().matches("authenticators")}
-    github={props.github} keys={props.keys} close={closeWizard}/>}>
+  return <Show when={!wizard()} fallback={state().matches("authenticators")
+    ? <AuthenticatorLogins github={props.github} keys={props.keys} close={closeWizard}/>
+    : <Loading fallback={<p role="status">Loading password import…</p>}>
+      <BrowserImport readLogins={readLogins} github={props.github} close={closeWizard}/>
+    </Loading>}>
     <main class="page">
       <div>
         <h1>Settings</h1>

@@ -4,6 +4,7 @@ import { expandLogin } from "./login-card.mjs";
 import { cloudFixture } from "./cloud-fixture.mjs";
 // Disposable Chromium profile, synthetic keys and intercepted provider requests only.
 import { extensionProfile } from "./extension-profile.mjs";
+import { leaveDuringImport } from "./import-interruption.mjs";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -128,6 +129,10 @@ try {
       await button("All sites (0)").waitFor();
       await click("Settings");
       await click("Import and export");
+      const history = new Map(objects);
+      await leaveDuringImport(panel, select);
+      assert.deepEqual(objects, history);
+      console.log("PASS F04 navigation before the final write cancelled JSON import without sync");
       await select();
       await visible("Imported 1. Skipped 0 duplicates.");
       console.log("PASS F04 delayed JSON import discarded across lock and unlock, fresh import succeeded");

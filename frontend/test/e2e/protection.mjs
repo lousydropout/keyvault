@@ -3,7 +3,7 @@ import { expandLogin } from "./login-card.mjs";
 // Test the production Chrome extension in a temporary browser profile.
 // No network, user vault, real password or real screen-lock action is used.
 import assert from "node:assert/strict";
-import { chromium } from "playwright-core";
+import { extensionProfile } from "./extension-profile.mjs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { tmpdir } from "node:os";
@@ -36,19 +36,16 @@ assert.deepEqual(removed, ["keyvaultScreenUnlock", "keyvaultScreenUnlock"]);
 
 const directory = await mkdtemp(join(tmpdir(), "keyvault-protection-"));
 const password = "synthetic browser test only";
-let context, panel, worker, address;
+let context, panel, address;
+let errors = 0;
 async function start() {
-  context = await chromium.launchPersistentContext(directory, {
-    headless: true, executablePath: process.env.KEYVAULT_BROWSER, channel: "chromium", deviceScaleFactor: 1,
-    args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
-  });
-  context.setDefaultTimeout(12000);
-  if (!address) {
-    worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
-    address = "chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html";
-  }
+  const { ctx, extensionId } = await extensionProfile(directory);
+  context = ctx;
+  context.on("weberror", () => { errors++; });
+  const next = "chrome-extension://" + extensionId + "/side_panel/index.html";
+  if (address) assert.equal(next, address);
+  address = next;
   panel = context.pages()[0];
-  panel.on("pageerror", error => console.error(error.message));
   await panel.setViewportSize({ width: 360, height: 900 });
 }
 const btn = name => panel.getByRole("button", { name, exact: true });
@@ -190,9 +187,10 @@ async function checkCredentialBoundary() {
 }
 try {
   await start();
-  const manifest = await worker.evaluate(() => chrome.runtime.getManifest());
+  await panel.goto(new URL("/manifest.json", address).href);
+  const manifest = await panel.evaluate(() => chrome.runtime.getManifest());
   assert.deepEqual(manifest.optional_permissions, ["idle", "favicon"]);
-  await worker.evaluate(() => chrome.storage.local.set({ step: "3", pendingCreds: JSON.stringify([
+  await panel.evaluate(() => chrome.storage.local.set({ step: "3", pendingCreds: JSON.stringify([
     { id: 1, type: 0, timestamp: 1000, url: "https://studio.example", username: "alex@studio.example",
       password: "fictional password", description: "Demo", version: 1, isDeleted: false },
   ]) }));
@@ -297,6 +295,27 @@ try {
   await click("Cancel");
   console.log("PASS A06 closing the panel abandoned the removal draft and retained hourly protection");
 
+  // Close after confirmation but before the queued protection writer acquires
+  // its lock. No write has yet been handed to browser storage.
+  await click("Change protection");
+  await frequency().selectOption("week");
+  await enter();
+  await panel.evaluate(() => new Promise(ready => {
+    navigator.locks.request("keyvault:local-vault", () => {
+      ready();
+      return new Promise(() => {});
+    });
+  }));
+  await click("Save protection");
+  await panel.waitForFunction(async () => (await navigator.locks.query()).pending.some(item => item.name === "keyvault:local-vault"));
+  await panel.close();
+  panel = await context.newPage();
+  await panel.goto(address);
+  await settings();
+  await text("Passphrase · Hourly");
+  assert.deepEqual(await header(), firstHeader);
+  console.log("PASS A06 closing during a queued save preserved the previous policy and header");
+
   await click("Rotate recovery code");
   await click("Show recovery code");
   const replacement = panel.locator("section code");
@@ -317,9 +336,21 @@ try {
   await enter();
   await click("Save new recovery code");
   assert.equal((await header()).recovery, firstHeader.recovery);
+  const peer = await context.newPage();
+  await peer.goto(address);
+  await peer.getByRole("button", { name: "Rotate recovery code" }).click();
+  await peer.locator("[name=password]").fill(password);
+  await peer.getByRole("button", { name: "Show recovery code" }).click();
+  await peer.locator("section code").waitFor();
   await panel.getByRole("checkbox", { name: "I saved my recovery code" }).check();
   await click("Save new recovery code");
   await btn("Rotate recovery code").waitFor();
+  await peer.getByText("Unlock Keyvault").waitFor();
+  assert.equal(await peer.locator("section code").count(), 0);
+  assert.equal(await peer.locator("[name=password]").inputValue(), "");
+  await peer.close();
+  await panel.bringToFront();
+  console.log("PASS A09 rotation cleared another panel's passphrase and recovery draft");
   const protectedHeader = await header();
   assert.notEqual(protectedHeader.recovery, firstHeader.recovery);
   console.log("PASS explicit recovery rotation requires saved-code acknowledgement");
@@ -358,8 +389,37 @@ try {
   }
   await unlock();
   console.log("PASS A05 repeated failed unlocks after simulated wake stay locked across reloads");
+  // Restart with the same profile and advance only the test document's clock.
+  // A near-deadline interaction must not extend an absolute grant.
+  for (const [choice, days] of [["day", 1], ["week", 7], ["month", 30]]) {
+    await settings();
+    await update(choice);
+    const grant = await panel.evaluate(async () => (await chrome.storage.local.get("keyvaultTimedAccess")).keyvaultTimedAccess);
+    const deadline = Number(grant.split("/").at(-1)) + days * 86_400_000;
+    await context.close();
+    await start();
+    await panel.goto(address);
+    await btn("Lock vault").waitFor();
+    await panel.evaluate(end => {
+      Date.now = () => end - 60_000;
+      window.dispatchEvent(new Event("keydown"));
+    }, deadline);
+    await click("Vault");
+    await expandLogin(panel);
+    await text("alex@studio.example");
+    assert.equal(await panel.evaluate(async () => (await chrome.storage.local.get("keyvaultTimedAccess")).keyvaultTimedAccess), grant);
+    await panel.evaluate(end => {
+      Date.now = () => end;
+      window.dispatchEvent(new Event("focus"));
+    }, deadline);
+    await text("Unlock Keyvault");
+    await panel.evaluate(() => navigator.locks.request("keyvault:local-vault", () => {}));
+    await panel.reload();
+    await text("Unlock Keyvault");
+    await unlock();
+    console.log("PASS A07", choice, "resumed across restart and expired exactly on simulated wake");
+  }
   await settings();
-  await update("month");
   assert.equal((await header()).recovery, protectedHeader.recovery);
   await panel.reload();
   await text("Passphrase · Monthly (30 days)");
@@ -425,6 +485,27 @@ try {
   await settings();
   await text("Passphrase · After 5 minutes of inactivity");
   console.log("PASS browser restart, simulated denial and real idle permission removal locking both panels");
+  // Advance wall time while the five-minute callback is still pending.
+  for (const event of ["focus", "pointerdown"]) {
+    await panel.evaluate(() => {
+      const start = Date.now();
+      Date.now = () => start + 240_000;
+      window.dispatchEvent(new Event("keydown"));
+      Date.now = () => start + 300_000;
+      window.dispatchEvent(new Event("focus"));
+    });
+    await btn("Lock vault").waitFor();
+    await panel.evaluate(event => {
+      const end = Date.now() + 240_000;
+      Date.now = () => end;
+      window.dispatchEvent(new Event(event));
+    }, event);
+    await text("Unlock Keyvault");
+    await panel.reload();
+    await unlock();
+    await settings();
+  }
+  console.log("PASS A07 timely input renewed idle access, late focus and pointer did not");
   await click("Change protection");
   await click("No passphrase");
   await panel.getByRole("checkbox").check();
@@ -441,21 +522,66 @@ try {
   await expandLogin(panel);
   await text("alex@studio.example");
   await settings();
-  // Keep a valid code right up to logout, rather than testing an already revoked code.
   await click("Add passphrase");
   await click("Show recovery code");
-  const previousCode = await panel.locator("section code").innerText();
-  assert(previousCode.trim());
+  const firstCode = await panel.locator("section code").innerText();
   await enter();
   await confirm();
   await panel.getByRole("checkbox").check();
   await click("Save protection");
   await btn("Change protection").waitFor();
+  await click("Rotate recovery code");
+  await click("Show recovery code");
+  const rotated = await panel.locator("section code").innerText();
+  await enter();
+  await panel.getByRole("checkbox", { name: "I saved my recovery code" }).check();
+  await click("Save new recovery code");
+  await btn("Rotate recovery code").waitFor();
+  const rotatedHeader = await header();
+  await click("Lock vault");
+  await click("Use recovery code");
+  await panel.locator("[name=code]").fill(firstCode);
+  const resetPassword = "synthetic replacement passphrase";
+  for (const field of ["password", "confirm"]) await panel.locator("[name=" + field + "]").fill(resetPassword);
+  await panel.getByRole("checkbox").check();
+  await click("Reset passphrase");
+  await text("Could not open this vault. Check your passphrase or recovery code and the stored data.");
+  assert.deepEqual(await header(), rotatedHeader);
+  await panel.locator("[name=code]").fill(rotated);
+  await click("Show recovery code");
+  // Keep a valid code right up to logout for the fresh-profile rejection test.
+  const previousCode = await panel.locator("section code").innerText();
+  assert(previousCode && previousCode !== rotated);
+  await click("Reset passphrase");
+  await btn("Lock vault").waitFor();
+  assert.equal((await header()).frequency, "idle");
+  await click("Vault");
+  await expandLogin(panel);
+  await text("alex@studio.example");
+  await settings();
+  console.log("PASS A09 old code rejected, rotated code reset the passphrase and retained the login");
+  const other = await context.newPage();
+  await other.goto(address);
+  await other.locator("[name=password]").fill(resetPassword);
+  await other.getByRole("button", { name: "Unlock", exact: true }).click();
+  await other.getByRole("button", { name: "Import and export" }).click();
+  await other.getByText("Export unencrypted CSV", { exact: true }).click();
+  await other.getByRole("button", { name: "Download CSV" }).click();
+  const proof = other.getByLabel("Local vault passphrase", { exact: true });
+  await proof.fill(resetPassword);
   await click("Log out");
+  await click("Review logout");
+  await panel.getByRole("alertdialog").getByText(/1 pending change/).waitFor();
+  await click("Cancel");
+  assert(await proof.isVisible());
   await click("Review logout");
   await panel.getByRole("alertdialog").getByRole("checkbox").check();
   await click("Log out and clear local vault");
   await text("Protect this browser");
+  await other.getByText("Protect this browser").waitFor();
+  assert.equal(await proof.count(), 0);
+  await other.close();
+  console.log("PASS A11 cancelled logout preserved the peer, confirmation cleared both panels");
   assert.deepEqual(await panel.evaluate(() => chrome.storage.local.get(null)), {});
   assert.deepEqual(await panel.evaluate(() => chrome.storage.session.get(null)), {});
   const keys = await panel.evaluate(() => new Promise(resolve => {
@@ -489,6 +615,7 @@ try {
   await btn("Use GitHub").waitFor();
   console.log("PASS A09 pre-logout recovery code cannot reset a fresh vault");
   console.log("PASS authenticated removal keeps logins, logout clears remembered keys and vault");
+  assert.equal(errors, 0, "Uncaught error in a test document");
 } finally {
   await context?.close();
   await rm(directory, { recursive: true, force: true, maxRetries: 3 });

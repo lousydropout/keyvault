@@ -1,15 +1,9 @@
 // Exercise the packaged build on an offline, synthetic IAM sign-in page.
 import assert from "node:assert/strict";
-import { resolve } from "node:path";
-import { chromium } from "playwright-core";
+import { extensionProfile } from "./extension-profile.mjs";
 import { expandLogin } from "./login-card.mjs";
 
-const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
-const context = await chromium.launchPersistentContext("", {
-  channel: "chromium", headless: true, executablePath: process.env.KEYVAULT_BROWSER,
-  args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
-});
-context.setDefaultTimeout(8000);
+const { ctx: context, extensionId } = await extensionProfile();
 const panel = context.pages()[0];
 const host = "us-east-2.signin.aws.amazon.com";
 const origin = "https://" + host;
@@ -19,10 +13,10 @@ const value = panel.getByLabel("Field value", { exact: true });
 const errors = [];
 context.on("weberror", e => errors.push(e.error().message));
 try {
-  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
-  await worker.evaluate(() => chrome.storage.local.set({ step: "3" }));
+  await panel.goto("chrome-extension://" + extensionId + "/manifest.json");
+  await panel.evaluate(() => chrome.storage.local.set({ step: "3" }));
   await panel.setViewportSize({ width: 320, height: 720 });
-  await panel.goto("chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html");
+  await panel.goto("chrome-extension://" + extensionId + "/side_panel/index.html");
   await button("No passphrase").click();
   await panel.getByRole("checkbox").check();
   await button("Continue without passphrase").click();
@@ -88,7 +82,7 @@ try {
   assert.equal(probes.length, 4);
   assert.equal(probes.filter(p => p.message.preview).length, 2);
   assert.doesNotMatch(JSON.stringify(probes), /page-private|team-alpha|first-user|first-password/);
-  assert.doesNotMatch(await worker.evaluate(async () => JSON.stringify(await chrome.storage.local.get())), /team-alpha|first-password/);
+  assert.doesNotMatch(await panel.evaluate(async () => JSON.stringify(await chrome.storage.local.get())), /team-alpha|first-password/);
   await expandLogin(panel, host);
   await button("Copy Account ID or alias").waitFor();
   await button("Edit login").click();
@@ -167,6 +161,58 @@ try {
   assert.equal(await panel.locator("#username").inputValue(), "");
   assert.notEqual(await panel.locator("#password-input").inputValue(), "second-password");
   console.log("PASS D12 redesigned form uses the updated target without reusing saved values");
+  await button("Cancel").click();
+  // Keep an identical tenant field present at every destination. Only the
+  // original origin may receive its value or even a mapping probe.
+  const linked = "https://alternate.example.test:8443";
+  const child = "https://child." + host;
+  await panel.evaluate(() => {
+    const send = chrome.tabs.sendMessage.bind(chrome.tabs);
+    window.mappingSent = false;
+    chrome.tabs.sendMessage = (...args) => {
+      const message = args[1];
+      window.mappingSent ||= ["checkMappedFields", "fillMappedFields"].includes(message.action) ||
+        JSON.stringify(message).includes("team-beta");
+      return send(...args);
+    };
+  });
+  async function visit(target) {
+    await site.goto(target + "/login");
+    await site.evaluate(() => {
+      document.querySelector("#account").name = "organization";
+      document.querySelector("#user").autocomplete = "username";
+    });
+    await panel.locator(`button[title="${target}"]`).waitFor();
+  }
+  async function passwordOnly() {
+    await site.waitForFunction(() => document.querySelector("#pwd").value === "second-password");
+    assert.equal(await site.locator("#user").inputValue(), "second-user");
+    assert.equal(await site.locator("#account").inputValue(), "page-private");
+    assert.equal(await site.evaluate(() => !!window.didSubmit), false);
+    assert.equal(await panel.evaluate(() => window.mappingSent), false);
+  }
+  await visit(child);
+  await card.getByRole("button", { name: "Fill on child." + host }).click();
+  await passwordOnly();
+  await visit(linked);
+  await button("This site (0)").waitFor();
+  await button("All sites (2)").click();
+  await panel.getByRole("button", { name: /2 logins/ }).click();
+  const actions = card.getByRole("button", { name: "Login actions" });
+  await actions.click();
+  await panel.getByRole("menuitem", { name: /Fill on this site/ }).click();
+  await passwordOnly();
+  await button("This site (0)").waitFor();
+  await actions.click();
+  await panel.getByRole("menuitem", { name: /Add this site/ }).click();
+  await button("This site (1)").waitFor();
+  await visit("https://alternate.example.test");
+  await button("This site (0)").waitFor();
+  assert.equal(await site.locator("#pwd").inputValue(), "");
+  await visit(linked);
+  await button("Fill on alternate.example.test:8443").click();
+  await passwordOnly();
+  console.log("PASS D06/D08/D09/D12 child, one-time and exact linked fills excluded extra fields, link excluded default port");
   assert.deepEqual(errors, []);
   console.log("PASS detection, preview, exact-origin reuse, manual mapping, visual picker and safe Fill");
 } finally {

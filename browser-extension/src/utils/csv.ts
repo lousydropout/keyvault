@@ -146,14 +146,18 @@ export const decryptAndParseCSV = async (
       return { success: true, credentials };
     }
 
-    if (!decrypted.csv) {
+    // Only legacy password-only backups may use the CSV path. A structured
+    // backup's compatibility CSV omits links, mapped fields and sign-in methods.
+    if ("format" in decrypted || "logins" in decrypted) {
+      return { success: false, error: "Unsupported login backup format." };
+    }
+    if (typeof decrypted.csv !== "string" || !decrypted.csv) {
       return { success: false, error: "Decrypted content does not contain CSV data" };
     }
 
     return parseCSV(decrypted.csv);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Decryption failed";
-    return { success: false, error: `Decryption failed: ${message}` };
+  } catch {
+    return { success: false, error: "Decryption failed. Check the vault key and file." };
   }
 };
 
