@@ -192,6 +192,7 @@ export const githubSyncMachine = setup({
       error: () => null,
     }),
     resetContext: assign({
+      githubRepos: () => [],
       repoStatuses: () => new Map<string, GitHubRepoSyncStatus>(),
       syncTargetUrl: () => null,
       localCredentialCount: () => 0,
@@ -245,6 +246,7 @@ export const githubSyncMachine = setup({
       },
     },
     discovering: {
+      entry: "clearError",
       // A new DISCOVER arriving mid-discovery restarts the actor with updated counts.
       // reenter: true cancels the running actor and re-invokes it with fresh input.
       on: {

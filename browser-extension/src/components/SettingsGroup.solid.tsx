@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import { createSignal, Show } from "solid-js";
+import { createSignal, Show, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { Icon } from "./controls.solid";
 
@@ -9,12 +9,13 @@ type Props = {
   detail: JSX.Element;
   children: JSX.Element;
   open?: boolean;
+  defaultOpen?: boolean;
   onChange?: (next: boolean) => void;
 };
 
 // Dispose hidden fields and their subscriptions, including unlocked secrets.
 export function SettingsGroup(props: Props) {
-  const [expanded, setExpanded] = createSignal(false);
+  const [expanded, setExpanded] = createSignal(untrack(() => props.defaultOpen ?? false));
   const visible = () => props.open ?? expanded();
   const id = "settings-" + props.title.toLowerCase().replaceAll(" ", "-");
   return <section class="rounded-xl border bg-card">

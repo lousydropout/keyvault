@@ -1,17 +1,13 @@
 import { useCallback } from "react";
-import { useBrowserStoreLocal } from "@/hooks/useBrowserStore";
+import { useStoreWriter } from "@/hooks/useBrowserStore";
 import { GitHubRepo } from "@/utils/github";
 
 const STORAGE_KEY = "githubRepos";
 
-/**
- * Hook for managing GitHub repository configs in browser local storage.
- *
- * Provides methods to add and remove repos from the persisted list.
- * Mirrors the useEnabledChains add/remove callback pattern.
- */
-export const useGitHubRepos = () => {
-  const [githubRepos, setGithubRepos, hasLoaded] = useBrowserStoreLocal<
+// The Settings host stays mounted while the wallet section is closed.
+// Use a write-only hook so it never subscribes to the repository tokens.
+export const useGitHubRepoActions = () => {
+  const setGithubRepos = useStoreWriter<
     GitHubRepo[]
   >(STORAGE_KEY, []);
 
@@ -34,9 +30,7 @@ export const useGitHubRepos = () => {
   );
 
   return {
-    githubRepos,
     addRepo,
     removeRepo,
-    hasLoaded,
   };
 };

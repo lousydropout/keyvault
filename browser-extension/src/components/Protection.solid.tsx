@@ -81,10 +81,11 @@ export function RecoveryCode(props: { code: string; busy: boolean; replacing?: b
 }
 
 export function ProtectionSettings() {
-  const [current, setCurrent] = createSignal(vaultFrequency());
+  const initial = vaultFrequency();
+  const [current, setCurrent] = createSignal(initial);
   const { state: flow, transition } = createWorkflow(createActor(protectionMachine));
   const editing = () => !flow().matches("closed");
-  const [value, setValue] = createSignal(current());
+  const [value, setValue] = createSignal(initial);
   const [code, setCode] = createSignal("");
   const busy = () => flow().matches("saving");
   const [error, setError] = createSignal("");

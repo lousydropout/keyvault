@@ -22,14 +22,8 @@ const storage = vi.hoisted(() => ({
   listeners: new Set<(changes: Changes, area: string) => void>(),
   readGate: undefined as (() => Promise<void>) | undefined,
   writeGate: undefined as (() => Promise<void>) | undefined,
-  onCacheSuccess: undefined as ((entry: { iv: string; ciphertext: string }) => void) | undefined,
 }));
 
-vi.mock("@/components/MultiChainSync", () => ({ MultiChainSync: () => null }));
-vi.mock("@/components/GitHubSync", () => ({ GitHubSync: (props: { onPushSuccess?: typeof storage.onCacheSuccess }) => {
-  storage.onCacheSuccess = props.onPushSuccess;
-  return null;
-} }));
 
 vi.mock("webextension-polyfill", () => {
   const area = (name: string) => ({
@@ -212,17 +206,18 @@ describe("mounted extension persistence", () => {
     expect(result.current[2]).toBeNull();
   });
 
-  it("a remote cache success cannot clear pending work or advance the chain cache", async () => {
+  it("manual uploads display changes without advancing the chain cache", async () => {
     const original = { id: 1, timestamp: 1 };
     const later = { id: 1, timestamp: 2 };
     storage.values[PENDING_CREDS] = JSON.stringify([original]);
     storage.values[ENCRYPTEDS] = JSON.stringify([]);
     await migrate();
-    render(createElement(Sync, { cryptoKey: null }));
+    const screen = render(createElement(Sync, { cryptoKey: null }));
+    await screen.findByText("1 change awaiting blockchain confirmation");
     const { result } = renderHook(() => useBrowserStoreLocal(PENDING_CREDS, [original]));
     await waitFor(() => expect(result.current[2]).toBe(true));
     await act(async () => { await result.current[1]((previous) => [...previous, later]); });
-    await act(async () => { storage.onCacheSuccess?.({ iv: "synthetic", ciphertext: "copy" }); });
+    await screen.findByText("2 changes awaiting blockchain confirmation");
     expect(JSON.parse(await reveal(PENDING_CREDS, storage.values[PENDING_CREDS]) as string)).toEqual([original, later]);
     expect(JSON.parse(storage.values[ENCRYPTEDS] as string)).toEqual([]);
   });

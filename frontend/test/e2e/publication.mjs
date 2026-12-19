@@ -50,7 +50,7 @@ async function startChain() {
 }
 
 async function prepareApps() {
-  for (const name of ["src", "manifests", "public", "side_panel", "vite.config.ts", "tsconfig.json", "tsconfig.node.json", "postcss.config.js", "tailwind.config.js", "package.json"]) {
+  for (const name of ["src", "manifests", "public", "side_panel", "vite.config.ts", "solid-plugin.ts", "tsconfig.json", "tsconfig.node.json", "postcss.config.js", "tailwind.config.js", "package.json"]) {
     cpSync(join("browser-extension", name), join(extension, name), { recursive: true });
   }
   cpSync("shared", join(tmp, "shared"), { recursive: true });

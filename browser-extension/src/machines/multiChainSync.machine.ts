@@ -2,7 +2,7 @@ import { prefixDigest } from "../sync/finality";
 import { wireText } from "../../../shared/wire";
 import { getChainConfig } from "../constants/chains";
 import { setup, assign, fromPromise } from "xstate";
-import { discoverAccounts, ChainAccountInfo } from "@/utils/discoverAccounts";
+import { discoverAccounts } from "@/utils/discoverAccounts";
 import { getChainWithMostEntries } from "@/utils/enabledChainsUtils";
 import { Encrypted } from "@/utils/encryption";
 import { Hex } from "viem";
@@ -286,6 +286,7 @@ export const multiChainSyncMachine = setup({
       },
     },
     discovering: {
+      entry: "clearError",
       invoke: {
         src: "discoverChainStatuses",
         input: ({ context, event }) => ({

@@ -1,11 +1,5 @@
 import type { ReactNode } from "react";
-
-const tones = {
-  active: "text-emerald-300",
-  off: "text-muted-foreground",
-  working: "text-sky-300",
-  warning: "text-amber-300",
-};
+import { tones } from "./syncTones";
 
 export function SyncStatus({ tone, children }: { tone: keyof typeof tones; children: ReactNode }) {
   return <span className={"flex items-center gap-2 " + tones[tone]}>

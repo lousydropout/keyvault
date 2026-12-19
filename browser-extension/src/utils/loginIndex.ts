@@ -21,7 +21,7 @@ export async function readPending() {
   return rows;
 }
 
-// Manual uploads keep only a count in React. Re-read and encrypt at click time.
+// Manual uploads keep only a pending count in the UI. Re-read and encrypt at click time.
 export async function preparePending(key: CryptoKey | null, count: number) {
   const session = sessionId();
   const pending = await readPending();

@@ -13,7 +13,7 @@ import { identity, addContact, send, receive, removeTrust } from "./contact-scen
 
 function localBuild(tmp) {
   const extension = join(tmp, "browser-extension");
-  for (const name of ["src", "manifests", "public", "side_panel", "vite.config.ts", "tsconfig.json",
+  for (const name of ["src", "manifests", "public", "side_panel", "vite.config.ts", "solid-plugin.ts", "tsconfig.json",
     "tsconfig.node.json", "postcss.config.js", "tailwind.config.js", "package.json"]) {
     cpSync(join("browser-extension", name), join(extension, name), { recursive: true });
   }
@@ -113,6 +113,19 @@ export async function hardhatContacts(github) {
       return { worker, panel, button, visible, click };
     }
     const bob = await profile(chain.accounts[1]);
+    await bob.click("Sync");
+    await bob.visible("Manual uploads");
+    const row = bob.panel.locator('[data-chain-id="31337"]');
+    await row.getByText("Count only · unverified").waitFor();
+    assert.equal(await row.getByRole("button", { name: "Push" }).isDisabled(), true);
+    const beforeRefresh = requests.length;
+    await bob.click("Refresh status");
+    await row.getByText("Count only · unverified").waitFor();
+    assert.ok(requests.length > beforeRefresh);
+    await bob.click("Blockchain");
+    await row.waitFor({ state: "detached" });
+    await bob.click("Blockchain");
+    await row.getByText("Count only · unverified").waitFor();
     const alice = github ?? await profile(chain.accounts[2]);
     const bobKey = await identity(bob, "Bob");
     const aliceKey = await identity(alice, "Alice");

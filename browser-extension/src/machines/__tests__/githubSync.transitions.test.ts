@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, spyOn } from "bun:test";
 import { createActor, fromPromise } from "xstate";
-import { githubSyncMachine, GitHubSyncContext } from "@/machines/githubSync.machine";
+import { githubSyncMachine } from "@/machines/githubSync.machine";
 import { GitHubRepo, GitHubRepoSyncStatus } from "@/utils/github";
 
 function makeResponse(status: number, body: unknown): Response {
@@ -522,6 +522,7 @@ describe("githubSyncMachine transitions", () => {
 
       const snapshot = actor.getSnapshot();
       expect(snapshot.value).toBe("idle");
+      expect(snapshot.context.githubRepos).toEqual([]);
       expect(snapshot.context.repoStatuses.size).toBe(0);
       expect(snapshot.context.syncTargetUrl).toBeNull();
       expect(snapshot.context.error).toBeNull();

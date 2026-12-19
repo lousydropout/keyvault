@@ -6,11 +6,11 @@ import { buttonVariants } from "./ui/buttonVariants";
 import type { VariantProps } from "class-variance-authority";
 
 type ButtonProps = VariantProps<typeof buttonVariants> & {
-  id?: string; class?: string; disabled?: boolean; type?: "button" | "submit";
+  id?: string; "aria-label"?: string; class?: string; disabled?: boolean; type?: "button" | "submit";
   onClick?: JSX.EventHandler<HTMLButtonElement, MouseEvent>; children: JSX.Element;
 };
 export function Button(props: ButtonProps) {
-  return <button id={props.id} type={props.type ?? "button"} disabled={props.disabled}
+  return <button id={props.id} aria-label={props["aria-label"]} type={props.type ?? "button"} disabled={props.disabled}
     class={cn(buttonVariants({ variant: props.variant, size: props.size }), props.class)}
     onClick={event => props.onClick?.(event)}>{props.children}</button>;
 }
@@ -18,6 +18,10 @@ export function Button(props: ButtonProps) {
 export const inputClass = "flex h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 
 const paths = {
+  layers: "M2 7l10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5",
+  wallet: "M20 8H5a2 2 0 0 1 0-4h13v4M3 6v12a2 2 0 0 0 2 2h15V8M20 12h-5v4h5",
+  github: "M9 22v-4c-4 1-4-2-6-2M15 22v-4a4 4 0 0 0-1-3c3 0 6-1 6-6a5 5 0 0 0-1-3V2l-4 2a12 12 0 0 0-6 0L5 2v4a5 5 0 0 0-1 3c0 5 3 6 6 6a4 4 0 0 0-1 3",
+  external: "M14 3h7v7M21 3 11 13M10 5H4v15h15v-6",
   terminal: "M4 5l7 7-7 7M13 19h7",
   clipboard: "M9 5H5v16h14V5h-4M9 3h6v4H9ZM9 14l2 2 4-5",
   database: "M3 6a9 3 0 1 0 18 0 9 3 0 1 0-18 0M3 6v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0",
