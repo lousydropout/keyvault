@@ -1,17 +1,24 @@
 # Chrome 0.7.0 candidate checks · December 19, 2026
 
-Internal tests of [2a0c083](https://github.com/lousydropout/keyvault/commit/2a0c083ac151c8c64dbe5f1269d3b8f9ae281498) on Linux. Tests used disposable profiles and fictional logins. This is a project self-review. See the [journey inventory](../guide/flows.md) and [earlier test record](2026-12-18-journeys.md) for individual variants and limitations.
+Linux candidate [c1945ed](https://github.com/lousydropout/keyvault/commit/c1945ed4fa3f0133bebec53488b554d9a5f3e6f9) supersedes [2a0c083](https://github.com/lousydropout/keyvault/commit/2a0c083ac151c8c64dbe5f1269d3b8f9ae281498). The only extension change between them removed stale instructions from the GitHub setup screen. Native Chrome/Brave permission prompts and live AWS results below refer to 2a0c083. The manifest and provider implementations did not change. Tests used disposable profiles and fictional logins. This is a project self-review. See the [journey inventory](../guide/flows.md) and [earlier test record](2026-12-18-journeys.md) for individual variants and limitations.
 
 ## Package identity
 
 ```text
-6ee9b75f88ca7082a580467dbf95ab50290ad9ca65b41f7d607bbc287dfb6491  keyvault-chrome-0.7.0.crx
-f1cfe48775d87b0e446cdb77693299035d9d57f4c4c7f2115f5c6ae50cefd84e  keyvault-chrome-0.7.0.zip
+d8a6802691e04e1895b8168c21a0e0a76c4bc0dc7a389b5f01ce2fdf8bb69e2a  keyvault-chrome-0.7.0.crx
+67160612ce870950f288565ae4e08c68ec0970bab8d69c51240985e772f84d48  keyvault-chrome-0.7.0.zip
 ```
 
 - **Passed** — Build from a clean Git archive with the installed workspace dependencies. Run `bun run package:chrome` in browser-extension. Extract both ZIPs and compare every file. The file trees matched. ZIP timestamps can change the archive digest.
 - **Passed** — Sign the extracted candidate using the [existing upload key procedure](../releases/chrome-0.5.0.md#sign-an-update) with version 0.7.0. Verify the CRX3 signature and compare the public key with the signed 0.5.0 package. All 28 packaged files matched the tested ZIP byte for byte.
-- **Passed** — [All seven jobs](https://github.com/lousydropout/keyvault/actions/runs/50467410633), including 1,547 passing tests in six suites and a separate Chromium job. [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50467410593) passed. GitHub reported zero open code or secret scanning alerts at review time. The extension runtime dependency audit reported zero advisories. The workspace scanner still flags Zod 3. See the [patch and limitations](2026-12-18-remediation.md).
+- **Final candidate** — [Seven-suite run for c1945ed](https://github.com/lousydropout/keyvault/actions/runs/50468334143) and [security checks](https://github.com/lousydropout/keyvault/actions/runs/50468334235). Check both conclusions before uploading.
+- **Passed on 2a0c083** — [All seven jobs](https://github.com/lousydropout/keyvault/actions/runs/50467410633), including 1,547 passing tests in six suites and a separate Chromium job. [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50467410593) passed. GitHub reported zero open code or secret scanning alerts at review time. The extension runtime dependency audit reported zero advisories. The workspace scanner still flags Zod 3. See the [patch and limitations](2026-12-18-remediation.md).
+
+## GitHub setup regression
+
+**Failed, then passed** — On the previous candidate, open **Use GitHub → New vault**. A disclosure still directed users to a removed CLI. The new package assertion failed on that build. After removing the disclosure, packaging passed. The [updated screen](2026-12-19-recovery/narrow-github.png) offers browser setup and manual instructions. The package check now rejects the deferred CLI prompts.
+
+**Passed** — Use Space to check the recovery acknowledgement and Enter to activate focused controls through protection, storage selection, S3, Back and GitHub setup. In Chromium and Brave at 320 CSS pixels, none of these screens needed horizontal scrolling. Repeated in Chromium at 400 pixels with 125% CSS zoom. Confirmed the icon button exposes “Copy repository link” in the accessibility tree. This does not establish full keyboard or screen-reader coverage.
 
 ## Profile and permission checks
 
@@ -21,7 +28,8 @@ f1cfe48775d87b0e446cdb77693299035d9d57f4c4c7f2115f5c6ae50cefd84e  keyvault-chrom
 
 ## Recovery checks
 
-- **Passed, live with a test bridge** — Restore the [private GitHub rehearsal vault](2026-12-19-recovery/github.png) using its original key and checkpoint. The browser used a synthetic token and a restricted read-only bridge to GitHub. This tests real reads without putting the operator token into the test profile. It does not test new GitHub authorization or live writes with the candidate.
+- **Passed, live with a test bridge** — Restore the [private GitHub rehearsal vault](2026-12-19-recovery/github.png) using its original key and checkpoint. The browser used a synthetic token and a restricted read-only bridge to GitHub. This tests real reads without putting the operator token into the test profile. Direct fine-grained token authorization remains untested.
+- **Passed, live GitHub write and restore** — On c1945ed, use a temporary branch of the same synthetic repository. A restricted bridge routes branch references to the temporary branch while keeping the original vault identity. Update a fictional password in Brave. GitHub accepted the tree, commit and non-forced branch update. Restore in a fresh profile, compare the changed password and confirm all restore requests were GETs. Verify the original branch tip stayed unchanged and remove the test branch. In a separate negative check on the earlier build, changing the reported default branch instead of routing references invalidated checkpoint verification and stopped import.
 - **Passed, live AWS** — In Brave grant access to the isolated bucket and make an S3 backup. In a new profile restore [the backup alone](2026-12-19-recovery/backup.png). The login matched, with three S3 GETs and no writes. Separately, create an S3 primary, edit the synthetic note and icon, and [restore independently](2026-12-19-recovery/primary.png). Both edits and the login matched, with five GETs and no writes. Used short-lived credentials. Confirmed the temporary bucket was removed. Retained only the pre-existing private synthetic GitHub repository for later rehearsals.
 - **Passed, fixtures** — With GitHub primary and two S3 backups, fail one destination, retry and verify convergence. Reject a checkpoint for another destination. Restore each backup independently while GitHub is offline. See the [verification report](../guide/images/verification.png).
 - **Passed, local Hardhat and simulated GitHub** — Exercise 12 same-login races across profiles, including deletion orders, ties, unrelated writes and fresh restore. Three manual GitHub backups preserved pending edits without a blockchain write. One approved publication brought both profiles up to date. These are development rehearsals with local builds.
