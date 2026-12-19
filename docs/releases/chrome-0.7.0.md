@@ -6,14 +6,13 @@ See the [internal security, UX, storage and privacy review](../reviews/2026-12-1
 
 ## Priority order for the next candidate
 
-The extension workflows now use XState 5 and both dashboards run on Solid 2. The [wallet regression tests](../../browser-extension/README.md) cover two Chromium profiles on Hardhat and frequent backups against a GitHub fixture. Live provider checks remain open.
+The extension workflows now use XState 5 and both dashboards run on Solid 2. The [wallet regression tests](../../browser-extension/README.md) cover two Chromium profiles on Hardhat and frequent backups against a GitHub fixture. The [storage rehearsal](../reviews/2026-12-18-storage-rehearsal.md) passed live GitHub and S3 restores on the development build. Live Drive and final candidate checks remain open.
 
 1. **Prove recovery and sync first.** Restore into a clean profile, compare the primary with each backup and test failed writes, stale clients and retries. Run the combined provider matrix below. Keep the [manual wallet rules](../guide/keyvault-user-guide.md#edit-a-wallet-login-on-two-devices) under regression test.
-2. **Finish recovery and messaging.** Rehearse threshold recovery offline and verify contact trust changes, message handling and key portability before relying on them.
-3. **Review the migrated panel.** Check lock races, permission prompts and accidental disclosure alongside the Chrome and Brave usability walkthrough. Fix findings and repeat on the packaged candidate.
-4. **Prepare release materials and verify the package.** Match screenshots, disclosures, guide and landing site to the tested build. Keep publication on hold until final review.
+2. **Review the migrated panel.** Check lock races, permission prompts and accidental disclosure alongside the Chrome and Brave usability walkthrough. Fix findings and repeat on the packaged candidate.
+3. **Prepare release materials and verify the package.** Match screenshots, disclosures, guide and landing site to the tested build. Keep publication on hold until final review.
 
-Field-level merging and a single-revision restore screen can follow 0.7.0.
+**After 0.7.0** — Defer [Shamir vault recovery and further OpenPGP work](../plans/openpgp-and-recovery.md), including discovery and new key exchange features. Retain regression and privacy checks for contacts and messaging already in the build. Field-level merging and a single-revision restore screen can also wait.
 
 ## Chrome store permission disclosures
 
@@ -23,10 +22,8 @@ Field-level merging and a single-revision restore screen can follow 0.7.0.
 
 ## Product
 
-- [ ] Complete the [encrypted phonebook and OpenPGP messaging](../plans/openpgp-and-recovery.md), including key changes, withdrawal of trust, interoperable backups and optional discovery.
 - [ ] Verify the opt-in Page messages workflow in Chrome and Brave, including lock, navigation, edited ciphertext and resource limits. Keep plaintext and key availability out of the page.
 - [ ] Test standalone notes and custom icons across all cloud providers, including stale edits, deletion, backups, rollback and older-client behavior. Confirm wallet-only profiles exclude these record types.
-- [ ] Complete Shamir recovery, including independent offline restoration, loss-of-device rehearsals and recovery guidance.
 
 ## Settings and usability
 
@@ -42,7 +39,7 @@ Field-level merging and a single-revision restore screen can follow 0.7.0.
 - [ ] Verify [read-only backup checks](../guide/keyvault-user-guide.md#verify-backups-with-the-owner-cli) with the updated Linux helper, including quick, deep and recovery modes. Disclose aggregate counts and statuses sent to the terminal.
 - [ ] Review the optional `nativeMessaging` permission and disclose local browser transfers and [owner CLI S3 setup](../guide/keyvault-user-guide.md#create-s3-storage-with-the-owner-cli). Test the actual Chrome permission prompt, denial and revocation with the production extension ID. Verify the [Linux helper setup and removal instructions](../guide/keyvault-user-guide.md#transfer-a-secret-between-browser-profiles).
 - [ ] Run unit and integration tests, dependency checks and production builds. Review extension permissions, threat model, key handling and privacy disclosures.
-- [ ] Pass the [end-to-end provider matrix](../plans/openpgp-and-recovery.md#4-end-to-end-tests-required-before-release) for GitHub, Hardhat, S3-compatible storage, Google Drive and combined scenarios. Include isolated live checks for each cloud provider. Record fixture runs separately.
+- [ ] Verify existing logins, codes, notes, icons and contacts across supported storage modes. Cover GitHub, Hardhat, S3-compatible storage, Google Drive and combined backup and restore scenarios. Include isolated live checks for each cloud provider. Record fixture runs separately.
 - [ ] Audit the final candidate, remediate findings and rerun affected tests before tagging.
 
 ## Landing site and release materials

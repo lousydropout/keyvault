@@ -83,17 +83,17 @@ export async function cloudFixture(ctx, panel, errors) {
   }
   await mount(ctx, panel);
 
-  async function access(name, reconnect = false) {
-    await panel.locator("form").filter({ hasText: "Access settings are protected locally" }).waitFor();
+  async function access(name, reconnect = false, target = panel) {
+    await target.locator("form").filter({ hasText: "Access settings are protected locally" }).waitFor();
     if (name === "S3") {
-      if (!reconnect) await panel.getByLabel("Bucket URL", { exact: false }).fill(s3 + "/bucket/vault");
-      await panel.locator("#cloud-id").fill("demo");
-      await panel.locator("#cloud-secret").fill("synthetic-test-secret");
-    } else if (await panel.locator("#cloud-token").count()) {
-      await panel.locator("#cloud-token").fill("synthetic-test-token");
+      if (!reconnect) await target.getByLabel("Bucket URL", { exact: false }).fill(s3 + "/bucket/vault");
+      await target.locator("#cloud-id").fill("demo");
+      await target.locator("#cloud-secret").fill("synthetic-test-secret");
+    } else if (await target.locator("#cloud-token").count()) {
+      await target.locator("#cloud-token").fill("synthetic-test-token");
     }
-    assert(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    if (process.env.PANEL_SCREENSHOTS) await panel.screenshot({
+    assert(await target.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    if (process.env.PANEL_SCREENSHOTS) await target.screenshot({
       path: join(process.env.PANEL_SCREENSHOTS, name + (reconnect ? "-renew" : "") + ".png"), fullPage: true
     });
   }

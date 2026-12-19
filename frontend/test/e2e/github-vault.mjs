@@ -781,11 +781,13 @@ async function runVaultScenario() {
     assert.equal(JSON.stringify([...objects, ...drive]), beforeChecks);
     assert.equal(writes.length, 2);
     console.log("PASS browser-only quick, scheduled and manual deep checks without remote writes");
-    await copy("Google Drive").getByText("Manage backup").click();
-    const download = panel.waitForEvent("download");
-    await action("Google Drive", "Download backup checkpoint");
-    const proof = join(temp, "drive-proof.json");
-    await (await download).saveAs(proof);
+    const proof = name => join(temp, name + "-proof.json");
+    for (const name of ["S3", "Google Drive"]) {
+      await copy(name).getByText("Manage backup").click();
+      const download = panel.waitForEvent("download");
+      await action(name, "Download backup checkpoint");
+      await (await download).saveAs(proof(name));
+    }
     const remote = JSON.stringify([...objects, ...drive]);
     for (const text of [remote, JSON.stringify(await panel.evaluate(() => chrome.storage.local.get(null)))])
       for (const secret of ["demo-login", "synthetic-password", "synthetic-test-token", "synthetic-test-secret", repoToken])
@@ -801,19 +803,32 @@ async function runVaultScenario() {
     await panel.getByRole("alertdialog").getByRole("checkbox").check();
     await click("Log out and clear local vault");
     await visible("Protect this browser");
-    await panel.getByRole("checkbox").check();
-    await panel.locator("[name=password]").fill(passphrase);
-    await panel.locator("[name=confirm]").fill(passphrase);
-    await click("Encrypt local vault");
-    await click("Use S3 or Google Drive");
-    await click("Google Drive");
-    await click("Restore");
-    await panel.getByLabel("Vault backup", { exact: true }).setInputFiles(backup);
-    await panel.getByLabel("Signed checkpoint (optional)").setInputFiles(proof);
-    await access("Google Drive");
-    await click("Restore from Google Drive");
-    await expandLogin(panel);
-    await visible("demo-login");
+    // A lost device cannot supply cached logins or access to the primary.
+    offline = true;
+    for (const name of ["S3", "Google Drive"]) {
+      const fresh = await profile(false, true);
+      const ctx = fresh.panel.context();
+      await mount(ctx, fresh.panel);
+      const requests = [];
+      ctx.on("request", req => {
+        if (req.url().startsWith("https://")) requests.push([req.method(), new URL(req.url()).hostname]);
+      });
+      await fresh.click("Use S3 or Google Drive");
+      if (name === "Google Drive") await fresh.click(name);
+      await fresh.click("Restore");
+      await fresh.panel.getByLabel("Vault backup", { exact: true }).setInputFiles(backup);
+      await fresh.panel.getByLabel("Signed checkpoint (optional)").setInputFiles(proof(name));
+      await access(name, false, fresh.panel);
+      await fresh.click("Restore from " + name);
+      await expandLogin(fresh.panel, "demo.test");
+      await fresh.visible("demo-login");
+      await fresh.click("Edit login");
+      assert.equal(await fresh.panel.locator("#password-input").inputValue(), "synthetic-password");
+      const host = name === "S3" ? "objects.example.test" : "www.googleapis.com";
+      assert(requests.length > 0);
+      for (const request of requests) assert.deepEqual(request, ["GET", host]);
+      console.log("PASS fresh profile restored from", name, "alone with GitHub offline and no writes");
+    }
     assert.equal(writes.length, 2);
     assert.equal(JSON.stringify([...objects, ...drive]), remote);
     assert.deepEqual(errors, []);

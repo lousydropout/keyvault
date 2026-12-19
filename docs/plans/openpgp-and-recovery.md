@@ -2,7 +2,7 @@
 
 **Design and implementation status · 18 December 2026 · Development build**
 
-The [manual contact workflow](../guide/keyvault-user-guide.md#use-encrypted-contacts) is available for testing. The development build also includes opt-in page detection for signed messages. Discovery and threshold recovery are still proposals. Track release gates in the [0.7.0 checklist](../releases/chrome-0.7.0.md).
+The [manual contact workflow](../guide/keyvault-user-guide.md#use-encrypted-contacts) is available for testing. The development build also includes opt-in page detection for signed messages. Further OpenPGP work, including discovery, and Shamir vault recovery are deferred until after 0.7.0. The full matrix below applies to their future release. Existing features still need regression checks. Track release gates in the [0.7.0 checklist](../releases/chrome-0.7.0.md).
 
 Keyvault should let someone send a private message through an ordinary mail or chat app and recover a lost vault without giving Keyvault, a provider or one friend a standing copy of the vault key. Each feature should work on its own. Someone with a GitHub vault should be able to do both without connecting a wallet.
 
