@@ -72,3 +72,7 @@ The hosted server and physical hardware wallet remain separate checks.
 ## D02 · Manual address on a restricted tab
 
 **Passed in Chromium** — Run `node frontend/test/e2e/login-fill.mjs` with KEYVAULT_DIST set to the extracted candidate. With chrome://extensions active, choose New login. The website field started blank and Add credential was disabled. Type the synthetic manual.example login and cancel. The original eight entries remained. Reopen the form, enter the same details and save once. All sites showed nine entries, the editor retained the chosen HTTPS address, and neither Fill nor Refresh page appeared on the restricted tab. The remaining linked-site and reconnection scenarios passed in the same run.
+
+## A09 · Recovery after logout
+
+**Passed in Chromium and Brave** — `frontend/test/e2e/protection.mjs` saved a fresh recovery code before logout on the extracted candidate. Logout cleared local and session storage and left zero remembered keys. Setup offered no recovery action. After creating a new vault with the same passphrase, the previous code failed to reset it. The new vault header stayed unchanged and the passphrase still unlocked the storage chooser.

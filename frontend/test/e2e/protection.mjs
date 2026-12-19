@@ -441,6 +441,16 @@ try {
   await expandLogin(panel);
   await text("alex@studio.example");
   await settings();
+  // Keep a valid code right up to logout, rather than testing an already revoked code.
+  await click("Add passphrase");
+  await click("Show recovery code");
+  const previousCode = await panel.locator("section code").innerText();
+  assert(previousCode.trim());
+  await enter();
+  await confirm();
+  await panel.getByRole("checkbox").check();
+  await click("Save protection");
+  await btn("Change protection").waitFor();
   await click("Log out");
   await click("Review logout");
   await panel.getByRole("alertdialog").getByRole("checkbox").check();
@@ -457,6 +467,27 @@ try {
     };
   }));
   assert.equal(keys, 0);
+  assert.equal(await btn("Use recovery code").count(), 0);
+  await enter();
+  await confirm();
+  await panel.getByRole("checkbox", { name: "I saved my recovery code" }).check();
+  await click("Encrypt local vault");
+  await btn("Use GitHub").waitFor();
+  const freshHeader = await header();
+  await click("Lock vault");
+  await click("Use recovery code");
+  await panel.locator('[name="code"]').fill(previousCode);
+  await enter();
+  await confirm();
+  await panel.getByRole("checkbox").check();
+  await click("Reset passphrase");
+  await text("Could not open this vault. Check your passphrase or recovery code and the stored data.");
+  assert.deepEqual(await header(), freshHeader);
+  assert.equal(await btn("Lock vault").count(), 0);
+  await click("Back to unlock");
+  await unlock();
+  await btn("Use GitHub").waitFor();
+  console.log("PASS A09 pre-logout recovery code cannot reset a fresh vault");
   console.log("PASS authenticated removal keeps logins, logout clears remembered keys and vault");
 } finally {
   await context?.close();
