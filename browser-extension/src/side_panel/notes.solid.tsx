@@ -130,7 +130,7 @@ function NoteEditor(props: { note?: CloudItem; close: () => void }) {
       aria-label="Delete this note?" onKeyDown={event => { if (event.key === "Escape") cancelDelete(); }}>
       <h2>Delete this note?</h2>
       <p id="note-delete-warning" class="hint">Earlier versions may remain in encrypted history and backups.</p>
-      <div class="row">
+      <div class="row max-[280px]:flex-col max-[280px]:items-stretch">
         <Button ref={node => { cancelButton = node; }} aria-describedby="note-delete-warning" type="button" disabled={busy()} variant="outline" onClick={cancelDelete}>Cancel</Button>
         <Button type="button" aria-describedby="note-delete-warning" disabled={busy()} variant="destructive" onClick={() => save(true)}>Confirm delete</Button>
       </div>

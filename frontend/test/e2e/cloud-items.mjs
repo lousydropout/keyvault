@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { checkDeleteReview } from "./accessibility.mjs";
 import { expandLogin } from "./login-card.mjs";
 
 export const markers = ["Private locations 1792", "example backup location 5281", "data:image/png"];
@@ -90,6 +91,7 @@ export async function checkItems(p, remove = false) {
   await panel.getByText(title, { exact: true }).click();
   assert.equal(await panel.getByRole("textbox", { name: "Note", exact: true }).inputValue(), text);
   if (remove) {
+    await checkDeleteReview(panel, "Delete note");
     await click("Delete note");
     await click("Confirm delete");
     await p.visible("No notes yet");
