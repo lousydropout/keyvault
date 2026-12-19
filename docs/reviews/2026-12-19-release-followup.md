@@ -445,3 +445,16 @@ On Linux, the clean rebuild at `30d1257` matched the extracted package source `a
 All 12 combinations passed. Each browser tested each simulated primary with zero, one and two backups across 12 revisions. The checks included independent checkpoint restores, encrypted connections, deep verification, edited notes and normalized icons. The browser tests rejected an unknown structured transfer without silently importing its compatibility CSV. These results do not establish live service authorization or availability.
 
 The protection script from `cfa0748` passed against this same ZIP in Chrome and Brave. Interrupted processes were rerun before counting results. Repeat affected scenarios after the next UX integration.
+
+## Wallet regression checks on f9aafa5
+
+On Linux, use a fresh archive of `f9aafa5` and `bun install --frozen-lockfile`. Run sequentially with disposable Chromium profiles. The [integrated build record](2026-12-19-candidate.md#integrated-build-f9aafa5) identifies the ZIP used for the first check. The Hardhat commands build the local test variant and use loopback contracts.
+
+| Procedure | Expected and observed result |
+| --- | --- |
+| Set KEYVAULT_DIST to the extracted ZIP and run `node frontend/test/e2e/wallet-networks.mjs` | Passed. Retried after discovery failure, skipped disabled networks, rejected divergent history and preserved pending data through a simulated S3 move. |
+| `bun run test:wallet-race` | Passed. Independent edits converged without duplicate uploads. All 12 same-login scenarios passed, including ties, deletion order, unrelated pending edits and fresh restore. |
+| `bun run test:wallet-backups` | Passed. Three simulated GitHub backups preserved all pending changes without wallet writes. One explicit Hardhat publication confirmed three revisions on both profiles. A stale push at the 999-file limit retained the pending login. Later edits copied successfully and disconnect left remote files intact. |
+| `bun run test:wallet-recovery` | Passed on local Anvil. Rejection retained the frozen batch. A mismatched receipt and unrelated transaction hash retired neither edit. Recovery verified the saved hash without the website, preserved the newer edit and avoided a duplicate submission. |
+
+No live chain or GitHub accounts were involved in these runs.
