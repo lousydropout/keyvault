@@ -1,4 +1,5 @@
 /** @jsxImportSource @solidjs/web */
+import { revealError } from "./panelFocus";
 import { createSignal, onCleanup } from "solid-js";
 import { createActor } from "xstate";
 import { createWorkflow } from "./solidActor";
@@ -35,11 +36,14 @@ export function QrScanner(props: Props) {
     return mode === "idle" ? "" : messages[mode];
   };
   const [error, setError] = createSignal("");
+  let source: keyof typeof messages;
+  const triggers: Partial<Record<keyof typeof messages, HTMLButtonElement>> = {};
   let active: AbortController | undefined;
   onCleanup(() => active?.abort());
 
   function start(mode: keyof typeof messages) {
     active?.abort();
+    source = mode;
     const controller = active = new AbortController();
     setError("");
     transition({ type: mode });
@@ -110,9 +114,9 @@ export function QrScanner(props: Props) {
     </> : <>
       <p class="hint">Scan one QR locally. Share only the setup tab. Capture stops on detection or after 45 seconds.</p>
       <div class="flex flex-wrap gap-2">
-        <Button variant="outline" type="button" onClick={() => scan(false)}><Icon name="monitor" size={15}/>Scan tab</Button>
-        <Button variant="outline" type="button" onClick={() => scan(true)}><Icon name="camera" size={15}/>Camera</Button>
-        <Button variant="outline" type="button" onClick={() => file.click()}><Icon name="image" size={15}/>QR image</Button>
+        <Button variant="outline" type="button" ref={el => { triggers.display = el; }} onClick={() => scan(false)}><Icon name="monitor" size={15}/>Scan tab</Button>
+        <Button variant="outline" type="button" ref={el => { triggers.camera = el; }} onClick={() => scan(true)}><Icon name="camera" size={15}/>Camera</Button>
+        <Button variant="outline" type="button" ref={el => { triggers.image = el; }} onClick={() => file.click()}><Icon name="image" size={15}/>QR image</Button>
       </div>
       <input type="file" hidden ref={node => { file = node; }} aria-label="Choose QR image" accept="image/png,image/jpeg,image/webp,image/gif"
         onChange={event => {
@@ -121,6 +125,6 @@ export function QrScanner(props: Props) {
           if (image) void load(image);
         }} />
     </>}
-    {error() && <p role="alert">{error()}</p>}
+    {error() && <p role="alert" ref={message => revealError(message, () => triggers[source])}>{error()}</p>}
   </div>;
 }

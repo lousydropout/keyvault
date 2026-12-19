@@ -240,7 +240,7 @@ export function VaultGate(props: { dashboard: (logout: () => Promise<void>) => J
       <Button disabled={busy()} type="submit">{device() ? <Icon name="unlock" size={16} /> : <Icon name="lock" size={16} />}{busy() ? "Working…" : device() ? "Continue without passphrase" : creating ? "Encrypt local vault" : changing ? "Reset passphrase" : "Unlock"}</Button>
       {approval && <div class="row">
         <Button type="button" variant="ghost" onClick={() => approval.cancel(true)}>Use browser instead</Button>
-        <Button type="button" variant="outline" onClick={() => approval.cancel(false)}>Deny</Button>
+        <Button type="button" variant="outline" class="shrink-0 whitespace-nowrap scroll-mb-1" onClick={() => approval.cancel(false)}>Deny</Button>
       </div>}
       {!approval && !creating && <Button type="button" variant="outline" disabled={busy()} onClick={() => {
         setCode(changing ? "" : newRecoveryCode()); send({ type: changing ? "BACK" : "RECOVER" });
