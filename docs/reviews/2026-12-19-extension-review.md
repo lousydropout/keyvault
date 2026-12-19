@@ -65,3 +65,15 @@ These Linux checks use the [integrated artifact](2026-12-19-candidate.md#integra
 The [replacement disposition by finding](0.7.0-security-final.md#replacement-disposition-by-finding) maps KV-01 through KV-12 to fixes, mitigations and test scope. The [focused evidence](0.7.0-security-final.md#reproduction-and-results) records 28 browser runs and 395 source tests. These overlap other runs in this review and should not be summed. KV-06 remains a development dependency advisory with a tested mitigation. Live rehearsals and the remaining compatibility variants were explicitly deferred.
 
 The [replacement package](2026-12-19-candidate.md#replacement-build-f09d390) passed CI and local signature verification. [Automated scans](2026-12-19-release-followup.md#replacement-accessibility-scans-in-chrome-and-brave) missed a [transient overlap](2026-12-19-release-followup.md#rapid-repeat-protection-change-on-f09d390) observed in a separate rapid protection edit. Keep submission on hold until the affected walkthrough and release checks are repeated.
+
+## Follow-up after the signed f09d390 build
+
+The signed build is superseded. Use the following evidence to identify which checks to repeat on the next upload candidate. Each result applies to the build named in its linked procedure.
+
+| Area | Observed result | Required repeat on the replacement |
+| --- | --- | --- |
+| Protection, export and Fill | [Keyboard and speech checks](0.7.0-adf-final.md) covered repeat edits, wrong passphrases and Fill feedback. [Integrated checks](2026-12-19-release-followup.md#combined-de56fb1-checks) exercised the fixes together. | Repeat protection, import, sensitive export and login Fill. Check the setup mismatch and both CSV error states at narrow widths. |
+| Wallet and connection transfer | [Chrome and Brave on f9b3cee](2026-12-19-release-followup.md#f9b3cee-browser-and-wallet-recheck) preserved the primary when secondary access was denied. Connection checks made zero remote writes. Wallet contrast automation has incomplete results. | Repeat simulated wallet and connection flows using the packaged extension and matching local wallet site. |
+| Backup management | [Three browsers on c835857](2026-12-19-release-followup.md#backup-target-size-correction) passed focus and hit testing for both copies. [Illustration review](0.7.0-docs-final.md) found the guide and Store images still usable. | Repeat the two-copy keyboard and accessibility checks on the final ZIP. Check changed screens against the guide and listing. |
+
+Do not carry the earlier signature or CI digest forward to a different package. Record the exact replacement files and their source in the [candidate record](2026-12-19-candidate.md).
