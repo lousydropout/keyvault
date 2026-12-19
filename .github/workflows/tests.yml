@@ -109,6 +109,7 @@ jobs:
           node frontend/test/e2e/github-vault.mjs --cloud-items
           node frontend/test/e2e/cloud-storage.mjs
           node frontend/test/e2e/browser-import.mjs
+          node frontend/test/e2e/hotp-panels.mjs
           node frontend/test/e2e/automatic-sync.mjs --packaged
       - name: Check independent edits, device authorization and replacement authenticator enrollment
         id: independent
