@@ -18,6 +18,7 @@ const profiles = [],
   writes = [];
 const device = process.env.GITHUB_TEST_DEVICE === "1";
 let polls = 0, codes = 0;
+let heldReply;
 const setupToken = "synthetic-one-time";
 const repoToken = "synthetic-repo-token";
 const otp = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
@@ -166,6 +167,10 @@ async function routeGitHub(route) {
     staged = undefined;
     writes.push(Buffer.from(file.content, "base64").toString());
     versions.push(new Map(parts));
+    if (heldReply) {
+      await heldReply;
+      return route.abort();
+    }
     return send({ object: { sha: tip() } });
   }
   throw Error("Unexpected route " + action);
@@ -856,8 +861,25 @@ async function runVaultScenario() {
     await a.panel.locator("#URL").fill("https://alternate.test");
     await a.panel.locator("#username").fill("other-login");
     await a.panel.locator("#password-input").fill("second-synthetic");
-    await a.click("Add credential");
-    await waitForWrites(3);
+    // The provider commits, but never acknowledges the automatic upload.
+    let drop;
+    heldReply = new Promise(resolve => { drop = resolve; });
+    try {
+      await a.click("Add credential");
+      await waitForWrites(3);
+      await a.click("Sync");
+      await a.button("Sync now").waitFor();
+      assert(await a.button("Sync now").isDisabled());
+    } finally {
+      drop();
+      heldReply = undefined;
+    }
+    await a.visible("Sync paused");
+    await a.click("Sync now");
+    await a.visible("Verified on GitHub");
+    assert.equal(writes.length, 3);
+    console.log("PASS B08 manual sync disabled mid-upload and lost reply recovered without another write");
+    await a.click("Vault");
     const b = await restore(backup);
     // Both profiles start at the same revision. Disconnect before either edit.
     async function edit(p, site, value) {

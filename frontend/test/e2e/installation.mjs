@@ -35,6 +35,22 @@ try {
     await page.goto("chrome-extension://" + id + "/" + info.panel.path);
     await page.getByRole("heading", { name: "Protect this browser" }).waitFor();
     await page.getByText("v" + manifest.version, { exact: true }).waitFor();
+    // A normal tab alone cannot prove that the browser can host the panel.
+    // Trigger the native API from a test-only user gesture on the extension page.
+    await page.evaluate(async () => {
+      const { id: windowId } = await chrome.windows.getCurrent();
+      const trigger = document.createElement("button");
+      trigger.id = "open-test-panel";
+      trigger.textContent = "Open test panel";
+      trigger.onclick = () => { window.opened = chrome.sidePanel.open({ windowId }); };
+      document.body.prepend(trigger);
+    });
+    await page.locator("#open-test-panel").click();
+    await page.evaluate(() => window.opened);
+    await page.waitForFunction(async () => {
+      const panels = await chrome.runtime.getContexts({ contextTypes: ["SIDE_PANEL"] });
+      return panels.some(panel => panel.documentUrl === location.href && !panel.incognito);
+    });
   }
   console.log("PASS A01 version, toolbar configuration, setup page and independent profile storage");
 } finally {

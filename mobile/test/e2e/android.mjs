@@ -94,7 +94,16 @@ try {
   const target = (args, options) => run(adb, ['-t', transport, ...args], { timeout: 60000, ...options })
   const shell = (...args) => target(['shell', ...args])
   assert.equal(shell('getprop', 'ro.boot.qemu.avd_name'), avd)
-  shell('input', 'keyevent', '82')
+  // sys.boot_completed can precede the initial keyguard animation. Dismiss
+  // the throwaway emulator's empty lock screen before provisioning its PIN.
+  shell('input', 'keyevent', 'KEYCODE_WAKEUP')
+  shell('wm', 'dismiss-keyguard')
+  shell('input', 'keyevent', 'KEYCODE_HOME')
+  const homeDeadline = Date.now() + 30000
+  while (!/mCurrentFocus=.*launcher/i.test(shell('dumpsys', 'window'))) {
+    assert.ok(Date.now() < homeDeadline, 'Emulator did not reach the home screen before PIN setup')
+    await sleep(500)
+  }
   assert.match(shell('locksettings', 'set-pin', '827514'), /Pin set/i)
   shell('settings', 'put', 'system', 'screen_off_timeout', '3600000')
   for (const setting of [
