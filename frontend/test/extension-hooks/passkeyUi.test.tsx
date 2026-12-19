@@ -145,7 +145,7 @@ async function connectPanel(active = vi.fn().mockResolvedValue(origin)) {
   const addListener = vi.fn(), disconnect = vi.fn();
   const postMessage = vi.fn();
   const connect = vi.fn(() => ({ postMessage, onMessage: { addListener }, onDisconnect: { addListener: vi.fn() }, disconnect }));
-  vi.stubGlobal("chrome", { ...chrome, tabs: { connect, query: async () => [{ id: 7 }], sendMessage: active } });
+  vi.stubGlobal("chrome", { ...chrome, permissions: { getAll: async () => ({ origins: ["https://*/*"] }) }, tabs: { connect, query: async () => [{ id: 7 }], sendMessage: active } });
   renderSolid(() => PasskeyControl({ tabId: 7, origin, automatic: false }));
   await screen.findByText("Use passkeys on this tab");
   expect(connect).not.toHaveBeenCalled();
