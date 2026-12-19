@@ -128,4 +128,4 @@ Both scenarios passed in Chromium and Brave on the extracted 9d12419 package.
 
 ### D08 · Moving the target tab during Fill
 
-Chromium and Brave passed this case on the extracted 9d12419 package with `node frontend/test/e2e/login-fill.mjs`. Pause field discovery, move the intended tab to another window and activate a different tab on the same origin in the original window. After discovery resumes, neither password field receives a value and the panel sends no password. Move the original tab back and explicitly request Fill again. Only that new request delivers the password.
+Google Chrome, Chromium and Brave each passed all 14 Fill and permission checks on the extracted 9d12419 package with `node frontend/test/e2e/login-fill.mjs`. Pause field discovery, move the intended tab to another window and activate a different tab on the same origin in the original window. After discovery resumes, neither password field receives a value and the panel sends no password. Move the original tab back and explicitly request Fill again. Only that new request delivers the password.
