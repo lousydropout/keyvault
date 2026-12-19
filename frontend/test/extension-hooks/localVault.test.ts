@@ -392,3 +392,18 @@ it("keeps the old header and protected data on a failed rotation or reset", asyn
   await unlockVault("unlock", password);
   expect(await reveal("pendingCreds", local.pendingCreds)).toBe("original");
 }, 15000);
+
+it.each(["lock", "reopen"])("withholds a prepared download after %s during export", async action => {
+  await create("device");
+  const download = vi.fn();
+  const release = vi.fn();
+  const prepare = vi.fn(async () => {
+    closeVault();
+    if (action === "reopen") expect(await resumeVault()).toBe("open");
+    return release;
+  });
+  await expect(exportSensitive(sessionId(), { deviceConfirmed: true }, download, prepare)).rejects.toThrow("Vault session ended");
+  expect(prepare).toHaveBeenCalledOnce();
+  expect(download).not.toHaveBeenCalled();
+  expect(release).not.toHaveBeenCalled();
+});
