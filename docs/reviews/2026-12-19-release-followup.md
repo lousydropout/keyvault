@@ -416,3 +416,15 @@ Local tests on the revised source passed 854 extension unit cases and 359 mounte
 Merged db3cd97 into [c02ebc7](https://github.com/lousydropout/keyvault/commit/c02ebc7). On Linux, extract a clean Git archive, run `bun install --frozen-lockfile`, then `bun run package:chrome` in browser-extension. The unsigned ZIP digest was `27b16601eddd9a0ecfb1c2a7121807797a8cfc429d781ed49274e820830e208f`. Applying the [branch packaging procedure](0.7.0-authentication.md) to the same build reproduced its earlier digest. All 23 runtime files were identical across the two ZIPs. The updated packager normalizes file permissions.
 
 All 857 extension unit tests passed locally. Set `KEYVAULT_DIST` to the extracted directory and run `node frontend/test/e2e/passkey-popup.mjs` and `node frontend/test/e2e/hotp-panels.mjs` in Chromium. Both passed on disposable profiles. Revoking access before approval prevented delivery. Two panels advanced HOTP once and interrupting generation with a lock preserved the next counter for retry. This intermediate artifact has no release signature. Rerun on the combined package.
+
+## Combined integration trial before signing
+
+On Linux, combine main at `154dae6` with security `19a7abc`, wallet `5e2d4ea`, storage `117e82a` and UX `9839f9f` in that order. Keep both startPage and onCleanup in the login form and retain extensionId in authenticators.mjs. Extract the combined tree into an empty directory, install with `bun install --frozen-lockfile`, then run `bun run package:chrome` in browser-extension. The trial ZIP SHA-256 was `85138566acd53adae1b159da62086bb4dbc1e1e10d7c95a12be79a11d9569acd`.
+
+From the root, `bun run test:browser-extension`, `bun run test:extension-hooks` and `bun run test:frontend` passed 867, 379 and 206 tests respectively. With KEYVAULT_DIST pointing to the extracted ZIP, run the following in Chromium with synthetic data.
+
+- `node frontend/test/e2e/cloud-storage.mjs --s3-backup --grouped` detected a missing original behind an intact group and retried without writing to the simulated provider.
+- `node frontend/test/e2e/browser-import.mjs` cancelled a batch on navigation, preserved other-panel edits and rejected stale imports.
+- `node frontend/test/e2e/hotp-panels.mjs` issued one code across simultaneous requests and preserved the next counter on lock.
+
+The [Chrome and Brave walkthrough](0.7.0-ux.md) records the separate UX build and includes screenshots and recordings. Repeat affected checks after integration. This trial used an unsigned build and no live provider accounts.
