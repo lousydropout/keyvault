@@ -12,7 +12,7 @@ import { backUp, type Primary } from "../github/storage";
 import type { StorageSetter } from "../hooks/useBrowserStore";
 import type { Keys } from "../sync/browserSync";
 import { sessionExpired, sessionId } from "../utils/localVault";
-import { StorageError } from "./types";
+import { locationLabel, StorageError } from "./types";
 import { currentReport, lastCheck, locations, problem, runVerification, type Schedule, type VerificationState } from "./verification";
 
 const select = "rounded-lg border border-input bg-background p-2 w-full text-sm";
@@ -143,7 +143,7 @@ function CheckForm(props: Props) {
       {targets().map(({ repo, checked }, i) => {
         const stamp = lastCheck(props.state, props.config, repo);
         return <div class="border-t pt-2">
-          <p class="break-all font-medium text-foreground">{i ? "Backup" : "Primary"} · {names()[i]}</p>
+          <p class="break-all font-medium text-foreground">{locationLabel(i, targets().length - 1)} · {names()[i]}</p>
           <p>Last verified · {new Date(Math.max(checked, stamp?.verified ?? 0)).toLocaleString()}</p>
           <p>Full read · {stamp?.deep ? new Date(stamp.deep).toLocaleString() : "Never"}</p>
           {stamp?.recovery && <p>Recovery rehearsal · {new Date(stamp.recovery).toLocaleString()}</p>}

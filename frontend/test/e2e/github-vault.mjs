@@ -809,6 +809,56 @@ async function interruptedMigration() {
   console.log("PASS B12 0.5.0 migration survived interrupted branch update and lost reply with one published commit");
 }
 
+async function checkBackupControls(panel, copy) {
+  const session = await panel.context().newCDPSession(panel);
+  const tree = async () => (await session.send("Accessibility.getFullAXTree")).nodes.filter(node => !node.ignored);
+  const descriptions = (nodes, name) => nodes.filter(node => node.name?.value === name &&
+    ["button", "DisclosureTriangle"].includes(node.role?.value)).map(node => node.description?.value);
+  const size = panel.viewportSize();
+  try {
+    await panel.setViewportSize({ width: 280, height: 560 });
+    const nodes = await tree();
+    const first = "S3 Backup 1 https://objects.example.test/bucket/vault Up to date";
+    const second = "S3 Backup 2 https://secondary.example.test/bucket/vault Needs attention";
+    for (const name of ["Back up now", "Manage backup"])
+      assert.deepEqual(descriptions(nodes, name), [first, second]);
+    const card = copy("Second S3");
+    const trigger = card.getByRole("button", { name: "Remove backup", exact: true });
+    const cancel = card.getByRole("button", { name: "Cancel", exact: true });
+    const stop = card.getByRole("button", { name: "Stop backing up", exact: true });
+    const focused = async locator => {
+      await locator.waitFor();
+      assert(await locator.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return el === document.activeElement && rect.top >= 0 && rect.bottom <= innerHeight &&
+          el.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+      }), "Expected visible keyboard focus on the backup action");
+    };
+    await card.getByText("Manage backup", { exact: true }).press("Enter");
+    await trigger.press("Enter");
+    await focused(cancel);
+    const review = await tree();
+    for (const name of ["Cancel", "Stop backing up"]) {
+      const [description] = descriptions(review, name);
+      assert(description?.startsWith(second + " Stop updates from this browser"));
+      assert(description.endsWith("Files already uploaded stay in place."));
+    }
+    await panel.keyboard.press("Tab");
+    await focused(stop);
+    await panel.keyboard.press("Escape");
+    await focused(trigger);
+    await panel.keyboard.press("Enter");
+    await focused(cancel);
+    await panel.keyboard.press("Space");
+    await focused(trigger);
+    await card.getByText("Manage backup", { exact: true }).press("Enter");
+    console.log("PASS C03 C04 numbered S3 destinations and status, warning, Cancel focus, Escape and return");
+  } finally {
+    await session.detach();
+    await panel.setViewportSize(size);
+  }
+}
+
 async function runVaultScenario() {
   if (process.argv.includes("--wallet-compat")) {
     const { walletCompatibility } = await import("./wallet-compat.mjs");
@@ -1130,6 +1180,7 @@ async function runVaultScenario() {
     await copy("Second S3").getByText("Needs attention").waitFor();
     await copy("S3").getByText(/Revision 1/).waitFor();
     await visible("Verified on GitHub");
+    if (process.argv.includes("--backups")) await checkBackupControls(panel, copy);
     await preview(panel, "additional-backups");
     state.secondaryOffline = false;
     await action("Second S3", "Back up now");
@@ -1264,6 +1315,8 @@ async function runVaultScenario() {
     });
     await action("Second S3", "Stop backing up");
     await copy("Second S3").waitFor({ state: "detached" });
+    assert(await a.button("Add S3 backup").evaluate(el => document.activeElement === el));
+    await panel.getByRole("article", { name: "S3 Backup", exact: true }).waitFor();
     await click("Vault");
     await expandLogin(panel, "demo.test");
     await click("Edit login");

@@ -19,7 +19,7 @@ import { bucket } from "./s3";
 import { StorageError, type CloudAccess, type Destination } from "./types";
 
 type AccessProps = {
-  kind: Destination["kind"]; target?: Destination; label: string; disabled?: boolean;
+  kind: Destination["kind"]; target?: Destination; label: string; disabled?: boolean; describedBy?: string;
   onConnect: (destination: Destination, access: CloudAccess, active: () => boolean) => Promise<void>;
 };
 
@@ -73,7 +73,7 @@ export function CloudAccessForm(props: AccessProps) {
       <SecretInput id="cloud-session" name="session" label="Session token (temporary keys only)" disabled={busy()}/>
     <p class="hint">Access settings are protected locally. Your provider can see file sizes and update times.</p>
     {error() && <p role="alert">{error()}</p>}
-    <Button class="w-full" type="submit" disabled={busy() || props.disabled}>{busy() ? "Checking storage…" : props.label}</Button>
+    <Button class="w-full" type="submit" aria-describedby={props.describedBy} disabled={busy() || props.disabled}>{busy() ? "Checking storage…" : props.label}</Button>
   </form>;
 }
 

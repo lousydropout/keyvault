@@ -1,4 +1,6 @@
 /** @jsxImportSource @solidjs/web */
+import { createUniqueId } from "solid-js";
+import { locationLabel } from "../storage/types";
 import { categories, statuses, titles, type Report, type Result } from "../../../shared/backupHealth";
 import { problem } from "../storage/verification";
 import { Button, Icon } from "./controls.solid";
@@ -31,7 +33,8 @@ export function VerificationResult({ report, time, retry, names, deepWarnings = 
   const { results, mode, pending, localBehind } = report;
   const ok = !pending && !localBehind && !results.some(problem) && !deepWarnings.some(Boolean);
   const multiple = results.length > 1;
-  const label = (i: number) => !i ? "Primary" : results.length === 2 ? "Backup" : "Backup " + i;
+  const label = (i: number) => locationLabel(i, results.length - 1);
+  const prefix = createUniqueId();
   return <section aria-label="Verification results" class="rounded-lg bg-background p-3 space-y-3 min-w-0">
     <div role="status" class="space-y-1">
       <h3 class={"flex items-center gap-2 font-medium " + (ok ? "text-emerald-300" : "text-amber-300")}>
@@ -47,13 +50,15 @@ export function VerificationResult({ report, time, retry, names, deepWarnings = 
     {results.map((row, i) => {
       const unresolved = deepWarnings[i] && !problem(row);
       if (!problem(row) && !unresolved) return null;
+      const id = prefix + "-" + i;
       return <div class="text-sm space-y-1 border-t pt-2">
-        <p class="font-medium text-amber-300">{row.provider} · {unresolved ? "Full check needed" : issue(row, results[0].revision)}</p>
-        {names?.[i] && <p class="hint break-all">{names[i]}</p>}
+        <p id={id} class="font-medium text-amber-300">{row.provider}{results.length > 2 ? " " + label(i) : ""} · {unresolved ? "Full check needed" : issue(row, results[0].revision)}</p>
+        {names?.[i] && <p id={id + "-destination"} class="hint break-all">{names[i]}</p>}
         <p class="hint">{unresolved ? "The previous full read failed. Run deep verification again." :
           row.degraded ? "The history was readable, but some files need repair. Check Sync before making changes." : advice[row.status]}</p>
         {retry && i > 0 && row.status === "behind" && !row.degraded &&
-          <Button size="sm" variant="secondary" class="w-full" onClick={() => retry(i)}>Back up now</Button>}
+          <Button aria-describedby={names?.[i] ? id + " " + id + "-destination" : id}
+            size="sm" variant="secondary" class="w-full" onClick={() => retry(i)}>Back up now</Button>}
       </div>;
     })}
     <div class="overflow-x-auto">

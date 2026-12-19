@@ -2,6 +2,9 @@ export type Bucket = { kind: "s3"; url: string; region: string };
 export type Drive = { kind: "drive"; account: string };
 export type Destination = Bucket | Drive;
 export const providerName = (target?: Destination) => target?.kind === "s3" ? "S3" : target ? "Google Drive" : "GitHub";
+// Positions follow the verification table: primary first, then backups in configuration order.
+export const locationLabel = (index: number, backups: number) =>
+  index === 0 ? "Primary" : backups === 1 ? "Backup" : "Backup " + index;
 export type S3Access = { kind: "s3"; id: string; secret: string; session?: string };
 export type DriveAccess = { kind: "drive"; token?: string };
 export type CloudAccess = S3Access | DriveAccess;
