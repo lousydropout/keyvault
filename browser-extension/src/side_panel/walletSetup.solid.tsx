@@ -98,6 +98,15 @@ function KeySetup(props: { wallet: string }) {
   const incomplete = () => !!result()?.errors.length && !accounts().length;
   const importing = () => state().matches("restore") || state().matches("import");
 
+  // Back remounts the original action in either the account or the fresh-key view.
+  let returningFromImport = false;
+  function importAction(button: HTMLButtonElement) {
+    if (!returningFromImport) return;
+    returningFromImport = false;
+    queueMicrotask(() => {
+      if (button.isConnected && document.activeElement === document.body) button.focus();
+    });
+  }
 
   async function discover() {
     if (!active() || !transition({ type: "DISCOVER" })) return;
@@ -171,7 +180,7 @@ function KeySetup(props: { wallet: string }) {
           !enabled().has(chain.chainId) ? "Off" : chain.numEntries === 1 ? "1 entry" : chain.numEntries + " entries"}</span>
       </div>}</For>
       <p>Using {source()?.chainName}</p>
-      <Button onClick={() => transition({ type: "IMPORT" })}>Import vault backup</Button>
+      <Button ref={importAction} onClick={() => transition({ type: "IMPORT" })}>Import vault backup</Button>
       <Button variant="outline" onClick={() => transition({ type: "RESET" })}>Reset account</Button>
     </Show>
     <Show when={state().matches("fresh") || state().matches("reset")}>
@@ -189,7 +198,7 @@ function KeySetup(props: { wallet: string }) {
           <SensitiveExport download={() => download(key, "format" in key ? "keyvault_backup.json" : "encryption_key.json")} />}
         <Button disabled={busy()} onClick={() => save("finish")}>Done with setup</Button>
       </>}</Show>
-      {state().matches("fresh") && <Button variant="outline" disabled={busy()} onClick={() => {
+      {state().matches("fresh") && <Button ref={importAction} variant="outline" disabled={busy()} onClick={() => {
         setError("");
         transition({ type: "IMPORT" });
       }}>Import existing backup</Button>}
@@ -216,6 +225,7 @@ function KeySetup(props: { wallet: string }) {
       </form>
       <Button variant="ghost" disabled={busy()} onClick={() => {
         setError("");
+        returningFromImport = true;
         transition({ type: "BACK" });
       }}>← Back</Button>
     </Show>
