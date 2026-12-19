@@ -1,3 +1,4 @@
+import { decode, watchStore } from "@/utils/watchStore";
 import { protect, protectedField, reveal, saveVaultData, sessionId } from "@/utils/localVault";
 import { SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 import browser from "webextension-polyfill";
@@ -5,13 +6,6 @@ import { logger } from "@/utils/logger";
 
 export type StorageSetter<T> = (action: SetStateAction<T>) => Promise<void>;
 type StoreResult<T, V = T> = [V, StorageSetter<T>, boolean, Error | null];
-
-function decode<T>(stored: unknown, fallback: T): T {
-  if (stored === undefined) return fallback;
-  if (typeof stored !== "string") return stored as T;
-  try { return JSON.parse(stored) as T; }
-  catch { return stored as T; }
-}
 
 /**
  * Persist before acknowledging writes. Hook writers share an origin-scoped Web
@@ -38,42 +32,22 @@ export const useStoreSelection = <T, V>(
   useEffect(() => {
     active.current = identity;
     if (!select) return;
-    let disposed = false;
-    let revision = 0;
-    const read = async (stored: unknown) => {
-      const id = ++revision;
-      try {
-        const raw = secure ? await reveal(key, stored) : stored;
-        if (disposed || id !== revision || session !== sessionId()) return;
-        setValue(select(decode(raw, fallback.current)));
-        setHasLoaded(true);
-        setError(null);
-      } catch {
-        if (disposed || id !== revision) return;
-        setValue(undefined);
-        setHasLoaded(false);
-        setError(new Error("Unable to authenticate stored data"));
-      }
-    };
     setHasLoaded(false);
     setError(null);
-    const listener = (changes: Record<string, browser.Storage.StorageChange>, name: string) => {
-      if (name !== area || !Object.prototype.hasOwnProperty.call(changes, key)) return;
-      void read(changes[key].newValue);
-    };
-    browser.storage.onChanged.addListener(listener);
-    storage.get([key]).then((result) => {
-      if (disposed) return;
-      if (!revision) void read(result[key]);
-    }).catch((cause: unknown) => {
-      if (!disposed) setError(cause instanceof Error ? cause : new Error("Unable to read local storage"));
-    });
+    const stop = watchStore(area, key, () => fallback.current, select, next => {
+      setValue(next);
+      setHasLoaded(true);
+      setError(null);
+    }, reason => {
+      setValue(undefined);
+      setHasLoaded(false);
+      setError(reason);
+    }, session);
     return () => {
-      disposed = true;
       active.current = null;
-      browser.storage.onChanged.removeListener(listener);
+      stop();
     };
-  }, [area, identity, key, storage, secure, session, select]);
+  }, [area, identity, key, session, select]);
 
   const setStoredValue = useCallback<StorageSetter<T>>((action) => {
     const defaultSnapshot = fallback.current;

@@ -6,11 +6,11 @@ import { buttonVariants } from "./ui/buttonVariants";
 import type { VariantProps } from "class-variance-authority";
 
 type ButtonProps = VariantProps<typeof buttonVariants> & {
-  class?: string; disabled?: boolean; type?: "button" | "submit";
+  id?: string; class?: string; disabled?: boolean; type?: "button" | "submit";
   onClick?: JSX.EventHandler<HTMLButtonElement, MouseEvent>; children: JSX.Element;
 };
 export function Button(props: ButtonProps) {
-  return <button type={props.type ?? "button"} disabled={props.disabled}
+  return <button id={props.id} type={props.type ?? "button"} disabled={props.disabled}
     class={cn(buttonVariants({ variant: props.variant, size: props.size }), props.class)}
     onClick={event => props.onClick?.(event)}>{props.children}</button>;
 }
@@ -18,6 +18,10 @@ export function Button(props: ButtonProps) {
 export const inputClass = "flex h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 
 const paths = {
+  terminal: "M4 5l7 7-7 7M13 19h7",
+  clipboard: "M9 5H5v16h14V5h-4M9 3h6v4H9ZM9 14l2 2 4-5",
+  database: "M3 6a9 3 0 1 0 18 0 9 3 0 1 0-18 0M3 6v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0",
+  logout: "M10 3H4v18h6m0-9h11m-5-5 5 5-5 5",
   down: "M6 9l6 6 6-6",
   left: "M15 6l-6 6 6 6",
   close: "M6 6l12 12M6 18 18 6",
@@ -107,14 +111,15 @@ export function SecretInput(props: {
   </div>;
 }
 
-export function CopyButton(props: { value: string | (() => Promise<string>); label: string }) {
+export function CopyButton(props: { value: string | (() => Promise<string>); label: string; text?: string }) {
   const [message, setMessage] = createSignal("");
   createEffect(message, text => {
     if (!text) return;
     const timer = setTimeout(() => setMessage(""), 1800);
     return () => clearTimeout(timer);
   });
-  return <button type="button" class="icon-button relative" aria-label={props.label} title={props.label}
+  return <button type="button" class={props.text ? "text-action shrink-0 flex items-center gap-1 py-2" : "icon-button relative"}
+    aria-label={props.label} title={props.label}
     disabled={!props.value} onClick={async event => {
       const button = event.currentTarget;
       const source = props.value;
@@ -127,6 +132,7 @@ export function CopyButton(props: { value: string | (() => Promise<string>); lab
       catch { setMessage("Copy failed"); }
     }}>
     <Icon name={message() === "Copied" ? "check" : message() ? "error" : "copy"}/>
-    <Show when={message()}><span role="status" class="absolute z-10 right-full whitespace-nowrap text-xs bg-secondary shadow-xl rounded-md px-2 py-1 text-foreground">{message()}</span></Show>
+    {props.text && <span role="status">{message() || props.text}</span>}
+    <Show when={!props.text && message()}><span role="status" class="absolute z-10 right-full whitespace-nowrap text-xs bg-secondary shadow-xl rounded-md px-2 py-1 text-foreground">{message()}</span></Show>
   </button>;
 }

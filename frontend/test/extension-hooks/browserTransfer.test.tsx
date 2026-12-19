@@ -1,10 +1,11 @@
 import { local, storage } from "./vaultFixture";
+import "./solidFixture";
 import { applyConnections, primaryField } from "@/github/storage";
 import { location } from "@/storage/objects";
 import type { CloudAccess } from "@/storage/types";
 import { fileLimit, openFile, sealFile } from "@/storage/connectionFile";
 import { incomingConnections, listConnections, readConnections, stageConnections, validateConnections, type ConnectionTransfer } from "@/storage/connectionTransfer";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { button, click, startVault } from "./panelFixture";
 import { BrowserTransfer } from "@/side_panel/BrowserTransfer";
@@ -307,7 +308,7 @@ it.each(["s3", "drive"])("requires approval before switching to a transferred %s
   expect(button("Verify and apply")).toBeDisabled();
   expect(permission).not.toHaveBeenCalled();
   permission.mockResolvedValueOnce(false);
-  act(() => approval.click());
+  fireEvent.click(approval);
   click("Verify and apply");
   await screen.findByText(/Allow access to the listed storage hosts/);
   expect(permission).toHaveBeenCalledWith({ origins: expect.arrayContaining([
@@ -326,4 +327,18 @@ it("refuses a stale or mismatched draft before any storage provider request", as
   await expect(applyConnections(keys, id, "github/42/main", () => true)).rejects.toThrow(/vault changed/);
   expect(network).not.toHaveBeenCalled();
   expect(local[primaryField]).toBeUndefined();
+});
+
+it("keeps the helper connected across settings refreshes and cancels on vault key change", async () => {
+  const live = port();
+  native.mockReturnValue(live);
+  const view = render(<BrowserTransfer vaultKey={key} />);
+  click("Browser transfer");
+  click("Send");
+  await screen.findByText("Connecting to the CLI…");
+  view.rerender(<BrowserTransfer vaultKey={key} />);
+  expect(live.disconnect).not.toHaveBeenCalled();
+  view.rerender(<BrowserTransfer vaultKey={other} />);
+  expect(live.disconnect).toHaveBeenCalledOnce();
+  expect(button("Send")).toBeEnabled();
 });

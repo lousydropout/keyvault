@@ -1,4 +1,6 @@
 import "./vaultFixture";
+import "./solidFixture";
+import { flush } from "solid-js";
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { alice, bob, click, passkey, startVault } from "./panelFixture";
@@ -146,11 +148,14 @@ it("requires explicit approval and drops the helper when the panel closes", asyn
   const port = { onMessage, onDisconnect: { addListener: vi.fn() }, postMessage: vi.fn(), disconnect: vi.fn() };
   vi.stubGlobal("chrome", { runtime: { connectNative: () => port },
     permissions: { request: async () => true, onRemoved: { addListener: vi.fn(), removeListener: vi.fn() } } });
-  const { unmount } = render(<VerifyBackups keys={keys}/>);
+  const { unmount, rerender } = render(<VerifyBackups keys={keys}/>);
   click("Verify backups");
   await act(async () => { click("Connect to CLI"); });
   const deliver = onMessage.addListener.mock.calls[0][0];
-  act(() => { deliver({ type: "listening" }); deliver({ type: "verify", mode: "deep" }); });
+  act(() => { deliver({ type: "listening" }); deliver({ type: "verify", mode: "deep" }); flush(); });
+  expect(screen.getByText("Run deep verification")).toBeEnabled();
+  rerender(<VerifyBackups keys={keys}/>);
+  expect(port.disconnect).not.toHaveBeenCalled();
   expect(screen.getByText("Run deep verification")).toBeEnabled();
   expect(port.postMessage).toHaveBeenCalledTimes(1);
   unmount();

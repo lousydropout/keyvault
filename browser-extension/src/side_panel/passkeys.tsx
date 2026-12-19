@@ -1,8 +1,6 @@
-import { modes, usePasskeyMode, type Mode } from "@/hooks/usePasskeyMode";
+import { usePasskeyMode } from "@/hooks/usePasskeyMode";
+import { mountPasskeySettings } from "./preferences.solid";
 import { mountPasskeyControl } from "./PasskeyControl.solid";
-import { SettingsGroup } from "@/components/SettingsGroup";
-import { Fingerprint } from "lucide-react";
-import { Switch } from "@/components/ui/switch";
 import { SolidScreen } from "@/components/SolidScreen";
 import { useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import { useCurrentTab } from "@/hooks/useCurrentTab";
@@ -12,33 +10,7 @@ type Props = { tabId: number; origin: string };
 export function PasskeySettings() {
   const { mode, save, error } = usePasskeyMode();
   const [popup, savePopup, ready, popupError] = useBrowserStoreLocal("passkeyPopup", true);
-  const automatic = mode === "automatic" && import.meta.env.MODE !== "firefox";
-  const detail = error || popupError ? <span role="alert">Could not save or read this setting. Try again.</span>
-    : !mode || !ready ? "Checking settings…"
-    : automatic ? <span role="status">{popup ? "Panel + popup" : "Panel only"}</span>
-    : mode === "disabled" ? "Disabled" : "Manual";
-  return <SettingsGroup title="Passkeys" icon={Fingerprint} detail={detail}>
-    <label className="field">Passkey prompts
-      <select className="w-full rounded-lg border border-input bg-background p-2 h-10"
-        value={mode ?? "disabled"} disabled={!mode && !error}
-        onChange={event => void save(event.target.value as Mode)}>
-        <option value="automatic">Automatic</option>
-        <option value="manual">Manual</option>
-        <option value="disabled">Disabled</option>
-      </select>
-    </label>
-    {automatic && <>
-      <div className="row">
-        <label htmlFor="passkey-popup" className="cursor-pointer">Show passkey requests when the panel is closed</label>
-        <Switch id="passkey-popup" checked={ready && popup} disabled={!ready}
-          onCheckedChange={value => void savePopup(value)} />
-      </div>
-      {ready && !popupError && <p className="hint">{popup
-        ? "The unlocked panel asks for approval first. With the panel closed, click the site’s passkey button to open a Keyvault popup."
-        : "Keep the panel open and unlocked for Keyvault to prompt you. With the panel closed, your browser handles passkeys."}</p>}
-    </>}
-    {mode && !automatic && <p className="hint">{modes[mode]} {mode !== "disabled" && "You approve each request."}</p>}
-  </SettingsGroup>;
+  return <SolidScreen mount={mountPasskeySettings} props={{ mode, save, popup, savePopup, ready, error: !!error || !!popupError }} />;
 }
 
 // Mounted only in an unlocked dashboard. The connection survives navigation
