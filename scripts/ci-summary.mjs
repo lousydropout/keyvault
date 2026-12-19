@@ -70,7 +70,7 @@ export function summary(reports) {
   lines.push("", `### Chromium end to end · ${label(reports.chromium?.status)}`, "",
     "Browser steps are reported separately from individual tests.", "");
   for (const [i, name] of [
-    "ZIP extraction and packaged assets",
+    "ZIP extraction and comparison of all packaged runtime files with the build",
     "Installation, isolation, locking, fill and passkey approval",
     "Sync privacy, CSV imports, exports, messaging and recovery with local or simulated services",
     "Independent edits, device authorization and authenticator enrollment",

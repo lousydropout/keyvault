@@ -83,7 +83,8 @@ jobs:
           package="packages/keyvault-chrome-$(node -p 'require("./package.json").version').zip"
           sha256sum "$package"
           unzip -q "$package" -d "$RUNNER_TEMP/keyvault-extension"
-          diff -qr dist/assets "$RUNNER_TEMP/keyvault-extension/assets"
+          # Only the two unused development favicons are omitted by the packager.
+          diff -qr --exclude=favicon.ico --exclude=vite.svg dist "$RUNNER_TEMP/keyvault-extension"
           echo "KEYVAULT_DIST=$RUNNER_TEMP/keyvault-extension" >> "$GITHUB_ENV"
       - name: Check isolation, lock and fill in disposable profiles
         id: isolation
