@@ -38,6 +38,7 @@ export async function cloudFixture(ctx, panel, errors) {
           store.set(url.pathname, data);
           if (url.pathname.endsWith("/manifest.enc")) tags.set(url.origin, '"' + (++next) + '"');
         }
+        if (state.readBarrier && req.method() === "GET") await state.readBarrier;
         const body = store.get(url.pathname);
         return route.fulfill({ status: body ? 200 : 404, body: body || "", headers: { etag: tags.get(url.origin) ?? '"empty"' } });
       }

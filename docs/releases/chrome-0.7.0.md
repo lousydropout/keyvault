@@ -2,6 +2,11 @@
 
 **Draft package prepared · Publication on hold.** Review the [candidate evidence and hashes](../reviews/2026-12-19-candidate.md). Open items below track broader publication checks. Do not assume a passing suite covers every variant.
 
+## Physical checks and deferrals
+
+- [ ] Follow the [hands-on test sheet](chrome-0.7.0-hands-on.md) for a second physical computer, screen lock, phones and hardware wallet. Record results individually. These checks remain open by owner request.
+- **Explicitly deferred by Vincent on December 19** — Live blockchain transactions. No signing, spending or live publication is needed for this release. Hardware-wallet connection and read-only checks stay open. Keep local Hardhat tests required.
+
 ## Prepare a store draft
 
 1. Use the existing item `mgdcnfdccekpbegddnhalbibogjohfoo`. In `browser-extension/packages`, run `sha256sum -c keyvault-chrome-0.7.0.sha256` and compare with the recorded hashes. Upload **keyvault-chrome-0.7.0.crx** using the registered upload key signature. Keep the matching ZIP for unpacked installs.
@@ -32,6 +37,7 @@ The release remains open until each requirement has evidence or an explicit defe
 See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#december-19-protection-checks) for development results and manual checks still needed.
 
 - [x] **A03 and D03.** Verify actual clipboard behavior in Chromium and Brave on an isolated X11 display. Lock removes controls but leaves copied values in the clipboard.
+- [x] **A06 and A11.** Close the panel while drafting a protection change. Confirm logout during a delayed GitHub acknowledgement. [Results](../reviews/2026-12-19-release-followup.md#interruptions-during-setup-logout-and-backup-checks).
 - [ ] **A01–A12, D01–D12, F01–F04.** Test upgrade, lock, timeout, restart, recovery-code rotation and logout across panels. Interrupt fill, copy, import and export by locking or navigating. Verify destination checks for subdomains, linked sites, one-time fills and extra fields. Check for unintended disclosure in previews, logs, clipboard and storage.
 - [x] Run `bun run test:protection` and `bun run test:credential-memory`. Inspect which decrypted records the unlocked panel retains. Compare observed behavior with the [credential security explanation](../papers/white-paper.md#who-can-read-a-saved-password).
 - [ ] **E01–E12, H01–H07.** Test OTP import and export, HOTP counter continuity, passkey registration and approval, browser fallback and cancellation. Verify trust withdrawal, edited ciphertext, origin restrictions and message size limits. Keep decrypted messages and key availability out of web pages.
@@ -41,6 +47,7 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 ## 3. Prove sync, backup and recovery on the candidate
 
 - [x] **B07, B10 and D05.** Restart an offline browser, exercise both edit/delete orders and both resolution choices, and compare unrelated changes across three profiles using the GitHub fixture.
+- [x] **C07.** Disable schedule controls during a manual deep check and enable them after it completes.
 - [ ] **B01–B15, C01–C16.** Live GitHub reads and writes through a test bridge and S3 primary and backup restores passed. Complete direct GitHub token authorization and remaining live combinations using isolated resources, real access grants and the packaged extension. Test each primary, supported backup combinations and recovery from each copy while the original primary is unavailable.
 - [ ] Start with empty profiles and repeat on a second device. Restore using the original key and checkpoints, then the key and encrypted connections file. Confirm the intended primary and backups, compare actual records and verify read-only recovery causes no remote writes.
 - [ ] **D13–D15, E01–E12, F05, H01–H07.** Compare passwords, mappings, OTP settings and counters, passkeys, notes, icons, contacts and message keys wherever supported. Check edits, deletion, older clients and migration. Verify wallet-only exclusions and mobile file compatibility.

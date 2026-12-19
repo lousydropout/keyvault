@@ -167,10 +167,7 @@ async function routeGitHub(route) {
     staged = undefined;
     writes.push(Buffer.from(file.content, "base64").toString());
     versions.push(new Map(parts));
-    if (heldReply) {
-      await heldReply;
-      return route.abort();
-    }
+    if (heldReply && !(await heldReply)) return route.abort();
     return send({ object: { sha: tip() } });
   }
   throw Error("Unexpected route " + action);
@@ -484,6 +481,44 @@ async function logoutAndRestore(p, backupFile = backup) {
   await visible("Verified on GitHub");
   console.log("PASS cancelled, logged out across panels, cleared both stores and restored in place without remote writes");
 }
+async function logoutDuringWrite(p) {
+  const { panel, worker, click, visible } = p;
+  await expandLogin(panel, "demo.test");
+  await panel.locator("article").filter({ hasText: "demo.test" }).getByLabel("Edit login").click();
+  await panel.locator("#username").fill("before-logout");
+  const count = writes.length;
+  let release;
+  heldReply = new Promise(resolve => { release = resolve; });
+  try {
+    await click("Update credential");
+    await waitForWrites(count + 1);
+    await click("Settings");
+    await click("Log out");
+    await click("Review logout");
+    const dialog = panel.getByRole("alertdialog");
+    await dialog.getByText(/1 pending change/).waitFor();
+    await dialog.getByRole("checkbox").check();
+    await click("Log out and clear local vault");
+    await visible("Protect this browser");
+  } finally {
+    release(true);
+    heldReply = undefined;
+  }
+  // Allow the late acknowledgement to reach the still-open document while
+  // a clean profile reads the committed record.
+  const restored = await restore(backup);
+  await expandLogin(restored.panel, "demo.test");
+  await restored.visible("before-logout");
+  await visible("Protect this browser");
+  assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get(null)), {});
+  assert.deepEqual(await worker.evaluate(() => chrome.storage.session.get(null)), {});
+  await panel.reload();
+  await visible("Protect this browser");
+  assert.equal(writes.length, count + 1);
+  assert.deepEqual(errors, []);
+  console.log("PASS A11 late GitHub acknowledgement left both stores empty and the committed edit recoverable");
+}
+
 async function editDeleteRace(a, deleteFirst, keepLocal) {
   const directory = join(temp, "offline-profile");
   let b = await restore(backup, directory);
@@ -789,8 +824,25 @@ async function runVaultScenario() {
     await click("Run quick check");
     await report.getByText(/Quick check ·/).waitFor();
     await panel.getByLabel("Check type").selectOption("deep");
-    await click("Run deep verification");
+    // Hold a real fetch at the fixture boundary while checking schedule controls.
+    const manifest = "https://objects.example.test/bucket/vault/keyvault-v1/manifest.enc";
+    let releaseRead;
+    state.readBarrier = new Promise(resolve => { releaseRead = resolve; });
+    try {
+      await Promise.all([
+        panel.waitForRequest(r => r.url() === manifest && r.method() === "GET"),
+        click("Run deep verification"),
+      ]);
+      assert(await schedule.isDisabled());
+      assert.equal(await schedule.inputValue(), "weekly");
+      assert(await panel.getByLabel("Check type").isDisabled());
+    } finally {
+      state.readBarrier = undefined;
+      releaseRead();
+    }
     await report.getByText(/Deep verification ·/).waitFor();
+    assert(await schedule.isEnabled());
+    console.log("PASS C07 schedule and check type locked during manual verification and restored on completion");
     await report.getByText("All backups match").waitFor();
     await schedule.selectOption("off");
     await click("Verify backups");
@@ -1005,6 +1057,7 @@ async function runVaultScenario() {
     assert.equal(writes.length, 5);
     assert.deepEqual(errors, []);
     console.log("PASS B09 both disconnected edits survived reconnect in both profiles and a clean restore");
+    await logoutDuringWrite(a);
     return;
   }
   await logoutAndRestore(a);

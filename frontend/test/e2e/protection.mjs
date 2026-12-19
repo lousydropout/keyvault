@@ -279,6 +279,23 @@ try {
   assert.equal(await panel.locator('[name="password"]').inputValue(), "");
   await click("Cancel");
   console.log("PASS A06 cancelled removal preserves protection and discards the draft");
+  await click("Change protection");
+  await click("No passphrase");
+  await panel.getByRole("checkbox").check();
+  await enter();
+  await panel.close();
+  panel = await context.newPage();
+  await panel.setViewportSize({ width: 360, height: 900 });
+  await panel.goto(address);
+  await settings();
+  await text("Passphrase · Hourly");
+  assert.deepEqual(await header(), firstHeader);
+  await click("Change protection");
+  await click("No passphrase");
+  assert.equal(await panel.getByRole("checkbox").isChecked(), false);
+  assert.equal(await panel.locator('[name="password"]').inputValue(), "");
+  await click("Cancel");
+  console.log("PASS A06 closing the panel abandoned the removal draft and retained hourly protection");
 
   await click("Rotate recovery code");
   await click("Show recovery code");

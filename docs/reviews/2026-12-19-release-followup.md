@@ -30,3 +30,15 @@ done
 **Passed in Chromium and Brave** using the real clipboard of a disposable X11 display. Revealing and hiding a recovery code preserved a sentinel. Explicit copy selected the correct code, username and password. Locking removed the copy control. Both browsers left the last copied password in the clipboard after lock. Use Fill when available and clear clipboard history separately. This test does not cover third-party clipboard managers or other operating systems.
 
 Run `node frontend/test/e2e/clipboard.mjs` with the same environment on Linux with xvfb-run, xauth, xclip and dbus-run-session. The script starts its own display and prints no clipboard values.
+
+## Interruptions during setup, logout and backup checks
+
+All three checks passed in Chromium and Brave with the same extracted ZIP. Use the environment above and run the commands below from the repository root. The storage tests use simulated providers.
+
+| Journey | Test | Expected and observed |
+|---|---|---|
+| A06 | `node frontend/test/e2e/protection.mjs` | Start removing a passphrase, enter the current passphrase and acknowledge the warning. Close the document before saving. Reopen in the same browser. Hourly protection and the encrypted header stayed unchanged. The passphrase field was empty and the checkbox cleared. |
+| A11 | `node frontend/test/e2e/github-vault.mjs --independent` | Hold the provider response after accepting an edit. Review logout, check the pending-change warning and confirm. Release the response. A fresh profile recovered the edit. The old profile retained no local or session entries and remained on setup after reload. Exactly one write occurred. |
+| C07 | `node frontend/test/e2e/github-vault.mjs --backups` | Delay S3 reads during a manual deep check. The weekly schedule and check type were disabled. The schedule became editable after completion and could be switched off. Both backups matched. No remote writes occurred. |
+
+The first C07 harness intercepted the same request twice. Moving the delay into the cloud fixture let the existing route handle the request once. C07 covers the manual check. Changing the schedule while an automatic check runs remains a separate variant.
