@@ -178,3 +178,11 @@ Seed synthetic cookies for the GitHub API and S3 origins. Inspect headers, URLs 
 The [GitHub client](../../browser-extension/src/github/api.ts) and [S3 transport](../../browser-extension/src/storage/http.ts) omit browser credentials and reject redirects. A provider still sees connection metadata, request paths, sizes and timing. S3 also receives an access key ID and any temporary session token. Use a trusted endpoint.
 
 Both browsers also passed the full `node frontend/test/e2e/github-vault.mjs` scenario with the same checks, including migration from signed 0.5.0 history and fresh restore after CSV import. The [extension security model](../../memory-bank/security/encryption-model.md) distinguishes profile protection, provider authorization, vault recovery and plaintext shared with websites.
+
+## Wallet and optional server requests
+
+Chromium and Brave passed `node frontend/test/e2e/automatic-sync.mjs --packaged` on the extracted 9d12419 build. Use disposable profiles, a synthetic wallet address and a test hostname intercepted by Playwright. Relay the sync endpoint to the loopback SQLite service only. Simulate blockchain responses. This exercises the release build's HTTPS URL validation without contacting a public chain or testing a production TLS deployment.
+
+An invalid URL containing a token and an unavailable server both left sync off. Enabling sync sent a signed read. Encrypted edits reached the server and appeared in a second profile after server restart. Both profiles disconnected. The test observed only eth_call for blockchain reads. Neither the wallet requests nor sync requests contained the synthetic login, password, website or local passphrase in plaintext. The sync requests omitted seeded browser cookies, referrers and HTTP Authorization headers. Request bodies included vault identifiers and proofs.
+
+The [privacy policy](../../PRIVACY.md#blockchain-and-optional-server-sync) and [store disclosures](../releases/chrome-0.7.0.md#chrome-store-permission-disclosures) now describe the wallet network calls and opt-in server. The [security model](../../memory-bank/security/encryption-model.md) distinguishes browser unlock material, the vault backup and provider access. These internal checks cover the named flows and synthetic markers. They do not establish provider retention practices.

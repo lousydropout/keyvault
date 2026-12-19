@@ -44,7 +44,7 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 - [ ] **E01–E12, H01–H07.** Test OTP import and export, HOTP counter continuity, passkey registration and approval, browser fallback and cancellation. Verify trust withdrawal, edited ciphertext, origin restrictions and message size limits. Keep decrypted messages and key availability out of web pages.
 - [x] Review the packaged manifest and [real browser permission prompts, denial and revocation](../reviews/2026-12-19-release-followup.md#replacement-permission-prompts) in Chrome and Brave. Confirm no native messaging access.
 - [x] [Check GitHub and S3 request isolation](../reviews/2026-12-19-release-followup.md#cloud-request-privacy) during simulated backups, imports and restores in Chromium and Brave.
-- [ ] Reconcile the [permission disclosures](#chrome-store-permission-disclosures), threat model, key handling and privacy policy with the observed network requests.
+- [x] [Reconcile observed wallet and server requests](../reviews/2026-12-19-release-followup.md#wallet-and-optional-server-requests) and cloud checks with the [permission disclosures](#chrome-store-permission-disclosures), threat model, key handling and privacy policy.
 - [x] Run dependency checks and triage findings. Review dependency changes, CodeQL results and secret scanning alerts. Document remediation or the rationale for any accepted residual risk.
 
 ## 3. Prove sync, backup and recovery on the candidate
@@ -100,7 +100,7 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 - **storage** keeps encrypted vault records, protected connection details, preferences and session unlock state in this browser.
 - **sidePanel** displays the vault alongside the active tab for choosing a login, reviewing requests and managing backups.
 - **idle** is optional. When screen-lock protection is enabled, Keyvault locks the vault when Chrome reports the locked state. It does not record idle or active history.
-- **Host permissions** cover GitHub API requests for private repository sync and optional access to the specific HTTPS host of a user-selected S3 bucket. Bundled top-frame scripts on permitted HTTPS sites match the current origin, inspect sign-in fields, fill chosen credentials, handle passkey requests and relay encrypted wallet updates on the wallet site. The extension does not record browsing history. Users can restrict site access in Chrome.
+- **Host permissions** cover GitHub API requests for private repository sync and optional access to the specific HTTPS host of a user-selected S3 bucket. In wallet mode the extension can query Astar and Base providers. If users enable automatic server sync, it exchanges signed requests and encrypted edits with their chosen HTTPS server. Bundled top-frame scripts on permitted HTTPS sites match the current origin, inspect sign-in fields, fill chosen credentials, handle passkey requests and relay encrypted wallet updates on the wallet site. The extension does not record browsing history. Users can restrict site access in Chrome.
 - **Remote code** — The extension bundles its executable code. Storage services provide data.
 
 - **favicon** is optional. Keyvault reads a site icon from Chrome’s cache when a user chooses a favicon, or when they save a new login for the active HTTPS site after opting in. The image and site mapping sync in the encrypted cloud vault. No request goes to the site or a third-party favicon service.

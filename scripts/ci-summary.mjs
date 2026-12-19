@@ -72,7 +72,7 @@ export function summary(reports) {
   for (const [i, name] of [
     "ZIP extraction and packaged assets",
     "Installation, isolation, locking, fill and passkey approval",
-    "Sync, exports, messaging and recovery with simulated providers",
+    "Sync privacy, CSV imports, exports, messaging and recovery with local or simulated services",
     "Independent edits, device authorization and authenticator enrollment",
   ].entries()) lines.push(`- ${label(reports.chromium?.steps?.[i])} · ${name}`);
   const unit = reports["browser-extension"], ui = reports["extension-hooks"];
