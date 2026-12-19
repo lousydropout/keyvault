@@ -26,7 +26,6 @@
     "test:github-device": "node frontend/test/e2e/github-device.mjs",
     "test:github-independent": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/github-vault.mjs --independent",
     "test:github-vault": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/github-vault.mjs",
-    "test:contacts": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/github-vault.mjs --contacts && node frontend/test/e2e/hardhat-contacts.mjs && node frontend/test/e2e/github-vault.mjs --hardhat && node frontend/test/e2e/cloud-storage.mjs && node frontend/test/e2e/github-vault.mjs --backups",
     "test:automatic-sync": "cd browser-extension && bun run local:chrome && cd .. && node frontend/test/e2e/automatic-sync.mjs",
     "test:wallet-backups": "node frontend/test/e2e/publication.mjs --hardhat-github",
     "test:wallet-race": "node frontend/test/e2e/publication.mjs --hardhat-race",

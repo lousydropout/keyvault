@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import { createSignal, lazy, Loading, onSettled, Show } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";
 import type { Hex } from "viem";
 import type { View } from "@/components/header";
 import { createField, createSelection, createWriter } from "@/components/solidStore";
@@ -12,18 +12,13 @@ import { getNumEntries } from "@/utils/getNumEntries";
 import { openLogin, type LoginSummary } from "@/utils/loginIndex";
 import { watchLoginIndex } from "@/utils/watchLoginIndex";
 import { VaultList } from "./credentials.solid";
-import { EncryptDecrypt } from "./encryptDecrypt.solid";
-import { GenerateKeypair } from "./generateKeypair.solid";
 import { LoginForm } from "./loginForm.solid";
 import type { CloudStatus } from "./logout.solid";
 import { Notes } from "./notes.solid";
-import { Detection } from "./pageMessages.solid";
 import { createChainId, createPasskeyMode, createTab } from "./panelState";
 import { PasskeyControl } from "./PasskeyControl.solid";
 import { Settings } from "./settings.solid";
 import type { WalletOptions } from "./walletSettings.solid";
-
-const ContactBook = lazy(async () => ({ default: (await import("./ContactBook.solid")).ContactBook }));
 
 type Pages = WalletOptions & {
   view: View;
@@ -69,8 +64,6 @@ function Logins(props: Pages) {
   // Hold the sealed index across navigation. Reset search, disclosure and
   // form targets whenever the active document changes.
   return <Show keyed when={identity()}>{identity => identity && <>
-    {import.meta.env.MODE !== "firefox" && origin() &&
-      <Detection id={tab()?.id} origin={origin()} navigate={props.navigate}/>}
     <VaultList tab={tab()} origin={origin()} logins={logins()} error={error()} icons={props.icons}
       manual={mode() === "manual"} add={() => props.navigate("New Credential")}
       edit={async cred => {
@@ -98,28 +91,10 @@ function EditLogin(props: Pages) {
   </Show>;
 }
 
-function PageMessages(props: Pages) {
-  const { tab, origin, identity } = createTab(true);
-  return <Show keyed when={identity()}>{identity => identity &&
-    <Detection id={tab()?.id} origin={origin()} manage github={!!props.github} blocked={props.blocked} navigate={props.navigate}/>}
-  </Show>;
-}
-
 function SecureNotes() {
   const notes = createSelection(PENDING_CREDS, [] as Cred[], rows => currentItems(rows, 4)
     .map(({ title, id, timestamp }) => ({ title, id, timestamp })).sort((a, b) => b.timestamp - a.timestamp));
   return <Notes notes={notes.value()} ready={notes.ready()} error={notes.error() ? new Error("Cannot read notes") : null} />;
-}
-
-function MessageKeys(props: Pages) {
-  const chain = createChainId();
-  const wallet = createSelection(PUBKEY, "", value => value);
-  return <GenerateKeypair github={!!props.github} wallet={wallet.value() ?? ""} chainId={chain()} navigate={props.navigate}/>;
-}
-
-function WalletMessages(props: Pages) {
-  const chain = createChainId();
-  return <Show keyed when={chain()}>{id => <EncryptDecrypt chainId={id} navigate={props.navigate}/>}</Show>;
 }
 
 export function PanelPages(props: Pages) {
@@ -129,13 +104,7 @@ export function PanelPages(props: Pages) {
       case "Settings": return <Settings {...props}/>;
       case "New Credential": return <NewLogin {...props}/>;
       case "Edit Credential": return <EditLogin {...props}/>;
-      case "Generate Keypair": return <MessageKeys {...props}/>;
-      case "Page messages": return <PageMessages {...props}/>;
-      case "Contacts": return <Loading fallback={<main class="page" role="status">Opening contacts…</main>}>
-        <ContactBook github={!!props.github} blocked={props.blocked} navigate={props.navigate}/>
-      </Loading>;
       case "Secure notes": if (props.github) return <SecureNotes/>; break;
-      case "Encrypt message": if (!props.github) return <WalletMessages {...props}/>; break;
     }
     return <Logins {...props}/>;
   }}</Show>;

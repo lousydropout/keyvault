@@ -1,11 +1,11 @@
 # Keyvault 0.7.0 release checklist
 
-**Signed candidate 889eb11 · Publication on hold.** This replaces 9d12419. Review the [candidate evidence and hashes](../reviews/2026-12-19-candidate.md). Open items below track broader publication checks. Do not assume a passing suite covers every variant.
+**Publication on hold.** Signed candidate 889eb11 includes messaging and is superseded. Do not upload it. Keep the [old hashes](../reviews/2026-12-19-candidate.md) for comparison until a new build is verified.
 
 ## Physical checks and deferrals
 
-- [ ] Follow the [hands-on test sheet](chrome-0.7.0-hands-on.md) for a second physical computer, screen lock, phones and hardware wallet. Record results individually. These checks remain open by owner request.
-- **Explicitly deferred by Vincent on December 19** — Live blockchain transactions. No signing, spending or live publication is needed for this release. Hardware-wallet connection and read-only checks stay open. Keep local Hardhat tests required.
+- Vincent deferred the [physical checks](chrome-0.7.0-hands-on.md), including second computer, screen lock, phones, camera and hardware wallet. Use isolated profiles, browser fixtures and emulators for this release.
+- **Explicitly deferred by Vincent on December 19** — Live blockchain transactions. No signing, spending or live publication is needed for this release. Keep local Hardhat tests required.
 
 ## Prepare a store draft
 
@@ -26,7 +26,7 @@ The release remains open until each requirement has evidence or an explicit defe
 
 ## 1. Close test gaps and fix confirmed bugs
 
-- [x] Map all 99 journeys in the [development test record](../reviews/2026-12-18-journeys.md). Each has at least one passing variant, including Chrome Autofill on an Android emulator. Follow up on physical devices, live providers and the remaining untested variants before sign-off.
+- [x] Map all 99 journeys in the [development test record](../reviews/2026-12-18-journeys.md). Each has at least one passing variant, including Chrome Autofill on an Android emulator. Follow up on live providers and the remaining untested variants before sign-off.
 - [ ] Record the exact test or manual procedure, build or commit, ZIP digest where applicable, platform, provider, live or simulated environment, expected and observed outcome, status and sanitized evidence. Use **passed**, **failed**, **blocked** or **untested** for each variant. Explain exclusions.
 - [ ] For every confirmed bug, reproduce it, add a failing regression test, fix the cause and rerun the test and related journeys. If automation is impractical, record a repeatable manual regression. Link the finding, fix and passing rerun. Keep sensitive details private until safe to disclose.
 - [x] Run checks on pushes and pull requests to main with read-only permissions and synthetic data. Keep direct pushes enabled. Review failures before release.
@@ -41,12 +41,12 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 - [x] **A02, C01.** [Upgrade unpacked 0.5.0 in place and download the original vault key](../reviews/2026-12-19-release-followup.md#a02-unpacked-upgrade) in Chromium and Brave. Check changed-ID isolation separately.
 - [x] **A10, F04.** [Interrupt JSON file operations](../reviews/2026-12-19-release-followup.md#a10-and-f04-interrupted-file-operations) and [check native Save and Cancel after locking](../reviews/2026-12-19-release-followup.md#a10-native-save-dialog).
 - [x] **F01, F03.** [Round-trip a login through Brave Password Manager](../reviews/2026-12-19-release-followup.md#f01-and-f03-brave-csv-round-trip) and compare the username, quoted password and note.
-- [x] **F04, same profile.** [Reject damaged JSON and restore the password, HOTP counter and passkey](../reviews/2026-12-19-release-followup.md#f04-encrypted-login-export) in Chromium and Brave. Second-device recovery remains open.
+- [x] **F04, same profile.** [Reject damaged JSON and restore the password, HOTP counter and passkey](../reviews/2026-12-19-release-followup.md#f04-encrypted-login-export) in Chromium and Brave. Physical recovery is deferred.
 - [x] **F02.** [Test overlapping CSV imports in two unlocked panels](../reviews/2026-12-19-release-followup.md#f02--overlapping-browser-imports), stale batch rejection and keeping both logins in Chromium and Brave.
 - [x] **D03, D08.** [Interrupt Copy and Fill](../reviews/2026-12-19-release-followup.md#interrupted-password-copy) during a pending login read by switching to Settings or locking. Verify explicit retry and clipboard retention on Linux Chrome, Brave and Chromium.
 - [ ] **A01–A12, D01–D12, F01–F04.** Test upgrade, lock, timeout, restart, recovery-code rotation and logout across panels. Interrupt fill, copy, import and export by locking or navigating. Verify destination checks for subdomains, linked sites, one-time fills and extra fields. Check for unintended disclosure in previews, logs, clipboard and storage.
 - [x] Run `bun run test:protection` and `bun run test:credential-memory`. Inspect which decrypted records the unlocked panel retains. Compare observed behavior with the [credential security explanation](../papers/white-paper.md#who-can-read-a-saved-password).
-- [ ] **E01–E12, H01–H07.** Test OTP import and export, HOTP counter continuity, passkey registration and approval, browser fallback and cancellation. Verify trust withdrawal, edited ciphertext, origin restrictions and message size limits. Keep decrypted messages and key availability out of web pages.
+- [ ] **E01–E12.** Test OTP import and export, HOTP counter continuity, passkey registration and approval, browser fallback and cancellation.
 - [x] Review the packaged manifest and [real browser permission prompts, denial and revocation](../reviews/2026-12-19-release-followup.md#replacement-permission-prompts) in Chrome and Brave. Confirm no native messaging access.
 - [x] [Check GitHub and S3 request isolation](../reviews/2026-12-19-release-followup.md#cloud-request-privacy) during simulated backups, imports and restores in Chromium and Brave.
 - [x] [Reconcile observed wallet and server requests](../reviews/2026-12-19-release-followup.md#wallet-and-optional-server-requests) and cloud checks with the [permission disclosures](#chrome-store-permission-disclosures), threat model, key handling and privacy policy.
@@ -60,12 +60,12 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 - [x] **B14, C05 and C15.** [Simulate denied S3 access, rollback, missing keys and damaged objects](../reviews/2026-12-19-release-followup.md#b14-and-c05--s3-reconnect-and-checkpoint-mismatch) in Chromium and Brave. Retry with the original key and intact history.
 - [x] **C07.** Disable schedule controls during a manual deep check and enable them after it completes. Switching scheduled deep verification off during an automatic check persisted through the next sync in Chromium and Brave.
 - [ ] **B01–B15, C01–C16.** Live GitHub reads and writes through a test bridge and S3 primary and backup restores passed. Complete direct GitHub token authorization and remaining live combinations using isolated resources, real access grants and the packaged extension. Test each primary, supported backup combinations and recovery from each copy while the original primary is unavailable.
-- [ ] Start with empty profiles and repeat on a second device. Restore using the original key and checkpoints, then the key and encrypted connections file. Confirm the intended primary and backups, compare actual records and verify read-only recovery causes no remote writes.
-- [ ] **D13–D15, E01–E12, F05, H01–H07.** Compare passwords, mappings, OTP settings and counters, passkeys, notes, icons, contacts and message keys wherever supported. Check edits, deletion, older clients and migration. Verify wallet-only exclusions and mobile file compatibility.
+- [ ] Start with independent empty profiles. Restore using the original key and checkpoints, then the key and encrypted connections file. Confirm the intended primary and backups, compare actual records and verify read-only recovery causes no remote writes.
+- [ ] **D13–D15, E01–E12, F05.** Compare passwords, mappings, OTP settings and counters, passkeys, notes, icons, and retained legacy records wherever supported. Check edits, deletion, older clients and migration. Verify wallet-only exclusions and mobile file compatibility.
 - [ ] Exercise outages, expired tokens, interrupted and concurrent writes, missing objects, wrong keys, tampering and rollback. Verify unaffected destinations keep working. Check that a retry converges without duplicates and a quick check preserves an unresolved deep-check warning.
 - [x] **Local Hardhat and Anvil.** [Repeat conflict, manual backup and offline publication checks](../reviews/2026-12-19-release-followup.md#local-blockchain-reruns--g01g11).
 - [x] Verify [hosted Turso staging, simulated loss of cache access, wallet rejection and lost replies](../reviews/2026-12-19-release-followup.md#hosted-staging-rejected-requests-and-lost-replies).
-- [ ] **G01–G11.** Compare [manual wallet behavior](../guide/keyvault-user-guide.md#edit-a-wallet-login-on-two-devices) with the guide. Check hardware-wallet discovery without signing.
+- [ ] **G01–G11.** Compare [manual wallet behavior](../guide/keyvault-user-guide.md#edit-a-wallet-login-on-two-devices) with the guide.
 
 ## 4. Audit usability and repeat affected tests
 
@@ -76,26 +76,24 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 - [x] [Check collapsed Settings and Sync sections](../reviews/2026-12-19-release-followup.md#settings-and-backup-warnings), active storage labels, backup status and logout safeguards. Verify that warnings remain discoverable and that [backup results](../guide/keyvault-user-guide.md#verify-backups-in-the-extension) explain what to do next.
 - [ ] Fix findings and repeat the walkthrough. Capture release screenshots and [short demonstrations](../reviews/2026-12-19-demos/backup-checks.mp4) with synthetic data. Record remaining limitations.
 
-## 5. Review the landing site, publish evidence and complete the guide
+## 5. Complete the guide
 
-- [ ] **Review the landing site.** Walk through discovery, installation, setup, recovery and support on desktop and mobile. Check accessibility, navigation, broken links, version labels, privacy and security claims against the tested extension. Record findings with page URLs and screenshots.
-- [ ] **Make [recommendations](../reviews/2026-12-19-landing.md).** Rank findings by user impact and release risk. For each recommended change, describe the problem, proposed fix and how to verify it.
-- [ ] **Implement recommendations.** Coordinate changes with the landing-site work in progress. Link each fix to its commit and verify it in the production build and deployment preview. Record before-and-after evidence and keep unresolved findings open.
+The separate **keyvault landing site** session owns site review, recommendations, implementation, the Security & Reliability page and release refresh. These are tracked outside the extension checklist.
 
-- [ ] Add a **Security & Reliability** page to the landing site. Link to the tested commit, public runs, coverage by feature, live and simulated recovery results, regression fixes, known limitations and dated internal reviews. Explain what each check demonstrates and what remains unverified. Identify any independent audit separately.
-- [x] [Review the illustrated guides](../reviews/2026-12-19-release-followup.md#illustrated-guide-review--first-pass) against the in-scope journey inventory. Updated the [README and upgrade steps](../../README.md#upgrading-an-unpacked-extension), [PDFs](../reviews/2026-12-19-release-followup.md#illustrated-guide-artifacts), [privacy policy](../../PRIVACY.md), [store listing draft](chrome-store-0.7.0.txt) and [release notes](chrome-0.7.0-notes.md). Physical walkthroughs and store submission remain separate checks.
-- [ ] Refresh the landing page after UI fixes. Verify screenshots, feature availability, storage choices, installation links, mobile layout, production build and deployment preview. Keep the preview label until the store serves the new version.
+- [ ] [Review the illustrated guides](../reviews/2026-12-19-release-followup.md#illustrated-guide-review--first-pass) against the in-scope journey inventory. Updated the [README and upgrade steps](../../README.md#upgrading-an-unpacked-extension), [PDFs](../reviews/2026-12-19-release-followup.md#illustrated-guide-artifacts), [privacy policy](../../PRIVACY.md), [store listing draft](chrome-store-0.7.0.txt) and [release notes](chrome-0.7.0-notes.md). Refresh the PDFs and store material after removing messaging.
 
 ## 6. Make the release decision
 
 **Hold publication** for unresolved credential disclosure, unauthorized actions, silent data loss, failed recovery, a blocked or untested critical journey, failing required checks or a mismatch between tested and submitted packages. Record lower-risk exceptions with their impact, workaround and follow-up.
 
 - [ ] Build from a clean commit, repeat the final internal audit and required tests, and review the evidence above. If a fix changes the package, regenerate the digest and rerun affected checks.
-- [x] Confirm version, source commit, ZIP and SHA-256 digest. Record build and verification instructions.
+- [ ] Confirm version, source commit, ZIP and SHA-256 digest. Record build and verification instructions.
 - [ ] Obtain release approval before tagging or submitting.
 - [ ] Tag the approved commit, attach the tested ZIP, digest and provenance attestation, and submit the verified CRX with identical contents to the Chrome Web Store. Verify the public install and upgrade paths before changing the website's release label.
 
 ## After 0.7.0
+
+- H01–H07 and OpenPGP messaging, contact management, key publication and page detection are deferred. Preserve existing encrypted records through sync and recovery.
 
 - Revisit Google Drive authorization and renewal before restoring Drive support.
 
@@ -109,7 +107,7 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 - **storage** keeps encrypted vault records, protected connection details, preferences and session unlock state in this browser.
 - **sidePanel** displays the vault alongside the active tab for choosing a login, reviewing requests and managing backups.
 - **idle** is optional. When screen-lock protection is enabled, Keyvault locks the vault when Chrome reports the locked state. It does not record idle or active history.
-- **Host permissions** cover the GitHub API for private repository sync and backups. Optional HTTPS access lets users connect their own S3 endpoints. In wallet mode the extension can query Astar and Base providers. If users enable automatic server sync, it exchanges signed requests and encrypted edits with their chosen HTTPS server. Bundled top-frame scripts on permitted HTTPS sites match the current origin, inspect sign-in fields, fill chosen credentials, handle passkey requests and relay encrypted wallet updates on the wallet site. On sites users explicitly enable for encrypted messages, Keyvault checks visible text locally for OpenPGP blocks while the unlocked Vault or Page messages view is open. Users select a message before decryption in the extension. Keyvault does not record browsing history. Users can restrict site access in Chrome.
+- **Host permissions** cover the GitHub API for private repository sync and backups. Optional HTTPS access lets users connect their own S3 endpoints. In wallet mode the extension can query Astar and Base providers. If users enable automatic server sync, it exchanges signed requests and encrypted edits with their chosen HTTPS server. Bundled top-frame scripts on permitted HTTPS sites match the current origin, inspect sign-in fields, fill chosen credentials, handle passkey requests and relay encrypted wallet updates on the wallet site. Keyvault does not record browsing history. Users can restrict site access in Chrome.
 - **Remote code** — The extension bundles its executable code. Storage services provide data.
 
 - **favicon** is optional. Keyvault reads a site icon from Chrome’s cache when a user chooses a favicon, or when they save a new login for the active HTTPS site after opting in. The image and site mapping sync in the encrypted cloud vault. No request goes to the site or a third-party favicon service.

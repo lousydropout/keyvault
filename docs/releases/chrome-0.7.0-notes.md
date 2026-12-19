@@ -14,7 +14,7 @@ This is a release candidate for Chrome and Brave. [Check the installed version](
 - **Imports.** Preview Chrome or Brave CSV entries and resolve conflicts before saving. Delete plaintext files after checking the import. Authenticator transfer has its own review screen.
 - **Storage.** Use GitHub or S3-compatible storage as primary and add separate S3 backups. Quick checks compare history. Deep verification reads the remote files. Provider charges can apply. Wallet publication still requires approval.
 - **Recovery.** Save a checkpoint per destination. A separate encrypted connections file can carry provider credentials. Keep it apart from the vault key. Test recovery in a fresh profile before retiring the original.
-- **Notes and messaging.** Cloud vaults can sync secure notes, site icons and encrypted contacts. Verify a contact’s fingerprint independently before sending. The login export omits these records and message keys.
+- **Notes and site icons.** Cloud vaults sync encrypted notes and site icons. Login exports omit these records. OpenPGP tools are deferred. Existing encrypted contact and key records remain in vault history.
 
 ## Limits to remember
 

@@ -1273,18 +1273,6 @@ async function runVaultScenario() {
     console.log("PASS GitHub primary with two S3 backups, isolated failure, retry, removal and independent restore");
     return;
   }
-  if (process.argv.includes("--hardhat")) {
-    const { hardhatContacts } = await import("./hardhat-contacts.mjs");
-    await hardhatContacts(a);
-    await a.panel.getByText(/Verified on GitHub/).first().waitFor();
-    const restored = await restore(backup);
-    await restored.click("Tools");
-    await restored.panel.getByRole("menuitem", { name: "Contacts", exact: true }).click();
-    await restored.visible("Private Bob");
-    assert.deepEqual(errors, []);
-    console.log("PASS GitHub contact restore with the local chain offline");
-    return;
-  }
   if (process.argv.includes("--cloud-items")) {
     const { createItems, checkItems, markers, testFavicons } = await import("./cloud-items.mjs");
     await a.click("New login");
@@ -1301,17 +1289,6 @@ async function runVaultScenario() {
     const restored = await restore(backup);
     await checkItems(restored, true);
     await testFavicons(restored);
-    assert.deepEqual(errors, []);
-    return;
-  }
-  if (process.argv.includes("--contacts")) {
-    const { githubContacts } = await import("./contact-scenarios.mjs");
-    await githubContacts({ a, restore, backup,
-      stored: () => [...writes, ...[...parts.values()].map(part => Buffer.from(part.content, "base64").toString())].join(""),
-      sync: async p => {
-        await p.panel.getByText(/Verified on GitHub/).first().waitFor();
-      },
-    });
     assert.deepEqual(errors, []);
     return;
   }

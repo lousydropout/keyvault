@@ -1,5 +1,6 @@
 # Chrome 0.7.0 candidate checks · December 19, 2026
 
+> Superseded after Vincent deferred messaging. Do not upload 889eb11. The results below apply to the earlier build.
 Linux candidate [889eb11](https://github.com/lousydropout/keyvault/commit/889eb1134f35b73f599cd6d93a24d440840b7ade) fixes [S3 keyboard focus](2026-12-19-release-followup.md#s3-keyboard-focus-under-the-navigation-bar). Only the stylesheet and its filename references changed in the package. All seven [test suites](https://github.com/lousydropout/keyvault/actions/runs/50537338834) and [security checks](https://github.com/lousydropout/keyvault/actions/runs/50537338897) passed for this exact commit.
 
 Previous candidate [9d12419](https://github.com/lousydropout/keyvault/commit/9d12419268d79e2e84af6f1da8031ff6550a68b1) fixes [site access after revocation](2026-12-19-release-followup.md#a12--site-access-after-revocation). Earlier results retain their original build attribution. See the [replacement test record](2026-12-19-release-followup.md#replacement-package).

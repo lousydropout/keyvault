@@ -12,7 +12,8 @@ it("navigates the tools menu with the keyboard and restores focus on Escape", ()
   const tools = screen.getByRole("button", { name: "Tools" });
   expect(screen.getByText("Vault")).toHaveAttribute("aria-current", "page");
   fireEvent.keyDown(tools, { key: "ArrowUp" });
-  const last = screen.getByRole("menuitem", { name: "Encrypt / decrypt" });
+  const last = screen.getByRole("menuitem", { name: "New login" });
+  fireEvent.scroll(document);
   expect(last).toHaveFocus();
   expect(screen.queryByText("Secure notes")).toBeNull();
   fireEvent.keyDown(last, { key: "Home" });
@@ -22,12 +23,13 @@ it("navigates the tools menu with the keyboard and restores focus on Escape", ()
   expect(tools).toHaveFocus();
   expect(screen.queryByRole("menu")).toBeNull();
   fireEvent.click(tools);
-  fireEvent.click(screen.getByText("Contacts"));
-  expect(props.setView).toHaveBeenCalledWith("Contacts");
-  rerender(<SolidScreen mount={mountHeader} props={{ ...props, view: "Contacts", github: true }} />);
+  expect(screen.getAllByRole("menuitem")).toHaveLength(1);
+  fireEvent.click(screen.getByText("New login"));
+  expect(props.setView).toHaveBeenCalledWith("New Credential");
+  rerender(<SolidScreen mount={mountHeader} props={{ ...props, view: "Secure notes", github: true }} />);
   expect(tools).toHaveAttribute("aria-current", "page");
   fireEvent.click(tools);
-  expect(screen.queryByText("Encrypt / decrypt")).toBeNull();
+  expect(screen.getAllByRole("menuitem").map(item => item.textContent)).toEqual(["New login", "Secure notes"]);
   fireEvent.click(screen.getByText("Secure notes"));
   expect(props.setView).toHaveBeenCalledWith("Secure notes");
   fireEvent.click(screen.getByText("Vault"));

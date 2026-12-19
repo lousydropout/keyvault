@@ -1,6 +1,6 @@
 # Keyvault 0.7.0 hands-on test sheet
 
-Use this sheet for physical tests that isolated browser automation cannot establish. Leave an unavailable test open. A successful emulator run counts only as emulator evidence.
+**Deferred by Vincent for 0.7.0.** Retained for future reference. Earlier build and messaging steps need review before use.
 
 ## Before starting
 

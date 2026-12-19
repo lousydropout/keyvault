@@ -146,14 +146,6 @@ function handleMessage(msg, sender, sendResponse) {
     sendResponse({ filled: fillCredentials(message) });
   } else if ("data" in message) {
     if (window !== window.top || message.origin !== location.origin) return;
-    if (message.action === "sharePublicKey") {
-      if (location.pathname !== "/updatePublicKey") return;
-      const { pubkey, address, chainId } = message.data ?? {};
-      if (typeof pubkey !== "string" || typeof address !== "string" || !Number.isInteger(chainId)) return;
-      window.postMessage({ type: "FROM_EXTENSION", data: { pubkey, address, chainId } }, location.origin);
-      sendResponse({ delivered: true });
-      return;
-    }
     const publicationId = message.data?.publicationId;
     if (!publicationId) return;
     const probe = message.action === "publicationProbe";

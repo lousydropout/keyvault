@@ -44,7 +44,7 @@ for (const name of ["chrome", "firefox"]) {
 }
 
 for (const name of ["chrome", "firefox"]) {
-  it(name + " sends only public message-key fields to the selected wallet page", async () => {
+  it(name + " ignores deferred message-key publication requests", async () => {
     const origin = "https://wallet.example.test";
     const location = { origin, pathname: "/other" };
     const posts: unknown[] = [];
@@ -65,6 +65,6 @@ for (const name of ["chrome", "firefox"]) {
     send("https://other.example.test");
     expect(posts).toHaveLength(0);
     send(origin);
-    expect(posts).toEqual([{ target: origin, message: { type: "FROM_EXTENSION", data } }]);
+    expect(posts).toHaveLength(0);
   });
 }

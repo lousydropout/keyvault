@@ -322,29 +322,9 @@ For an existing device-bound passkey, add another passkey on the site.
 
 Both features use encrypted cloud history, including configured backup copies. Login CSV and login-only JSON exports omit them. Back up the vault key and wait for verified sync. A deletion hides the current entry while earlier encrypted revisions can remain at the provider.
 
-## Use encrypted contacts
+## Earlier messaging records
 
-**Development build only.** Open **Tools → Message keys**, enter a **Public alias** and select **Generate keypair**. Wait for **OpenPGP keypair saved**. Choose **View public key** to inspect it or **Copy public key** to share it with your contact. Ask for theirs. After restoring, compare **Your fingerprint** with your original browser before resuming conversations. Anyone with a public certificate can read the alias.
-
-1. Open **Tools → Contacts → Add contact**. Enter a private label. Paste one armored public key or select its text file. Use one valid, unexpired public key with encryption support. Files must be at most 128 KiB. Choose **Review key**, then **Edit details** to correct the draft or **Save contact** to store it as unverified. Never import a private key as a contact.
-2. Compare every group of the fingerprint with your contact in person or on a call you trust. If they match, choose **Verify fingerprint**, check the confirmation and select **Trust this key**. A name alone cannot confirm identity.
-3. Enter a message and select **Sign and encrypt**. Copy the encrypted block into your mail or chat app. Only the recipient can open this copy. To read a reply, open the sender’s entry, choose **Decrypt**, paste the signed encrypted block and select **Decrypt and check signature**. Look for **Verified message**. If you see **Signature matches this key**, the sender’s identity is still untrusted. Check the fingerprint independently. Select **Clear message** to hide the result.
-4. If you stop trusting the key, select **Remove trust** and **Confirm removal of trust**. Choose **Cancel** to leave trust unchanged. This keeps the contact and blocks sending. A signature can still match a usable key without proving the sender’s identity. Verify again before resuming. Removing trust cannot recall earlier messages or revoke someone else’s key.
-
-**What survives logout?** GitHub and S3 sync include the encrypted address book and message keys. Wait for verified sync on each browser after changing trust. Offline devices still have the old decision. With wallet storage, contacts exist only in that browser and disappear on logout. They do not transfer when you switch to GitHub. Save public certificates separately and verify them again. The login export omits contacts and message keys.
-
-### Exchange messages using a wallet address
-
-In a wallet vault, open **Tools → Message keys**. Publishing exposes the public key and alias on the selected network. To proceed, choose **Open wallet page**, then **Send public key** and review the transaction. Wait for **Published and verified**. Check the network and transaction before retrying a delayed confirmation.
-
-In **Tools → Encrypt / decrypt**, choose **Encrypt** and enter the recipient’s wallet address and message. To read a reply, choose **Decrypt**, enter the sender’s address and paste the encrypted reply. Check the address and network independently. If no key is found, confirm the network and ask whether the sender has published there. **Signature matches wallet key** refers to the key found for that address. If the key has changed or verification fails, stop and check the fingerprint with the sender.
-
-### Read an encrypted message on a website
-
-1. Open the HTTPS page containing a signed OpenPGP message. In the unlocked Chrome extension, open **Tools → Page messages**, check the address and select **Detect messages on this site**. Each subdomain and port needs its own opt-in.
-2. Leave **Vault** or **Page messages** open. Select **Review** from Vault when the message count appears. If several blocks are visible, select one by page order.
-3. Choose the expected verified sender, check the two fingerprints and select **Decrypt and verify**. The text appears only inside Keyvault. Select **Clear message** when finished. Unsigned messages and invalid signatures stay closed.
-4. Use **Stop detecting on this site** or remove an entry under **Enabled sites**. The encrypted list stays in this browser. Detection skips editors, quoted sections it recognizes, hidden content and frames. Keyvault lists up to five blocks and skips blocks with more than 262,144 characters between the armor markers. If the page changes, review the current block again. If the scan misses a message, paste the complete encrypted block into **Contacts** for manual verification.
+Version 0.7.0 omits OpenPGP tools and page detection. Existing encrypted records remain in vault history. A login export omits contacts and message keys. Wallet-only contacts stay local. Keep your original profile if you still need those contacts. Logging out clears them.
 
 ## Back up your passwords
 

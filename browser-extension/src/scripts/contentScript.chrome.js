@@ -120,70 +120,6 @@ function fillCredentials(message) {
   } catch { return false; }
 }
 
-// Only the unlocked extension panel initiates inspection. No page events,
-// DOM changes, observers, persistent data or key material in this script.
-let documentNonce;
-async function inspectMessages(request) {
-  if (window !== window.top || location.protocol !== "https:" || request.expectedOrigin !== location.origin ||
-      document.visibilityState !== "visible" || !document.body) return null;
-  const url = location.href;
-  const start = performance.now();
-  let remaining = 512 * 1024, nodes = 6000, limited = false;
-  const fragments = [];
-  const exclude = "script,style,template,noscript,input,textarea,select,option,button,iframe,object,embed," +
-    "blockquote,q,[hidden],[inert],[aria-hidden=true],[role=textbox],[contenteditable],.gmail_quote,.gmail_signature";
-  function walk(node, depth) {
-    if (--nodes < 0 || depth > 64 || performance.now() - start > 35) {
-      limited = true;
-      return;
-    }
-    if (node.nodeType === Node.TEXT_NODE) {
-      if (node.length > remaining) { limited = true; return; }
-      remaining -= node.length;
-      fragments.push(node.data);
-      return;
-    }
-    if (node.nodeType !== Node.ELEMENT_NODE) return;
-    const style = getComputedStyle(node);
-    if (node.matches(exclude) || node.isContentEditable || style.display === "none" ||
-        style.visibility !== "visible" || style.opacity === "0" || style.contentVisibility === "hidden" ||
-        (style.display !== "contents" && !node.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }))) {
-      fragments.push("\0");
-      return;
-    }
-    const boundary = node.tagName === "BR" || !["inline", "contents"].includes(style.display);
-    if (boundary) fragments.push("\n");
-    for (let child = node.firstChild; child && !limited; child = child.nextSibling) walk(child, depth + 1);
-    if (boundary && node.tagName !== "BR") fragments.push("\n");
-  }
-  if (document.designMode === "on") return null;
-  walk(document.body, 0);
-  const begin = "-----BEGIN PGP MESSAGE-----", end = "-----END PGP MESSAGE-----";
-  const messages = [];
-  for (const part of fragments.join("").split(begin).slice(1)) {
-    const stop = part.indexOf(end);
-    if (stop < 0) continue;
-    if (stop > 256 * 1024 || messages.length === 5) { limited = true; continue; }
-    const body = part.slice(0, stop);
-    if (!/^[\r\n\t\x20-\x7e]+$/.test(body) || !/^\s*\n/.test(body) || !/\n[ \t]*$/.test(body)) continue;
-    messages.push(begin + body + end);
-  }
-  // The opaque revision binds the selection to this document, route and exact
-  // ordered blocks. Recompute it on demand rather than caching message bodies.
-  documentNonce ??= crypto.randomUUID();
-  const data = new TextEncoder().encode(JSON.stringify([documentNonce, url, messages]));
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", data));
-  if (url !== location.href || document.visibilityState !== "visible") return null;
-  const revision = Array.from(digest, b => b.toString(16).padStart(2, "0")).join("");
-  if (request.revision !== undefined && request.revision !== revision) return null;
-  const result = { revision, count: messages.length, limited };
-  if (request.action === "readPageMessage") {
-    if (!Number.isInteger(request.index) || request.revision !== revision || !messages[request.index]) return null;
-    result.ciphertext = messages[request.index];
-  }
-  return result;
-}
-
 // Handle messages from background script
 function handleMessage(msg, sender, sendResponse) {
   const extensionId = globalThis.chrome?.runtime?.id;
@@ -202,11 +138,6 @@ function handleMessage(msg, sender, sendResponse) {
     return;
   }
 
-  if (message.action === "inspectPageMessages" || message.action === "readPageMessage") {
-    if (sender.url !== runtime.getURL("side_panel/index.html")) return;
-    void inspectMessages(message).then(sendResponse, () => sendResponse(null));
-    return true;
-  }
   if (message.action === "readOrigin") {
     if (window !== window.top) return;
     // The isolated world supplies only the origin. Never forward page messages,
@@ -229,14 +160,6 @@ function handleMessage(msg, sender, sendResponse) {
     sendResponse({ filled: fillCredentials(message) });
   } else if ("data" in message) {
     if (window !== window.top || message.origin !== location.origin) return;
-    if (message.action === "sharePublicKey") {
-      if (location.pathname !== "/updatePublicKey") return;
-      const { pubkey, address, chainId } = message.data ?? {};
-      if (typeof pubkey !== "string" || typeof address !== "string" || !Number.isInteger(chainId)) return;
-      window.postMessage({ type: "FROM_EXTENSION", data: { pubkey, address, chainId } }, location.origin);
-      sendResponse({ delivered: true });
-      return;
-    }
     const publicationId = message.data?.publicationId;
     if (!publicationId) return;
     const probe = message.action === "publicationProbe";

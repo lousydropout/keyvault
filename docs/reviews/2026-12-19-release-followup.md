@@ -402,3 +402,11 @@ The [contract job on aa4f4b1](https://github.com/lousydropout/keyvault/actions/r
 [Chromium on d5a46a9](https://github.com/lousydropout/keyvault/actions/runs/50538689505) timed out waiting for the passkey dialog before the delete-first conflict scenario. The popup can install the WebAuthn hook before the panel connects. The test now waits for the actual panel port to report ready for the synthetic origin before requesting a passkey. It still requires the panel dialog, Deny and NotAllowedError. This addresses a timing assumption in the test. The log alone does not establish which window received the original request.
 
 On Linux with extracted 889eb11 and simulated GitHub, Chrome, Brave and Chromium each passed `node frontend/test/e2e/github-vault.mjs --edit-delete --delete-first --keep-remote`. The remote deletion won and the unrelated login survived offline restart. No extension files changed.
+
+### Release scope change and Tools menu
+
+Vincent deferred physical checks and messaging. The landing-site session owns the website. Candidate 889eb11 is superseded. H01–H07 no longer gate release. The Chrome build excludes messaging navigation, contact management, page scanning, the decryption worker and public-key publication. Existing record formats remain supported. The package check rejects the removed assets, UI strings and content-script actions.
+
+On Linux, the panel walkthrough lost its Tools menu after a simulated wallet backup in Brave and Chromium on 889eb11. The first build without messaging reproduced it with New login. A queued scroll could dismiss the menu even when its sticky trigger stayed in place. The menu now checks trigger position before closing on scroll. The navigation regression exercises a stationary trigger. Both browsers passed the revised panel walkthrough at 320, 360 and 480 pixels.
+
+Local tests on the revised source passed 854 extension unit cases and 359 mounted UI cases. These totals include development-only tests. A new GitHub history fixture preserved a synthetic keypair, contact and untrusted revision through a login write and restore with the original backup. No selected plaintext markers appeared in remote files. Chromium passed simulated GitHub and S3 rehearsals on the extracted preliminary ZIP. These checks do not establish live access or physical recovery.

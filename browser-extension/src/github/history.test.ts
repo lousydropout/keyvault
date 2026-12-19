@@ -501,3 +501,19 @@ it("requires fingerprint verification after resolving concurrent contact trust a
   for (const marker of [contact.name, contact.address, contact.additionalInfo])
     expect([...files.values()].join("")).not.toContain(marker);
 });
+
+it("preserves existing encrypted messaging records through an unrelated login sync and fresh restore", async () => {
+  const { newContact, changeTrust } = await import("../utils/contacts");
+  const { createKeypairCred } = await import("../utils/credentials");
+  const contact = newContact("Old contact", "b".repeat(40), "-----BEGIN PGP PUBLIC KEY BLOCK-----\nold-test");
+  const pair = await createKeypairCred({ keyId: "legacy", publicKey: "old-public-marker", privateKey: "old-private-marker" });
+  const rows = [pair, contact, changeTrust(contact, "untrusted"), first];
+  const { api, files } = server();
+  const backup = await createVaultBackup();
+  const key = await openVaultKeys(backup);
+  const { point } = await initialize(api, repo, key, rows);
+  await synchronize(api, repo, key, [...rows, second], point);
+  expect((await restore(api, repo, await openVaultKeys(backup))).rows).toEqual([...rows, second]);
+  for (const marker of [pair.privateKey, pair.publicKey, contact.name, contact.address, contact.additionalInfo])
+    expect([...files.values()].join("")).not.toContain(marker);
+});

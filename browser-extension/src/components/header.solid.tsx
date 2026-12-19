@@ -13,18 +13,12 @@ const tabs = [
 const tools = [
   ["New login", "plus", "New Credential"],
   ["Secure notes", "note", "Secure notes"],
-  ["Contacts", "users", "Contacts"],
-  ["Page messages", "mail", "Page messages"],
-  ["Message keys", "key", "Generate Keypair"],
-  ["Encrypt / decrypt", "mail", "Encrypt message"],
 ] as const;
 
 type Props = { github?: boolean; view: View; setView: (view: View) => void };
 
 export function Header(props: Props) {
-  const visible = createMemo(() => tools.filter(([, , target]) =>
-    (props.github ? target !== "Encrypt message" : target !== "Secure notes") &&
-    (import.meta.env.MODE !== "firefox" || target !== "Page messages")));
+  const visible = createMemo(() => tools.filter(([, , target]) => props.github || target !== "Secure notes"));
   const active = createMemo(() => {
     const view = props.view;
     if (view === "Settings" || view === "Sync") return view;

@@ -39,7 +39,7 @@ for (const icons of [manifest.icons, manifest.action.default_icon]) {
 
 // Build a new archive from runtime files only. Never update an existing ZIP
 // in place, which could retain deleted assets, local keys or test files.
-// Vite keeps dots in lazy entry names such as ContactBook.solid-<hash>.js.
+// Vite keeps dots in lazy entry names such as BrowserImport.solid-<hash>.js.
 // Reject unexpected runtime names instead of silently omitting a feature.
 const assets = readdirSync("dist/assets").filter(name => /\.(js|css)$/.test(name));
 for (const name of assets) {
@@ -50,8 +50,11 @@ const files = [
   ...manifest.content_scripts.flatMap(script => script.js), ...Object.values(manifest.icons),
   ...assets.map(name => "assets/" + name),
 ];
-const worker = files.find(file => /^assets\/pageDecrypt-[\w-]+\.js$/.test(file));
-assert(worker && panel.includes(worker.split("/")[1]), "Missing OpenPGP decryption worker");
+// Preserve historical record codecs, but never ship the deferred tools.
+assert(!files.some(file => /ContactBook|pageDecrypt|openpgp/i.test(file)), "Deferred messaging asset");
+assert(!/Encrypt \/ decrypt|Set up a message key|Sign and encrypt|Page messages/.test(panel), "Messaging UI");
+assert(!/inspectPageMessages|readPageMessage|BEGIN PGP MESSAGE|sharePublicKey/.test(
+  readFileSync("dist/contentScript.js", "utf8")), "Messaging content script");
 for (const file of files) {
   assert(/^[\w./-]+$/.test(file) && !file.includes("..") && !file.startsWith("/"));
   assert(lstatSync("dist/" + file).isFile());

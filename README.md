@@ -181,7 +181,7 @@ In the development build, the idle credential list retains display information a
 
 The [2024 design](docs/papers/white-paper.md#the-idea-behind-the-first-vault) explains why encrypted revisions fit a chain or a private repository. The technical paper shows [how numbered files and group checkpoints work](docs/papers/technical-paper.md#numbered-batches-and-checkpoints) and [what the browser reveals during fill](docs/papers/technical-paper.md#from-the-side-panel-to-a-sign-in-form).
 
-**Development build only.** [Tools → Contacts](docs/guide/keyvault-user-guide.md#use-encrypted-contacts) supports manual OpenPGP exchange, full fingerprint verification and removal of trust. GitHub and S3 vaults sync encrypted contacts. Wallet contacts stay in this browser. [Tools → Page messages](docs/guide/keyvault-user-guide.md#read-an-encrypted-message-on-a-website) offers per-site detection in Chrome. Shamir recovery remains [planned](docs/plans/openpgp-and-recovery.md). See the [0.7.0 checklist](docs/releases/chrome-0.7.0.md).
+[OpenPGP messaging and recovery](docs/plans/openpgp-and-recovery.md) are planned for after 0.7.0. Existing encrypted contact and key records remain in vault history. See the [release checklist](docs/releases/chrome-0.7.0.md).
 
 [Compare AES-256 search times](https://www.blockchainkeyvault.com/home#key-search) for classical and hypothetical quantum machines. Sections 10–12 of the mathematics paper explain the model and its limits.
 

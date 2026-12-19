@@ -109,7 +109,7 @@ jobs:
           node frontend/test/e2e/github-vault.mjs --wallet-to-s3
           node frontend/test/e2e/github-vault.mjs --scheduled
           node frontend/test/e2e/github-vault.mjs --scheduled --disable-during-check
-          node frontend/test/e2e/github-vault.mjs --contacts
+          node frontend/test/e2e/panel.mjs
           node frontend/test/e2e/github-vault.mjs --cloud-items
           node frontend/test/e2e/cloud-storage.mjs
           node frontend/test/e2e/cloud-storage.mjs --interrupt-export

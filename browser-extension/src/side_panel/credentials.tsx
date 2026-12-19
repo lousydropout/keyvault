@@ -1,6 +1,5 @@
 import { useContext } from "react";
 import { SiteIcons } from "@/hooks/useSiteIcons";
-import { Detection } from "./pageMessages";
 import type { Hex } from "viem";
 import type { View } from "@/components/header";
 import { SolidScreen } from "@/components/SolidScreen";
@@ -30,7 +29,6 @@ export function Credentials({ github = false }: { github?: boolean }) {
   // Keep the sealed index subscribed across navigation. The keyed view owns
   // search, disclosure state and all actions bound to the previous document.
   return <>
-    {import.meta.env.MODE !== "firefox" && origin && <Detection key={key} id={tab?.id} origin={origin}/>}
     <SolidScreen key={key} mount={mountVaultList} props={{
       tab, origin, logins, error, icons, manual: mode === "manual",
       add: () => setView("New Credential"),

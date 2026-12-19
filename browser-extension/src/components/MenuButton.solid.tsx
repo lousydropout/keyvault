@@ -29,6 +29,12 @@ export function MenuButton(props: Props) {
       menu.style.top = Math.max(10, top) + "px";
       (items().at(last ? -1 : 0) ?? menu).focus({ preventScroll: true });
       function outside(event: Event) {
+        // A scroll scheduled before opening can arrive after focus moves
+        // into the menu. A sticky trigger still anchors it in the same place.
+        if (event.type === "scroll") {
+          const current = trigger.getBoundingClientRect();
+          if (rect.right === current.right && rect.bottom === current.bottom && rect.top === current.top) return;
+        }
         if (event.target instanceof Node && (menu.contains(event.target) || trigger.contains(event.target))) return;
         close(false);
       }

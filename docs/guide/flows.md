@@ -145,9 +145,9 @@ Each ID identifies a user outcome. The last column points to the closest test su
 | G10 | Reconnect after server outage or conflicting changes | Verify pinned service and revision ancestry. Pause or retry safely on failure | UI/automaticSync + manual hosted service |
 | G11 | Move wallet history to a cloud primary | Verify saved and pending logins, keep the old chain history and stop wallet publication for this profile | github-vault + manual S3 |
 
-## Existing messaging features
+## Messaging after 0.7.0
 
-[Contacts and page detection](keyvault-user-guide.md#use-encrypted-contacts). New discovery, key exchange and threshold recovery flows are deferred.
+H01–H07 are deferred. Check [existing encrypted records](keyvault-user-guide.md#earlier-messaging-records) for preservation during sync and restore.
 
 | ID | Goal and route | Expected result and alternate path | Test |
 |---|---|---|---|

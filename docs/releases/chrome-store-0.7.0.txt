@@ -4,7 +4,7 @@ Privacy
 
 Keyvault encrypts your vault on your device. We don’t receive your plaintext passwords, vault key or browsing history. There’s no Keyvault account and no advertising or analytics in the extension.
 
-You choose where encrypted records go. Your storage provider can see metadata such as file sizes and update times. Blockchain transactions are public and may be permanent. When you fill a form, the page can read the values you enter. If you enable encrypted message detection for a site, Keyvault checks visible text locally. You choose which message to open inside the extension.
+You choose where encrypted records go. Your storage provider can see metadata such as file sizes and update times. Blockchain transactions are public and may be permanent. When you fill a form, the page can read the values you enter.
 
 Sign in
 

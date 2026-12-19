@@ -75,10 +75,6 @@ try {
     assert.equal(await input.getAttribute("type"), "password");
     assert.equal(await input.inputValue(), value);
   };
-  const menu = async name => {
-    await button("Tools").click();
-    await panel.getByRole("menuitem", { name }).click();
-  };
   async function check(label) {
     for (const width of [320, 480, 360]) {
       await panel.setViewportSize({ width, height: 900 });
@@ -252,19 +248,10 @@ try {
   assert(Buffer.from(plain).includes(otp));
   assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get("pendingCreds")), before);
   console.log("Verified GitHub push with the original token and vault key against a mock endpoint.");
-  await menu("Encrypt / decrypt");
-  await panel.getByText("Set up a message key").waitFor();
-  assert.equal(await panel.locator("textarea").count(), 0);
-  await check("messages");
-  await button("Generate keypair").click();
-  await panel.getByText("Create an OpenPGP keypair").waitFor();
-  await check("keypair");
-  await button("Generate keypair").click();
-  await button("Open secure messages").click();
-  await panel.getByText("Message to encrypt").waitFor();
-  await panel.locator('[aria-pressed=false]').filter({ hasText: "Decrypt" }).click();
-  await panel.getByText("Message to decrypt").waitFor();
-  await check("decrypt");
+  await button("Tools").click();
+  await panel.getByRole("menuitem", { name: "New login" }).waitFor();
+  assert.deepEqual(await panel.getByRole("menuitem").allTextContents(), ["New login"]);
+  await panel.keyboard.press("Escape");
   await button("Vault").click();
   await button("Lock vault").click();
   await password.fill(passphrase);
@@ -313,7 +300,7 @@ try {
   console.log("Verified logout clears wallet mode and manual GitHub backup settings.");
   assert.deepEqual(errors, []);
   console.log("Verified masking, independent reveal controls, recovery and retained GitHub settings.");
-  console.log("Verified migration, vault search, generator, settings, sync and message tools at 320, 360 and 480px.");
+  console.log("Verified migration, vault search, generator, settings, sync and release tools at 320, 360 and 480px.");
 } finally {
   await context.close();
 }

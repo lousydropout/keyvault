@@ -1,6 +1,5 @@
 import { checkAccessibility } from "./accessibility.mjs";
 import { checkItems, createItems, markers } from "./cloud-items.mjs";
-import { cloudContacts } from "./contact-scenarios.mjs";
 import { expandLogin } from "./login-card.mjs";
 import { cloudFixture } from "./cloud-fixture.mjs";
 // Disposable Chromium profile, synthetic keys and intercepted provider requests only.
@@ -239,7 +238,6 @@ try {
     const profile = { panel, button, click, visible };
     const earlier = new Map(objects);
     await createItems(profile);
-    const contacts = await cloudContacts({ panel, button, click, visible }, name);
     await click("Sync");
     await visible(status);
     await click("Restore on another device");
@@ -265,7 +263,7 @@ try {
     console.log("PASS B14 S3 rejected reconnect left objects intact and retry succeeded");
     const raw = JSON.stringify(await panel.evaluate(() => chrome.storage.local.get(null)));
     for (const text of [raw, JSON.stringify([...objects, ...secondary])])
-      for (const secret of ["synthetic-test-token", "synthetic-test-secret", "demo-login", "synthetic-password", "demo.test", pass, ...contacts.markers, ...markers])
+      for (const secret of ["synthetic-test-token", "synthetic-test-secret", "demo-login", "synthetic-password", "demo.test", pass, ...markers])
         assert(!text.includes(secret));
     await click("Settings");
     await click("Log out");
@@ -353,7 +351,6 @@ try {
         fullPage: true, animations: "disabled"
       });
     }
-    await contacts.restored();
     await checkItems(profile, false);
     {
       const before = JSON.stringify([...objects]);
