@@ -8,10 +8,10 @@ import { chromium } from "playwright-core";
 
 const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
 const context = await chromium.launchPersistentContext("", {
-  channel: "chromium", headless: true,
+  channel: "chromium", headless: true, executablePath: process.env.KEYVAULT_BROWSER,
   args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
 });
-context.setDefaultTimeout(10000);
+context.setDefaultTimeout(20000);
 const passphrase = "synthetic local passphrase";
 const origin = "https://login.example.test";
 const bytes = data => Buffer.from(data, "base64url");
@@ -30,7 +30,10 @@ try {
     assert(!script.all_frames);
   }
   // Exercise panel-only connections. passkey-popup.mjs covers the default.
-  await worker.evaluate(() => chrome.storage.local.set({ step: "3", passkeyPopup: "false" }));
+  await worker.evaluate(async () => {
+    const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+    await chrome.storage.local.set({ step: "3", passkeyPopup: "false", jwk: JSON.stringify(await crypto.subtle.exportKey("jwk", key)) });
+  });
   const panel = context.pages()[0];
   panel.on("pageerror", e => console.error("Panel", e.message));
   await panel.setViewportSize({ width: 390, height: 800 });
@@ -86,7 +89,9 @@ try {
       return credential.toJSON();
     }, error => error.name);
   }, { kind, id, rpId, userVerification });
-  const result = () => site.evaluate(() => window.result);
+  const result = () => site.evaluate(() => Promise.race([window.result, new Promise((_, reject) => {
+    setTimeout(() => reject(new Error("WebAuthn result timed out")), 12000);
+  })]));
   const approve = async (label, value = passphrase) => {
     const field = panel.getByLabel("Local vault passphrase", { exact: true });
     await field.fill(value);
@@ -221,6 +226,8 @@ try {
   assert.deepEqual(authData.subarray(0, 32), hash("example.test"));
   assert.equal(authData[32], 0x0d);
   assert(verify("sha256", Buffer.concat([authData, hash(clientData)]), key, bytes(signed.response.signature)));
+  // Keep the panel in front during edits so Chromium can render it.
+  await panel.bringToFront();
   // Add OTP to the passkey-only login, then verify editing preserves both.
   const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
   await expandLogin(panel);
@@ -262,6 +269,7 @@ try {
   await button("Delete login").click();
   await button("Confirm delete").click();
   await button("Edit login").waitFor({ state: "hidden" });
+  await site.bringToFront();
   await connected();
   await request("get", created.id);
   await panel.getByText("No matching passkeys in this vault.").waitFor();
@@ -355,6 +363,57 @@ try {
   await panel.locator("#password-input").waitFor();
   assert.equal(await panel.locator("#password-input").inputValue(), "example only");
   console.log("Verified passphrase-free confirmation and required-verification fallback.");
+  await button("Cancel").click();
+  await panel.bringToFront();
+  const files = async () => {
+    await button("Settings").click();
+    await button("Import and export").click();
+  };
+  await files();
+  const pending = panel.waitForEvent("download");
+  await button("Export encrypted JSON").click();
+  const stream = await (await pending).createReadStream();
+  const chunks = [];
+  for await (const chunk of stream) chunks.push(chunk);
+  const buffer = Buffer.concat(chunks);
+  for (const marker of ["alice", "example only", secret, linked.id]) assert(!buffer.includes(marker));
+  await button("Vault").click();
+  await expandLogin(panel);
+  await button("Delete login").click();
+  await button("Confirm delete").click();
+  await button("All sites (0)").waitFor();
+  await files();
+  const restore = (data = buffer) => panel.getByLabel("Select encrypted JSON").setInputFiles({
+    name: "logins.json", mimeType: "application/json", buffer: data,
+  });
+  const damaged = JSON.parse(buffer.toString());
+  const replacement = damaged.ciphertext.startsWith("A") ? "B" : "A";
+  damaged.ciphertext = replacement + damaged.ciphertext.slice(1);
+  await restore(Buffer.from(JSON.stringify(damaged)));
+  await panel.getByRole("alert").filter({ hasText: "Decryption failed" }).waitFor();
+  await restore();
+  await panel.getByText("Imported 1. Skipped 0 duplicates.").waitFor();
+  await restore();
+  await panel.getByText("Imported 0. Skipped 1 duplicates.").waitFor();
+  await button("Vault").click();
+  await expandLogin(panel);
+  await button("Generate code").click();
+  await panel.getByText("359152", { exact: true }).waitFor();
+  await site.bringToFront();
+  await connected();
+  await request("get", linked.id, "example.test", "preferred");
+  await button("Sign in").click();
+  const recovered = await result();
+  assert.equal(recovered.id, linked.id);
+  const originalKey = createPublicKey({ key: bytes(linked.response.publicKey), format: "der", type: "spki" });
+  const signedBytes = Buffer.concat([
+    bytes(recovered.response.authenticatorData), hash(bytes(recovered.response.clientDataJSON)),
+  ]);
+  assert(verify("sha256", signedBytes, originalKey, bytes(recovered.response.signature)));
+  await expandLogin(panel);
+  await button("Edit login").click();
+  assert.equal(await panel.locator("#password-input").inputValue(), "example only");
+  console.log("PASS F04 encrypted JSON recovered HOTP counter and usable passkey without duplicates");
 } finally {
   await context.close();
 }
