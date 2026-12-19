@@ -204,3 +204,9 @@ Google Chrome and Brave passed on extracted 9d12419. Run `node frontend/test/e2e
 3. Check document width and the horizontal bounds of each rendered button, input, select, link and summary. No control extended outside the viewport. The document occupied 315 CSS pixels with a scrollbar. Review the full-height captures for clipped labels. The S3 example URL extends past its input's visible width.
 
 The initial screenshot tool captured only the top-left portion at double zoom. Repeating with the browser's full content bounds captured the complete document. These checks cover keyboard activation of targeted controls. Tab order and the docked side panel require separate checks.
+
+## Docked panel keyboard order
+
+On extracted 9d12419 in disposable Linux X11 profiles, open the actual side panel via a user gesture and `chrome.sidePanel.open`. Start with focus on Passphrase, then use native Tab events. Repeat to the last control and reverse with Shift+Tab. Check the focused element and its bounds at every step.
+
+Both [Google Chrome at 360 × 711](2026-12-19-recovery/docked-chrome.png) and [Brave at 417 × 715](2026-12-19-recovery/docked-brave.png) followed the same 12 stops. The sequence was Passphrase, No passphrase, unlock frequency, new passphrase, reveal, confirmation, reveal, show recovery code, copy recovery code, acknowledgement, Privacy policy and Encrypt local vault. The reverse order matched exactly. Both browsers scrolled focused controls into view and moved focus outside the document at either end. The screenshots show focus on Show recovery code without revealing the code. This covers initial setup only.
