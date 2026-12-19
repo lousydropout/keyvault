@@ -3,15 +3,9 @@ import { expandLogin } from "./login-card.mjs";
 // Use PANEL_SCREENSHOTS to save optional previews. All remote services are mocked.
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
-import { chromium } from "playwright-core";
+import { extensionProfile } from "./extension-profile.mjs";
 
-const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
-const context = await chromium.launchPersistentContext("", {
-  channel: "chromium", headless: true,
-  executablePath: process.env.KEYVAULT_BROWSER || undefined,
-  args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
-});
-context.setDefaultTimeout(12000);
+const { ctx: context } = await extensionProfile();
 const errors = [];
 const passphrase = "synthetic local passphrase";
 const name = "alexandra.very.long.account.name+test@example.test";
@@ -147,6 +141,11 @@ try {
   for (const field of ["jwk", "credsByUrl", "pendingCreds", "githubRepos"]) assert.equal(disk[field].sealed, 1);
   for (const secret of [name, repo, "synthetic-token", "synthetic password", passphrase, code]) assert(!JSON.stringify(disk).includes(secret));
   await check("legacy");
+  await panel.setViewportSize({ width: 240, height: 410 });
+  assert(await button("New login").evaluate(el => el.scrollHeight <= el.clientHeight &&
+    el.getBoundingClientRect().top >= document.querySelector("h1").getBoundingClientRect().bottom),
+    "Stack the login action before the heading and button wrap mid-word");
+  await panel.setViewportSize({ width: 360, height: 900 });
   const group = panel.getByRole("button", { name: /portal\.example\.test.*2 logins/ });
   assert.equal(await group.getAttribute("aria-expanded"), "false");
   await group.press("Enter");
@@ -181,6 +180,7 @@ try {
   await check("new-login");
   assert.notEqual(await caret(panel.getByLabel("Notes", { exact: true })), hiddenCaret);
   await panel.getByText(/Generator options/).click();
+  assert(await panel.getByRole("slider").evaluate(el => el.getBoundingClientRect().height >= 24));
   await panel.locator("#password-input").fill("manually typed");
   await checkEye(panel.locator("#password-input"), "password");
   await panel.getByLabel("Uppercase").uncheck();
@@ -288,8 +288,19 @@ try {
   assert.equal(await logout.getAttribute("aria-expanded"), "false");
   assert.equal(await reviewLogout.count(), 0);
   await logout.click();
+  await panel.setViewportSize({ width: 320, height: 410 });
   await reviewLogout.click();
   await panel.getByRole("alertdialog").getByText(/pending changes/).waitFor();
+  assert(await panel.getByRole("alertdialog").evaluate(dialog => {
+    const box = dialog.getBoundingClientRect();
+    const title = dialog.querySelector("h2").getBoundingClientRect();
+    const cancel = document.activeElement.getBoundingClientRect();
+    return document.activeElement.textContent === "Cancel" && title.top >= box.top &&
+      title.bottom < cancel.top && cancel.bottom + 4 <= box.bottom;
+  }), "A short panel must show both the start of the logout warning and the focused safe action");
+  await panel.keyboard.press("Escape");
+  assert(await reviewLogout.evaluate(el => document.activeElement === el));
+  await reviewLogout.press("Enter");
   await panel.getByRole("alertdialog").waitFor();
   await check("wallet-logout");
   await panel.getByRole("alertdialog").getByRole("checkbox").check();

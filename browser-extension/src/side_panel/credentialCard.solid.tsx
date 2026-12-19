@@ -4,6 +4,7 @@ import { dynamic } from "@solidjs/web";
 import { createActor } from "xstate";
 import { createWorkflow } from "@/components/solidActor";
 import { Button, Icon, CopyButton } from "@/components/controls.solid";
+import { focusCancel, startPage } from "@/components/panelFocus";
 import { AuthenticatorQr } from "@/components/AuthenticatorQr.solid";
 import { AuthenticatorCode } from "./otp.solid";
 import { LoginActions } from "./LoginActions.solid";
@@ -71,6 +72,15 @@ function CredentialCard(props: { cred: LoginSummary; group: GroupProps; account?
   const { state: flow, transition } = createWorkflow(createActor(credentialMachine));
   const deleting = () => flow().matches("deleting");
   const confirm = () => deleting() || flow().matches("confirm");
+  let deleteButton!: HTMLButtonElement;
+  let cancelButton!: HTMLButtonElement;
+  let review!: HTMLDivElement;
+  createEffect(confirm, visible => {
+    if (visible) focusCancel(cancelButton, review);
+  });
+  function cancelDelete() {
+    if (!deleting() && transition({ type: "CANCEL" })) deleteButton.focus();
+  }
   const destination = () => props.group.tab?.id !== undefined ? credentialOrigin(props.group.tab.origin) : null;
   const eligibility = createMemo(() => vaultMatch(props.cred, destination()));
   const current = () => eligibility().rank !== "none";
@@ -93,10 +103,12 @@ function CredentialCard(props: { cred: LoginSummary; group: GroupProps; account?
   }
   async function remove() {
     if (!transition({ type: "CONFIRM" })) return;
+    const heading = deleteButton.closest("main")?.querySelector("h1");
     try {
       const login = await openLogin(props.cred);
       await withCurrentLogins((_, append) => append(deletePasswordCred(login), login));
       transition({ type: "DONE" });
+      if (heading) startPage(heading);
     } catch { setError("Could not delete. Check for newer changes before retrying."); transition({ type: "FAILED" }); }
   }
   // The menu item unmounts on selection. Bind its action to the persistent
@@ -239,15 +251,21 @@ function CredentialCard(props: { cred: LoginSummary; group: GroupProps; account?
           <Icon name="edit" size={14} />Edit
         </button>
         <button class="flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-rose-300 px-1 min-h-8"
-          aria-label="Delete login" disabled={busy() && !flow().matches("confirm")} aria-expanded={confirm() ? "true" : "false"} onClick={() => transition({ type: confirm() ? "CANCEL" : "DELETE" })}>
+          ref={node => { deleteButton = node; }} aria-label="Delete login" disabled={busy() && !flow().matches("confirm")} aria-expanded={confirm() ? "true" : "false"} onClick={() => transition({ type: confirm() ? "CANCEL" : "DELETE" })}>
           <Icon name="trash" size={15} />Delete
         </button>
       </div>
-      {confirm() && <div class="border-t pt-3 mt-2 space-y-2" role="group" aria-label="Delete this login?">
+      {confirm() && <div ref={node => { review = node; }} class="border-t pt-3 mt-2 space-y-2 scroll-mb-2" role="group" aria-label="Delete this login?"
+        onKeyDown={event => { if (event.key === "Escape") cancelDelete(); }}>
         <strong>Delete this login?</strong>
-        {(props.cred.otp || !!props.cred.passkeys?.length) && <p class="hint">This also removes its authenticators. Make sure you have another way to sign in.</p>}
+        {(props.cred.otp || !!props.cred.passkeys?.length) && <p class="hint">
+          This also removes {[
+            props.cred.otp && "the authenticator",
+            !!props.cred.passkeys?.length && "saved passkeys",
+          ].filter(Boolean).join(" and ")} for this login. Make sure you have another way to sign in.
+        </p>}
         <div class="flex justify-end gap-2">
-          <Button variant="ghost" size="sm" disabled={deleting()} onClick={() => transition({ type: "CANCEL" })}>Cancel</Button>
+          <Button ref={node => { cancelButton = node; }} variant="ghost" size="sm" disabled={deleting()} onClick={cancelDelete}>Cancel</Button>
           <Button variant="destructive" size="sm" disabled={deleting()} onClick={remove}>Confirm delete</Button>
         </div>
       </div>}

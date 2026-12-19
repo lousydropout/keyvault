@@ -52,7 +52,7 @@ export function createOtpEditor(original?: Otp) {
           setInput(text);
           setScan(false);
           setScanError("");
-        } catch { setScanError("Scan a website setup QR. For Google transfers, use Settings → Transfer authenticators."); }
+        } catch { setScanError("Scan a website setup QR. For Google transfers, use Settings → Import and export → Transfer authenticators."); }
       }} />}
       {scan() && scanError() && <p role="alert">{scanError()}</p>}
       {!parsed().link && input() && <div class="flex items-end gap-3">
@@ -83,20 +83,23 @@ function Code({ code, copy }: { code: string; copy: () => Promise<string> }) {
     const timer = setTimeout(() => setStatus(""), 1500);
     return () => clearTimeout(timer);
   });
-  return <button type="button" aria-label="Copy one-time code" title="Copy one-time code" class="flex gap-3 items-center p-1 hover:text-white"
-    onClick={async event => {
-      const button = event.currentTarget;
-      const session = sessionId();
-      try {
-        const value = await copy();
-        if (!button.isConnected || session !== sessionId() || sessionExpired()) return;
-        await navigator.clipboard.writeText(value);
-        setStatus("Copied");
-      } catch { setStatus("Copy failed"); }
-    }}>
-    <span class="text-lg font-mono tracking-wider">{status() || code}</span>
-    <Icon name="copy" size={16} />
-  </button>;
+  return <>
+    <button type="button" aria-label="Copy one-time code" title="Copy one-time code" class="flex gap-3 items-center p-1 hover:text-white"
+      onClick={async event => {
+        const button = event.currentTarget;
+        const session = sessionId();
+        try {
+          const value = await copy();
+          if (!button.isConnected || session !== sessionId() || sessionExpired()) return;
+          await navigator.clipboard.writeText(value);
+          setStatus("Copied");
+        } catch { setStatus("Copy failed"); }
+      }}>
+      <span class="text-lg font-mono tracking-wider">{status() || code}</span>
+      <Icon name="copy" size={16} />
+    </button>
+    <span role="status" class="sr-only">{status() && status() + " · One-time code"}</span>
+  </>;
 }
 
 // A clock tick can refresh many cards. Open only one seed at a time.

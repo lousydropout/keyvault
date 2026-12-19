@@ -1,4 +1,5 @@
 /** @jsxImportSource @solidjs/web */
+import { startPage } from "@/components/panelFocus";
 import { createSignal, createMemo, untrack } from "solid-js";
 import { createActor } from "xstate";
 import { createWorkflow } from "@/components/solidActor";
@@ -89,7 +90,7 @@ export function LoginForm(props: EditorProps) {
 
   return <form onSubmit={save} autocomplete="off">
     <fieldset class="page min-w-0" disabled={saving()}>
-    <h1>{original ? "Edit login" : "New login"}</h1>
+    <h1 ref={startPage} tabindex={-1}>{original ? "Edit login" : "New login"}</h1>
     <label class="field">Website
       <input class={inputClass} id="URL" placeholder="https://example.com" spellcheck={false} value={url()}
         required onInput={event => setUrl(event.currentTarget.value)} />
@@ -135,7 +136,7 @@ export function LoginForm(props: EditorProps) {
         onClick={() => setAdvanced(!advanced())}><Icon name="sliders" size={14} />Generator options · {length()} characters</button>
       {advanced() && <section class="surface space-y-3">
         <label class="row">Length
-          <input class="flex-1" type="range" min={4} max={128} value={length()} onInput={e => setLength(+e.currentTarget.value)} />
+          <input class="flex-1 h-6" type="range" min={4} max={128} value={length()} onInput={e => setLength(+e.currentTarget.value)} />
           <output>{length()}</output>
         </label>
         <div class="grid grid-cols-2 gap-2">

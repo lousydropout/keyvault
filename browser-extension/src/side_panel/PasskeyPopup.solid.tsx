@@ -43,7 +43,7 @@ export function PasskeyPopup() {
   });
 
   const cancel = (native: boolean) => connection?.postMessage({ type: native ? "finish" : "deny", native });
-  return <Show keyed when={request()} fallback={<p class="page">Checking passkey request…</p>}>
+  return <Show keyed when={request()} fallback={<p class="page" role="status">Checking passkey request…</p>}>
     {target => <VaultGate approval={{ origin: target.origin, unlock: () => setFresh(sessionId()), cancel }}
       dashboard={() => <PasskeyDialog request={target} freshUnlock={fresh() === sessionId()} cancel={cancel}
         approve={async (password, selection, base) => {

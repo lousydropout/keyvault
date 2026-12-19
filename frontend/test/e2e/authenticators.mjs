@@ -4,14 +4,9 @@ import { expandLogin } from "./login-card.mjs";
 import assert from "node:assert/strict";
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { resolve } from "node:path";
-import { chromium } from "playwright-core";
+import { extensionProfile } from "./extension-profile.mjs";
 
-const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
-const context = await chromium.launchPersistentContext("", {
-  channel: "chromium", headless: true, executablePath: process.env.KEYVAULT_BROWSER,
-  args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
-});
-context.setDefaultTimeout(20000);
+const { ctx: context } = await extensionProfile("", 20000);
 const passphrase = "synthetic local passphrase";
 const origin = "https://login.example.test";
 const bytes = data => Buffer.from(data, "base64url");
@@ -113,12 +108,21 @@ try {
   await mode.waitFor();
   assert.equal(await mode.inputValue(), "automatic");
   await panel.getByText("Panel only", { exact: true }).waitFor();
+  await panel.setViewportSize({ width: 320, height: 410 });
   await request("create");
   await dialog.getByText(origin, { exact: true }).waitFor();
   await button("Save passkey").waitFor();
   assert.equal(await dialog.evaluate(() => document.activeElement.textContent), "Deny");
+  assert(await dialog.evaluate(el => {
+    const bounds = el.getBoundingClientRect();
+    const site = el.querySelector("#passkey-site").getBoundingClientRect();
+    const deny = document.activeElement.getBoundingClientRect();
+    return site.top >= bounds.top && site.bottom <= deny.top && deny.bottom + 4 <= bounds.bottom &&
+      document.elementFromPoint(deny.x + 8, deny.y + 8) === document.activeElement;
+  }), "Keep the request origin and focused Deny action visible after loading logins");
   await panel.keyboard.press("Escape");
   assert.equal(await result(), "NotAllowedError");
+  await panel.setViewportSize({ width: 390, height: 800 });
   await mode.waitFor();
   await button("Vault").click();
   await panel.getByRole("button", { name: /^All sites \(/ }).click();

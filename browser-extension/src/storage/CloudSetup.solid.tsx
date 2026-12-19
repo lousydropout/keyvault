@@ -1,4 +1,5 @@
 /** @jsxImportSource @solidjs/web */
+import { startPage } from "@/components/panelFocus";
 import { createMemo, createSignal, Show, untrack } from "solid-js";
 import { createActor } from "xstate";
 import { createOperation, createWorkflow } from "../components/solidActor";
@@ -58,9 +59,11 @@ export function CloudAccessForm(props: AccessProps) {
         <p>Allow GetObject and PutObject under keyvault-v1/ in that path. S3 may need ListBucket to recognize a new vault. The service must enforce If-Match and If-None-Match and return ETags.</p>
       </details>
       <label class="field">Bucket URL with optional prefix
-        <input class={inputClass} type="url" required value={url()} disabled={busy() || !!target} placeholder="https://bucket.s3.us-east-1.amazonaws.com/vault"
+        <input class={inputClass} type="url" required value={url()} disabled={busy() || !!target} placeholder="https://bucket.example/vault"
+          aria-describedby={target ? undefined : "bucket-example"}
           autocomplete="off" spellcheck={false} onInput={e => setUrl(e.currentTarget.value)} />
       </label>
+      {!target && <p id="bucket-example" class="hint">Example · <bdi dir="ltr">https://bucket.s3.us-east-1.amazonaws.com/vault</bdi></p>}
       <label class="field">Signing region
         <input class={inputClass} required value={region()} disabled={busy() || !!target} onInput={e => setRegion(e.currentTarget.value)} />
       </label>
@@ -129,7 +132,7 @@ export function CloudSetup(props: SetupProps) {
   });
   return <main class="page mx-auto max-w-md">
     <button class="text-action flex gap-1 items-center" disabled={busy()} onClick={props.cancel}><Icon name="back" size={15}/>Back</button>
-    <h1 class="flex gap-2 items-center"><Icon name="cloud" size={22}/>{moving ? "Move vault" : "S3-compatible storage"}</h1>
+    <h1 ref={startPage} tabindex={-1} class="flex gap-2 items-center"><Icon name="cloud" size={22}/>{moving ? "Move vault" : "S3-compatible storage"}</h1>
     <section class="surface space-y-3">
       {moving ? <p class="hint">Copy this browser’s history to a new location. Sync here will switch to {name()}. Other devices and old copies stay in place. Wallet-only contacts stay local.</p> :
         <div class="grid grid-cols-2 gap-2">{[false,true].map(value =>

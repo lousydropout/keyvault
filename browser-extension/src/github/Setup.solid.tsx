@@ -1,4 +1,5 @@
 /** @jsxImportSource @solidjs/web */
+import { startPage } from "@/components/panelFocus";
 import { createSignal, Show, untrack } from "solid-js";
 import { createActor } from "xstate";
 import { githubSetupMachine } from "../machines/recovery.machine";
@@ -142,7 +143,7 @@ export function GitHubSetup(props: SetupProps) {
     <button class="flex gap-1 items-center text-action w-fit" disabled={busy()}
       onClick={back}><Icon name="back" size={15} />Back</button>
     <div class="space-y-2">
-      <div class="row"><h1>{title()}</h1><Icon name="github" class="text-violet-300" size={23}/></div>
+      <div class="row"><h1 ref={startPage} tabindex={-1}>{title()}</h1><Icon name="github" class="text-violet-300" size={23}/></div>
       <p class="hint">{moving
         ? "Copy the vault on this browser to GitHub. This profile will stop using the wallet and blockchain. Existing remote copies stay in place. Local wallet contacts won’t transfer. Save their public keys before switching."
         : "Store encrypted logins, authenticator keys and passkeys in a private GitHub repository. No wallet required."}</p>

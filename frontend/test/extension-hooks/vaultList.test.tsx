@@ -105,11 +105,15 @@ it("matches private notes without displaying their contents and clears the filte
   click("All sites (2)");
   change("Search credentials", "PRIVATE MEMO");
   await screen.findByRole("button", { name: "example.test" });
+  expect(screen.getByRole("status")).toHaveTextContent("1 matching login");
   expect(screen.queryByText("work.test")).toBeNull();
   expect(screen.queryByText("private memo")).toBeNull();
   change("Search credentials", "zebra");
   await screen.findByText("No matching logins");
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("0 matching logins"));
+  button("Clear search").focus();
   click("Clear search");
+  expect(screen.getByLabelText("Search credentials")).toHaveFocus();
   expect(button("work.test")).toBeVisible();
 });
 
@@ -132,6 +136,7 @@ it("offers search without the refresh warning on browser pages", async () => {
   expect(screen.getByLabelText("Search credentials")).toBeDisabled();
   click("Search all sites");
   expect(screen.getByLabelText("Search credentials")).toBeEnabled();
+  expect(screen.getByLabelText("Search credentials")).toHaveFocus();
   expect(screen.queryByText("alice")).toBeNull();
 });
 
@@ -172,7 +177,12 @@ it("warns before removing a passkey and discards confirmation on collapse", asyn
   await mount([{ ...alice, passkeys: [passkey] }]);
   click(/example.test/);
   click("Delete login");
-  expect(screen.getByText(/also removes its authenticators/)).toBeVisible();
+  expect(button("Cancel")).toHaveFocus();
+  fireEvent.keyDown(button("Cancel"), { key: "Escape" });
+  expect(button("Delete login")).toHaveFocus();
+  expect(screen.queryByText("Confirm delete")).toBeNull();
+  click("Delete login");
+  expect(screen.getByText(/also removes saved passkeys for this login/)).toBeVisible();
   click(/example.test/);
   click(/example.test/);
   expect(screen.queryByText("Confirm delete")).toBeNull();
@@ -189,6 +199,7 @@ it("keeps the login available when saving a deletion fails", async () => {
   click("Confirm delete");
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not delete");
   click("Cancel");
+  expect(button("Delete login")).toHaveFocus();
   expect(button("Fill")).toBeEnabled();
 });
 
