@@ -1057,6 +1057,39 @@ async function runVaultScenario() {
     assert(![...writes, ...[...parts.values()].map(part => Buffer.from(part.content, "base64").toString())].join("").includes(secret));
   assert.deepEqual([...parts.keys()], [dir + "/1.enc"]);
   console.log("PASS created a private repository, signed and uploaded a login and OTP without a wallet");
+  if (process.argv.includes("--note-edit")) {
+    const editNote = async text => {
+      await expandLogin(a.panel, "demo.test");
+      await a.click("Edit login");
+      await a.panel.getByPlaceholder("Optional notes").fill(text);
+      await a.click("Update credential");
+    };
+    await a.click("Vault");
+    let release;
+    heldReply = new Promise(resolve => { release = resolve; });
+    try {
+      await editNote("first synthetic note");
+      await waitForWrites(3);
+      await editNote("second synthetic note");
+      await a.button("New login").waitFor();
+    } finally {
+      release(true);
+      heldReply = undefined;
+    }
+    await waitForWrites(4);
+    await a.click("Sync");
+    await a.visible("Verified on GitHub");
+    const restored = await restore(backup);
+    await expandLogin(restored.panel, "demo.test");
+    await restored.button("Copy one-time code").waitFor();
+    await restored.click("Edit login");
+    assert.equal(await restored.panel.getByPlaceholder("Optional notes").inputValue(), "second synthetic note");
+    assert.equal(await restored.panel.locator("#username").inputValue(), "demo-login");
+    assert.equal(await restored.panel.locator("#password-input").inputValue(), "synthetic-password");
+    assert.deepEqual(errors, []);
+    console.log("PASS D04 note-only update during delayed acknowledgement survived clean restore");
+    return;
+  }
   if (process.argv.includes("--edit-delete")) {
     await editDeleteRace(a, process.argv.includes("--delete-first"), process.argv.includes("--keep-local"));
     return;

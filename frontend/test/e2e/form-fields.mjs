@@ -6,7 +6,7 @@ import { expandLogin } from "./login-card.mjs";
 
 const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
 const context = await chromium.launchPersistentContext("", {
-  channel: "chromium", headless: true,
+  channel: "chromium", headless: true, executablePath: process.env.KEYVAULT_BROWSER,
   args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
 });
 context.setDefaultTimeout(8000);
@@ -139,6 +139,34 @@ try {
   await second.click();
   await panel.getByText(/Some fields were skipped/).waitFor();
   assert.deepEqual(await site.locator("[name=tenant]").evaluateAll(els => els.map(el => el.value)), ["", ""]);
+  // The provider replaces both the account ID and name. Rebind one saved
+  // login and check that a new login inherits only the latest mapping.
+  await site.locator("[name=tenant]").last().evaluate(el => el.remove());
+  await site.locator("[name=tenant]").evaluate(el => { el.name = "organization"; el.id = "org"; });
+  await site.locator("#user").fill("");
+  await second.click();
+  // Wait for this fill to finish instead of relying on the previous warning.
+  await site.waitForFunction(() => document.querySelector("#user").value === "second-user");
+  await panel.getByText(/Some fields were skipped/).waitFor();
+  assert.equal(await site.locator("#org").inputValue(), "");
+  const card = panel.locator("article").filter({ hasText: "second-user" }).last();
+  await button("second-user").click();
+  await card.getByRole("button", { name: "Edit login" }).click();
+  await toggle.click();
+  await panel.getByLabel("Target for Account ID or alias").fill("organization");
+  await button("Test fields").click();
+  await panel.getByText("3 of 3 fields matched").waitFor();
+  assert.equal(await site.locator("#org").inputValue(), "");
+  await button("Update credential").click();
+  await second.click();
+  await site.waitForFunction(() => document.querySelector("#org").value === "team-beta");
+  await button("New login").click();
+  await button("Use site mapping").click();
+  assert.equal(await panel.getByLabel("Target for Account ID or alias").inputValue(), "organization");
+  assert.equal(await value.inputValue(), "");
+  assert.equal(await panel.locator("#username").inputValue(), "");
+  assert.notEqual(await panel.locator("#password-input").inputValue(), "second-password");
+  console.log("PASS D12 redesigned form uses the updated target without reusing saved values");
   assert.deepEqual(errors, []);
   console.log("PASS detection, preview, exact-origin reuse, manual mapping, visual picker and safe Fill");
 } finally {

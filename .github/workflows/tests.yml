@@ -94,6 +94,7 @@ jobs:
           node frontend/test/e2e/protection.mjs
           node frontend/test/e2e/credential-memory.mjs
           node frontend/test/e2e/login-fill.mjs
+          node frontend/test/e2e/form-fields.mjs
           node frontend/test/e2e/passkey-popup.mjs
       - name: Restore from synthetic providers in clean profiles
         id: restore
@@ -111,6 +112,7 @@ jobs:
         if: matrix.suite == 'chromium'
         run: |
           node frontend/test/e2e/github-vault.mjs --independent
+          node frontend/test/e2e/github-vault.mjs --note-edit
           for order in --delete-first --edit-first; do
             for choice in --keep-local --keep-remote; do
               node frontend/test/e2e/github-vault.mjs --edit-delete "$order" "$choice"

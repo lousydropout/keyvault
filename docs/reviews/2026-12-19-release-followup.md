@@ -118,3 +118,10 @@ Built from a clean Git archive of 9d12419 on Linux. The [ZIP and CRX hashes](202
 **D13 passed** on the extracted 9d12419 ZIP with Chromium and Brave. Run `node frontend/test/e2e/cloud-storage.mjs` and `node frontend/test/e2e/github-vault.mjs --cloud-items` against simulated S3 and GitHub. After restore, a unique body-only search returned no results. Clearing the search restored the title. An uppercase title fragment matched without displaying the body. Opening the note showed the edited value.
 
 **D14 passed** in the same four browser and provider combinations. After restoring a 16×16 icon, choose a truncated copy containing only the 33-byte PNG header. The editor rejected it, kept the original preview, and cancellation preserved the original icon. Explicit removal then restored the domain initial. This covers a corrupt local replacement after recovery.
+
+## D04 and D12 · Overlapping note edits and changed forms
+
+Both scenarios passed in Chromium and Brave on the extracted 9d12419 package.
+
+- **D04** — Run `node frontend/test/e2e/github-vault.mjs --note-edit`. Delay the simulated GitHub acknowledgement for a note-only change, save another note on the same login and release the reply. Both updates reached the provider. A clean profile restored the second note, original username and password, and the one-time code control.
+- **D12** — Run `node frontend/test/e2e/form-fields.mjs`. Change both the name and ID of the synthetic account field. The stale mapping skipped it while the username filled. Rebind the account field and test all three matches without filling. After saving, Fill used the new target. A new login inherited the updated target without copying the previous account value, username or password.
