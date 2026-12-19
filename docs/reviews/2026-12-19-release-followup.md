@@ -629,3 +629,11 @@ The [flow inventory](../guide/flows.md) and [development results](2026-12-18-jou
 The clean archive after merging 49e1dd9 passed all eight vault access transition tests and all 380 mounted tests in 32 files. Run `bun test src/machines/__tests__/vaultAccess.transitions.test.ts` in browser-extension and `bun run test:extension-hooks --maxWorkers=2` in frontend.
 
 The [storage walkthrough](0.7.0-storage-keyboard-final.md) on f09d390 passed synthetic recovery after failed reads and interruptions in Chrome and Brave. Duplicate backup action names and missing confirmation context require follow-up before sign-off. The report also records a partially visible Notes field at 280 pixels and keyboard navigation after errors.
+
+### Export, generator and wallet follow-up
+
+**F03 scoped pass.** The UX session reproduced the missing announcement on f09d390 and verified 2222b26 in Chrome and Brave. Orca spoke the CSV and key backup exposure warnings and announced one error per incorrect submission. Focus returned to the empty masked field. The same browsers passed the complete browser import and protection scripts.
+
+**Generator scoped pass.** Chrome failed the new Uppercase word-boundary assertion in `node frontend/test/e2e/panel.mjs` at 240 × 410 on f09d390. With 540179a, Chrome, Brave and Chromium passed both word checks and Tab from the scanner to Notes on a new login at 280 × 560. This does not establish visibility on the separate restored login edit route.
+
+**Wallet follow-up pending.** See the [Chrome and Brave fixture walkthrough](0.7.0-wallet-ux-final.md#open-findings) for destination action names, import focus return and wallet application findings.
