@@ -2,7 +2,7 @@
 
 **Design and implementation status · 18 December 2026 · Development build**
 
-The [manual contact workflow](../guide/keyvault-user-guide.md#use-encrypted-contacts) is available for testing. The development build also includes opt-in page detection for signed messages. Further OpenPGP work, including discovery, and Shamir vault recovery are deferred until after 0.7.0. The full matrix below applies to their future release. Existing features still need regression checks. Track release gates in the [0.7.0 checklist](../releases/chrome-0.7.0.md).
+The 0.7.0 extension [preserves earlier encrypted records](../guide/keyvault-user-guide.md#earlier-messaging-records) during sync and recovery. Messaging, contact management, page detection and Shamir recovery are deferred. The development code and proposed workflows below describe work outside that package. Track release gates in the [0.7.0 checklist](../releases/chrome-0.7.0.md).
 
 Keyvault should let someone send a private message through an ordinary mail or chat app and recover a lost vault without giving Keyvault, a provider or one friend a standing copy of the vault key. Each feature should work on its own. Someone with a GitHub vault should be able to do both without connecting a wallet.
 
@@ -22,7 +22,7 @@ The recovery threshold applies to this recovery method only. Anyone who already 
 
 ## What already exists
 
-- The [contract](../../contract/contracts/Keyvault.sol) lets a wallet publish a public key. The [keypair screen](../../browser-extension/src/side_panel/generateKeypair.tsx) and [message form](../../browser-extension/src/side_panel/encryptDecrypt.tsx) support exchanging signed, encrypted messages using wallet addresses.
+- The [contract](../../contract/contracts/Keyvault.sol) lets a wallet publish a public key. The [keypair screen](../../browser-extension/src/side_panel/generateKeypair.tsx) and [message form](../../browser-extension/src/side_panel/encryptDecrypt.solid.tsx) support exchanging signed, encrypted messages using wallet addresses.
 - The [contact model](../../browser-extension/src/utils/contacts.ts) uses type 3 revisions, a full primary fingerprint, a private label and an encrypted certificate and trust state. **Remove trust** retains the certificate, blocks new encryption and allows matching signatures with a warning. A disputed contact kept during sync requires fresh verification. Deleting a contact hides it from the current list. Historic ciphertext may survive both actions.
 - The [OpenPGP helper](../../browser-extension/src/utils/openpgp.ts) reads compact legacy keys and creates armored keys with a chosen alias. A short key ID, alias or email address cannot establish trust.
 - The [Shamir helper](../../browser-extension/src/utils/shamir.ts) encrypts text with a passphrase before splitting the ciphertext. It reads two legacy formats. A user who loses that passphrase still needs it. Keep legacy decoding separate from the proposed recovery format.

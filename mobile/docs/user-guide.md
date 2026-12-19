@@ -1,10 +1,10 @@
 # Keyvault Mobile user guide
 
-Keyvault stores passwords in an encrypted vault on your phone. Choose a login to fill in an app or on a website. You can use the vault offline without a wallet.
+The mobile preview is a separate app. It stores passwords in an encrypted vault on your phone. Choose a login to fill in an app or on a website. You can use the vault offline without a wallet.
 
-> **Development preview 0.1.0**
+> **Mobile preview 0.1.0 · Browser transfers with 0.7.0**
 >
-> Use test accounts only. Android has been tested on an emulator. The iPhone app and AutoFill extension still need a signed build and device testing. Keep your current password manager and recovery materials.
+> Use test accounts only. Android has been tested on an emulator. The iPhone app and AutoFill extension still need a signed build and device testing. Keep your current password manager and recovery materials. The illustrations show Android with synthetic accounts.
 
 ## Start here
 
@@ -13,6 +13,8 @@ Keyvault stores passwords in an encrypted vault on your phone. Choose a login to
 3. **Choose how to start.** On the **Your first login** screen, tap **Add a login** to try the example below. If you already use the extension, tap **Import passwords** for transfer options.
 
 <img src="locked.png" width="216" alt="Keyvault lock screen with the Unlock Keyvault button" />
+
+**Before relying on the phone**, [make an encrypted backup](#back-up-and-restore-your-vault). Without a usable phone or the backup and its matching code, phone-only changes can be lost permanently. There is no automatic sync with the browser.
 
 ### In this guide
 
@@ -39,7 +41,7 @@ Try these steps with a made-up login. Saving a password in Keyvault does not cre
 
 ### Customize a password
 
-Open **Generator**. Set **Length** from 12 to 64 and choose lowercase letters, uppercase letters, numbers or symbols. The refresh button generates another password. Tap **Use in a new login**, complete the fields and tap **Save login**.
+Open **Generator**. Set **Length** from 12 to 64 and choose lowercase letters, uppercase letters, numbers or symbols. Tap **Generate again** (refresh icon) to replace the suggestion. Tap **Use in a new login**, complete the fields and tap **Save login**.
 
 ### Find, edit or remove an entry
 
@@ -74,13 +76,13 @@ Choose Keyvault as your phone’s password provider, then tell it which installe
 
 Apps that use Credential Manager can ask Keyvault to save or update a password. Choose Keyvault and authenticate. Verify the app and account, then tap **Save** or **Update**. Tap **Cancel** to keep the existing password. If the system picker reappears, dismiss it too. Ordinary Autofill forms only fill saved entries.
 
-> **If the app changes**, check its identity before linking it again. Keyvault checks both the package name and the app’s signing certificate. To remove a link, tap the **×** next to it and save. An entry needs a website or another app link to remain valid.
+> **If the app changes**, check its identity before linking it again. Keyvault checks both the package name and the app’s signing certificate. To remove a link, tap the **Unlink app** icon next to it and save. An entry needs a website or another app link to remain valid.
 
 ## Use Chrome or iPhone AutoFill
 
 ### Match the sign-in address
 
-Save the exact host shown on the HTTPS sign-in page. A site may use a different address for sign-in than for its home page.
+Save the exact host shown on the HTTPS sign-in page. Use the default HTTPS port (443). Browser extension links and parent-domain matches do not extend mobile Autofill. A site may use a different address for sign-in than for its home page.
 
 | Address in the browser | Saved website | Result |
 | --- | --- | --- |
@@ -90,7 +92,7 @@ Save the exact host shown on the HTTPS sign-in page. A site may use a different 
 
 ### Chrome on Android
 
-1. [Enable Keyvault in Android](#fill-passwords-in-android-apps) first. Open Chrome’s menu and tap **Settings → Autofill services**. Some versions use **Autofill and passwords → Autofill settings**.
+1. [Enable Keyvault in Android](#fill-passwords-in-android-apps) first. Open Chrome’s menu and tap **Settings → Autofill services**. If menus differ, look for the Autofill provider setting.
 2. Choose **Autofill using another service** and tap **Restart Chrome**. This changes the provider Chrome uses for other form data too.
 3. Open the sign-in page in Chrome stable. Tap the password field and choose **Unlock Keyvault**. Authenticate, check the domain and select your account.
 
@@ -98,11 +100,11 @@ The Android preview supports the official stable Chrome app. Other browsers and 
 
 ### iPhone and Safari
 
-1. With the signed preview installed, open **Settings → General → AutoFill & Passwords**. On older iOS versions, search Settings for **Password Options**.
+1. With a signed build installed, search iPhone Settings for **AutoFill & Passwords** or **Password Options**. Labels vary by iOS version.
 2. Turn on password AutoFill and enable **Keyvault** as a provider.
 3. In Safari or an associated app, tap the sign-in field. Open the password picker, choose **Keyvault**, authenticate and select the matching login.
 
-The iPhone extension fills existing passwords. Add or update them in Keyvault. If an app supplies no matching website, the extension cannot offer a login. See [Apple’s iPhone AutoFill guide](https://support.apple.com/guide/iphone/automatically-fill-in-strong-passwords-iphf9219d8c9/ios).
+The iPhone extension is designed to fill existing passwords. This path still needs signed device testing. Add or update them in Keyvault. If an app supplies no matching website, the extension cannot offer a login. See [Apple’s iPhone AutoFill guide](https://support.apple.com/guide/iphone/automatically-fill-in-strong-passwords-iphf9219d8c9/ios).
 
 > **Check the destination.** Cancel if the app or domain looks unfamiliar. Avoid copying a password to work around a mismatch. Copying puts the password on the system clipboard.
 
@@ -117,13 +119,13 @@ Mobile changes stay on the phone until you export them. Make a new encrypted bac
 3. Enter the last four characters to confirm. Tap **Save encrypted file** and choose a location you can reach if you lose the phone.
 4. Give the file a matching label, such as `mobile-2026-12-17.json`. Confirm **Encrypted file saved** and check the file is present. Returning to the lock screen is expected.
 
-> **Every backup has a different code.** You need the whole code for that specific file. Keyvault cannot recover it. If you lose the code while you can still open the vault, create a new backup and record its new code.
+> **Every backup has a different code.** You need the whole code for that specific file. Keyvault cannot recover it. The four characters you entered only confirm the download. If the full code is lost, that file cannot be opened. While you can still open the vault, make another backup and record its new code.
 
 ### Restore on a second phone
 
 1. Create or unlock the destination vault. Go to **Settings → Backups & transfers → Restore a backup**.
 2. Choose the encrypted mobile file. Enter the full **Mobile recovery code**, tap **Unlock and review** and authenticate.
-3. On **Review import**, check the accounts, duplicates and conflicts. Go back to cancel before saving. **Import logins** is disabled when there are no new entries. Otherwise tap it and look for **Import saved**. Existing entries stay unchanged.
+3. On **Review import**, check the new accounts and counts of skipped duplicates and conflicts. Go back to cancel before saving. **Import logins** is disabled when there are no new entries. Otherwise tap it and look for **Import saved**. Existing entries stay unchanged.
 4. Lock and reopen the destination vault. Check a known test login, its password, notes and favorite status. Verify Android app links before using them.
 
 ### Before you retire the old phone
@@ -138,23 +140,23 @@ Each transfer is a one-time copy. Later changes stay on the device where you mak
 
 ### From the extension to your phone
 
-1. Unlock the updated browser extension. In 0.7.0, choose **Settings → Import and export → Export encrypted JSON**. This creates a dated file ending in `.encrypted.json`. Avoid the unencrypted CSV option.
+1. In the [0.7.0 extension](../../docs/guide/keyvault-user-guide.md#back-up-your-passwords), choose **Settings → Import and export → Export encrypted JSON**. This creates a dated file ending in `.encrypted.json`. Avoid the unencrypted CSV option.
 2. Select **Settings → Vault backup → Download vault backup** for that same vault and confirm the download. The key is named `keyvault_backup.json` or, for an older vault, `encryption_key.json`. Transfer each file to the phone separately using a private method.
 3. On your phone, open **Settings → Backups & transfers → Import from extension**. Select the **encrypted export first**.
-4. Tap **Choose vault key** and select the matching key file. Authenticate, review the list and tap **Import logins**. Check a known entry in **Vault**.
+4. Tap **Choose vault key** and select the matching key file. Authenticate, check the preview and tap **Import logins**. Go back before importing to cancel. Check a known entry in **Vault**.
 
 ### From your phone to the extension
 
 1. Obtain the key file for the **destination** extension vault. On the phone, tap **Settings → Backups & transfers → Export for extension**.
 2. Choose that key file, authenticate and save the encrypted JSON. Give it a distinct name, such as `for-browser.json`.
-3. Transfer the encrypted JSON to your computer. Unlock the destination extension, open **Settings → Import and export → Import encrypted JSON** in 0.7.0 and choose that file. Selection starts the import immediately. Check the imported and skipped counts, then verify the new accounts.
+3. Transfer the encrypted JSON to your computer. Unlock the destination extension, open **Settings → Import and export → Import encrypted JSON** in 0.7.0 and choose that file. Selection starts the import immediately. Check imported and skipped counts. The extension skips matches on URL, username and field mappings and values, even with a different password. Verify the accounts before discarding the source.
 4. Remove temporary transfer copies, especially the unencrypted key on the phone. Keep your protected original recovery materials.
 
 ### What carries over
 
-Browser transfers include web addresses, usernames, passwords and notes.
+Browser transfers include web addresses, usernames, passwords and login notes. They omit standalone secure notes, site icons, provider credentials, earlier messaging records and vault history.
 
-Encrypted transfers with the Chrome 0.7.0 candidate preserve linked sites, extra sign-in field mappings, authenticator setup keys, HOTP counters and passkeys, including logins without passwords. The mobile preview stores these for backup only. It does not sync with GitHub or S3. Use Chrome to generate codes or sign in with passkeys. A backup is a snapshot. Check the latest HOTP counter before using a restored login. Favorites and Android links stay in the mobile backup. An app-only login or any field with a line break blocks the whole phone-to-browser export. Keep your entries intact and use a mobile backup in that case.
+Encrypted transfers with Chrome 0.7.0 preserve linked sites, extra sign-in field mappings, authenticator setup keys, HOTP counters and passkeys, including logins without passwords. The mobile preview stores these for backup only. It does not sync with GitHub or S3. Use Chrome to generate codes or sign in with passkeys. A backup is a snapshot. Check the latest HOTP counter before using a restored login. Favorites and Android links stay in the mobile backup. An app-only login or a line break in the website, username, password or login note blocks the entire phone-to-browser export. Keep your entries intact and use a mobile backup in that case.
 
 ## Troubleshoot common problems
 
@@ -166,7 +168,7 @@ Encrypted transfers with the Chrome 0.7.0 candidate preserve linked sites, extra
 | Import browser logins on the phone | Extension’s encrypted JSON | The matching extension key file |
 | Export phone logins for the browser | Destination extension key file | Device authentication, then save the new JSON |
 
-A browser recovery code cannot open a mobile backup. The phone may suggest `keyvault.encrypted.json` for both kinds of export. Rename each file by purpose and date so you can tell them apart.
+A browser recovery code resets only its original, intact browser profile. It cannot open a mobile backup. A mobile code cannot replace a browser vault key. The phone may suggest `keyvault.encrypted.json` for both kinds of export. Rename each file by purpose and date so you can tell them apart.
 
 ### Keyvault will not unlock
 
@@ -178,7 +180,7 @@ Check the selected system provider. In Chrome, check its separate Autofill setti
 
 ### Import failed or added nothing
 
-- **Could not import.** Check the file type and matching key or code. Opening the file picker locks Keyvault, so expect another authentication prompt.
+- **Could not import.** Check the file type and matching key or code. The file picker locks Keyvault. Authenticate again. For **Invalid login backup** in the extension, keep the source and export again with a compatible version. Incomplete or unsupported structured files are rejected as a whole. Older encrypted CSV-only files still work.
 - **No new logins.** Mobile imports skip an entry if its ID already exists or if the username matches an existing login for that site or app. Review conflicts and edit the saved entry manually if you know which password is current.
 
 ### A save failed or an edit disappeared
