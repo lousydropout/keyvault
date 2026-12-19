@@ -58,6 +58,7 @@ try {
     await click("Sync");
     await visible(status);
     const profile = { panel, button, click, visible };
+    const earlier = new Map(objects);
     await createItems(profile);
     const contacts = await cloudContacts({ panel, button, click, visible }, name);
     await click("Sync");
@@ -66,9 +67,22 @@ try {
     await download("Download checkpoint", checkpoint);
     await panel.getByText("Disconnect or update access").click();
     await click("Disconnect " + name);
+    const primary = "https://objects.example.test/**";
+    const deny = route => route.fulfill({ status: 403 });
+    const beforeDenied = new Map(objects);
+    await panel.route(primary, deny);
+    try {
+      await access(name, true);
+      await click("Reconnect " + name);
+      await panel.getByRole("alert").filter({ hasText: /403/ }).waitFor();
+      assert.deepEqual(objects, beforeDenied);
+    } finally {
+      await panel.unroute(primary, deny);
+    }
     await access(name, true);
     await click("Reconnect " + name);
     await visible(status);
+    console.log("PASS B14 S3 rejected reconnect left objects intact and retry succeeded");
     const raw = JSON.stringify(await worker.evaluate(() => chrome.storage.local.get(null)));
     for (const text of [raw, JSON.stringify([...objects, ...secondary])])
       for (const secret of ["synthetic-test-token", "synthetic-test-secret", "demo-login", "synthetic-password", "demo.test", pass, ...contacts.markers, ...markers])
@@ -81,12 +95,75 @@ try {
     await visible("Protect this browser");
     await setup();
     await click("Restore");
-    await panel.getByLabel("Vault backup", { exact: true }).setInputFiles(backup);
-    await panel.getByLabel("Signed checkpoint (optional)").setInputFiles(checkpoint);
+    const keyFile = panel.getByLabel("Vault backup", { exact: true });
+    const attempted = [];
+    const offline = route => {
+      attempted.push(route.request().method());
+      return route.abort("internetdisconnected");
+    };
+    await panel.route(primary, offline);
+    try {
+      await panel.getByLabel("Signed checkpoint (optional)").setInputFiles(checkpoint);
+      await access(name);
+      assert(await button("Restore from S3").isDisabled());
+      await keyFile.setInputFiles(checkpoint);
+      await visible("Choose your original Keyvault backup JSON file.");
+      assert(await button("Restore from S3").isDisabled());
+      await keyFile.setInputFiles(backup);
+      await panel.waitForFunction(() => [...document.querySelectorAll("button")].some(
+        button => button.textContent.trim() === "Restore from S3" && !button.disabled));
+      await keyFile.setInputFiles([]);
+      assert(await button("Restore from S3").isDisabled());
+      assert.deepEqual(attempted, []);
+      console.log("PASS C15 absent, invalid and cleared vault keys prevented offline restore requests");
+    } finally {
+      await panel.unroute(primary, offline);
+    }
+    await keyFile.setInputFiles(backup);
+    const latest = new Map(objects);
+    const replace = snapshot => {
+      objects.clear();
+      for (const [path, body] of snapshot) objects.set(path, body);
+    };
+    const writes = [];
+    const track = request => {
+      if (request.url().startsWith("https://objects.example.test/") && request.method() === "PUT")
+        writes.push(request.method());
+    };
+    panel.on("request", track);
+    const assertEmpty = async () => {
+      assert.deepEqual(await worker.evaluate(async () =>
+        Object.keys(await chrome.storage.local.get(["jwk", "githubPrimaryV1", "pendingCreds"]))), []);
+      assert.deepEqual(writes, []);
+    };
+    replace(earlier);
+    await access(name);
+    await click("Restore from " + name);
+    await panel.getByRole("alert").filter({ hasText: /Checkpoint mismatch/ }).waitFor();
+    assert.equal(await panel.getByText("demo-login", { exact: true }).count(), 0);
+    await assertEmpty();
+    replace(latest);
+    const blobs = "https://objects.example.test/bucket/vault/keyvault-v1/objects/*";
+    for (const status of [404, 200]) {
+      const fault = route => route.fulfill({ status, body: "damaged" });
+      await panel.route(blobs, fault);
+      try {
+        await access(name);
+        await click("Restore from " + name);
+        const message = status === 404 ? /Missing S3 vault object/ : /Could not verify the encrypted storage data/;
+        await panel.getByRole("alert").filter({ hasText: message }).waitFor();
+        await assertEmpty();
+      } finally {
+        await panel.unroute(blobs, fault);
+      }
+    }
+    panel.off("request", track);
+    console.log("PASS C15 missing and corrupt S3 objects blocked restore without importing or writing");
     await access(name);
     await click("Restore from " + name);
     await expandLogin(panel);
     await visible("demo-login");
+    console.log("PASS C05 newer checkpoint rejected earlier S3 history and current history restored");
     if (process.env.PANEL_SCREENSHOTS) {
       await panel.screenshot({
         path: join(process.env.PANEL_SCREENSHOTS, "primary-s3.png"),

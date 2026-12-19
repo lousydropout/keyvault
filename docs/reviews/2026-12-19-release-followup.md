@@ -135,3 +135,13 @@ Google Chrome, Chromium and Brave each passed all 14 Fill and permission checks 
 ### D03 · Generated passwords on the clipboard
 
 On extracted 9d12419, Chromium and Brave passed the extended `node frontend/test/e2e/clipboard.mjs` check on isolated X11 displays. Generate kept the password masked and left the clipboard alone. Copy placed the selected generated password on the clipboard. Regenerating left that copy unchanged. Lock removed the copy control.
+
+## B14 and C05 · S3 reconnect and checkpoint mismatch
+
+Chromium and Brave passed on extracted 9d12419 with `node frontend/test/e2e/cloud-storage.mjs`. Simulate HTTP 403 during reconnect, verify the object map stays unchanged and retry with access restored. After logout, supply a signed checkpoint newer than the simulated bucket snapshot. Restore rejects it with a checkpoint mismatch. Returning the bucket to the current revision lets the same key and checkpoint restore the login. This tests denial and retry without expiring a live AWS key.
+
+## C15 · Missing and damaged S3 objects
+
+On the same build in Chromium and Brave, return HTTP 404 for encrypted objects, then HTTP 200 with a damaged body. Each attempt stopped with a distinct error. Neither the stale snapshot above nor either object failure saved a vault key, primary configuration or pending logins. No S3 PUT requests occurred during those attempts. Removing the fault restored the login, contacts, note and icon.
+
+With the endpoint offline, select only the signed checkpoint and provide synthetic S3 settings. Restore stays disabled. Selecting the checkpoint as the key produces a file error. Selecting the original vault backup enables Restore and clearing the file disables it again. Neither browser attempted an S3 request during these steps.
