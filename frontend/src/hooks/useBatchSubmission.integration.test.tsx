@@ -140,15 +140,43 @@ describe("extension message through real submission machine", () => {
   });
 
   it("keeps rejected work and retries the same payload", async () => {
-    env.write.mockRejectedValueOnce(Object.assign(new Error("User rejected request"), { code: 4001 }));
+    const refusal = Object.assign(new Error("Provider call data: synthetic request"), { code: 4001 });
+    env.write.mockRejectedValueOnce(Object.assign(new Error("Wallet wrapper: synthetic details"), { cause: refusal }));
     const { result } = renderHook(() => useBatchSubmission());
     await act(async () => receive());
     await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error).toBe("Wallet request rejected. Check the account and network before retrying.");
+    expect(env.write).toHaveBeenCalledOnce();
     expect(result.current.remaining).toBe(1);
     expect(result.current.submitted).toBe(0);
     await act(async () => result.current.retry());
     await waitFor(() => expect(result.current.isCompleted).toBe(true));
     expect(env.write.mock.calls[1][0].args).toEqual(env.write.mock.calls[0][0].args);
+  });
+
+  it("keeps provider diagnostics out of confirmation errors and retries the saved hash", async () => {
+    env.receipt.mockRejectedValueOnce(new Error("Broadcast status unknown. Provider payload: synthetic"));
+    const { result } = renderHook(() => useBatchSubmission());
+    await act(async () => receive());
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(result.current.error).toBe("Could not verify this batch. Check your wallet activity and network before retrying.");
+    expect(result.current.remaining).toBe(1);
+    await act(async () => result.current.retry());
+    await waitFor(() => expect(result.current.isCompleted).toBe(true));
+    expect(env.write).toHaveBeenCalledOnce();
+    expect(env.receipt).toHaveBeenCalledTimes(2);
+  });
+
+  it("treats a malformed wallet reply as unresolved and never displays or resends it", async () => {
+    env.write.mockResolvedValueOnce("unverified provider payload");
+    const { result } = renderHook(() => useBatchSubmission());
+    await act(async () => receive());
+    await waitFor(() => expect(result.current.error).toMatch(/^Broadcast status unknown/));
+    expect(result.current.error).not.toContain("provider payload");
+    await act(async () => result.current.retry());
+    await waitFor(() => expect(result.current.error).toMatch(/^Broadcast status unknown/));
+    expect(env.write).toHaveBeenCalledOnce();
+    expect(env.receipt).not.toHaveBeenCalled();
   });
 
   it("retains multiple requests received while a transaction is in flight", async () => {

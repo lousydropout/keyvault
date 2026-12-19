@@ -38,7 +38,7 @@ export const Header = () => (
           target="_blank"
           rel="noreferrer"
         >
-          0.5.0 preview
+          Preview guide
         </a>
         <a
           href="https://www.blockchainkeyvault.com/security"
