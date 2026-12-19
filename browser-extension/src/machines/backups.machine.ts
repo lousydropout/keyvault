@@ -51,18 +51,3 @@ export const verificationMachine = setup({
     checking: { on: { DONE: "ready", FAILED: "ready" } },
   },
 });
-
-export const helperCheckMachine = setup({
-  types: { events: {} as { type: "CONNECT" | "LISTEN" | "REQUEST" | "RUN" | "REPORT" | "CLOSE" } },
-}).createMachine({
-  initial: "idle",
-  on: { CLOSE: ".idle" },
-  states: {
-    idle: { on: { CONNECT: "connecting" } },
-    connecting: { on: { LISTEN: "waiting" } },
-    waiting: { on: { REQUEST: "review" } },
-    review: { on: { RUN: "running" } },
-    running: { on: { REPORT: "sending" } },
-    sending: {},
-  },
-});

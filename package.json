@@ -4,9 +4,6 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "keyvault": "bun run build:agent && node agent-cli/dist/keyvault-browser.cjs",
-    "build:agent": "cd agent-cli && bun run build",
-    "test:agent": "cd agent-cli && bun run test",
     "test": "node scripts/test-all.mjs",
     "test:browser-extension": "cd browser-extension && bun test",
     "test:coverage:extension": "bun run test:browser-extension --coverage --coverage-reporter=text --coverage-reporter=lcov --coverage-dir=coverage/unit && bun run test:extension-hooks --coverage",
@@ -18,15 +15,13 @@
     "test:cache": "bun test ./cache",
     "test:authenticators": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/authenticators.mjs",
     "test:otp-transfer": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/otp-transfer.mjs",
-    "test:s3-setup": "bun run build:agent && cd browser-extension && bun run build && cd .. && node frontend/test/e2e/s3-setup.mjs",
-    "test:browser-transfer": "bun run build:agent && cd browser-extension && bun run build && cd .. && node frontend/test/e2e/browser-transfer.mjs && node frontend/test/e2e/github-vault.mjs --transfer",
     "test:browser-import": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/browser-import.mjs",
     "test:passkey-popup": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/passkey-popup.mjs",
     "test:credential-memory": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/credential-memory.mjs",
     "test:login-fill": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/login-fill.mjs",
     "test:form-fields": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/form-fields.mjs",
     "test:protection": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/protection.mjs",
-    "test:cloud-storage": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/cloud-storage.mjs && node frontend/test/e2e/github-vault.mjs --cloud-items && node frontend/test/e2e/github-vault.mjs --backups",
+    "test:cloud-storage": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/cloud-storage.mjs && node frontend/test/e2e/github-vault.mjs --cloud-items && node frontend/test/e2e/github-vault.mjs --backups && node frontend/test/e2e/github-vault.mjs --connections",
     "test:github-vault": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/github-vault.mjs",
     "test:contacts": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/github-vault.mjs --contacts && node frontend/test/e2e/hardhat-contacts.mjs && node frontend/test/e2e/github-vault.mjs --hardhat && node frontend/test/e2e/cloud-storage.mjs && node frontend/test/e2e/github-vault.mjs --backups",
     "test:automatic-sync": "cd browser-extension && bun run local:chrome && cd .. && node frontend/test/e2e/automatic-sync.mjs",
@@ -39,8 +34,7 @@
   "workspaces": [
     "browser-extension",
     "frontend",
-    "contract",
-    "agent-cli"
+    "contract"
   ],
   "devDependencies": {
     "@eslint/js": "^10.0.0",

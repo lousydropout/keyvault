@@ -1,13 +1,10 @@
 import "./vaultFixture";
 import "./solidFixture";
-import { flush } from "solid-js";
-import { act, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { alice, bob, click, passkey, startVault } from "./panelFixture";
+import { alice, bob, passkey, startVault } from "./panelFixture";
 import { githubFixture } from "@/github/__tests__/githubFixture";
 import { initialize, synchronize } from "@/github/history";
 import type { Primary } from "@/github/storage";
-import { VerifyBackups } from "@/side_panel/VerifyBackups";
 import { verifyBackups, inventory } from "@/storage/backupHealth";
 import { location } from "@/storage/objects";
 import { sealFile } from "@/storage/connectionFile";
@@ -140,24 +137,4 @@ it("allowlists report fields and rejects terminal escapes, forged modes and inva
   expect(() => report(r, "quick")).toThrow();
   expect(() => report({ ...r, pending: -1 }, "deep")).toThrow();
   expect(() => report({ ...r, results: [{ ...r.results[0], provider: "\x1b[2J" }] }, "deep")).toThrow();
-});
-
-it("requires explicit approval and drops the helper when the panel closes", async () => {
-  const { keys } = await fixture();
-  const onMessage = { addListener: vi.fn() };
-  const port = { onMessage, onDisconnect: { addListener: vi.fn() }, postMessage: vi.fn(), disconnect: vi.fn() };
-  vi.stubGlobal("chrome", { runtime: { connectNative: () => port },
-    permissions: { request: async () => true, onRemoved: { addListener: vi.fn(), removeListener: vi.fn() } } });
-  const { unmount, rerender } = render(<VerifyBackups keys={keys}/>);
-  click("Verify backups");
-  await act(async () => { click("Connect to CLI"); });
-  const deliver = onMessage.addListener.mock.calls[0][0];
-  act(() => { deliver({ type: "listening" }); deliver({ type: "verify", mode: "deep" }); flush(); });
-  expect(screen.getByText("Run deep verification")).toBeEnabled();
-  rerender(<VerifyBackups keys={keys}/>);
-  expect(port.disconnect).not.toHaveBeenCalled();
-  expect(screen.getByText("Run deep verification")).toBeEnabled();
-  expect(port.postMessage).toHaveBeenCalledTimes(1);
-  unmount();
-  expect(port.disconnect).toHaveBeenCalledTimes(1);
 });

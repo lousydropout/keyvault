@@ -5,29 +5,14 @@ import { chromium } from "playwright-core";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { cp, mkdir, mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 
-let dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
+const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
 const { encode } = createRequire(resolve("browser-extension/package.json"))("@msgpack/msgpack");
 let legacyFile;
 const temp = await mkdtemp(join(tmpdir(), "kv-gh-"));
-const transfer = process.argv.includes("--transfer");
-const env = { ...process.env, HOME: temp, XDG_CONFIG_HOME: join(temp, ".config") };
-const cli = (...args) => promisify(execFile)(process.execPath,
-  [resolve("agent-cli/dist/keyvault-browser.cjs"), ...args], { env, timeout: 30000 });
-if (transfer) {
-  await cp(dist, join(temp, "dist"), { recursive: true });
-  dist = join(temp, "dist");
-  const path = join(dist, "manifest.json");
-  const manifest = JSON.parse(await readFile(path));
-  manifest.optional_permissions = manifest.optional_permissions.filter(p => p !== "nativeMessaging");
-  manifest.permissions.push("nativeMessaging");
-  await writeFile(path, JSON.stringify(manifest));
-}
 const profiles = [],
   errors = [],
   writes = [];
@@ -253,10 +238,7 @@ async function checkManualLink(panel, name, kind, blocked, repoName = "keyvault"
 }
 
 async function profile(moving = false, fresh = false) {
-  const directory = transfer ? join(temp, "profile-" + profiles.length) : "";
-  const brave = transfer && profiles.length === 1 && process.env.KEYVAULT_TEST_BRAVE;
-  const ctx = await chromium.launchPersistentContext(directory, {
-    ...(transfer && { env }), ...(brave && { executablePath: brave }),
+  const ctx = await chromium.launchPersistentContext("", {
     channel: "chromium",
     headless: true,
     args: [
@@ -268,11 +250,6 @@ async function profile(moving = false, fresh = false) {
   profiles.push(ctx);
   ctx.setDefaultTimeout(10500);
   const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
-  if (transfer) {
-    await cli("install", brave ? "brave" : "chromium", new URL(worker.url()).host);
-    await cp(join(env.XDG_CONFIG_HOME, brave ? "BraveSoftware/Brave-Browser" : "chromium", "NativeMessagingHosts"),
-      join(directory, "NativeMessagingHosts"), { recursive: true });
-  }
   const panel = ctx.pages()[0];
   panel.on("pageerror", (e) => errors.push(e.message));
   await ctx.route(/^https?:/, async (route) => {
@@ -517,57 +494,9 @@ async function restore(fileName) {
   return b;
 }
 
-async function checkConnections(a, mount, state, objects, drive) {
+async function checkConnections(a, mount, objects, drive) {
   const original = JSON.stringify([...objects, ...drive]);
-  const b = await restore(backup);
-  await mount(b.panel.context(), b.panel);
   const saved = p => p.worker.evaluate(() => chrome.storage.local.get("githubPrimaryV1"));
-  const start = async (p, role) => {
-    await p.click("Settings");
-    await p.click("Browser transfer");
-    await p.click(role);
-    return p.panel.locator("code").filter({ hasText: /^[0-9a-f]{12}$/ }).innerText();
-  };
-  async function send(option) {
-    const before = await saved(b);
-    const from = await start(a, "Send"), to = await start(b, "Receive");
-    const result = cli("send", "--from", from, "--to", to).catch(e => e);
-    await b.click("Accept transfer");
-    const picker = a.panel.getByLabel("What to send");
-    if (option === "s3") {
-      const value = await picker.locator("option").filter({ hasText: /Backup · S3/ }).getAttribute("value");
-      await picker.selectOption(value);
-    } else await picker.selectOption({ label: "All sync connections" });
-    assert(await a.panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await a.click("Send connections");
-    const log = await result;
-    assert.ifError(log instanceof Error ? log : null);
-    assert.match(log.stdout, /confirmed/);
-    await b.visible("Review sync connections");
-    const stored = await b.worker.evaluate(() => chrome.storage.local.get(null));
-    assert.equal(stored.incomingConnectionsV1.sealed, 1);
-    for (const value of [repoToken, "synthetic-test-secret", "synthetic-test-token", "objects.example.test"])
-      assert(!(log.stdout + log.stderr + JSON.stringify(stored)).includes(value));
-    assert.deepEqual(await saved(b), before);
-    return before;
-  }
-  await send("s3");
-  await b.click("Verify and apply");
-  await b.panel.getByText(/Connections applied/).waitFor();
-  await b.click("Sync");
-  await b.visible("Verified on GitHub");
-  await b.visible("S3 · Up to date");
-  await b.visible("Google Drive · Off");
-  await a.click("Sync");
-  console.log("PASS single S3 backup left the recipient's primary in place");
-  const before = await send("all");
-  state.driveOffline = true;
-  await b.click("Verify and apply");
-  await b.panel.getByText(/Drive denied access/).waitFor();
-  assert.deepEqual(await saved(b), before);
-  state.driveOffline = false;
-  await b.click("Verify and apply");
-  await b.panel.getByText(/Connections applied/).waitFor();
   async function verify(p) {
     await checkDisk(p);
     await p.click("Sync");
@@ -576,9 +505,7 @@ async function checkConnections(a, mount, state, objects, drive) {
     await p.visible("Google Drive · Up to date");
     assert(await p.panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
-  await verify(b);
-  console.log("PASS native all-connections handoff, failed verification, retry and primary/backup roles");
-
+  await a.click("Settings");
   await a.click("Import and export");
   const download = a.panel.waitForEvent("download");
   await a.click("Export sync connections");
@@ -588,34 +515,6 @@ async function checkConnections(a, mount, state, objects, drive) {
   const contents = JSON.parse(await readFile(filename));
   assert.deepEqual(Object.keys(contents).sort(), ["ciphertext", "format", "iv"]);
   await a.click("Import and export");
-  await a.click("Verify backups");
-  async function health(mode, action, offline = false) {
-    await a.click("Connect to CLI");
-    const id = await a.panel.locator("code").filter({ hasText: /^[a-f0-9]{12}$/ }).innerText();
-    assert((await cli("browsers")).stdout.includes(id + " verify"));
-    const log = cli("verify", mode, id).catch(e => e);
-    if (mode === "recovery") {
-      await a.panel.getByLabel("Vault key file").setInputFiles(backup);
-      await a.panel.getByLabel("Encrypted sync connections", { exact: true }).setInputFiles(filename);
-    }
-    await a.click(action);
-    const output = await log;
-    assert.equal(output.code ?? 0, offline ? 2 : 0, output.stderr + output.stdout);
-    assert.match(output.stdout, offline ? /Needs attention/ : /All backups match/);
-    assert.match(output.stdout, /Backup 1 · S3 · Matches primary/);
-    assert.match(output.stdout, offline ? /Google Drive · Could not read or verify/ : /Google Drive · Matches primary/);
-    assert.match(output.stdout, /Passwords\s+1\s+1/);
-    for (const value of [repoToken, repo.full_name, "synthetic-password", "demo.test", "demo-login", contents.iv])
-      assert(!output.stdout.includes(value));
-    const card = a.panel.getByRole("region", { name: "Verification results" });
-    await card.getByText(offline ? "Needs attention" : "All backups match", { exact: true }).waitFor();
-    await card.getByRole("rowheader", { name: "Passwords" }).waitFor();
-  }
-  await health("quick", "Run quick check");
-  state.driveOffline = true;
-  await health("deep", "Run deep verification", true);
-  state.driveOffline = false;
-  await health("recovery", "Run recovery rehearsal");
   await a.click("Sync");
   await a.click("Verify backups");
   await a.panel.getByLabel("Check type").selectOption("recovery");
@@ -625,7 +524,7 @@ async function checkConnections(a, mount, state, objects, drive) {
   await a.panel.getByRole("region", { name: "Verification results" }).getByText(/Recovery rehearsal ·/).waitFor();
   assert.equal(await a.panel.getByLabel("Vault key file").inputValue(), "");
   assert.equal(JSON.stringify([...objects, ...drive]), original);
-  console.log("PASS CLI checks, partial outage, recovery from both exported files and aggregate-only reports");
+  console.log("PASS browser recovery rehearsal from both exported files");
   const c = await profile(false, true);
   await mount(c.panel.context(), c.panel);
   await c.click("Restore from connections file");
@@ -702,7 +601,7 @@ async function runVaultScenario() {
   await a.click("Create GitHub vault");
   await a.visible("Credentials");
   await checkDisk(a);
-  if (transfer || process.argv.includes("--backups")) {
+  if (process.argv.includes("--connections") || process.argv.includes("--backups")) {
     const { cloudFixture } = await import("./cloud-fixture.mjs");
     const { panel, click, visible } = a;
     const { state, objects, drive, access, mount } = await cloudFixture(panel.context(), panel, errors);
@@ -754,7 +653,7 @@ async function runVaultScenario() {
     await action("Google Drive", "Back up now");
     await copy("Google Drive").getByText(/Revision 1/).waitFor();
     await preview(panel, "backups-retried");
-    if (transfer) return checkConnections(a, mount, state, objects, drive);
+    if (process.argv.includes("--connections")) return checkConnections(a, mount, objects, drive);
     const beforeChecks = JSON.stringify([...objects, ...drive]);
     await click("Additional backups");
     await click("Verify backups");

@@ -13,10 +13,6 @@
       "path": "./browser-extension"
     },
     {
-      "name": "Agent CLI",
-      "path": "./agent-cli"
-    },
-    {
       "name": "Contract",
       "path": "./contract"
     }

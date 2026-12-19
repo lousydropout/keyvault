@@ -10,8 +10,9 @@ export const TIMED_ACCESS = "keyvaultTimedAccess";
 export const detectionField = "messageOriginsV1";
 export const iconModeField = "siteIconModeV1";
 export const backupHealthField = "backupHealthV1";
-export const inboxField = "localTransferInboxV1";
-export const pendingS3Field = "pendingS3V1";
+// Keep legacy helper data covered by vault protection and logout.
+const inboxField = "localTransferInboxV1";
+const pendingS3Field = "pendingS3V1";
 export const incomingConnectionsField = "incomingConnectionsV1";
 const fields = [backupHealthField, incomingConnectionsField, pendingS3Field, inboxField, iconModeField, detectionField, "localContactsV1", "githubPrimaryV1", "automaticCacheV1", "syncSigningV1", "publicationV1", "syncJournalV1", "jwk", "pendingCreds", "credsByUrl", "credentials", "keypairs",
   "secretShares", "private_key", "githubRepos", "credToBeEdited"];

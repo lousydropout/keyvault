@@ -112,7 +112,7 @@ export function ConnectionFiles(props: { keys: Keys; download: Download }) {
     const { keys, download } = props;
     const source = options();
     if (!source?.complete) throw Error();
-    const item = await readConnections(primaryField, keys.scope.vault, source.rows, true);
+    const item = await readConnections(primaryField, keys.scope.vault, source.rows);
     const file = await sealFile(keys.key, item);
     return () => download(file, "keyvault_connections.encrypted.json");
   }
@@ -123,8 +123,8 @@ export function ConnectionFiles(props: { keys: Keys; download: Download }) {
     try {
       if (file.size > fileLimit) throw Error();
       const item = await openFile(keys.key, await file.text());
-      await stageConnections(keys.scope.vault, item, "file", () => { if (!active()) throw Error(); });
-    } catch { setMessage("Could not import. Use an encrypted connections file from this vault and finish any pending transfer."); }
+      await stageConnections(keys.scope.vault, item, () => { if (!active()) throw Error(); });
+    } catch { setMessage("Could not import. Use an encrypted connections file from this vault and finish any pending import."); }
     finally { done(); }
   }
   return <section class="border-t pt-3 space-y-2">
@@ -140,7 +140,6 @@ export function ConnectionFiles(props: { keys: Keys; download: Download }) {
       <p class="hint">Reconnect and sync all destinations to export them together.</p>}
     {message() && <p role="status">{message()}</p>}
     {error() && <p role="alert">Could not read pending settings.</p>}
-    {draft()?.source === "browser" ? <p class="hint">Finish the pending transfer in Settings → Browser transfer before importing a file.</p> :
       <Show keyed when={draft()} fallback={
       <label class="field">Import sync connections<input class={inputClass} type="file" accept=".json,application/json"
         disabled={busy() || !ready()} onChange={e => {
@@ -148,7 +147,7 @@ export function ConnectionFiles(props: { keys: Keys; download: Download }) {
           e.currentTarget.value = "";
           if (file) void load(file);
         }}/></label>
-      }>{pending => <ReviewConnections keys={props.keys} draft={pending} done={setMessage}/>}</Show>}
+      }>{pending => <ReviewConnections keys={props.keys} draft={pending} done={setMessage}/>}</Show>
   </section>;
 }
 
@@ -203,3 +202,5 @@ export function RestoreConnections(props: { close: () => void }) {
 }
 
 export const mountRestoreConnections = mountSolid<{ close: () => void }>(props => <RestoreConnections {...props()}/>);
+
+export const mountConnectionFiles = mountSolid<{ keys: Keys; download: Download }>(props => <ConnectionFiles {...props()}/>);

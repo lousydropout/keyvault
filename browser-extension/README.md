@@ -8,15 +8,7 @@ Use `bun run build` for the Chrome release. Use `bun run local:chrome` for the l
 
 **Protect this browser** and **Settings → Browser protection** let each profile use a passphrase (default) or open automatically. [Local vault and recovery](../README.md#local-vault-and-recovery) explains key storage, fixed intervals, browser restart and Chrome screen lock. The latter requests the optional `idle` permission only when selected. Run `bun run test:protection` from the repository root to build and test these choices in a disposable Chrome profile.
 
-## Owner CLI storage setup
-
-The Linux development build supports [encrypted S3 setup](../docs/guide/keyvault-user-guide.md#create-s3-storage-with-the-owner-cli) in the new primary, move and additional backup forms. Run `bun run keyvault` and choose **Connect a browser**. After delivery the draft is encrypted locally. Use **Set up with AWS CLI** to resume it. Discarding a draft leaves the AWS key active. See **Review or clean up S3 setups** in the owner CLI. Run `bun run test:s3-setup` from the repository root to test with an isolated Chromium profile, fake AWS CLI and intercepted S3 requests. The [GitHub CLI shortcut](../docs/guide/keyvault-user-guide.md#prepare-the-repository) creates a private repository and leaves token selection to the owner.
-
-## Local browser transfer
-
-On Linux, the development build supports [one-time transfers between unlocked panels](../docs/guide/keyvault-user-guide.md#transfer-a-secret-between-browser-profiles). Install the owner CLI host for each browser, then use **Settings → Browser transfer**. Choose one secret, one sync connection or **All sync connections**. Verify the destinations in the receiving panel before applying. Native messaging is optional. Received secrets stay encrypted in that browser profile and are deleted on logout. The coding-agent CLI has no transfer tools.
-
-For another device, [export sync connections separately](../docs/guide/keyvault-user-guide.md#move-sync-connections-to-another-device). The encrypted file includes provider credentials. Keep it separate from the vault key. A fresh profile can use **Restore from connections file** without the CLI.
+For another device, [export sync connections separately](../docs/guide/keyvault-user-guide.md#move-sync-connections-to-another-device). The encrypted file includes provider credentials. Keep it separate from the vault key. A fresh profile can use **Restore from connections file**.
 
 ## Import passwords
 
@@ -90,7 +82,6 @@ bun run test:login-fill
 bun run test:form-fields
 bun run test:authenticators
 bun run test:otp-transfer
-bun run test:browser-transfer  # Linux, disposable profiles and native hosts
 bun run test:passkey-popup
 bun run test:browser-import
 bun run test:automatic-sync
@@ -127,11 +118,10 @@ The [state machines](src/machines) decide which actions can run, when they can b
 - Login and note editors guard preparation, save and delete. Fill checks the tab and field type before releasing a value. Passkey username fill cannot request a password.
 - GitHub, S3 and Drive setup require a key download for create or move. Restore requires a validated backup and a checkpoint decision for current vault formats. Importing connection files requires review and a second read before installation.
 - Primary sync debounces edits separately from periodic checks. Conflict review pauses automatic sync until all decisions are made. An unsuccessful resolution keeps the choices. A new conflict set clears them.
-- Each automatic backup batch runs independently of primary sync. Its destinations settle before scheduled verification. Manual checks, updates and CLI verification have separate confirmation and retry steps.
+- Each automatic backup batch runs independently of primary sync. Its destinations settle before scheduled verification. Manual checks and updates have separate confirmation and retry steps.
 - Wallet setup distinguishes an empty account from failed discovery. The automatic sync client coalesces overlapping requests. Publishing a message key requires opening a wallet page first.
 - Authenticator transfer, QR scanning, contact trust, protection changes and sensitive exports each guard their own review or cancellation steps.
 - Browser password imports require a preview and confirmation. A changed vault requires a fresh review.
-- Browser transfers enforce separate send and receive sequences. Closing either end stops that session.
 
 Keep passphrases, recovery codes, private keys, storage tokens, and imported passwords out of machine events and context. Run `bun test src/machines/__tests__` from `browser-extension/` for transition tests. These include a simulated clock for timeouts and tests for duplicate, canceled, and out-of-order events. Run `bun run test:extension-hooks` at the repository root for UI integration tests.
 
@@ -149,7 +139,7 @@ The [navigation bar](src/components/header.solid.tsx) uses the dashboard’s cur
 
 The [cloud Sync tab](src/github/CloudSync.solid.tsx) owns the forms for reconnecting storage, resolving conflicts, managing additional backups and [checking recovery files](src/storage/BackupChecks.solid.tsx). Closing a login review hides its password again. The [dashboard](src/github/Dashboard.solid.tsx) keeps automatic sync running across tab changes.
 
-The [Settings sections](src/components/SettingsGroup.solid.tsx) for passkeys, icons, browser transfer, backup verification, imports, exports and logout run in Solid. Closing a section disposes its forms and helper connections. The [wallet section](src/side_panel/walletSettings.solid.tsx) queries networks only while open. It displays repository names and URLs without keeping tokens in the list. [Storage subscriptions](src/utils/watchStore.ts) reject stale reads. [Writes](src/utils/writeStore.ts) check the vault session before committing changes.
+The [Settings sections](src/components/SettingsGroup.solid.tsx) for passkeys, icons, imports, exports and logout run in Solid. Closing a section disposes its forms. The [wallet section](src/side_panel/walletSettings.solid.tsx) queries networks only while open. It displays repository names and URLs without keeping tokens in the list. [Storage subscriptions](src/utils/watchStore.ts) reject stale reads. [Writes](src/utils/writeStore.ts) check the vault session before committing changes.
 
 [Contacts](src/side_panel/ContactBook.solid.tsx), [message keys](src/side_panel/generateKeypair.solid.tsx), [wallet messages](src/side_panel/encryptDecrypt.solid.tsx) and [page messages](src/side_panel/pageMessages.solid.tsx) run in Solid. The [message key subscription](src/side_panel/messageKeys.ts) selects only the current public key. Signing and decryption read the matching private key on demand. Changing the page, selected message, sender or recipient key disposes the [review](src/side_panel/reviewMessages.solid.tsx) and cancels its worker. Changing the wallet, network or key resets the publication workflow.
 
@@ -185,7 +175,6 @@ The active tab supplies its origin through an isolated top-frame script. The pan
 The Chrome service worker routes a single popup request between the original top-level document and a dedicated extension window. It checks the sender, document, active tab in the original window and approval window identity. The panel and popup share request validation, verification, signing and save logic. A fresh popup unlock counts for the current request. With remembered access, requests that require verification still prompt for a passphrase. The wallet bridge checks the configured origin and correlates replies with the pending publication ID. The extension checks chain confirmation separately.
 
 The Chrome service worker enables the side panel and restricts local storage access to trusted extension contexts. Content scripts cannot read the vault directly. See [Chrome release verification](../docs/releases/chrome-0.5.0.md) for the permission inventory and review steps.
-
 
 ### Cloud records and encrypted messages
 

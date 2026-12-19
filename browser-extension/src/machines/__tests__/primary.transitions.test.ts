@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { createActor, fromPromise, SimulatedClock, waitFor } from "xstate";
 import { primaryMachine, syncScheduleMachine } from "../primary.machine";
-import { backupMachine, helperCheckMachine, replicationMachine, verificationMachine } from "../backups.machine";
+import { backupMachine, replicationMachine, verificationMachine } from "../backups.machine";
 import { cacheSyncMachine } from "../wallet.machine";
 
 describe("primary storage", () => {
@@ -132,18 +132,6 @@ describe("backups", () => {
     actor.send({ type: "CANCEL" });
     actor.send({ type: "COPIED" });
     expect(actor.getSnapshot().value).toBe("ready");
-  });
-
-  it("rejects unsolicited helper reports and late results after close", () => {
-    const actor = createActor(helperCheckMachine).start();
-    for (const type of ["CONNECT", "LISTEN", "REQUEST", "RUN"] as const) {
-      expect(actor.getSnapshot().can({ type: "REPORT" })).toBe(false);
-      actor.send({ type });
-    }
-    expect(actor.getSnapshot().can({ type: "REPORT" })).toBe(true);
-    actor.send({ type: "CLOSE" });
-    actor.send({ type: "REPORT" });
-    expect(actor.getSnapshot().value).toBe("idle");
   });
 
   it("verifies only after asynchronous replication completes", async () => {

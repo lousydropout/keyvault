@@ -10,7 +10,13 @@ Chrome extension **0.5.0 preview** · [Download the ZIP](https://github.com/lous
 
 > **Check your version.** For 0.2.0, use the [wallet guide](https://www.blockchainkeyvault.com/docs). Before upgrading, [save the key and encrypted export](https://www.blockchainkeyvault.com/docs#files) separately. Keep your original installation.
 
-[Setup](#set-up-your-vault) · [Owner menu](#open-the-owner-menu) · [Browser transfer](#transfer-a-secret-between-browser-profiles) · [GitHub](#connect-a-private-repository) · [S3 and Drive](#use-s3-or-google-drive) · [Logins](#save-and-fill-logins) · [Codes](#add-an-authenticator) · [Passkeys](#use-a-passkey) · [Backups](#back-up-your-passwords) · [Sync](#sync-between-browsers) · [Logout](#lock-or-log-out) · [Restore](#restore-access) · [Blockchain](#publish-to-a-blockchain)
+[Setup](#set-up-your-vault) · [GitHub](#connect-a-private-repository) · [S3 and Drive](#use-s3-or-google-drive) · [Logins](#save-and-fill-logins) · [Codes](#add-an-authenticator) · [Passkeys](#use-a-passkey) · [Backups](#back-up-your-passwords) · [Sync](#sync-between-browsers) · [Logout](#lock-or-log-out) · [Restore](#restore-access) · [Blockchain](#publish-to-a-blockchain)
+
+## Find the right starting point
+
+- **New browser, existing vault?** Keep the working device signed in. Set up local protection here, then [restore access](#restore-access). If you have the key and an encrypted connections file, [restore the connections together](#move-sync-connections-to-another-device).
+- **Already using Keyvault?** [Check your copies](#verify-backups-in-the-extension) before clearing a device. [Add a backup](#add-backups-without-changing-primary-storage) to keep the current primary.
+- **Changing password managers?** Create or restore the destination first. Then [preview browser passwords](#import-passwords-from-chrome-or-brave) and [transfer authenticators](#move-from-google-authenticator-or-authy) separately.
 
 ## Set up your vault
 
@@ -22,7 +28,7 @@ Keyvault keeps your logins in Chrome’s side panel. You can sync them through y
 
 For a first install, extract the ZIP. In `chrome://extensions` turn on **Developer mode**, click **Load unpacked** and select the folder with `manifest.json`. For an existing copy, follow the [upgrade steps](../../README.md#upgrading-an-unpacked-extension).
 
-Open **Extensions → Keyvault Password Manager**. Check for **0.5.0** beside the logo.
+Open **Extensions → Keyvault Password Manager**. Check the version beside the logo. The 0.5.0 ZIP and development build have different setup options.
 
 ### Protect this browser
 
@@ -35,25 +41,6 @@ In the development build, you can also [use a private bucket or Google Drive](#u
 
 > **Upgrading from 0.2.0?** Save the key and an encrypted export first if possible. Keep the existing installation. After protecting the browser, check **Vault → All sites** (**All** in older versions). Existing logins and GitHub settings stay in place. Avoid downgrading encrypted storage.
 
-## Open the owner menu
-
-On Linux with Bun and Node.js 22.19 or later, open a terminal at the root of a trusted Keyvault checkout. Run `bun install --frozen-lockfile` once, then start the menu with
-
-```sh
-bun run keyvault
-```
-
-Use ↑ or ↓ or type a number, then press Enter. In a menu, Esc returns to the main menu and **q** quits. Small or plain terminals show numbered choices. Leave an input blank to cancel. At a confirmation, pressing Enter cancels and typing **y** approves.
-
-- **Connect a browser** installs, updates or removes the local helper. Choose this first for S3 setup, backup verification or browser transfers.
-- **Set up Amazon S3** lists local AWS profiles and common regions. Review the account and [connect the extension](#create-s3-storage-with-the-owner-cli).
-- **Create a private GitHub repository** checks the account signed into `gh`. You can do this without installing a browser helper.
-- **[Verify backups](#verify-backups-with-the-owner-cli)** compares the primary with every additional backup and can rehearse recovery from exported files.
-- **Review or clean up S3 setups** shows the comparison code again or helps you remove an unused setup.
-- **Transfer secrets or sync connections** lists temporary Send and Receive IDs. [Choose what to send in the source panel](#send-one-item).
-
-Never paste passwords, tokens or AWS keys into a command. Use **Refresh connections** if you started a browser connection after opening the list. To use the original commands, run `node agent-cli/dist/keyvault-browser.cjs --help` after building.
-
 ## Connect a private repository
 
 Create the repository before requesting a token. GitHub can only limit the token to a repository that already exists.
@@ -65,15 +52,6 @@ Create the repository before requesting a token. GitHub can only limit the token
 1. Choose **Use GitHub → New vault**. To move an existing blockchain vault, export it, turn off server sync, then choose **Settings → Move vault to GitHub**.
 2. Enter a name such as **keyvault**. Spaces become hyphens. Choose **Create on GitHub**. On [GitHub](https://github.com/new), select your personal account, **Private** and **Add README**, then **Create repository**. You can also use a dedicated private repo you own.
 3. Return to Keyvault, confirm the name and choose **My private repo is ready**.
-
-**Optional GitHub CLI shortcut on Linux.** With `gh` signed into your personal GitHub.com account, choose **Create a private GitHub repository** in the [owner menu](#open-the-owner-menu). Enter the same name as in the extension, check the owner and confirm. For the equivalent scripted flow, run these commands from a trusted Keyvault checkout. Replace `my-vault` with the name you entered in Keyvault.
-
-```sh
-bun run build:agent
-node agent-cli/dist/keyvault-browser.cjs github setup --repo my-vault
-```
-
-The plan shows the owner. Run its printed `--apply --owner LOGIN` command to create a private repository with a README. Return to **My private repo is ready** and follow the steps below. Keyvault leaves the general GitHub CLI token with `gh`.
 
 ### Give access to one repository
 
@@ -101,36 +79,6 @@ These options are in the development extension. The 0.5.0 ZIP does not include t
 4. Check the host. Enter the access key ID and secret. For temporary credentials also supply the session token. Select **Create S3 vault**.
 
 The service must support Signature V4, strong ETags and [conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html). Before the first vault upload, Keyvault writes a small test object under `checks/` and expects HTTP 412 on conflicting writes. For a 403 on this check, verify that the key can both read and write test objects. AWS requires both permissions to evaluate `If-Match`. Keep `manifest.enc` and the entire `objects/` directory together. Deleting older batches can break restore.
-
-### Create S3 storage with the owner CLI
-
-The Linux development build can create an AWS S3 bucket and a dedicated IAM user, then send the new access key directly to the extension. For existing buckets, temporary credentials, other S3 providers or a restore, use the manual setup above. You can run the CLI on a trusted computer with Node.js 22.19+, Bun, a desktop Chromium browser and the AWS CLI.
-
-1. Configure a non-root AWS profile. Use your usual AWS sign-in method. The setup identity needs permission to create the bucket, set ownership controls, block public access and enable versioning. It also needs IAM permissions to create a user, attach an inline policy, issue a key and undo those IAM changes. Keep AWS CLI history disabled. The owner CLI checks this setting before creating a key.
-2. Choose where to put the copy.
-   - To keep GitHub or another provider as primary, open **Sync → Additional backups → Add S3 backup** after primary sync finishes.
-   - To create an S3 primary, select **Use S3 or Google Drive → S3 compatible → Create**. To move an existing primary, use **Sync → Change primary storage → Move to S3 or Google Drive**. Download and protect your vault backup before proceeding.
-3. Select **Set up with AWS CLI**. In the [owner menu](#open-the-owner-menu), choose **Connect a browser**, select your browser and enter the extension ID shown in the panel. Update the helper if you already installed an older build.
-4. In the terminal select **Set up Amazon S3**, then **Add an S3 backup**, **Create a new vault** or **Move an existing vault**. Choose your AWS profile and region. In the extension click **Start connection** and allow native messaging. Keep this panel open. Once you see the 32-character setup ID, return to the terminal and choose **Refresh connections** if needed. Select the matching ID. The panel shows when the five-minute session expires.
-
-   For the scripted flow, copy the plan command instead. This example uses a named profile. Replace `SETUP_ID` with the full value from this panel.
-
-   ```sh
-   node agent-cli/dist/keyvault-browser.cjs s3 setup --region us-west-2 --profile personal --to SETUP_ID
-   ```
-
-5. Check the account, region and costs. Confirm once in the menu or run the printed `--apply --account ACCOUNT_ID` command once. Wait for **Delivery confirmed**. The extension has saved the settings under local vault protection. You can close the terminal. The five-minute limit applies to delivery only.
-6. **Finish in the extension now or later.** If you leave, return to the same S3 form and click **Set up with AWS CLI**. Compare the account, bucket, region and eight-character code with the terminal or **Review or clean up S3 setups**. You don't type the code anywhere. If any details differ, stop. For an extra backup click **Save and back up**. For a new vault click **Create S3 vault**. Only choose **Move to S3** if you want to change primary storage. Allow browser access to the bucket. Check **Sync** for completion. If AWS permissions are still propagating, retry the same button. Save the bucket URL, region, vault key file and signed checkpoint separately.
-
-**Manual fallback.** Without a browser connection, choose **Manual setup** in the S3 terminal menu. If delivery fails after creating the key, the CLI can show that same key. Check the panel for an existing draft first. Only in a private, unrecorded terminal, type `SHOW` when prompted. For manual creation this authorizes the new AWS resources. In the extension choose **Cancel CLI setup** to return to the manual fields. Copy **Bucket URL**, **Signing region**, **Access key ID** and **Secret access key**. Leave **Session token** blank. Press Enter when copied. The CLI cannot show the secret again. Terminal recordings and clipboard history may retain copies. Clear those copies and revoke any exposed key.
-
-**What gets created.** A randomly named private bucket has public access blocked, ACLs disabled and versioning enabled. The dedicated IAM user has the same name. Its policy allows listing only this bucket and reading and writing `keyvault-v1/manifest.enc`, `keyvault-v1/objects/*` and `keyvault-v1/checks/*`. Listing lets Keyvault distinguish an empty bucket from an access error. The policy grants no delete or administrative actions. AWS can charge for requests, stored objects and retained versions.
-
-**Access and recovery.** The new key is long-lived. The AWS CLI returns it once to the owner process. Keyvault encrypts the handoff to this panel's temporary public key and stores the access details under local vault protection. Your AWS setup credentials stay with the AWS CLI. For another browser or key rotation, issue a separate key for the same IAM user and use the manual S3 form with the original URL and region. Verify the new connection before revoking the old key. Logging out or disconnecting leaves AWS resources and keys in place.
-
-**If setup stops.** If delivery fails and you decline manual display, the CLI attempts to remove the new access key, policy and IAM user. Automatic cleanup leaves the bucket. Check IAM and S3 after interruptions. If a pending draft was saved but the CLI revoked the key, discard that draft. After confirmed delivery or manual handoff the key stays active, even after local logout or discarding a draft.
-
-**Remove an unused setup.** In the terminal select **Review or clean up S3 setups** or run `node agent-cli/dist/keyvault-browser.cjs s3 cleanup`. Match the bucket to your draft. Choose **Clean up an unused setup**, select the AWS profile and review the preview. Close any upload and discard the matching local draft before confirming. The CLI checks the account, key fingerprint, policy and all object versions. It refuses buckets containing vault data, unrecognized objects, delete markers, incomplete listings or multipart uploads. Confirmation removes the matching IAM key, inline policy, user, recognized test versions and empty bucket. The AWS profile must be able to inspect and delete those resources. If cleanup stops, check AWS for any remaining resources. **Forget this receipt only** removes the local comparison code and cleanup reference without changing AWS. Avoid creating a second bucket for a restore.
 
 ### Google Drive
 
@@ -172,7 +120,7 @@ For example, keep GitHub as the place where devices exchange changes and store e
 
 ### Verify backups in the extension
 
-In the development build, unlock a GitHub, S3 or Google Drive vault and open **Sync → Verify backups**. Choose a check and click **Run**. Keep the panel open until the report appears. No terminal or browser helper is required.
+In the development build, unlock a GitHub, S3 or Google Drive vault and open **Sync → Verify backups**. Choose a check and click **Run**. Keep the panel open until the report appears.
 
 The first column of numbers is your primary. Each remaining column is a backup, in the order shown under **Additional backups**. Compare the revision and item counts across each row. A zero means no items of that type. A dash means Keyvault could not verify the value. Open **Last verified by location** for the destination and the dates of previous checks.
 
@@ -191,16 +139,6 @@ A rehearsal leaves the active vault untouched. It tests recovery of the stored d
 **Automatic checks.** With additional backups configured, Keyvault runs a quick check after successful sync and backup attempts while the panel is open and unlocked. Under **Scheduled deep verification**, choose Daily, Weekly or Every 30 days to replace a quick check with a full read at the next sync when due. Scheduling defaults to Off. A failed full read stays flagged until a full read succeeds.
 
 Checks read from your storage providers and may incur charges. The extension saves an encrypted summary locally. Verification does not write to remote storage. Normal sync and **Back up now** can still write changes.
-
-### Verify backups with the owner CLI
-
-For an optional terminal report on Linux, use the same [verification modes](#verify-backups-in-the-extension) through the local browser helper.
-
-1. Reload the updated extension. Run `bun run keyvault` from the repository root. Under **Connect a browser**, install the helper for the browser you use or choose **Update helper** once after upgrading.
-2. In the terminal select **Verify backups** and choose a check from the menu.
-3. Unlock Keyvault and open **Settings → Verify backups → Connect to CLI**. Allow local helper access if asked. Keep the panel open. Select the matching connection ID in the terminal. Choose **Refresh connections** if needed.
-4. Check the ID and requested mode in the extension. For recovery, select both files in the extension. Click **Run quick check**, **Run deep verification** or **Run recovery rehearsal**. The connection expires after ten minutes. Closing the section, locking the vault or canceling stops the check.
-5. Read the comparison in the extension or the terminal. Backup numbers follow the order in **Sync → Additional backups**. Keep the terminal private because the report includes item counts. Start a new connection for another check.
 
 ### Switch, reconnect or restore
 
@@ -389,6 +327,12 @@ Both features use encrypted cloud history, including configured backup copies. L
 
 **What survives logout?** GitHub, S3 and Drive sync include the encrypted address book and message keys. Wait for verified sync on each browser after changing trust. Offline devices still have the old decision. With wallet storage, contacts exist only in that browser and disappear on logout. They do not transfer when you switch to GitHub. Save public certificates separately and verify them again. The login export omits contacts and message keys.
 
+### Exchange messages using a wallet address
+
+In a wallet vault, open **Tools → Message keys**. Publishing exposes the public key and alias on the selected network. To proceed, choose **Open wallet page**, then **Send public key** and review the transaction. Wait for **Published and verified**. Check the network and transaction before retrying a delayed confirmation.
+
+In **Tools → Encrypt / decrypt**, choose **Encrypt** and enter the recipient’s wallet address and message. To read a reply, choose **Decrypt**, enter the sender’s address and paste the encrypted reply. Check the address independently. If the key has changed or verification fails, stop and check the fingerprint with the sender.
+
 ### Read an encrypted message on a website
 
 1. Open the HTTPS page containing a signed OpenPGP message. In the unlocked Chrome extension, open **Tools → Page messages**, check the address and select **Detect messages on this site**. Each subdomain and port needs its own opt-in.
@@ -404,7 +348,7 @@ Keep the key and the records separately. A new browser needs the original key fi
 
 ### Save the key
 
-Select **Settings → Download vault backup**. Save **keyvault_backup.json** or the older **encryption_key.json** in protected storage outside the vault repository. This file contains unencrypted key material. Anyone with it and the encrypted records can read the vault.
+In the development build, expand **Settings → Vault backup**. Choose **Download vault backup**. Save **keyvault_backup.json** or the older **encryption_key.json** in protected storage outside the vault repository. This file contains unencrypted key material. Anyone with it and the encrypted records can read the vault.
 
 **Updated 0.6.1 source build.** Enter this browser’s local passphrase and select **Confirm download** each time you download an existing key. This includes the logout dialog, moving to GitHub and resuming wallet setup. The first download during new key creation stays available immediately. **Cancel export** stops the request.
 
@@ -412,7 +356,7 @@ If you chose **No passphrase**, read the warning and select **Confirm download**
 
 ### Save the records
 
-Select **Settings → Export encrypted JSON**. The dated file contains current logins, additional field values and mappings, authenticator settings, HOTP counters and passkey private keys. Plain CSV excludes additional fields and mappings. Refresh the encrypted export after important changes. GitHub sync manages its own encrypted files in the repository.
+Expand **Settings → Import and export** in the development build. Choose **Export encrypted JSON**. The dated file contains current logins, additional field values and mappings, authenticator settings, HOTP counters and passkey private keys. Plain CSV excludes additional fields and mappings. Refresh the encrypted export after important changes. GitHub sync manages its own encrypted files in the repository.
 
 ### What happens to my authenticator?
 
@@ -422,7 +366,11 @@ A file export captures the counter at the time you export. After generating more
 
 ### Import records
 
-To recover an encrypted Keyvault export, open the vault with its matching key. Choose **Settings → Import encrypted JSON** and select the dated export. Check the imported and skipped counts. Existing website and username pairs are skipped. Use **Vault → All sites** to verify your records.
+To recover an encrypted Keyvault export, open the vault with its matching key. Open **Settings**, expand **Import and export** in the development build, then choose **Import encrypted JSON** and select the dated export. Check the imported and skipped counts. Existing website and username pairs are skipped. Use **Vault → All sites** to verify your records.
+
+### Export passwords for another manager
+
+In **Settings → Import and export**, expand **Export unencrypted CSV**. Confirm only on a trusted device. Anyone who can read the CSV can read the passwords. Import it into the destination, verify a login and remove the plaintext copies. Keep an encrypted backup separately for sign-in methods and data the CSV omits.
 
 ### Import passwords from Chrome or Brave
 
@@ -509,59 +457,6 @@ Use the updated extension on both devices. The connection file carries the prima
 Keyvault checks every included destination before saving the group. Existing profiles keep unrelated backups. A switch to a different primary requires explicit approval. If access fails or the histories differ, the existing connections stay in place. Check access and finish syncing on both devices before retrying. To replace an outdated import, discard the pending connections and export again.
 
 Credentials copied to multiple devices expire or lose access together. Refresh this file after changing tokens or destinations. For independent revocation, set up separate provider credentials on each device.
-
-## Transfer a secret between browser profiles
-
-**Linux development build only.** Use this to send sync connections, a token, an API key or a saved password to another Chrome, Chromium or Brave profile on the same computer. Both profiles need the same Keyvault vault key. Their local passphrases can differ. For a new browser, [restore from a connections file](#move-sync-connections-to-another-device) or [restore the vault](#restore-access) first. Use regular sync to keep full logins up to date.
-
-### Install the local helper
-
-In each browser, load the development extension and open **Settings → Browser transfer → Set up the CLI on Linux**. Choose **Connect a browser** in the [owner menu](#open-the-owner-menu), select your browser and paste the extension ID shown there. Each browser needs its own registration. The ID can differ between store and unpacked versions.
-
-For scripted installation, run these commands from a trusted Keyvault checkout with Bun and Node.js 22.19 or later. Replace each example ID with the one in that browser. Use only the lines for your browsers.
-
-```sh
-bun install --frozen-lockfile
-bun run build:agent
-node agent-cli/dist/keyvault-browser.cjs install chrome CHROME_EXTENSION_ID
-node agent-cli/dist/keyvault-browser.cjs install brave BRAVE_EXTENSION_ID
-node agent-cli/dist/keyvault-browser.cjs install chromium CHROMIUM_EXTENSION_ID
-```
-
-The helper copies its executable into `~/.keyvault-browser` and registers one extension ID per browser in your user configuration. Reinstall after changing the extension ID, helper build or Node path. Use the standard desktop browser installation and default user data directory. Sandboxed packages or custom data directories may use a different host location. Keep this folder and your browser profiles outside coding-agent sandboxes.
-
-### Send one item
-
-1. Unlock both profiles. In **Settings → Browser transfer**, choose **Send** in the source and **Receive** in the destination. Allow the local helper when prompted. Keep both sections open. Each ID lasts three minutes.
-2. Choose **Transfer secrets or sync connections** in the owner menu, match both IDs and confirm. Leave the terminal open. Alternatively, run the following commands from the repository root. If just one sender and one receiver are available, the first command prints the full second command. Otherwise replace the two IDs with the temporary values on the panels. Leave the second command running.
-
-   ```sh
-   node agent-cli/dist/keyvault-browser.cjs browsers
-   node agent-cli/dist/keyvault-browser.cjs send --from SEND_ID --to RECEIVE_ID
-   ```
-
-3. Compare **Other panel** with the actual **Send ID** in the source. In the destination, choose **Accept transfer**.
-4. In the source, verify the **Receive ID** and open **What to send**. Choose one of the following.
-   - **All sync connections** copies the cloud primary and all configured backups. To share only one destination, select its **Primary** or **Backup** entry. Choose **Send connections**.
-   - For a single secret, enter a label and token, choose a saved login to send just its password and site label, or select an earlier received item. Choose **Send secret**. Keep secrets out of terminal commands.
-5. For connections, wait for delivery, then review the destinations in the receiving browser. Choose **Verify and apply** and allow the requested hosts. Check **Sync** afterward. You can also **Discard connections**. Delivery alone leaves sync settings unchanged.
-6. For a secret, open **Received secrets** in the same section. Use **Copy** only when needed. This places the value on the system clipboard. Use **Delete → Confirm delete** to remove it. Duplicate labels stay separate.
-
-**Example for Chrome and Brave.** If GitHub is primary in both browsers, send just **Backup · S3** to add the bucket while keeping Brave’s GitHub token. Sending **All sync connections** also replaces the token for the matching GitHub repository. Neither option creates a new bucket or IAM user.
-
-Received secrets are encrypted locally. They are excluded from vault sync and credential backups. They do not change provider settings. **Logging out deletes them.** Keep another way to recover important tokens.
-
-If the CLI is waiting for Receive, click **Receive** in the destination browser. Installing the helper alone does not open a session. The interactive list refreshes while idle. If a request stalls, check for a browser permission prompt. If no profiles appear, check the extension IDs and installation. A verification failure may indicate different vault keys. Cancel, lock or collapse the section to stop. If confirmation is lost after sending, check the destination before retrying. Start a new pair of sessions for each item.
-
-### Remove the helper
-
-Close both transfer sections. Choose **Connect a browser**, select the browser and confirm **Remove helper**. Alternatively, run the removal command for each installed browser, replacing `chrome` with `brave` or `chromium` as needed.
-
-```sh
-node agent-cli/dist/keyvault-browser.cjs uninstall chrome
-```
-
-Removing the helper leaves received items in the extension. Delete those separately if desired.
 
 ## Lock or log out
 

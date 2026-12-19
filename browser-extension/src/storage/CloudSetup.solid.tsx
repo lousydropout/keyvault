@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import { createMemo, createSignal, lazy, Loading, Show, untrack } from "solid-js";
+import { createMemo, createSignal, Show, untrack } from "solid-js";
 import { createActor } from "xstate";
 import { createOperation, createWorkflow } from "../components/solidActor";
 import { mountSolid } from "../components/mountSolid";
@@ -18,16 +18,12 @@ import { grant } from "./provider";
 import { bucket } from "./s3";
 import { StorageError, type CloudAccess, type Destination } from "./types";
 
-const S3Setup = lazy(() => import("./S3Setup.solid"));
-
 type AccessProps = {
-  allowSetup?: boolean;
   kind: Destination["kind"]; target?: Destination; label: string; disabled?: boolean;
   onConnect: (destination: Destination, access: CloudAccess, active: () => boolean) => Promise<void>;
 };
 
 export function CloudAccessForm(props: AccessProps) {
-  const [cli, setCli] = createSignal(false);
   const s3 = untrack(() => props.kind === "s3");
   const target = untrack(() => props.target);
   const [url, setUrl] = createSignal(target?.kind === "s3" ? target.url : "");
@@ -36,7 +32,6 @@ export function CloudAccessForm(props: AccessProps) {
   const { busy, begin, done } = createOperation();
   const [error, setError] = createSignal("");
   const alive = createSessionGuard();
-  const canProvision = () => s3 && props.allowSetup && !target && import.meta.env.MODE !== "firefox";
 
   async function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
     event.preventDefault();
@@ -66,48 +61,42 @@ export function CloudAccessForm(props: AccessProps) {
     finally { done(); }
   }
 
-  return <Show when={!cli()} fallback={<Loading fallback={<p role="status">Opening S3 setup…</p>}>
-    <S3Setup close={() => setCli(false)} disabled={props.disabled} label={props.label} onConnect={props.onConnect}/>
-  </Loading>}>
-    <form class="space-y-3" onSubmit={submit}>
-      {s3 ? <>
-        {canProvision() && <Button class="w-full" type="button" variant="secondary" disabled={busy() || props.disabled}
-          onClick={() => setCli(true)}>Set up with AWS CLI</Button>}
-        <p class="hint">{canProvision() ? "Or enter a private bucket manually." : "Use a private bucket."} Use a dedicated path and keys limited to it.</p>
-        <details class="hint space-y-2"><summary class="text-action">Required permissions</summary>
-          <p>Allow GetObject and PutObject under keyvault-v1/ in that path. S3 may need ListBucket to recognize a new vault. The service must enforce If-Match and If-None-Match and return ETags.</p>
+  return <form class="space-y-3" onSubmit={submit}>
+    {s3 ? <>
+      <p class="hint">Use a private bucket. Use a dedicated path and keys limited to it.</p>
+      <details class="hint space-y-2"><summary class="text-action">Required permissions</summary>
+        <p>Allow GetObject and PutObject under keyvault-v1/ in that path. S3 may need ListBucket to recognize a new vault. The service must enforce If-Match and If-None-Match and return ETags.</p>
+      </details>
+      <label class="field">Bucket URL with optional prefix
+        <input class={inputClass} type="url" required value={url()} disabled={busy() || !!target} placeholder="https://bucket.s3.us-east-1.amazonaws.com/vault"
+          autocomplete="off" spellcheck={false} onInput={e => setUrl(e.currentTarget.value)} />
+      </label>
+      <label class="field">Signing region
+        <input class={inputClass} required value={region()} disabled={busy() || !!target} onInput={e => setRegion(e.currentTarget.value)} />
+      </label>
+      <p class="hint">Keep this URL and region for restore. Check the host before granting access. It receives signed requests and any session token.</p>
+      <SecretInput required id="cloud-id" name="id" label="Access key ID" disabled={busy()}/>
+      <SecretInput required id="cloud-secret" name="secret" label="Secret access key" disabled={busy()}/>
+      <SecretInput id="cloud-session" name="session" label="Session token (temporary keys only)" disabled={busy()}/>
+    </> : <>
+      <p class="hint">Keyvault stores encrypted files in hidden Drive app data. Restore needs the same Google account and Google Cloud project.</p>
+      {hasDriveClient() && <label class="hint flex items-center gap-2">
+        <input type="checkbox" checked={manual()} disabled={busy()} onChange={e => setManual(e.currentTarget.checked)}/>Use a temporary token</label>}
+      {manual() ? <>
+        <p class="hint">Use a temporary OAuth access token from your Drive project. When it expires, reconnect in Sync.</p>
+        <details class="hint space-y-2">
+          <summary class="text-action">How to get a token</summary>
+          <p>Enable the Drive API in Google Cloud. Create a Desktop OAuth client and use it with Google’s OAuth tools to request only the scope below. Paste the access token here. Keep the client file and refresh token private.</p>
+          <p>For automatic renewal, build Keyvault with a Chrome Extension OAuth client ID. See the user guide for setup.</p>
         </details>
-        <label class="field">Bucket URL with optional prefix
-          <input class={inputClass} type="url" required value={url()} disabled={busy() || !!target} placeholder="https://bucket.s3.us-east-1.amazonaws.com/vault"
-            autocomplete="off" spellcheck={false} onInput={e => setUrl(e.currentTarget.value)} />
-        </label>
-        <label class="field">Signing region
-          <input class={inputClass} required value={region()} disabled={busy() || !!target} onInput={e => setRegion(e.currentTarget.value)} />
-        </label>
-        <p class="hint">Keep this URL and region for restore. Check the host before granting access. It receives signed requests and any session token.</p>
-        <SecretInput required id="cloud-id" name="id" label="Access key ID" disabled={busy()}/>
-        <SecretInput required id="cloud-secret" name="secret" label="Secret access key" disabled={busy()}/>
-        <SecretInput id="cloud-session" name="session" label="Session token (temporary keys only)" disabled={busy()}/>
-      </> : <>
-        <p class="hint">Keyvault stores encrypted files in hidden Drive app data. Restore needs the same Google account and Google Cloud project.</p>
-        {hasDriveClient() && <label class="hint flex items-center gap-2">
-          <input type="checkbox" checked={manual()} disabled={busy()} onChange={e => setManual(e.currentTarget.checked)}/>Use a temporary token</label>}
-        {manual() ? <>
-          <p class="hint">Use a temporary OAuth access token from your Drive project. When it expires, reconnect in Sync.</p>
-          <details class="hint space-y-2">
-            <summary class="text-action">How to get a token</summary>
-            <p>Enable the Drive API in Google Cloud. Create a Desktop OAuth client and use it with Google’s OAuth tools to request only the scope below. Paste the access token here. Keep the client file and refresh token private.</p>
-            <p>For automatic renewal, build Keyvault with a Chrome Extension OAuth client ID. See the user guide for setup.</p>
-          </details>
-          <code class="text-xs break-all">{driveScope}</code>
-          <SecretInput required id="cloud-token" name="token" label="Drive access token" disabled={busy()}/>
-        </> : <p class="hint">Continue to Google to allow access to Keyvault’s app data.</p>}
-      </>}
-      <p class="hint">Access settings are protected locally. Your provider can see file sizes and update times.</p>
-      {error() && <p role="alert">{error()}</p>}
-      <Button class="w-full" type="submit" disabled={busy() || props.disabled}>{busy() ? "Checking storage…" : props.label}</Button>
-    </form>
-  </Show>;
+        <code class="text-xs break-all">{driveScope}</code>
+        <SecretInput required id="cloud-token" name="token" label="Drive access token" disabled={busy()}/>
+      </> : <p class="hint">Continue to Google to allow access to Keyvault’s app data.</p>}
+    </>}
+    <p class="hint">Access settings are protected locally. Your provider can see file sizes and update times.</p>
+    {error() && <p role="alert">{error()}</p>}
+    <Button class="w-full" type="submit" disabled={busy() || props.disabled}>{busy() ? "Checking storage…" : props.label}</Button>
+  </form>;
 }
 
 export function CloudSetup(props: SetupProps) {
@@ -201,8 +190,8 @@ export function CloudSetup(props: SetupProps) {
     </section>
     <section class="surface space-y-3">
       <h2>2. Connect {name()}</h2>
-      <Show keyed when={kind()}>{provider => <Show keyed when={state().context.mode}>{mode =>
-        <CloudAccessForm allowSetup={mode !== "restore"} kind={provider} disabled={!backup() || !state().can({ type: "CONNECT" })}
+      <Show keyed when={kind()}>{provider => <Show keyed when={state().context.mode}>{_mode =>
+        <CloudAccessForm kind={provider} disabled={!backup() || !state().can({ type: "CONNECT" })}
           label={moving ? "Move to " + name() : restore() ? "Restore from " + name() : "Create " + name() + " vault"}
           onConnect={connect()}/>}
       </Show>}</Show>

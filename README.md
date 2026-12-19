@@ -14,13 +14,8 @@ Check the version in **Extensions → Manage extensions → Keyvault → Details
 | Chrome / Brave 0.5.0 preview | Choose GitHub or wallet storage, save passwords, OTPs and passkeys | [Illustrated guide](docs/guide/keyvault-user-guide.md) · [PDF](output/pdf/keyvault-user-guide.pdf) |
 | Chrome / Brave 0.2.0 | Use a wallet and save a key before upgrading | [Desktop guide](https://www.blockchainkeyvault.com/docs) |
 | Mobile preview | Save and fill passwords offline, transfer encrypted files | [Mobile guide](mobile/docs/user-guide.md) · [PDF](output/pdf/keyvault-mobile-user-guide.pdf) |
-| Storage setup CLI (Linux source build) | Preview or create a [private GitHub repo](docs/guide/keyvault-user-guide.md#prepare-the-repository) or a dedicated S3 bucket and IAM key | [Send S3 settings to the extension](docs/guide/keyvault-user-guide.md#create-s3-storage-with-the-owner-cli) |
 | Backup checks (source build) | Compare revisions and item counts across your primary and backups, or test recovery from exported files | [Sync → Verify backups](docs/guide/keyvault-user-guide.md#verify-backups-in-the-extension) |
 | Sync connections file (source build) | Restore the cloud primary and backups on another device with the encrypted file and separate vault key | [Export and restore connections](docs/guide/keyvault-user-guide.md#move-sync-connections-to-another-device) |
-| Local browser transfer (Linux source build) | Send one secret, one cloud connection or the primary and all backups between profiles using the same vault key | [Set up the owner CLI](docs/guide/keyvault-user-guide.md#transfer-a-secret-between-browser-profiles) |
-| Coding agent preview | Approve limited GitHub checks and Vercel status reads | [Agent guide](agent-cli/USER_GUIDE.md) · [PDF](output/pdf/keyvault-agent-user-guide.pdf) |
-
-**Linux owner CLI.** Run `bun run keyvault` from a trusted checkout to open the [guided menu](docs/guide/keyvault-user-guide.md#open-the-owner-menu). Connect a browser, set up S3, create a private GitHub repository, transfer a secret or [verify cloud backups](docs/guide/keyvault-user-guide.md#verify-backups-with-the-owner-cli). Review each action before confirming.
 
 **First install from ZIP.** Extract the [release archive](https://github.com/lousydropout/keyvault/releases/tag/v0.5.0) to a permanent folder. In `chrome://extensions` or `brave://extensions`, enable **Developer mode → Load unpacked**. Select the folder containing `manifest.json`. Open Keyvault from the Extensions menu.
 
@@ -137,10 +132,6 @@ The host permission list is not a list of all network destinations. Blockchain m
 
 Use test accounts with the [mobile preview](mobile/README.md#build-and-install). Android has emulator coverage. iOS still needs signed device testing. [Transfers](mobile/docs/user-guide.md#move-logins-between-phone-and-browser) are manual. The phone preserves OTP and passkey data for backup. Use the extension for codes and passkey sign-in.
 
-## Agent CLI and desktop approvals (preview)
-
-Run the [offline demo](agent-cli/USER_GUIDE.md#try-the-desktop-demo) before configuring live access. The [agent host](agent-cli/README.md) uses separate provider tokens. Keep the trusted owner environment isolated from the agent.
-
 ## Automatic sync
 
 **This optional server feature applies to blockchain mode only.** GitHub vaults sync directly with GitHub. Keyvault saves edits in this browser first. With automatic sync off, the extension sends no new edits to a sync server or Turso. GitHub backups and blockchain publication are separate actions under **Sync → Manual uploads**.
@@ -214,7 +205,7 @@ bun run typecheck:extension
 (cd browser-extension && bun run build)
 ```
 
-The root test command runs six suites covering agents, cache, extension, wallet frontend, extension hooks and contract. [Browser checks](browser-extension/README.md#browser-checks) and [wallet publication](frontend/README.md) run separately. See the [contract guide](contract/README.md) for Anvil and Hardhat. Use the [release checklist](docs/releases/chrome-0.5.0.md) before packaging.
+The root test command runs five suites covering cache, extension, wallet frontend, extension hooks and contract. [Browser checks](browser-extension/README.md#browser-checks) and [wallet publication](frontend/README.md) run separately. See the [contract guide](contract/README.md) for Anvil and Hardhat. Use the [release checklist](docs/releases/chrome-0.5.0.md) before packaging.
 
 Mobile has its own npm lockfile. Run `npm ci`, `npm run typecheck`, `npm test` and `npm run test:coverage` in `mobile/`. See [mobile development](mobile/README.md) for transfer and Android tests.
 

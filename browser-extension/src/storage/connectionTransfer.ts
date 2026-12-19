@@ -8,7 +8,7 @@ import { bucket } from "./s3";
 import type { Access } from "./provider";
 import type { Repository } from "./types";
 
-// Keep settings out of the copyable secret inbox. Transfer checkpoint digests,
+// Connection files contain checkpoint digests,
 // never a trusted batch cache, vault key, login history or local preferences.
 export type Connection = {
   role: "primary" | "backup"; repo: Repository; access: Access; count: number; digest: string;
@@ -87,12 +87,12 @@ export function listConnections(config: Primary | null) {
   return { rows, complete: !!config && rows.length === 1 + (config.backups?.length ?? 0) };
 }
 
-export async function readConnections(field: string, vault: string, selected: ReturnType<typeof choices>, all: boolean) {
+export async function readConnections(field: string, vault: string, selected: ReturnType<typeof choices>) {
   const data = await browser.storage.local.get([field]);
   const config = JSON.parse(String(await reveal(field, data[field]))) as Primary;
   if (config.vault !== vault || !selected.length) throw invalid();
-  const rows = available(config).filter(row => all || selected.some(c => c.id === connectionId(row.repo)));
-  if ((all && !listConnections(config).complete) || JSON.stringify(rows.map(describe)) !== JSON.stringify(selected)) throw invalid();
+  const rows = available(config);
+  if (!listConnections(config).complete || JSON.stringify(rows.map(describe)) !== JSON.stringify(selected)) throw invalid();
   return validateConnections({ kind: "sync-v1", connections: rows });
 }
 
@@ -103,10 +103,10 @@ export function discardConnections(id: string) {
   });
 }
 
-export function stageConnections(vault: string, item: ConnectionTransfer, source: "file" | "browser", check: () => void) {
+export function stageConnections(vault: string, item: ConnectionTransfer, check: () => void) {
   return incomingConnections().update(draft => {
     check();
     if (draft.pending) throw invalid();
-    draft.pending = { id: crypto.randomUUID(), vault, source, item: validateConnections(item) };
+    draft.pending = { id: crypto.randomUUID(), vault, source: "file", item: validateConnections(item) };
   });
 }

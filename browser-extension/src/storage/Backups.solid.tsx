@@ -88,7 +88,7 @@ export default function Backups(props: { flagged: Set<string>; config: Primary; 
     <Show keyed when={kind()}>{provider => <>
       <h3 class="font-medium">{provider === "s3" ? "Add S3 backup" : "Add Google Drive backup"}</h3>
       <p class="hint">Use a separate location for this encrypted history, including deleted records. Keep the original vault key file.</p>
-      <CloudAccessForm allowSetup kind={provider} label="Save and back up" disabled={!props.ready}
+      <CloudAccessForm kind={provider} label="Save and back up" disabled={!props.ready}
         onConnect={async (target, access, active) => {
           await backUp(props.keys, { kind: "add", target, access }, active);
           setKind(undefined);

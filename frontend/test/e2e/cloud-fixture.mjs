@@ -71,7 +71,6 @@ export async function cloudFixture(ctx, panel, errors) {
         };
       }
       chrome.permissions.request = async grant => {
-        if (grant.permissions?.join() === "nativeMessaging") return true;
         for (const origin of grant.origins) {
           if (!["https://objects.example.test/*", "https://www.googleapis.com/*"].includes(origin)) throw Error("Wrong grant");
           allowed.add(origin);

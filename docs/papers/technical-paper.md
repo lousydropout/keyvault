@@ -8,7 +8,7 @@
 
 Keyvault has two replication paths with different units of consistency. GitHub stores encrypted revisions under a signed index. Blockchain mode publishes batches of encrypted entries and can use an independent server to exchange edits before publication. A single “saved” flag cannot describe both paths. This paper identifies the verification point for each operation and what survives interruption.
 
-This paper compares the [v0.5.0 snapshot](https://github.com/lousydropout/keyvault/tree/v0.5.0/browser-extension) with 0.6.1 storage and subsequent development safeguards. The wallet page is deployed separately. Mobile and agent previews on the main branch are separate clients, outside the Chrome package.
+This paper compares the [v0.5.0 snapshot](https://github.com/lousydropout/keyvault/tree/v0.5.0/browser-extension) with 0.6.1 storage and subsequent development safeguards. The wallet page is deployed separately. The mobile preview runs separately from the Chrome package.
 
 ## Component boundaries
 
@@ -300,7 +300,6 @@ A transaction receipt alone would miss a later reset of the contract’s logical
 - [One-time codes](../../browser-extension/src/utils/otp.ts) use a time step or an unsigned 64-bit counter stored as decimal text. Generating HOTP advances state. Concurrent offline generators can reuse a counter. Use one device at a time.
 - [Passkeys](../../browser-extension/src/utils/passkeys.ts) use ES256 and no attestation. Approval is scoped to the active origin and relying party. A fresh passphrase check supplies user verification when required. Encrypted exports can include the private key.
 - [Mobile](../../mobile/docs/user-guide.md) exchanges encrypted snapshots manually. It retains OTP and passkey fields for transfer. Its device unlock and backup recovery code are separate from browser protection.
-- [Agent host](../../agent-cli/USER_GUIDE.md) uses dedicated provider tokens and a scoped local socket. Isolate the owner environment. A socket label cannot authenticate an agent with access to that socket.
 
 ### A credential has more than one kind of state
 
@@ -323,7 +322,6 @@ Use a disposable checkout with Node.js 24 and Bun. Run from the repository root.
 | `bun run test:publication` | Local Anvil, simulated wallet, transaction recovery and multiple profiles. Build contract artifacts with `bun run test:contract` first. |
 
 These checks cannot establish production provider availability, behavior on every relying party, device integrity or absence of vulnerabilities. For release-specific packaging and permission checks see the [Chrome release notes](../releases/chrome-0.5.0.md).
-
 
 ### Reproduce failures deliberately
 

@@ -8,9 +8,13 @@ See the [internal security, UX, storage and privacy review](../reviews/2026-12-1
 
 The extension workflows now use XState 5 and both dashboards run on Solid 2. The [wallet regression tests](../../browser-extension/README.md) cover two Chromium profiles on Hardhat and frequent backups against a GitHub fixture. The [storage rehearsal](../reviews/2026-12-18-storage-rehearsal.md) passed live GitHub and S3 restores on the development build. Live Drive and final candidate checks remain open.
 
-1. **Prove recovery and sync first.** Restore into a clean profile, compare the primary with each backup and test failed writes, stale clients and retries. Run the combined provider matrix below. Keep the [manual wallet rules](../guide/keyvault-user-guide.md#edit-a-wallet-login-on-two-devices) under regression test.
-2. **Review the migrated panel.** Check lock races, permission prompts and accidental disclosure alongside the Chrome and Brave usability walkthrough. Fix findings and repeat on the packaged candidate.
-3. **Prepare release materials and verify the package.** Match screenshots, disclosures, guide and landing site to the tested build. Keep publication on hold until final review.
+1. **Freeze the browser release.** Keep the CLI, terminal menus, native messaging, agent host and MCP on `codex/cli-native-agents`. Verify the package requests no native messaging access. Retain in-browser verification and encrypted connections files.
+2. **Map and test the user journeys.** Use the [flow inventory](../guide/flows.md) to check each route against the guide and tests. Prioritize failures that could lose data or disclose a secret. Run the public unit checks for every pull request and push to main.
+3. **Finish recovery and sync verification.** Rehearse clean installs, failed writes, stale devices and provider outages. Confirm live Drive and repeat the combined checks on the packaged candidate.
+4. **Audit the migrated UI and fix findings.** Review security, privacy, permissions and accessibility in Chrome and Brave. Repeat affected scenarios after fixes.
+5. **Publish a complete guide with the release.** Check each flow against actual screen labels, refresh screenshots and align the landing page, privacy disclosures and store materials. Verify the tested package before approval.
+
+**Guide follow-up.** Build an interactive walkthrough on the landing site using the same flow IDs. Ask about the goal, installed version, storage choice and available recovery files. Offer the next step, expected result and a way back if it fails. Keep choices local and accept no credentials, keys, tokens or uploads. Ship the written guide first.
 
 **After 0.7.0** — Defer [Shamir vault recovery and further OpenPGP work](../plans/openpgp-and-recovery.md), including discovery and new key exchange features. Retain regression and privacy checks for contacts and messaging already in the build. Field-level merging and a single-revision restore screen can also wait.
 
@@ -36,8 +40,6 @@ The extension workflows now use XState 5 and both dashboards run on Solid 2. The
 - [ ] Review credential exposure in the unlocked panel. Assess loading fewer decrypted records, check lock and navigation races, and test clipboard, export and fill boundaries. Repeat `bun run test:protection` on the release build and verify the [credential security explanation](../papers/white-paper.md#who-can-read-a-saved-password) against the results.
 
 - [ ] Check the [browser verification report](../guide/keyvault-user-guide.md#verify-backups-in-the-extension) at narrow panel widths, post-sync reads, optional deep checks and recovery with both files. Confirm a quick check preserves a failed full read warning.
-- [ ] Verify [read-only backup checks](../guide/keyvault-user-guide.md#verify-backups-with-the-owner-cli) with the updated Linux helper, including quick, deep and recovery modes. Disclose aggregate counts and statuses sent to the terminal.
-- [ ] Review the optional `nativeMessaging` permission and disclose local browser transfers and [owner CLI S3 setup](../guide/keyvault-user-guide.md#create-s3-storage-with-the-owner-cli). Test the actual Chrome permission prompt, denial and revocation with the production extension ID. Verify the [Linux helper setup and removal instructions](../guide/keyvault-user-guide.md#transfer-a-secret-between-browser-profiles).
 - [ ] Run unit and integration tests, dependency checks and production builds. Review extension permissions, threat model, key handling and privacy disclosures.
 - [ ] Verify existing logins, codes, notes, icons and contacts across supported storage modes. Cover GitHub, Hardhat, S3-compatible storage, Google Drive and combined backup and restore scenarios. Include isolated live checks for each cloud provider. Record fixture runs separately.
 - [ ] Audit the final candidate, remediate findings and rerun affected tests before tagging.

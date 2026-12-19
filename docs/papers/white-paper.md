@@ -162,10 +162,9 @@ Keep the working profile intact. Establish whether the problem is provider acces
 
 ## Scope and evidence
 
-This paper compares the [Chrome 0.5.0 release](https://github.com/lousydropout/keyvault/tree/v0.5.0/browser-extension) with the [0.6.1 storage design](../plans/github-storage.md). The mobile and agent previews have separate security boundaries. Mobile transfers use files. The agent host grants limited provider reads and has no general login retrieval interface.
+This paper compares the [Chrome 0.5.0 release](https://github.com/lousydropout/keyvault/tree/v0.5.0/browser-extension) with the [0.6.1 storage design](../plans/github-storage.md). The mobile preview has its own security boundary and transfers records through files.
 
 The [technical paper](technical-paper.md#verification) lists reproducible checks and their limits. These documents describe the design and implementation. They do not constitute an independent audit. See the [privacy policy](../../PRIVACY.md) for permission and data handling details.
-
 
 ### Respond to the authority that was lost
 

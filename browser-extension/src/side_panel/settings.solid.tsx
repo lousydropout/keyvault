@@ -22,8 +22,6 @@ import { createPasskeyMode, createVaultKeys } from "./panelState";
 import { WalletSettings, type WalletOptions } from "./walletSettings.solid";
 import { SettingsFiles, downloadJSON } from "./settingsFiles.solid";
 import type { CloudStatus } from "./logout.solid";
-import { BrowserTransfer } from "./BrowserTransfer.solid";
-import { VerifyBackups } from "./VerifyBackups.solid";
 import { PasskeySettings, SiteIconSettings } from "./preferences.solid";
 
 const BrowserImport = lazy(async () => ({ default: (await import("../components/BrowserImport.solid")).Wizard }));
@@ -107,9 +105,7 @@ export function Settings(props: Props) {
       <ProtectionSettings/>
       <PasskeySettings mode={passkeys.mode()} save={passkeys.save} popup={popup.value()} savePopup={popup.save}
         ready={popup.ready()} error={passkeys.error() || popup.error()} />
-      {import.meta.env.MODE !== "firefox" && <BrowserTransfer vaultKey={props.keys?.key ?? null} keys={props.github ? props.keys : null}/>}
       {props.github && <Icons/>}
-      <Show keyed when={props.github && import.meta.env.MODE !== "firefox" && props.keys}>{keys => <VerifyBackups keys={keys}/>}</Show>
       {!props.github && <WalletPreferences onCloud={props.onCloud} onGitHub={props.onGitHub} canMove={props.canMove} devMode={devMode.value()}/>}
       <SettingsFiles keys={props.keys} github={props.github} pending={count()} loaded={pending.ready()}
         busy={state().matches("reading") || state().matches("merging")}

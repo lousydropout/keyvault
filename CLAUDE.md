@@ -61,7 +61,7 @@ cd contract && bun run local:node          # Local Anvil node
 ## Development guidance
 
 - Read the relevant architecture decisions in `memory-bank/decisions/` and current plans in `docs/plans/`.
-- Run `bun run test` from the repository root for all four suites, including mounted extension hooks and isolated Hardhat tests.
+- Run `bun run test` from the repository root for all five suites, including mounted extension hooks and isolated Hardhat tests.
 - Test behavior at the appropriate boundary: pure utilities, mounted hooks with real state machines, and local contract integration. Mock external wallet, RPC, and browser APIs where needed.
 - Preserve pending credential revisions until the exact intended publication is verified. A remote cache acknowledgement is not chain confirmation.
 - Keep unrelated working-tree changes intact and document remaining limitations in the review/implementation reports.
