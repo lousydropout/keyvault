@@ -74,7 +74,7 @@ function Copy(props: {
       {target().kind === "s3" && <Button aria-describedby={context} variant="secondary" class="w-full" onClick={() => run("COPY", active =>
         backUp(props.keys, { kind: "manual", id: id() }, active))}>Back up now</Button>}
       <details class="hint space-y-2">
-        <summary aria-describedby={context} class="text-action">Manage backup</summary>
+        <summary aria-describedby={context} class="text-action leading-6">Manage backup</summary>
         <Button aria-describedby={context} variant="outline" class="w-full" disabled={!props.copy.point.count} onClick={() => run("CHECKPOINT", async active => {
           const { copy, keys } = props;
           const rows = (await readPending()).slice(0, copy.point.count);
