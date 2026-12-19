@@ -112,3 +112,9 @@ Built from a clean Git archive of 9d12419 on Linux. The [ZIP and CRX hashes](202
 **H05 replacement passed in both browsers.** Replace one signed message with a second from the same sender on the same synthetic mail page. The next scan cleared the original plaintext and sender selection. Decrypting the replacement required choosing the sender again and clicking Decrypt and verify. Restoring the original message repeated the reset. Neither plaintext appeared in the page.
 
 **H05 scan limits passed in both browsers.** Six visible blocks exposed five selectable messages and a partial-scan warning. An armored message body over 262,144 characters was skipped. Replacing it with one normal message cleared the warning. A text node over 524,288 characters triggered the warning without offering decryption. This fixture exercises the page scanner on synthetic HTTPS content, without a live email account.
+
+## D13–D14 · Restored cloud items
+
+**D13 passed** on the extracted 9d12419 ZIP with Chromium and Brave. Run `node frontend/test/e2e/cloud-storage.mjs` and `node frontend/test/e2e/github-vault.mjs --cloud-items` against simulated S3 and GitHub. After restore, a unique body-only search returned no results. Clearing the search restored the title. An uppercase title fragment matched without displaying the body. Opening the note showed the edited value.
+
+**D14 passed** in the same four browser and provider combinations. After restoring a 16×16 icon, choose a truncated copy containing only the 33-byte PNG header. The editor rejected it, kept the original preview, and cancellation preserved the original icon. Explicit removal then restored the domain initial. This covers a corrupt local replacement after recovery.

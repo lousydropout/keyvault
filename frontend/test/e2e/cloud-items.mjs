@@ -54,6 +54,22 @@ export async function checkItems(p, remove = false) {
   if (remove) {
     await click("Edit login");
     await panel.getByText("Site icon", { exact: true }).click();
+    const preview = panel.getByRole("button", { name: "Site icon", exact: true }).locator("img");
+    const original = await preview.getAttribute("src");
+    assert(original?.startsWith("data:image/png;base64,"));
+    // Retain a valid PNG header and dimensions but omit the image data.
+    const truncated = Buffer.from(original.split(",")[1], "base64").subarray(0, 33);
+    await panel.getByLabel("Choose site icon").setInputFiles({
+      name: "truncated.png", mimeType: "image/png", buffer: truncated,
+    });
+    await panel.getByText(/Couldn’t update the icon/).waitFor();
+    assert.equal(await preview.getAttribute("src"), original);
+    await click("Cancel");
+    await expandLogin(panel, "demo.test");
+    assert.equal(await image.getAttribute("src"), original);
+    console.log("PASS D14 truncated PNG rejected and restored icon preserved after cancel");
+    await click("Edit login");
+    await panel.getByText("Site icon", { exact: true }).click();
     await click("Remove icon");
     await click("Update credential");
     await expandLogin(panel, "demo.test");
@@ -61,7 +77,16 @@ export async function checkItems(p, remove = false) {
     await panel.locator("article h2").getByText("D", { exact: true }).waitFor();
   }
   await notes(p);
-  await panel.getByLabel("Search note titles").fill("locations");
+  const search = panel.getByLabel("Search note titles");
+  await search.fill("5281"); // Unique to the note body.
+  await panel.getByText("No matching notes.", { exact: true }).waitFor();
+  assert.equal(await panel.getByText(title, { exact: true }).count(), 0);
+  await search.clear();
+  await panel.getByText(title, { exact: true }).waitFor();
+  await search.fill("LOCATIONS");
+  await panel.getByText(title, { exact: true }).waitFor();
+  assert(!(await panel.locator("body").innerText()).includes(text));
+  console.log("PASS D13 restored notes search by title only and keep matching bodies hidden");
   await panel.getByText(title, { exact: true }).click();
   assert.equal(await panel.getByRole("textbox", { name: "Note", exact: true }).inputValue(), text);
   if (remove) {
