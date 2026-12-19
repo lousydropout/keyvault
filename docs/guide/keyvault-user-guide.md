@@ -375,7 +375,7 @@ The **updated 0.7.0 source build** includes a three-step wizard for GitHub and w
 | Duplicates | Already saved or repeated within the file. Keyvault skips them. |
 | Skipped | Check the line number and reason, such as an invalid website or a missing password. |
 
-An update requires a matching full URL and username. Different paths on the same site are flagged for review and can be added separately. Updating uses the file password, keeps saved notes, passkeys and authenticators, and appends any new note. If another edit changes a selected account, choose the file again to review it.
+An update requires a matching full URL and username. Different paths on the same site are flagged for review and can be added separately. Updating uses the file password, keeps saved notes, passkeys and authenticators, and appends any new note. If another panel changes a selected account while you review, Keyvault stops the entire import, including unrelated new logins. Choose the file again and review the updated conflicts before confirming.
 
 Use a UTF-8 CSV up to 4 MiB and 10,000 records with `url`, `username` and `password` columns. The username may be empty. The `name` and `note` columns are optional. HTTP logins are available for manual use. The Fill button requires a matching HTTPS site.
 

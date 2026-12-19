@@ -145,3 +145,9 @@ Chromium and Brave passed on extracted 9d12419 with `node frontend/test/e2e/clou
 On the same build in Chromium and Brave, return HTTP 404 for encrypted objects, then HTTP 200 with a damaged body. Each attempt stopped with a distinct error. Neither the stale snapshot above nor either object failure saved a vault key, primary configuration or pending logins. No S3 PUT requests occurred during those attempts. Removing the fault restored the login, contacts, note and icon.
 
 With the endpoint offline, select only the signed checkpoint and provide synthetic S3 settings. Restore stays disabled. Selecting the checkpoint as the key produces a file error. Selecting the original vault backup enables Restore and clearing the file disables it again. Neither browser attempted an S3 request during these steps.
+
+## F02 · Overlapping browser imports
+
+Chromium and Brave passed with `node frontend/test/e2e/browser-import.mjs` on extracted 9d12419. In two independently unlocked panels of the same disposable profile, preview updates to the same login. Include an unrelated new login in the first batch. Confirm the second panel first. Confirming the older preview then displayed the vault-changed warning and left the encrypted queue unchanged. A fresh preview classified the second panel's password as a duplicate and the unrelated login as new. This covers a local conflict, without provider sync.
+
+Choosing **Keep both as separate logins** on a fresh conflict also passed. A new file containing each distinct password once showed two duplicates and disabled Review changes.

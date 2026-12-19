@@ -133,6 +133,41 @@ try {
   await worker.evaluate(data => chrome.storage.local.set(data), after);
   await click("Cancel import");
   console.log("PASS stale conflict stopped the entire batch");
+  // Both panels review the same login. The second panel commits first.
+  await start();
+  await choose("url,username,password\nhttps://shop.example.test,mira,stale\nhttps://new.example.test,sam,new");
+  await action.selectOption({ label: "Update saved login" });
+  await click("Review changes");
+  const second = await ctx.newPage();
+  await second.goto(panel.url());
+  const select = name => second.getByRole("button", { name, exact: true }).click();
+  await second.locator("[name=password]").fill(pass);
+  await select("Unlock");
+  await select("Settings");
+  await select("Import and export");
+  await select("Import from Chrome or Brave");
+  await second.getByLabel("Browser password CSV").setInputFiles({
+    name: "second.csv", mimeType: "text/csv",
+    buffer: Buffer.from("url,username,password\nhttps://shop.example.test,mira,second-panel"),
+  });
+  await second.getByLabel("Action for line 2").selectOption({ label: "Update saved login" });
+  await select("Review changes");
+  await select("Confirm import");
+  await second.getByText("Import complete", { exact: true }).waitFor();
+  const committed = await queue();
+  assert.notDeepEqual(committed, after);
+  await second.close();
+  await panel.bringToFront();
+  await click("Confirm import");
+  await panel.getByText(/Your vault changed/).waitFor();
+  assert.deepEqual(await queue(), committed);
+  await click("Cancel import");
+  await start();
+  await choose("url,username,password\nhttps://shop.example.test,mira,second-panel\nhttps://new.example.test,sam,new");
+  await button("Duplicates 1").waitFor();
+  await button("New 1").waitFor();
+  await click("Cancel import");
+  console.log("PASS F02 overlapping imports preserved the other panel's change and rejected the entire stale batch");
   await click("Vault");
   await expandLogin(panel, "shop.example.test");
   await visible("mira");
@@ -141,6 +176,23 @@ try {
   assert.equal(await panel.locator("#password-input").inputValue(), "new-test-password");
   assert.equal(await panel.locator("textarea").inputValue(), "Existing note\n\nNew note");
   await visible("Setup key saved");
+  await click("Cancel");
+  await click("Settings");
+  await click("Import and export");
+  await start();
+  const alternative = "url,username,password\nhttps://shop.example.test,mira,alternative";
+  await choose(alternative);
+  await action.selectOption({ label: "Keep both as separate logins" });
+  await click("Review changes");
+  await click("Confirm import");
+  await visible("Import complete");
+  await click("Done");
+  await start();
+  await choose(alternative + "\nhttps://shop.example.test,mira,second-panel");
+  await button("Duplicates 2").waitFor();
+  assert(await button("Review changes").isDisabled());
+  await click("Cancel import");
+  console.log("PASS F02 keeping both passwords preserved two distinct logins on re-import");
   assert.deepEqual(errors, []);
   console.log("PASS confirmed updates preserve authenticator and notes, re-import skips duplicates");
 } finally { await ctx.close(); }
