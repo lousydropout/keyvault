@@ -460,3 +460,20 @@ On Linux, use a fresh archive of `f9aafa5` and `bun install --frozen-lockfile`. 
 No live chain or GitHub accounts were involved in these runs.
 
 On the same Linux checkout, `bun run test:publication` passed with local Anvil. One transaction published three revisions while the cache was offline. A clean profile restored the bundle and a divergent history stopped before submission. Against the extracted integrated ZIP, `node frontend/test/e2e/automatic-sync.mjs --packaged` passed on Chromium with a local cache. Retry restored the offline edit across profiles without losing either pending change and both profiles disconnected successfully.
+
+## Integrated unpacked upgrade on f9aafa5
+
+On Linux, put the 0.5.0 ZIP (SHA-256 `16164b9f59335455ca57b6cc3a9f53cd601a771efb168f1e2681b8581455a608`) and [integrated 0.7.0 ZIP](2026-12-19-candidate.md#integrated-build-f9aafa5) in browser-extension/packages. Run `node frontend/test/e2e/unpacked-upgrade.mjs` from the repository root with the default Chromium and again with KEYVAULT_BROWSER set to /usr/bin/brave-browser.
+
+Both passed in temporary profiles. The encrypted pending login survived an in-place upgrade, cancelling key export before retry preserved the original key, and loading from a different path isolated extension storage. This exercise covers unpacked builds. Store-managed installation and upgrade remain separate.
+
+## Clean profile recovery on f9aafa5
+
+The [integrated ZIP](2026-12-19-candidate.md#integrated-build-f9aafa5) passed the following Linux checks on disposable Chrome and Brave profiles. Chromium used the byte-identical ZIP from `fadcce8`. Set KEYVAULT_DIST to the extracted build and use the [three browser configurations](0.7.0-authentication.md). Both services were simulated.
+
+| Command | Checkpoint restores | Encrypted connections restores |
+| --- | --- | --- |
+| `node frontend/test/e2e/github-vault.mjs --storage-matrix` | 9 passed | 9 passed |
+| `node frontend/test/e2e/github-vault.mjs --storage-matrix --s3-primary` | 9 passed | 9 passed |
+
+Each browser restored each primary and each of two independent backups with only the selected source reachable. Separately, it used the original vault key and encrypted connections file with zero, one and two backups. The [test](../../frontend/test/e2e/storage-matrix.mjs) started each restore with empty storage and compared all 12 revisions including tombstones, the original key, legacy keypair index, destination order and credentials. The recovery rehearsal left the active vault unchanged. Requests were GET-only, GitHub commit counts stayed fixed and the S3 objects were unchanged. These assertions apply to the fixtures. [Live checks](0.7.0-storage-recovery.md#live-checks-remaining) remain open.
