@@ -13,7 +13,7 @@ import {
   validateCSVHeader,
 } from "@/utils/csv";
 import { CURRENT_VERSION, PASSWORD_TYPE, PasswordAdditionCred } from "@/utils/credentials";
-import { generateKey, decrypt } from "@/utils/encryption";
+import { generateKey, decrypt, encrypt } from "@/utils/encryption";
 import { createVaultBackup, openVaultKeys } from "@/sync/vaultKeys";
 import { otpCode, parseOtp } from "./otp";
 
@@ -53,6 +53,21 @@ for (const spec of ["totp/Example?period=60", "hotp/Example?counter=900719925474
     expect(await otpCode(restored.otp!, 1234567890000)).toBe(await otpCode(otp, 1234567890000));
   });
 }
+
+it("never falls back to password CSV for an unrecognized or incomplete structured transfer", async () => {
+  const key = await generateKey();
+  const login = createPasswordCred({ otp: parseOtp("JBSWY3DPEHPK3PXP", "hotp", "42") });
+  const csv = credentialsToCSV([login]);
+  for (const fields of [
+    { format: "future", logins: [login] },
+    { logins: [login] },
+    { format: "keyvault-logins-v1" },
+    { format: "keyvault-logins-v1", logins: [login, { ...login, otp: { ...login.otp, counter: "-1" } }] },
+  ]) {
+    const file = JSON.stringify(await encrypt(key, { csv, ...fields }));
+    expect(await decryptAndParseCSV(key, file)).toEqual({ success: false, error: "Invalid login backup" });
+  }
+});
 
 describe("CSV Export", () => {
   describe("CSV format matches expected header", () => {

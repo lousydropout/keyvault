@@ -21,7 +21,8 @@ try {
   const visible = text => panel.getByText(text, { exact: true }).first().waitFor();
   await panel.setViewportSize({ width: 320, height: 760 });
   await panel.goto("chrome-extension://" + extensionId + "/side_panel/index.html");
-  const { access, objects, secondary, state } = await cloudFixture(ctx, panel, errors);
+  const sameHost = process.argv.includes("--same-host");
+  const { access, objects, secondary, state, backupUrl } = await cloudFixture(ctx, panel, errors, { sameHost });
   const pass = "synthetic passphrase for tests";
   const backup = join(temp, "backup.json");
   async function setup() {
@@ -139,9 +140,60 @@ try {
       await access("Second S3");
       await click("Save and back up");
       await visible("Up to date");
+      if (process.argv.includes("--grouped")) {
+        const first = [...secondary.keys()].find(path => path.includes("/objects/"));
+        assert(first);
+        const copy = panel.getByRole("article", { name: "S3 backup" });
+        for (let revision = 2; revision <= 5; revision++) {
+          await click("Vault");
+          await expandLogin(panel, "demo.test");
+          await click("Edit login");
+          await panel.getByPlaceholder("Optional notes").fill("edit " + revision);
+          await click("Update credential");
+          await click("Sync");
+          await visible(status);
+          await click("Additional backups");
+          await copy.getByText(new RegExp("Revision " + revision + " ")).waitFor();
+          await copy.getByText("Up to date").waitFor();
+        }
+        assert.equal([...secondary.keys()].filter(path => path.includes("/objects/")).length, 6);
+        const original = secondary.get(first);
+        const manifests = state.manifests;
+        secondary.delete(first);
+        await click("Back up now");
+        await copy.getByText("Missing S3 vault object.").waitFor();
+        await copy.getByText("Needs attention").waitFor();
+        secondary.set(first, original);
+        await click("Back up now");
+        await copy.getByText("Up to date").waitFor();
+        assert.equal(state.manifests, manifests);
+        console.log("PASS C03 manual backup detected missing original behind a good group and retried without a write");
+        return;
+      }
+      if (sameHost) {
+        const first = new Map(secondary);
+        const copy = panel.getByRole("article", { name: "S3 backup" });
+        state.secondaryOffline = true;
+        await click("Back up now");
+        await copy.getByText("Needs attention").waitFor();
+        await copy.getByText("Manage backup", { exact: true }).click();
+        await click("Update access");
+        await access("Second S3", true);
+        await click("Verify and save");
+        await copy.locator("form").getByText(/S3 request failed/).waitFor();
+        await panel.getByRole("button", { name: "Verify and save" }).waitFor();
+        assert.deepEqual(secondary, first);
+        state.secondaryOffline = false;
+        state.renewed = true;
+        await access("Second S3", true);
+        await click("Verify and save");
+        await copy.getByText("Up to date").waitFor();
+        assert.deepEqual(secondary, first);
+        console.log("PASS C02 C03 same host, distinct prefix, denied backup renewal and retry");
+      }
       const firstCopy = new Map(secondary);
       const loseReply = process.argv.includes("--lost-reply");
-      state.dropSecondaryReply = loseReply;
+      if (loseReply) state.dropReply = backupUrl;
       await click("Vault");
       await expandLogin(panel, "demo.test");
       await click("Edit login");
@@ -151,9 +203,9 @@ try {
       await visible(status);
       await click("Additional backups");
       if (loseReply) {
-        const copy = panel.locator("article").filter({ hasText: "secondary.example.test" });
+        const copy = panel.locator("article").filter({ hasText: backupUrl });
         await copy.getByText("Needs attention").waitFor();
-        assert.equal(state.dropSecondaryReply, false);
+        assert.equal(state.dropReply, undefined);
         await visible(status);
         const committed = [new Map(objects), new Map(secondary)];
         const writes = [];
@@ -173,7 +225,7 @@ try {
       if (!loseReply) {
         await click("Additional backups");
         await click("Verify backups");
-        const missing = "https://secondary.example.test/**/objects/**";
+        const missing = backupUrl + "/**/objects/**";
         let misses = 0;
         await panel.route(missing, route => {
           misses++;
@@ -214,9 +266,9 @@ try {
       await visible("Protect this browser");
       const prior = [new Map(objects), new Map(secondary)];
       const requests = [];
-      await panel.route("https://objects.example.test/**", route => route.abort());
+      await panel.route("https://objects.example.test/bucket/vault/**", route => route.abort());
       ctx.on("request", request => {
-        if (request.url().startsWith("https://")) requests.push([request.method(), new URL(request.url()).hostname]);
+        if (request.url().startsWith("https://")) requests.push([request.method(), request.url()]);
       });
       await setup();
       await click("Restore");
@@ -230,7 +282,10 @@ try {
       assert.equal(await panel.locator("#password-input").inputValue(), "synthetic-password");
       assert.equal(await panel.getByPlaceholder("Optional notes").inputValue(), "saved after backup setup");
       assert(requests.length > 0);
-      for (const request of requests) assert.deepEqual(request, ["GET", "secondary.example.test"]);
+      for (const [method, url] of requests) {
+        assert.equal(method, "GET");
+        assert(url.startsWith(backupUrl + "/keyvault-v1/"));
+      }
       assert.deepEqual([objects, secondary], prior);
       console.log("PASS C02 C14 S3 backup restored after logout with S3 primary unavailable and no remote writes");
       return;

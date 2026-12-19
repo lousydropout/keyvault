@@ -105,6 +105,8 @@ jobs:
         run: |
           node frontend/test/e2e/github-vault.mjs
           node frontend/test/e2e/github-vault.mjs --connections
+          node frontend/test/e2e/github-vault.mjs --storage-matrix
+          node frontend/test/e2e/github-vault.mjs --storage-matrix --s3-primary
           node frontend/test/e2e/github-vault.mjs --backups
           node frontend/test/e2e/github-vault.mjs --first-backup-offline
           node frontend/test/e2e/github-vault.mjs --expired-token
@@ -118,6 +120,8 @@ jobs:
           node frontend/test/e2e/cloud-storage.mjs --interrupt-export
           node frontend/test/e2e/cloud-storage.mjs --s3-backup
           node frontend/test/e2e/cloud-storage.mjs --s3-backup --lost-reply
+          node frontend/test/e2e/cloud-storage.mjs --s3-backup --same-host
+          node frontend/test/e2e/cloud-storage.mjs --s3-backup --grouped
           node frontend/test/e2e/browser-import.mjs
           node frontend/test/e2e/hotp-panels.mjs
           node frontend/test/e2e/automatic-sync.mjs --packaged
@@ -126,6 +130,7 @@ jobs:
         if: matrix.suite == 'chromium'
         run: |
           node frontend/test/e2e/github-vault.mjs --independent
+          node frontend/test/e2e/github-vault.mjs --s3-primary
           node frontend/test/e2e/github-vault.mjs --hotp-race --keep-local
           node frontend/test/e2e/github-vault.mjs --hotp-race --keep-remote
           node frontend/test/e2e/github-vault.mjs --note-edit
@@ -133,6 +138,7 @@ jobs:
           for order in --delete-first --edit-first; do
             for choice in --keep-local --keep-remote; do
               node frontend/test/e2e/github-vault.mjs --edit-delete "$order" "$choice"
+              node frontend/test/e2e/github-vault.mjs --s3-primary --edit-delete "$order" "$choice"
             done
           done
           bun run test:github-device

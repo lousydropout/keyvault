@@ -133,8 +133,11 @@ export const decryptAndParseCSV = async (
 
     const decrypted = (await decrypt(cryptoKey, encrypted)) as { csv?: string; format?: string; logins?: unknown };
 
-    if (decrypted.format === "keyvault-logins-v1") {
-      if (!Array.isArray(decrypted.logins) || !decrypted.logins.every(isPasswordAdditionCred) ||
+    // Structured exports also carry a lossy CSV for older readers. Only a
+    // legacy CSV-only payload may take that path, just as on mobile.
+    if ("format" in decrypted || "logins" in decrypted) {
+      if (decrypted.format !== "keyvault-logins-v1" ||
+          !Array.isArray(decrypted.logins) || !decrypted.logins.every(isPasswordAdditionCred) ||
           decrypted.logins.some(login => login.version !== CURRENT_VERSION))
         return { success: false, error: "Invalid login backup" };
       // Import creates new items just like CSV. Do not let an old backup

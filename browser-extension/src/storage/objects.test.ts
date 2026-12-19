@@ -1,13 +1,15 @@
 import { expect, it } from "bun:test";
 import { appendBackup, createReceipt, initialize, restore, synchronize } from "../github/history";
 import { createVaultBackup, openVaultKeys } from "../sync/vaultKeys";
-import { basePasswordCred } from "../utils/credentials";
+import { appendItem, currentItems } from "../utils/cloudItems";
+import { basePasswordCred, type Cred } from "../utils/credentials";
 import { location, objects } from "./objects";
-import { type ObjectStore, type FileVersion } from "./types";
+import { type ObjectStore, type FileVersion, type Destination } from "./types";
 
 const target = { kind: "drive", account: "demo" } as const;
 const first = { ...basePasswordCred, id: 1, timestamp: 1, username: "alice", password: "example-secret", url: "test.example" };
-async function fixture() {
+const s3 = { kind: "s3", url: "https://objects.example.test/bucket/vault", region: "us-east-1" } as const;
+async function fixture(destination: Destination = target) {
   const keys = await openVaultKeys(await createVaultBackup());
   const files = new Map<string, string>();
   const history: FileVersion[] = [];
@@ -30,8 +32,8 @@ async function fixture() {
       return sha;
     },
   };
-  const open = (key = keys.key) => objects(store, target, key, () => active);
-  return { store, keys, files, history, open, repo: await location(target), stop: () => { active = false; } };
+  const open = (key = keys.key) => objects(store, destination, key, () => active);
+  return { store, keys, files, history, open, repo: await location(destination), stop: () => { active = false; } };
 }
 
 it("aborts initial publication before uploading any vault data if the destination fails its checks", async () => {
@@ -150,3 +152,52 @@ it("rechecks previously cached batches on manual backup", async () => {
   await expect(appendBackup(open(), repo, keys, [first], point, true)).rejects.toThrow(/Missing vault object/);
   expect(files.size).toBe(0);
 });
+
+it("manual backup checks numbered originals even when a valid group covers them", async () => {
+  const { open, keys, files, history, repo } = await fixture(s3);
+  const rows = [first];
+  let point = await appendBackup(open(), repo, keys, rows);
+  const [original, text] = [...files][0];
+  for (let id = 2; id <= 5; id++) {
+    rows.push({ ...first, id });
+    point = await appendBackup(open(), repo, keys, rows, point);
+  }
+  expect(files.size).toBe(6); // Five immutable objects plus a grouped checkpoint.
+  files.delete(original);
+  const newer = [...rows, { ...first, id: 6 }];
+  await expect(appendBackup(open(), repo, keys, newer, point, true)).rejects.toThrow("Missing vault object");
+  files.set(original, "damaged");
+  await expect(appendBackup(open(), repo, keys, newer, point, true)).rejects.toThrow("verify");
+  expect(history).toHaveLength(5);
+  files.set(original, text);
+  await appendBackup(open(), repo, keys, newer, point, true);
+  expect(history).toHaveLength(6);
+  expect((await restore(open(), repo, keys)).rows).toEqual(newer);
+});
+
+for (const winner of ["local", "remote"] as const) {
+  it("retains the " + winner + " decision for tied note edit and deletion across S3 restore", async () => {
+    const { open, keys, repo, history } = await fixture(s3);
+    const rows: Cred[] = [first];
+    const note = appendItem(rows, 4, undefined, { title: "Private", body: "before" });
+    const { point } = await initialize(open(), repo, keys, rows);
+    const local = [...rows], remote = [...rows];
+    const edit = appendItem(local, 4, note, { title: note.title, body: "after" });
+    const tombstone = appendItem(remote, 4, note);
+    tombstone.timestamp = edit.timestamp;
+    await synchronize(open(), repo, keys, remote, point);
+    const review = await synchronize(open(), repo, keys, local, point);
+    if (!("conflicts" in review)) throw Error("Expected conflict");
+    expect(review.conflicts).toMatchObject([{ local: edit, remote: tombstone }]);
+    expect(history).toHaveLength(2);
+    const choice = { version: review.version, keep: { [review.conflicts[0].id]: winner } };
+    const resolved = await synchronize(open(), repo, keys, local, point, choice);
+    if ("conflicts" in resolved) throw Error("Expected resolution");
+    const restored = await restore(open(), repo, keys);
+    expect(restored).toEqual(resolved);
+    expect(restored.rows.slice(0, -1)).toEqual([...remote, edit]);
+    expect(currentItems(restored.rows, 4).map(row => row.body)).toEqual(winner === "local" ? ["after"] : []);
+    expect(await synchronize(open(), repo, keys, local, point, choice)).toEqual(restored);
+    expect(history).toHaveLength(3);
+  });
+}

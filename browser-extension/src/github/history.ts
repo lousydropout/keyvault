@@ -196,8 +196,11 @@ export async function appendBackup(api: VaultStorage, repo: Repository, keys: Ke
     if (prior || head.files.size) throw missing();
     return (await upload(api, repo, keys, head, empty(), rows)).point;
   }
-  const previous = await readCatalog(api, repo, keys, head, !fullCheck && prior?.verified
-    ? { rows: rows.slice(0, prior.count), verified: prior.verified } : undefined);
+  // A readable group can mask a missing numbered object. Manual backup and
+  // access renewal must check the originals before advancing the checkpoint.
+  const cached = !fullCheck && prior?.verified
+    ? { rows: rows.slice(0, prior.count), verified: prior.verified } : undefined;
+  const previous = await readCatalog(api, repo, keys, head, cached, undefined, fullCheck);
   if (prior) await verifyPrefix(prior, previous.rows);
   const { point } = await saved(previous);
   if (point.count > rows.length || point.digest !== await rowsDigest(rows.slice(0, point.count)))

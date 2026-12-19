@@ -342,9 +342,9 @@ async function profile(moving = false, fresh = false, directory = "", reopenUrl)
   }
   return { panel, click, visible, connect, download, button };
 }
-async function waitForWrites(n) {
-  for (let i = 0; i < 80 && writes.length < n; i++) await new Promise((resolve) => setTimeout(resolve, 100));
-  assert.equal(writes.length, n, errors.join(", "));
+async function waitForWrites(n, count = () => writes.length) {
+  for (let i = 0; i < 80 && count() < n; i++) await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(count(), n, errors.join(", "));
 }
 async function checkDisk(p) {
   const stored = await p.panel.evaluate(() => chrome.storage.local.get(null));
@@ -530,9 +530,12 @@ async function logoutDuringWrite(p) {
   console.log("PASS A11 late GitHub acknowledgement left both stores empty and the committed edit recoverable");
 }
 
-async function editDeleteRace(a, deleteFirst, keepLocal) {
+async function editDeleteRace(a, deleteFirst, keepLocal, s3) {
+  const provider = s3 ? "S3" : "GitHub";
+  const count = s3 ? () => s3.state.manifests : () => writes.length;
+  const open = s3 ? s3.restore : directory => restore(backup, directory);
   const directory = join(temp, "offline-profile");
-  let b = await restore(backup, directory);
+  let b = await open(directory);
   async function change(p, remove) {
     await expandLogin(p.panel, "demo.test");
     if (remove) {
@@ -547,7 +550,7 @@ async function editDeleteRace(a, deleteFirst, keepLocal) {
   }
   // The offline browser has two pending changes. Restart it before allowing
   // either one to reach the provider.
-  offline = true;
+  await b.panel.context().route("https://**/*", route => route.abort());
   await change(b, !deleteFirst);
   await b.click("New login");
   await b.panel.locator("#URL").fill("https://other.test");
@@ -561,30 +564,33 @@ async function editDeleteRace(a, deleteFirst, keepLocal) {
   b = await profile(false, false, directory, url);
   await b.click("Sync");
   await b.visible("Sync paused");
-  assert.equal(writes.length, 2);
+  assert.equal(count(), 2);
   // Keep B offline while A publishes the opposite change.
-  offline = false;
   await a.click("Vault");
   await change(a, deleteFirst);
-  await waitForWrites(3);
+  await waitForWrites(3, count);
   await a.click("Sync");
-  await a.visible("Verified on GitHub");
+  await a.visible("Verified on " + provider);
+  if (s3) {
+    await s3.mount(b.panel.context(), b.panel);
+    await b.panel.evaluate(() => chrome.permissions.request({ origins: ["https://objects.example.test/*"] }));
+  }
   b.reconnect();
   await b.click("Sync now");
   await b.visible("Needs review");
   await b.panel.getByText(/demo\.test · Deleted/).waitFor();
   await b.panel.getByText(/demo\.test · edited-account/).waitFor();
-  assert.equal(writes.length, 3);
+  assert.equal(count(), 3);
   assert(await b.button("Resolve and sync").isDisabled());
   assert(!(await b.panel.locator("body").innerText()).includes("synthetic-password"));
-  await b.click(keepLocal ? "Keep this device" : "Keep GitHub version");
+  await b.click(keepLocal ? "Keep this device" : "Keep " + provider + " version");
   await b.click("Resolve and sync");
-  await b.visible("Verified on GitHub");
-  await waitForWrites(4);
+  await b.visible("Verified on " + provider);
+  await waitForWrites(4, count);
   await a.click("Sync now");
-  await a.visible("Verified on GitHub");
+  await a.visible("Verified on " + provider);
   const deleted = keepLocal ? !deleteFirst : deleteFirst;
-  for (const p of [a, b, await restore(backup)]) {
+  for (const p of [a, b, await open()]) {
     await p.click("Vault");
     await expandLogin(p.panel, "other.test");
     await p.visible("unrelated-account");
@@ -595,10 +601,10 @@ async function editDeleteRace(a, deleteFirst, keepLocal) {
       await p.button("Copy one-time code").waitFor();
     }
   }
-  assert.equal(writes.length, 4);
+  assert.equal(count(), 4);
   assert.deepEqual(errors, []);
-  console.log("PASS B07 B10 D05", deleteFirst ? "delete first" : "edit first",
-    keepLocal ? "keep local" : "keep GitHub", "offline restart and unrelated login survived");
+  console.log("PASS B07 B10 D05", provider, deleteFirst ? "delete first" : "edit first",
+    keepLocal ? "keep local" : "keep remote", "offline restart and unrelated login survived");
 }
 
 async function restore(fileName, directory) {
@@ -800,6 +806,37 @@ async function interruptedMigration() {
 }
 
 async function runVaultScenario() {
+  if (process.argv.includes("--s3-primary") && !process.argv.includes("--storage-matrix")) {
+    const { s3Profiles, simultaneous } = await import("./s3-profiles.mjs");
+    const s3 = await s3Profiles(directory => profile(false, true, directory), backup, temp, otp, errors);
+    if (process.argv.includes("--edit-delete"))
+      await editDeleteRace(s3.source, process.argv.includes("--delete-first"), process.argv.includes("--keep-local"), s3);
+    else await simultaneous(s3);
+    assert.equal(writes.length, 0);
+    assert.deepEqual(errors, []);
+    return;
+  }
+  if (process.argv.includes("--storage-matrix")) {
+    const { storageMatrix, records } = await import("./storage-matrix.mjs");
+    const fixture = records();
+    exists = true;
+    file = blob(snapshotPath, fixture.snapshot);
+    const keyFile = join(temp, "original-key.json");
+    await writeFile(keyFile, JSON.stringify(fixture.backup));
+    const source = await restore(keyFile);
+    await storageMatrix({
+      source, keyFile, fixture, temp, passphrase, confirmExport, errors,
+      fresh: () => profile(false, true), githubWrites: () => writes.length,
+      s3Primary: process.argv.includes("--s3-primary"),
+    });
+    const remote = [...writes, ...versions.flatMap(version =>
+      [...version.values()].map(part => Buffer.from(part.content, "base64").toString()))].join("");
+    for (const marker of ["synthetic-private-marker", "Previous contact", "tenant-742", "synthetic-session",
+      fixture.rows[0].passkeys[0].privateKey, fixture.backup.secret, fixture.rows[0].otp.secret])
+      assert(!remote.includes(marker), "Plaintext marker in GitHub fixture");
+    assert.deepEqual(errors, []);
+    return;
+  }
   if (process.argv.includes("--wallet-to-s3")) {
     const { cloudFixture } = await import("./cloud-fixture.mjs");
     const p = await profile("s3");
