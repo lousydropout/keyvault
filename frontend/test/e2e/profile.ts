@@ -3,7 +3,12 @@ import { createChainContract } from "@/config";
 import { localKeyvaultAddress as contract } from "@/utils/localKeyvaultAddress";
 import { syncBrowser } from "@/sync/browserSync";
 import { parseEncryptedText } from "@/utils/encryption";
-import { basePasswordCred, encryptEntries, type Cred } from "@/utils/credentials";
+import { withCurrentLogins } from "@/utils/loginStore";
+import { readLatest } from "@/utils/loginIndex";
+import {
+  basePasswordCred, createNewPasswordCred, decryptEntries, deletePasswordCred, encryptEntries,
+  flattenCredsByUrl, getCredsByUrl, isPasswordCred, updatePasswordCred, type Cred,
+} from "@/utils/credentials";
 import { createVaultBackup, openVaultKeys, type VaultBackup } from "@/sync/vaultKeys";
 import { unlockVault, newRecoveryCode, hasVault } from "@/utils/localVault";
 import { browserJournal, protectedStore } from "@/sync/browserJournal";
@@ -87,11 +92,47 @@ Object.assign(window, { fixture: {
     await other.read(scope, null);
   },
   async dashboard() {
-    await chrome.storage.local.set({ step: "3", pubkey: JSON.stringify(wallet), devMode: "true", enabledChainIds: "[31337]" });
+    await chrome.storage.local.set({ step: "3", chainId: "31337", pubkey: JSON.stringify(wallet), devMode: "true", enabledChainIds: "[31337]" });
     await chrome.storage.session.set({ view: JSON.stringify("Sync") });
   },
+  async chainCount() { return (await history()).length; },
   pendingCount() {
     return protectedStore<Cred[]>("pendingCreds", []).update(rows => rows.length);
+  },
+  // Apply test edits through the extension's normal revision checks. Relative
+  // timestamps let the test vary clock order independently of mining order.
+  async changeLogins(changes: { site: string; operation: string; offset?: number }[]) {
+    await withCurrentLogins((rows, append) => {
+      for (const { site, operation, offset = 1 } of changes) {
+        const url = "https://" + site + ".test";
+        const base = rows.find(row => new URL(row.url).origin === url);
+        if (operation === "add") {
+          if (base) throw Error("Duplicate fixture login");
+          append(createNewPasswordCred({ url, username: "original", password: "synthetic", description: "" }));
+          continue;
+        }
+        if (!base || base.username !== "original") throw Error("Expected a shared base revision for " + site);
+        const next = operation === "delete" ? deletePasswordCred(base) : updatePasswordCred(base,
+          operation === "note" ? { description: "changed" } : { username: operation });
+        append({ ...next, timestamp: base.timestamp + offset }, base);
+      }
+    });
+  },
+  async configureBackup(repo: string) {
+    await protectedStore<object[]>("githubRepos", []).update(rows => {
+      rows.push({ name: repo, url: "https://github.com/" + repo, pat: "synthetic-token" });
+    });
+  },
+  async summarizeBackup(files: string[]) {
+    const { credentials, errors } = await decryptEntries(key, files.map(parseEncryptedText));
+    if (errors.length) throw Error("Cannot read test backup");
+    const visible = flattenCredsByUrl(getCredsByUrl(credentials)).filter(isPasswordCred).filter(row => !row.isDeleted);
+    return { rows: credentials.length, active: visible.map(row => new URL(row.url).hostname).sort() };
+  },
+  async currentLogins() {
+    const rows = (await readLatest()).filter(isPasswordCred);
+    return Object.fromEntries(rows.map(row => [new URL(row.url).hostname.split(".")[0],
+      row.isDeleted ? "deleted" : row.username + (row.description ? "+note" : "")]));
   },
   async automatic({ endpoint, add }: { endpoint: string; add?: boolean }) {
     const pending = protectedStore<Cred[]>("pendingCreds", []);

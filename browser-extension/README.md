@@ -100,6 +100,18 @@ node frontend/test/e2e/panel.mjs
 
 The panel test seeds synthetic legacy storage, checks in-place encryption and verifies the login editor, search, GitHub settings, sync and message tools at 320, 360 and 480 pixels. Set `PANEL_SCREENSHOTS` to a local directory to save sample previews. The automatic sync test uses two disposable profiles and a temporary SQLite database on loopback port 8787. Stop any local test server before running it. The GitHub test uses a mock API and disposable profiles. The protection test exercises optional passphrases, timed unlock and recovery. The popup test verifies a new key and signature with the panel closed, checks the browser fallback and exercises cancellation. The import test checks preview, masking, cancellation, lock, stale conflicts and preservation of factors. These browser tests accept `KEYVAULT_DIST` to test a specific unpacked Chrome build in a temporary profile.
 
+### Two browsers and a local blockchain
+
+Run these tests one at a time from the repository root. Each starts a temporary Hardhat node on port 8545 and a local wallet site on port 5173. Both use disposable Chromium profiles, synthetic logins and a simulated wallet. Transactions are mined on the test contract.
+
+- `bun run test:wallet-race` delays a chain read while the other browser saves a login. It also publishes two batches containing concurrent edits and deletions to the same logins. Both browsers and a fresh restore must agree. The test checks that unrelated changes survive and only matching revisions leave the pending queue.
+- `bun run test:wallet-backups` uses a wallet vault with a simulated private GitHub repository. Three manual GitHub pushes must leave the changes pending without starting a wallet transaction. The second profile decrypts each backup. One explicit blockchain push then confirms the batch in both browsers.
+- `bun run test:publication` uses Anvil and a local SQLite cache. It covers competing edits with conflict resolution, restart after broadcast and offline publication.
+
+**Manual wallet conflict behavior.** The newest timestamp wins for the whole login. If timestamps tie, the later entry in the chain wins. A newer edit can make a deleted login visible again. Changing separate fields on two devices can also hide one of the changes. These tests record the current behavior. Until manual sync offers conflict review, refresh from the chain before editing the same login on another device.
+
+**Backup frequency.** A manual GitHub backup can repeat pending revisions from earlier backups. Compare recovered logins, since the number of numbered files can differ from the number of blockchain entries. A GitHub-primary vault uses a separate sync workflow and does not publish to a blockchain.
+
 ## Development
 
 From `browser-extension/`, run `bun run build-firefox` for `packages/keyvault-firefox.zip` or `bun run build` for an unpacked Chromium/Brave build in `dist/`. Both commands write to `dist/`, so build Chromium last if you need both outputs.

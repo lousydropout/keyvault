@@ -12,13 +12,15 @@ const tmp = mkdtempSync(join(tmpdir(), "keyvault-publication-"));
 const extension = join(tmp, "browser-extension");
 const dist = join(extension, "dist");
 const contexts = new Set();
+const hardhatRace = process.argv.includes("--hardhat-race");
+const githubCadence = process.argv.includes("--hardhat-github");
 const hosted = process.argv.includes("--turso");
 const rpcUrl = "http://127.0.0.1:8545";
 const site = "http://localhost:5173";
 let node, server, cache, writes = 0;
 
 async function rpc(method, params = []) {
-  if (!node?.pid || node.exitCode !== null || node.signalCode) throw new Error("Local Anvil stopped");
+  if (!node?.pid || node.exitCode !== null || node.signalCode) throw new Error("Local test node stopped");
   const result = await (await fetch(rpcUrl, { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) })).json();
   if (result.error) throw new Error(method + " " + result.error.message);
@@ -27,14 +29,17 @@ async function rpc(method, params = []) {
 
 async function startChain() {
   execFileSync("bun", ["run", "hardhat", "compile"], { cwd: "contract" });
-  node = spawn("anvil", ["--host", "127.0.0.1", "--port", "8545", "--chain-id", "31337"], { stdio: ["ignore", "pipe", "ignore"] });
+  const hardhat = hardhatRace || githubCadence;
+  node = hardhat ? spawn(process.execPath,
+    ["node_modules/hardhat/dist/src/cli.js", "node", "--hostname", "127.0.0.1", "--port", "8545", "--chain-id", "31337"],
+    { cwd: "contract", stdio: ["ignore", "pipe", "inherit"] }) : spawn("anvil", ["--host", "127.0.0.1", "--port", "8545", "--chain-id", "31337"], { stdio: ["ignore", "pipe", "ignore"] });
   // Require our own node's startup announcement. Never attach to an existing RPC.
   await new Promise((ok, fail) => {
-    const timer = setTimeout(() => fail(new Error("Anvil did not start")), 10000);
+    const timer = setTimeout(() => fail(new Error("Local test node did not start")), 10000);
     node.on("error", fail);
-    node.on("exit", () => { clearTimeout(timer); fail(new Error("Anvil exited. Check port 8545.")); });
+    node.on("exit", () => { clearTimeout(timer); fail(new Error("Local test node exited. Check port 8545.")); });
     node.stdout.on("data", chunk => {
-      if (chunk.toString().includes("Listening on 127.0.0.1:8545")) { clearTimeout(timer); ok(); }
+      if (chunk.toString().includes(hardhat ? rpcUrl : "Listening on 127.0.0.1:8545")) { clearTimeout(timer); ok(); }
     });
   });
   assert.equal(await rpc("eth_chainId"), "0x7a69");
@@ -97,7 +102,7 @@ async function connect(context) {
     if (new URL(web.url()).origin !== site || (!method.startsWith("eth_") && method !== "net_version")) throw new Error("Unsupported method " + method);
     return rpc(method === "eth_requestAccounts" ? "eth_accounts" : method, params);
   });
-  // An EIP-6963 provider simulates the wallet prompt. Anvil signs and mines real local transactions.
+  // An EIP-6963 provider simulates the wallet prompt. The local node signs and mines real local transactions.
   await web.addInitScript(() => {
     const provider = { request: ({ method, params }) => window.localRpc(method, params), on() {}, removeListener() {} };
     const info = { uuid: crypto.randomUUID(), rdns: "io.metamask", name: "Local test wallet", icon: "data:image/svg+xml,<svg/>" };
@@ -114,7 +119,7 @@ async function connect(context) {
   return web;
 }
 
-try {
+async function run() {
   const wallet = await startChain();
   console.log("Local contract deployed");
   await prepareApps();
@@ -127,6 +132,17 @@ try {
   console.log("First profile published a legacy bundle");
   const b = await openProfile("second", input);
   assert.deepEqual(await b.call("restore"), { count: 1, password: "synthetic-original" });
+  if (githubCadence) {
+    const { githubBackups } = await import("./wallet-race.mjs");
+    await githubBackups(a, b, web, () => writes);
+    return;
+  }
+  if (hardhatRace) {
+    const { walletRace } = await import("./wallet-race.mjs");
+    await walletRace(a, b, web, await connect(b.context), () => openProfile("restore-race", input));
+    assert.equal(writes, 6, "Expected six batches with no duplicate wallet submissions");
+    return;
+  }
   const identity = await a.call("identity");
   assert.deepEqual(await b.call("identity"), identity);
   const id = await b.call("prepare");
@@ -243,6 +259,10 @@ try {
   assert.deepEqual((await restarted.call("status")).pending, []);
   assert.equal(writes, 4);
   console.log("PASS Another browser recognized exact versioned and bundled revisions with the cache offline");
+}
+
+try {
+  await run();
 } finally {
   await Promise.allSettled([...contexts].map(c => c.close()));
   await server?.close();
