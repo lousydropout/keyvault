@@ -16,7 +16,7 @@ type Event =
   | { type: "SETUP"; loggedOut: boolean } | { type: "LOCK" } | { type: "REVOKE_FAILED" }
   | { type: "CHOOSE"; frequency: Frequency } | { type: "RECOVER" } | { type: "BACK" }
   | { type: "MISMATCH" } | { type: "SUBMIT" } | { type: "DENIED" }
-  | { type: "OPENED" } | { type: "OPEN_FAILED" } | { type: "PROTECTION_CHANGED" }
+  | { type: "OPENED" } | { type: "OPEN_FAILED" } | { type: "PROTECTION_CHANGED" } | { type: "EDIT_PROTECTION" }
   | { type: "LOGOUT" } | { type: "CLEAR_FAILED" };
 
 const locked = { form: "unlock", frequency: "idle", loggedOut: false, error: "" } as const;
@@ -83,7 +83,7 @@ export const vaultAccessMachine = setup({
       initial: "ready",
       states: {
         ready: {},
-        updated: { after: { 4000: "ready" } },
+        updated: { on: { EDIT_PROTECTION: "ready" }, after: { 4000: "ready" } },
       },
       on: {
         PROTECTION_CHANGED: { target: ".updated", actions: "remount" },

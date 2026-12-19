@@ -63,6 +63,7 @@ export function VaultGate(props: { dashboard: (logout: () => Promise<void>) => J
     }
     function wake() { if (sessionExpired()) schedule(); }
     function lockAll() { lock(); }
+    function protectionEdit() { send({ type: "EDIT_PROTECTION" }); }
     function protectionChanged() {
       send({ type: "PROTECTION_CHANGED" });
       schedule();
@@ -113,6 +114,7 @@ export function VaultGate(props: { dashboard: (logout: () => Promise<void>) => J
     window.addEventListener("focus", wake);
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("keyvault-open", schedule);
+    window.addEventListener("keyvault-protection-edit", protectionEdit);
     window.addEventListener("keyvault-protection-changed", protectionChanged);
     return () => {
       live = false;
@@ -126,6 +128,7 @@ export function VaultGate(props: { dashboard: (logout: () => Promise<void>) => J
       window.removeEventListener("keydown", activity);
       window.removeEventListener("focus", wake);
       document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("keyvault-protection-edit", protectionEdit);
       window.removeEventListener("keyvault-protection-changed", protectionChanged);
       window.removeEventListener("keyvault-open", schedule);
     };
@@ -159,9 +162,12 @@ export function VaultGate(props: { dashboard: (logout: () => Promise<void>) => J
     <Show keyed when={state().matches("open") && state().context.generation}>
       {generation => generation > 0 && props.dashboard(logout)}
     </Show>
-    <Show when={state().matches({ open: "updated" })}>
-      <p role="status" class="fixed bottom-4 inset-x-4 z-50 pointer-events-none text-center bg-accent text-sm rounded-lg shadow-lg p-3">Browser protection updated.</p>
-    </Show>
+    {/* Keep the live region mounted when a successful save remounts the dashboard. */}
+    <div role="status" aria-live="polite">
+      <Show when={state().matches({ open: "updated" })}>
+        <p class="fixed bottom-4 inset-x-4 z-50 pointer-events-none text-center bg-accent text-sm rounded-lg shadow-lg p-3">Browser protection updated.</p>
+      </Show>
+    </div>
     <Show when={state().matches("clearing")}><p role="status" class="p-6">Clearing this browser’s vault…</p></Show>
     <Show when={state().matches("loading") || state().matches("failed")}>
       <p role={state().matches("failed") ? "alert" : "status"} class="p-6">{state().context.error || "Opening local storage…"}</p>
