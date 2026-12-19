@@ -1,6 +1,6 @@
 # Keyvault 0.7.0 release checklist
 
-**Feature freeze · Release on hold.** The next step is to map the highest-risk journeys to specific tests, reproduce failures and fix them. Work down the priorities below. Start automated checks early and repeat them against the final candidate.
+**Feature freeze · Release on hold.** Prioritize untested variants in the highest-risk journeys, reproduce failures and fix them. Work down the priorities below. Start automated checks early and repeat them against the final candidate.
 
 ## Evidence so far
 
@@ -12,7 +12,7 @@
 
 ## 1. Close test gaps and fix confirmed bugs
 
-- [x] Map all 99 journeys in the [development test record](../reviews/2026-12-18-journeys.md). 98 have at least one passing variant. M05 still needs a mobile browser run. Follow up on physical devices, live providers and the remaining untested variants before sign-off.
+- [x] Map all 99 journeys in the [development test record](../reviews/2026-12-18-journeys.md). Each has at least one passing variant, including Chrome Autofill on an Android emulator. Follow up on physical devices, live providers and the remaining untested variants before sign-off.
 - [ ] Record the exact test or manual procedure, build or commit, ZIP digest where applicable, platform, provider, live or simulated environment, expected and observed outcome, status and sanitized evidence. Use **passed**, **failed**, **blocked** or **untested** for each variant. Explain exclusions.
 - [ ] For every confirmed bug, reproduce it, add a failing regression test, fix the cause and rerun the test and related journeys. If automation is impractical, record a repeatable manual regression. Link the finding, fix and passing rerun. Keep sensitive details private until safe to disclose.
 - [x] Run checks on pushes and pull requests to main with read-only permissions and synthetic data. Keep direct pushes enabled. Review failures before release.

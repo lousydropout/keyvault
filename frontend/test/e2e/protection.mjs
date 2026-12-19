@@ -68,6 +68,15 @@ async function settings() {
   await click("Settings");
   await btn("Log out").waitFor();
 }
+async function rejectUnlock(suffix) {
+  const lockedHeader = await header();
+  await panel.locator('[name="password"]').fill(password + suffix);
+  await click("Unlock");
+  await text("Could not open this vault. Check your passphrase or recovery code and the stored data.");
+  assert.deepEqual(await header(), lockedHeader);
+  assert.equal(await panel.getByText("alex@studio.example").count(), 0);
+  assert.equal(await btn("Lock vault").count(), 0);
+}
 async function update(value) {
   await click("Change protection");
   await frequency().selectOption(value);
@@ -174,12 +183,7 @@ async function checkCredentialBoundary() {
   assert.equal(await input.inputValue(), "");
   await site.close();
   await panel.reload();
-  const lockedHeader = await header();
-  await panel.locator('[name="password"]').fill(password + "!");
-  await click("Unlock");
-  await text("Could not open this vault. Check your passphrase or recovery code and the stored data.");
-  assert.deepEqual(await header(), lockedHeader);
-  assert.equal(await panel.getByText("alex@studio.example").count(), 0);
+  await rejectUnlock("!");
   await unlock();
   console.log("PASS A05 wrong passphrase keeps migrated vault closed and permits retry");
   console.log("PASS page and content-script storage isolation, exact-origin fill and cancellation on lock");
@@ -262,6 +266,36 @@ try {
   await text("Browser protection updated.");
   await text("Passphrase · Hourly");
   const firstHeader = await header();
+  await click("Change protection");
+  await click("No passphrase");
+  await panel.getByRole("checkbox").check();
+  await enter();
+  await click("Cancel");
+  await text("Passphrase · Hourly");
+  assert.deepEqual(await header(), firstHeader);
+  await click("Change protection");
+  await click("No passphrase");
+  assert.equal(await panel.getByRole("checkbox").isChecked(), false);
+  assert.equal(await panel.locator('[name="password"]').inputValue(), "");
+  await click("Cancel");
+  console.log("PASS A06 cancelled removal preserves protection and discards the draft");
+
+  await click("Rotate recovery code");
+  await click("Show recovery code");
+  const replacement = panel.locator("section code");
+  const abandoned = await replacement.innerText();
+  await enter();
+  await panel.getByRole("checkbox", { name: "I saved my recovery code" }).check();
+  await click("Cancel");
+  await btn("Rotate recovery code").waitFor();
+  assert.deepEqual(await header(), firstHeader);
+  assert.equal(await replacement.count(), 0);
+  await click("Rotate recovery code");
+  await click("Show recovery code");
+  assert(abandoned && (await replacement.innerText()) !== abandoned, "Expected a fresh recovery code");
+  assert.equal(await panel.locator('[name="password"]').inputValue(), "");
+  await click("Cancel");
+  console.log("PASS A09 cancelled rotation preserves the previous header and regenerates the next code");
   await click("Rotate recovery code");
   await enter();
   await click("Save new recovery code");
@@ -300,7 +334,13 @@ try {
   await text("Unlock Keyvault");
   await panel.reload();
   await text("Unlock Keyvault");
+  for (const suffix of ["-one", "-two"]) {
+    await rejectUnlock(suffix);
+    await panel.reload();
+    await text("Unlock Keyvault");
+  }
   await unlock();
+  console.log("PASS A05 repeated failed unlocks after simulated wake stay locked across reloads");
   await settings();
   await update("month");
   assert.equal((await header()).recovery, protectedHeader.recovery);

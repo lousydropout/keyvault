@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
+const chrome = process.argv.includes('--chrome')
 const sdk = process.env.ANDROID_HOME
 assert.ok(sdk, 'Set ANDROID_HOME to the Android SDK directory')
 const android = resolve(import.meta.dirname, '../../android')
@@ -43,7 +44,7 @@ try {
       cwd: resolve(android, '../../browser-extension'),
       stdio: 'inherit',
     })
-  extension('prepare')
+  if (!chrome) extension('prepare')
   run(avdmanager, ['create', 'avd', '-n', avd, '-k', image, '-d', 'pixel_8'], { env, input: 'no\n' })
   const devices = run(adb, ['devices'])
   let port = 5580
@@ -123,8 +124,10 @@ try {
   shell('settings', 'put', 'secure', 'autofill_service', component + 'FillService')
   for (const key of ['credential_service', 'credential_service_primary'])
     shell('settings', 'put', 'secure', key, component + 'PasswordService')
-  for (const name of ['credentials.json', 'key.json', 'wrong.json'])
-    target(['push', join(tmp, name), '/sdcard/Download/' + name])
+  if (!chrome) {
+    for (const name of ['credentials.json', 'key.json', 'wrong.json'])
+      target(['push', join(tmp, name), '/sdcard/Download/' + name])
+  }
 
   console.log('Running Keyvault and the separate login app')
   const report = target(
@@ -136,15 +139,22 @@ try {
       '-e',
       'avd',
       avd,
+      ...(chrome ? ['-e', 'class', 'app.keyvault.fixture.VaultTest#autofill'] : []),
       'app.keyvault.fixture.test/androidx.test.runner.AndroidJUnitRunner',
     ],
     { timeout: 420000 },
   )
   console.log(report)
   // am instrument can exit zero even when AndroidJUnitRunner reports failures.
-  assert.match(report, /OK \(5 tests\)/, 'Android E2E tests failed or were skipped')
-  target(['pull', '/sdcard/Download/returned.json', join(tmp, 'returned.json')])
-  extension('verify')
+  if (chrome) {
+    assert.match(report, /OK \(1 test\)/, 'Android Autofill fixture failed or was skipped')
+    const { checkChrome } = await import('./android-chrome.mjs')
+    await checkChrome(target, shell)
+  } else {
+    assert.match(report, /OK \(5 tests\)/, 'Android E2E tests failed or were skipped')
+    target(['pull', '/sdcard/Download/returned.json', join(tmp, 'returned.json')])
+    extension('verify')
+  }
 } finally {
   if (vm?.pid && vm.exitCode === null && !vm.signalCode) {
     vm.kill('SIGTERM')

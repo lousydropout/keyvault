@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test:transfer": "cd ../browser-extension && bun --tsconfig-override ./tsconfig.json ../mobile/test/e2e/authenticators.mjs",
     "test:e2e": "node test/e2e/android.mjs",
+    "test:chrome": "node test/e2e/android.mjs --chrome",
     "test:coverage": "node --import tsx --test --experimental-test-coverage --test-coverage-include=src/*.ts test/*.test.ts"
   },
   "dependencies": {

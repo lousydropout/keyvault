@@ -126,6 +126,8 @@ The [five scenarios](android/e2e/src/androidTest/java/app/keyvault/fixture/Vault
 
 The extension transfer test uses the browser extension's file format and code. For the separate Chromium publication and recovery tests run `bun run test:publication` from the repository root.
 
+For the [Chrome Autofill check](test/e2e/android-chrome.mjs), run `npm run test:chrome` in `mobile` after the same setup. Use an English Google APIs image with Chrome stable installed. The runner repeats scenario 4 to seed a disposable vault, switches Chrome to the external Autofill service and checks approval, cancellation, an unrelated host and a subdomain. Playwright intercepts the test pages locally. This checks browser behavior without a live server or a real account. Chrome menu labels may change between versions.
+
 ### Device testing
 
 The five Android scenarios passed together on an API 37 x86-64 emulator. In a separate check with Chrome 145 on the emulator, Keyvault filled both fields on a local HTTPS form at `demo.example`. On the same form at `wrong.example`, Keyvault offered no matching passwords and both fields stayed empty. Chrome used a temporary test certificate for these local sites.

@@ -169,7 +169,7 @@ Each ID identifies a user outcome. The last column points to the closest test su
 | M02 | Generate, save, find, edit or remove a login | Preserve unrelated records and report failed writes | Mobile test:e2e + manual write failures |
 | M03 | Enable Android Autofill and link an app | Fill only a matching app or site. Test cancellation and an unmatched app | Mobile test:e2e + physical Android |
 | M04 | Accept or reject Android save and update requests | Confirm account and app before changing the vault | Mobile test:e2e + physical Android 14+ |
-| M05 | Use Chrome on Android or Safari on iPhone | Check matching addresses, locked provider and fallback | Android OriginTest and TargetsTest + manual Chrome and Safari |
+| M05 | Use Chrome on Android or Safari on iPhone | Check matching addresses, locked provider and fallback | Android OriginTest, TargetsTest and [Chrome emulator](../../mobile/test/e2e/android-chrome.mjs) + manual device checks |
 | M06 | Create and restore a phone backup | Try the wrong file and password, confirm restored entries before erasing the old phone | Mobile test:e2e + manual second phone |
 
 ## How to close a coverage gap
