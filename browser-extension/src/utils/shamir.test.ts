@@ -84,46 +84,38 @@ test("works with unicode strings", () => {
   expect(reconstructed).toBe("Текст сообщения");
 });
 
-test("reconstructs the reference example of v0 serialization", () => {
+// Each ordered pair gets its own timeout and failure report on slower runners.
+const orderedPairs = [
+  [0, 1],
+  [0, 2],
+  [1, 2],
+  [1, 0],
+  [2, 0],
+  [2, 1],
+];
+
+test.each(orderedPairs)("reconstructs the reference example of v0 serialization with shares %i and %i", (i, j) => {
   const shards = [
     '{"t":"Very secret info","r":2,"d":"803c12929ba469d720a63fc8ca6f6ef1cc441f8f0b830ea04f8a484169ec800e4a7","n":"29abbb2c509adedb470f6d3fd3d083362b8c1a9283adf987"}',
     '{"t":"Very secret info","r":2,"d":"801b4196813bb664141169f939414fec30c7f343326d8df45e557b25b0249fd43e2","n":"29abbb2c509adedb470f6d3fd3d083362b8c1a9283adf987"}',
     '{"t":"Very secret info","r":2,"d":"80275318760b66ee5a1d7430dbf8769fda05e9e1ff7447eaa78539fbed006f0390b","n":"29abbb2c509adedb470f6d3fd3d083362b8c1a9283adf987"}',
   ].map((s) => parse(s));
 
-  [
-    [0, 1],
-    [0, 2],
-    [1, 2],
-    [1, 0],
-    [2, 0],
-    [2, 1],
-  ].forEach(([i, j]) => {
-    expect(
-      reconstruct([shards[i], shards[j]], "amazing-daring-panda-horror")
-    ).toBe("Any questions?");
-  });
+  expect(
+    reconstruct([shards[i], shards[j]], "amazing-daring-panda-horror")
+  ).toBe("Any questions?");
 });
 
-test("reconstructs the reference example of v1 serialization", () => {
+test.each(orderedPairs)("reconstructs the reference example of v1 serialization with shares %i and %i", (i, j) => {
   const shards = [
     '{"v":1,"t":"Pssst","r":2,"d":"8AdI3F1Xn4CK9mXEVWLWgg2gzho5WV38E/hn1OYyRMZenL/Jm6dmrZoiji2ZlMSVEW+XN9WW1I/ilDC1yiu4oBa4=","n":"a17TDZHP2iL/sdPHgFJUP3NlAC7bDgrp"}',
     '{"v":1,"t":"Pssst","r":2,"d":"8ArluLqrT3URnL+IqsHddG9MpXqvSNt5JBLfTqSJmCg4raIFLg2XhfbnFLCTgCumI4qByThq9bBxnwLy8EgEHYiw=","n":"a17TDZHP2iL/sdPHgFJUP3NlAC7bDgrp"}',
     '{"v":1,"t":"Pssst","r":2,"d":"8A2tZOf80PWbatpM/6ML9mLrUFkOu4kpyUiY62bPA6HmkVVtQpfosdF3nuhpo6K3MfmjsJ8ROokDShDgNka/ptFI=","n":"a17TDZHP2iL/sdPHgFJUP3NlAC7bDgrp"}',
   ].map((s) => parse(s));
 
-  [
-    [0, 1],
-    [0, 2],
-    [1, 2],
-    [1, 0],
-    [2, 0],
-    [2, 1],
-  ].forEach(([i, j]) => {
-    expect(reconstruct([shards[i], shards[j]], "excess-torch-unfold-fix")).toBe(
-      "Version one is all-around better"
-    );
-  });
+  expect(reconstruct([shards[i], shards[j]], "excess-torch-unfold-fix")).toBe(
+    "Version one is all-around better"
+  );
 });
 
 test("throws an error if nonces mismatch", () => {
