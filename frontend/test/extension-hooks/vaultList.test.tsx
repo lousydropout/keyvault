@@ -105,16 +105,16 @@ it("matches private notes without displaying their contents and clears the filte
   await mount([alice, { ...bob, description: "separate" }]);
   click("All sites (2)");
   change("Search credentials", "PRIVATE MEMO");
-  expect(screen.getByRole("status")).not.toHaveTextContent("0 matching logins");
+  expect(document.querySelector("#login-search-status[role=status]")).not.toHaveTextContent("0 matching logins");
   expect(screen.queryByText("No matching logins")).toBeNull();
   await screen.findByRole("button", { name: "example.test" });
-  expect(screen.getByRole("status")).toHaveTextContent("1 matching login");
+  expect(document.querySelector("#login-search-status[role=status]")).toHaveTextContent("1 matching login");
   expect(screen.getByLabelText("Search credentials")).toHaveAccessibleDescription("1 matching login");
   expect(screen.queryByText("work.test")).toBeNull();
   expect(screen.queryByText("private memo")).toBeNull();
   change("Search credentials", "zebra");
   await screen.findByText("No matching logins");
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("0 matching logins"));
+  await waitFor(() => expect(document.querySelector("#login-search-status[role=status]")).toHaveTextContent("0 matching logins"));
   button("Clear search").focus();
   click("Clear search");
   expect(screen.getByLabelText("Search credentials")).toHaveFocus();
@@ -132,11 +132,11 @@ it("keeps site matches available and reports an incomplete note search without p
     expect(screen.getByLabelText("Search credentials")).toHaveAccessibleDescription(/1 matching login.*Results may be incomplete/);
     change("Search credentials", "unmatched");
     expect(await screen.findByText("No matches outside notes")).toBeVisible();
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(document.querySelector("#login-search-status[role=status]")).toBeEmptyDOMElement();
     expect(screen.getByLabelText("Search credentials")).toHaveAccessibleDescription(/Could not search login notes/);
     click("Clear search");
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(document.querySelector("#login-search-status[role=status]")).toBeEmptyDOMElement();
   } finally {
     notes.mockRestore();
   }
