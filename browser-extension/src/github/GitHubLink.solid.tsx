@@ -1,7 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 import { createSignal, untrack } from "solid-js";
 import { CopyButton, Icon } from "@/components/controls.solid";
-import { mountSolid } from "@/components/mountSolid";
 import { buttonVariants } from "../components/ui/buttonVariants";
 
 // Keep a reminder on GitHub even if switching tabs hides the panel. GitHub
@@ -52,10 +51,10 @@ export function GitHubTokenGuide(props: { name?: string }) {
   </div>;
 }
 
-export type LinkProps = { page: Page; name?: string };
+type LinkProps = { page: Page; name?: string };
 
 export function GitHubLink(props: LinkProps) {
-  // The host keys each link by page. Only the repository name can change in place.
+  // Each link has a fixed page and an optional reactive repository name.
   const page = untrack(() => props.page);
   const { title } = pages[page];
   const url = () => pages[page].url + (page === "repository" && props.name ? "&name=" + encodeURIComponent(props.name) : "");
@@ -91,6 +90,3 @@ export function GitHubLink(props: LinkProps) {
     </details>
   </div>;
 }
-
-export const mountLink = mountSolid<LinkProps>(props => <GitHubLink {...props()} />);
-export const mountGuide = mountSolid<{ name?: string }>(props => <GitHubTokenGuide {...props()} />);

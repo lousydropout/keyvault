@@ -1,6 +1,4 @@
 /** @jsxImportSource @solidjs/web */
-import { Show } from "solid-js";
-import { mountSolid } from "./mountSolid";
 import { categories, statuses, titles, type Report, type Result } from "../../../shared/backupHealth";
 import { problem } from "../storage/verification";
 import { Button, Icon } from "./controls.solid";
@@ -80,7 +78,3 @@ export function VerificationResult({ report, time, retry, names, deepWarnings = 
     {mode === "quick" && <p class="hint">A quick check can miss a deleted file. Run deep verification to check every file.</p>}
   </section>;
 }
-
-// Reports are immutable snapshots. Replace the full table on a new report.
-export const mountResult = mountSolid<Props>(props =>
-  <Show keyed when={props()}>{snapshot => <VerificationResult {...snapshot}/>}</Show>);

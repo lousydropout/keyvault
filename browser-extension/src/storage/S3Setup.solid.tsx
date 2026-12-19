@@ -1,7 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 import { createSignal, onSettled, Show } from "solid-js";
 import browser from "webextension-polyfill";
-import { mountSolid } from "../components/mountSolid";
 import { createActor } from "xstate";
 import { awsUrl, newSetup, type S3Offer } from "../../../shared/s3Setup";
 import { hostName } from "../../../shared/browserTransfer";
@@ -23,7 +22,7 @@ const command = "node agent-cli/dist/keyvault-browser.cjs";
 const primary = buttonVariants({ className: "w-full" });
 const cancel = buttonVariants({ variant: "ghost", className: "w-full" });
 
-function S3Setup(props: () => S3SetupProps) {
+export default function S3Setup(props: S3SetupProps) {
   const actor = createActor(s3ProvisionMachine);
   const state = createActorSnapshot(actor);
   const [error, setError] = createSignal("");
@@ -83,7 +82,7 @@ function S3Setup(props: () => S3SetupProps) {
   });
   const expired = "Connection expired. Start again for a new setup ID.";
   async function start() {
-    if (!ready() || !actor.getSnapshot().can({ type: "START" }) || props().disabled) return;
+    if (!ready() || !actor.getSnapshot().can({ type: "START" }) || props.disabled) return;
     release();
     const attempt = generation;
     actor.send({ type: "START" });
@@ -125,7 +124,7 @@ function S3Setup(props: () => S3SetupProps) {
           const item = await open(message?.cipher);
           if (!current(attempt)) return;
           if (item.pending) {
-            const action = props().label;
+            const action = props.label;
             try {
               await pending.save(item, action);
               if (!current(attempt)) return;
@@ -157,23 +156,23 @@ function S3Setup(props: () => S3SetupProps) {
     try {
       await pending.clear(review().url);
       release();
-      props().close();
+      props.close();
     } catch { setError("Pending setup changed. Reopen the form."); }
   }
   async function save() {
     const attempt = generation;
-    if (!actor.getSnapshot().can({ type: "SAVE" }) || props().disabled || !current(attempt)) return;
+    if (!actor.getSnapshot().can({ type: "SAVE" }) || props.disabled || !current(attempt)) return;
     actor.send({ type: "SAVE" });
     setError("");
     const url = review().url;
-    const connect = props().onConnect;
+    const connect = props.onConnect;
     const active = () => mounted && current(attempt) && actor.getSnapshot().matches("saving");
     try {
       if (!await chrome.permissions.request(grant(url))) {
         throw new StorageError("Bucket access was declined in the browser. Retry and allow access to this bucket.");
       }
       if (!active()) return;
-      const item = savedAction() ? await pending.read(url, props().label) : offer;
+      const item = savedAction() ? await pending.read(url, props.label) : offer;
       if (!item || !active()) throw Error("Setup changed");
       await connect({ kind: "s3", url, region: item.region },
         { kind: "s3", id: item.id, secret: item.secret }, active);
@@ -200,7 +199,7 @@ function S3Setup(props: () => S3SetupProps) {
       <p class="hint">On Linux, sign in to the AWS CLI with a non-root profile. From the Keyvault repository run <code>bun run keyvault</code> and choose <strong>Connect a browser</strong> to install or update the helper.</p>
       <p class="hint">Extension ID <code class="block break-all select-all">{chrome.runtime.id}</code></p>
       <p class="hint">The CLI creates a private bucket and an IAM key. AWS charges may apply. This browser saves the encrypted settings for review. No vault data is uploaded until you approve.</p>
-      <button type="button" class={primary} disabled={props().disabled} onClick={start}>Start connection</button>
+      <button type="button" class={primary} disabled={props.disabled} onClick={start}>Start connection</button>
       <details class="hint"><summary class="text-action">Can’t connect?</summary>
         In the terminal choose Manual setup. In a private terminal only, type SHOW to reveal the new key once. Choose Cancel CLI setup here, then copy the URL, region and keys into the manual form. Leave Session token blank.
       </details>
@@ -224,10 +223,10 @@ function S3Setup(props: () => S3SetupProps) {
       <p>Compare the AWS account, region, bucket and code with the terminal.</p>
       {savedAction() && <p class="hint">To see the code again, run <code>bun run keyvault</code> and choose Review or clean up S3 setups.</p>}
       <strong class="block font-mono text-lg">{review().code}</strong>
-      <Show when={!savedAction() || savedAction() === props().label} fallback={<p>This setup is for “{savedAction()}”. Return to that S3 form to finish.</p>}>
-      <p class="hint">If all four match, click <strong>{props().label}</strong> below and allow access to the bucket.</p>
-      <button type="button" class={primary} disabled={props().disabled || state().matches("saving") || discarding()} onClick={save}>
-        {state().matches("saving") ? "Checking storage…" : props().label}
+      <Show when={!savedAction() || savedAction() === props.label} fallback={<p>This setup is for “{savedAction()}”. Return to that S3 form to finish.</p>}>
+      <p class="hint">If all four match, click <strong>{props.label}</strong> below and allow access to the bucket.</p>
+      <button type="button" class={primary} disabled={props.disabled || state().matches("saving") || discarding()} onClick={save}>
+        {state().matches("saving") ? "Checking storage…" : props.label}
       </button>
       </Show>
       {savedAction() && state().matches("review") && <Show when={discarding()} fallback={
@@ -238,10 +237,8 @@ function S3Setup(props: () => S3SetupProps) {
       </Show>}
     </Show>
     {error() && <p role="alert">{error()}</p>}
-    <button type="button" class={cancel} disabled={state().matches("saving") || state().matches("decrypting")} onClick={() => { release(); props().close(); }}>
+    <button type="button" class={cancel} disabled={state().matches("saving") || state().matches("decrypting")} onClick={() => { release(); props.close(); }}>
       {savedAction() ? "Finish later" : "Cancel CLI setup"}
     </button>
   </section>;
 }
-
-export const mountS3Setup = mountSolid<S3SetupProps>(S3Setup);

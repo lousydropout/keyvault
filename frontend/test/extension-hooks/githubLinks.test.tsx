@@ -1,11 +1,13 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import "./vaultFixture";
+import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { GitHubLink, GitHubTokenGuide } from "@/github/GitHubLink";
+import { renderSolid } from "./solidFixture";
+import { GitHubLink, GitHubTokenGuide } from "@/github/GitHubLink.solid";
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
 it("carries the repository name to GitHub as a single parameter and defaults to private", () => {
-  render(<GitHubLink page="repository" name="vault & notes" />);
+  renderSolid(() => GitHubLink({ page: "repository", name: "vault & notes" }));
   const link = screen.getByRole("link") as HTMLAnchorElement;
   const url = new URL(link.href);
   expect(url.origin + url.pathname).toBe("https://github.com/new");
@@ -15,7 +17,7 @@ it("carries the repository name to GitHub as a single parameter and defaults to 
 });
 
 it("explains the two repository permissions and never preselects broad token access", () => {
-  render(<GitHubTokenGuide name="project-vault" />);
+  renderSolid(() => GitHubTokenGuide({ name: "project-vault" }));
   const guide = screen.getByRole("list", { name: "GitHub token setup" });
   expect(guide).toHaveTextContent("Only select repositories");
   expect(guide).toHaveTextContent("project-vault");
@@ -30,7 +32,7 @@ it("explains the two repository permissions and never preselects broad token acc
 it("keeps manual instructions visible even if Chrome claims it opened a tab", () => {
   const create = vi.fn().mockResolvedValue({});
   vi.stubGlobal("chrome", { tabs: { create } });
-  render(<GitHubLink page="repository" name="keyvault" />);
+  renderSolid(() => GitHubLink({ page: "repository", name: "keyvault" }));
   const link = screen.getByRole("link") as HTMLAnchorElement;
   expect(screen.getByText(/New repository/)).not.toBeVisible();
   fireEvent.click(link);
@@ -43,7 +45,7 @@ it("gives a copyable token link and the manual path when Chrome rejects opening 
   vi.stubGlobal("chrome", { tabs: { create: vi.fn().mockRejectedValue(new Error("blocked")) } });
   const writeText = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal("navigator", { clipboard: { writeText } });
-  render(<GitHubLink page="sync" />);
+  renderSolid(() => GitHubLink({ page: "sync" }));
   const link = screen.getByRole("link") as HTMLAnchorElement;
   fireEvent.click(link);
   expect(await screen.findByText(/couldn’t open a new tab/)).toBeVisible();

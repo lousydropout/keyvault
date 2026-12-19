@@ -1,5 +1,5 @@
 import { local } from "./vaultFixture";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { click, startVault } from "./panelFixture";
 import { GITHUB_DASHBOARD } from "@/constants/steps";
@@ -8,9 +8,10 @@ import { backupHealthField, protect, reveal } from "@/utils/localVault";
 import { primaryField, type Primary } from "@/github/storage";
 import { createVaultBackup, openVaultKeys } from "@/sync/vaultKeys";
 import * as engine from "@/storage/backupHealth";
-import { BackupChecks } from "@/storage/BackupChecks";
+import { renderSolid } from "./solidFixture";
+import { BackupChecks } from "@/storage/BackupChecks.solid";
 import { currentReport, due, lastCheck, record, runVerification, type VerificationState } from "@/storage/verification";
-import { VerificationResult } from "@/components/VerificationResult";
+import { VerificationResult } from "@/components/VerificationResult.solid";
 import type { Report } from "../../../shared/backupHealth";
 
 const point = { count: 73, digest: "signed-history", verified: {} };
@@ -79,7 +80,7 @@ it("persists automatic reports encrypted, skips unsynced edits and rejects a con
   await runVerification("deep", keys, () => true);
   const quick = await runVerification("quick", keys, () => true);
   expect(quick?.deepWarnings).toEqual([false, true]);
-  render(<VerificationResult {...quick!}/>);
+  renderSolid(() => VerificationResult(quick!));
   expect(screen.getByText("Needs attention")).toBeVisible();
   expect(screen.getByText(/S3 · Full check needed/)).toBeVisible();
   const lastSaved = local[backupHealthField];
@@ -89,7 +90,7 @@ it("persists automatic reports encrypted, skips unsynced edits and rejects a con
 });
 
 it("shows revision and inventory side by side with provider roles and no terminal instructions", () => {
-  render(<VerificationResult report={deep} time={10}/>);
+  renderSolid(() => VerificationResult({ report: deep, time: 10 }));
   expect(screen.getByText("All backups match")).toBeVisible();
   const table = within(screen.getByRole("table"));
   expect(table.getByRole("columnheader", { name: /GitHub Primary/ })).toBeVisible();
@@ -102,13 +103,14 @@ it("shows revision and inventory side by side with provider roles and no termina
 it("offers a separate write only for a lagging backup and distinguishes missing counts from zero", () => {
   const retry = vi.fn();
   const lagging: Report = { ...deep, results: [deep.results[0], { ...deep.results[1], status: "behind", revision: 70 }] };
-  const { rerender } = render(<VerificationResult report={lagging} time={10} retry={retry}/>);
+  let view = renderSolid(() => VerificationResult({ report: lagging, time: 10, retry }));
   expect(screen.getByText(/3 revisions behind/)).toBeVisible();
   expect(retry).not.toHaveBeenCalled();
   click("Back up now");
   expect(retry).toHaveBeenCalledWith(1);
   for (const status of ["different", "ahead", "rollback", "failed"] as const) {
-    rerender(<VerificationResult report={{ ...failed, results: [deep.results[0], { provider: "S3", status }] }} time={20} retry={retry}/>);
+    view.unmount();
+    view = renderSolid(() => VerificationResult({ report: { ...failed, results: [deep.results[0], { provider: "S3", status }] }, time: 20, retry }));
     expect(screen.queryByText("Back up now")).toBeNull();
     expect(screen.getByText(/dash means/)).toBeVisible();
   }
@@ -117,12 +119,20 @@ it("offers a separate write only for a lagging backup and distinguishes missing 
 it("keeps the browser-only check collapsed and requires both recovery exports", async () => {
   const keys = await openVaultKeys(await createVaultBackup());
   const save = vi.fn(async () => {});
-  render(<BackupChecks config={config} keys={keys} pending={0} ready canUpdate state={{}} save={save} error=""/>);
+  renderSolid(() => BackupChecks({ config, keys, pending: 0, ready: true, canUpdate: true, state: {}, save, error: "" }));
   expect(screen.queryByText("Run quick check")).toBeNull();
   click("Verify backups");
   expect(screen.getByLabelText("Scheduled deep verification")).toHaveValue("off");
   fireEvent.change(screen.getByLabelText("Scheduled deep verification"), { target: { value: "weekly" } });
   expect(save).toHaveBeenCalledOnce();
+  fireEvent.change(screen.getByLabelText("Check type"), { target: { value: "recovery" } });
+  const keyFile = screen.getByLabelText("Vault key file");
+  const exportFile = screen.getByLabelText("Encrypted sync connections");
+  fireEvent.change(keyFile, { target: { files: [new File(["key"], "key.json")] } });
+  fireEvent.change(exportFile, { target: { files: [new File(["connections"], "connections.json")] } });
+  fireEvent.change(screen.getByLabelText("Check type"), { target: { value: "quick" } });
+  expect(keyFile).not.toBeInTheDocument();
+  expect(exportFile).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Check type"), { target: { value: "recovery" } });
   click("Run recovery rehearsal");
   await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Select the vault key"));
