@@ -158,11 +158,6 @@ export function GitHubSetup(props: SetupProps) {
       {nameValid() && <>
         <p class="hint">On GitHub, confirm your personal account and <strong>Private</strong> visibility. Turn on <strong>Add README</strong>, click <strong>Create repository</strong> and return here.</p>
         <GitHubLink page="repository" name={repoName()} />
-        <details class="hint space-y-2">
-          <summary class="text-action">Create with the GitHub CLI on Linux</summary>
-          <p>With gh signed in, run <code>bun run keyvault</code> from the Keyvault repository. Choose <strong>Create a private GitHub repository</strong> and enter <strong class="break-all">{repoName()}</strong>. Check the owner before confirming.</p>
-          <p>Return here to continue with a token limited to the new repository.</p>
-        </details>
       </>}
       <Button variant="outline" class="w-full" disabled={!nameValid()} onClick={() => transition({ type: "TOKEN" })}>
         My private repo is ready <Icon name="right" size={15}/>

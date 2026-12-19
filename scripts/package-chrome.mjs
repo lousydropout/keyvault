@@ -23,6 +23,7 @@ const panel = readdirSync("dist/assets").filter(name => name.endsWith(".js"))
   .map(name => readFileSync("dist/assets/" + name, "utf8")).join("\n");
 assert(!/http:\/\/localhost:5173|http:\/\/127\.0\.0\.1:8787|Sign in with a GitHub device code/.test(panel));
 assert(panel.includes("https://github.com/lousydropout/keyvault/blob/main/PRIVACY.md"));
+assert(!/bun run keyvault|Create with the GitHub CLI|Browser transfer/.test(panel), "Deferred CLI instructions in Chrome package");
 assert(!/www\.googleapis\.com|drive\.appdata|Drive access token|Add Google Drive/.test(panel));
 assert(manifest.icons["128"]);
 for (const icons of [manifest.icons, manifest.action.default_icon]) {
