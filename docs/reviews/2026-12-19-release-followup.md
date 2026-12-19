@@ -257,3 +257,5 @@ On Linux in Chromium and Brave, run `node frontend/test/e2e/cloud-storage.mjs --
 ## C03 · Backup committed before connection loss
 
 Ran `node frontend/test/e2e/cloud-storage.mjs --s3-backup --lost-reply` in Chromium and Brave on Linux with extracted 9d12419. The synthetic second S3 endpoint stored the edited manifest and updated its ETag, then reset the connection before sending the response. The primary remained verified and the secondary showed **Needs attention**. **Back up now** returned it to **Up to date** with zero PUT requests and unchanged remote objects on both hosts. After logout the recovered login included the edit, using only GETs to the secondary. This simulates the lost response, without interrupting live infrastructure.
+
+With extracted 9d12419, the same test without `--lost-reply` passed in Chromium and Brave. A simulated 404 on secondary S3 object reads triggered **Needs attention** during deep verification. After restoring access, a quick check preserved the previous full-read warning. Only the next successful deep check returned **All backups match**. Both browsers then restored from the backup with the primary offline.

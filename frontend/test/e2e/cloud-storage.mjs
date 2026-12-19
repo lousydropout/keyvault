@@ -94,6 +94,31 @@ try {
       assert.notDeepEqual(secondary, firstCopy);
       await panel.getByText("Manage backup").click();
       await download("Download backup checkpoint", checkpoint);
+      if (!loseReply) {
+        await click("Additional backups");
+        await click("Verify backups");
+        const missing = "https://secondary.example.test/**/objects/**";
+        let misses = 0;
+        await panel.route(missing, route => {
+          misses++;
+          return route.fulfill({ status: 404 });
+        });
+        const mode = panel.getByLabel("Check type");
+        const heading = name => panel.getByRole("heading", { name, exact: true }).waitFor();
+        await mode.selectOption("deep");
+        await click("Run deep verification");
+        await heading("Needs attention");
+        assert(misses > 0);
+        await panel.unroute(missing);
+        await mode.selectOption("quick");
+        await click("Run quick check");
+        await visible("The previous full read failed. Run deep verification again.");
+        await heading("Needs attention");
+        await mode.selectOption("deep");
+        await click("Run deep verification");
+        await heading("All backups match");
+        console.log("PASS quick check retained the missing object warning until a successful deep check");
+      }
       await click("Settings");
       await click("Log out");
       await click("Review logout");
