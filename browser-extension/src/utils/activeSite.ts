@@ -1,3 +1,4 @@
+import { hasSiteAccess } from "./siteAccess";
 import { credentialOrigin } from "./credentialOrigin";
 
 // A visible tab URL can justify offering a reload, never a credential match.
@@ -33,20 +34,7 @@ export async function activeSite(reconnect = false): Promise<ActiveSite> {
   }
 
   const origin = await readOrigin(id);
-  // A listener can survive a change to On click until the document reloads.
-  // Static content-script grants appear in getAll even when tab.url is hidden.
-  if (origin) {
-    try {
-      const { origins } = await chrome.permissions.getAll();
-      if (!origins?.includes("https://*/*")) {
-        // Verify a specific site or temporary toolbar grant in the top frame.
-        const [frame] = await chrome.scripting.executeScript({
-          target: { tabId: id, frameIds: [0] }, world: "ISOLATED", func: () => location.origin,
-        });
-        if (frame?.result !== origin) return { id };
-      }
-    } catch { return { id }; }
-  }
+  if (origin && !await hasSiteAccess(id, origin)) return { id };
   if (origin || !reconnect) return { id, origin };
   const refreshOrigin = refreshableOrigin(tab);
   if (!refreshOrigin) return { id };

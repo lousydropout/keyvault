@@ -1,4 +1,4 @@
-export {};
+import { hasSiteAccess } from "../utils/siteAccess";
 // Keep extension storage private to trusted contexts. A passkey request
 // reaches the worker through a document-bound channel.
 void chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
@@ -72,7 +72,8 @@ async function valid(route: Route, opening = false) {
   if (tab?.id !== route.tab || (opening && !(await chrome.windows.get(route.window)).focused)) return false;
   const origin = await chrome.tabs.sendMessage(route.tab, { type: "FROM_EXTENSION", action: "readOrigin" },
     { documentId: route.document });
-  return origin === route.origin && await popupEnabled() && route === pending;
+  return origin === route.origin && await hasSiteAccess(route.tab, route.origin, route.document) &&
+    await popupEnabled() && route === pending;
 }
 
 async function start(source: chrome.runtime.Port, options: unknown) {

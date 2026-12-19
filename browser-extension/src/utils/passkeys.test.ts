@@ -186,3 +186,15 @@ it("retains linked origins in encrypted backups and compact records, including p
   const encrypted = await encryptEntries(key, [edited]);
   expect((await decryptEntries(key, [encrypted])).credentials).toEqual([edited]);
 });
+
+it("keeps both operations within the site's registrable domain across nested private suffixes", () => {
+  // Synthetic names only. The private suffix s3.amazonaws.com has its own tenants.
+  const tenant = "https://login.example.s3.amazonaws.com";
+  for (const kind of ["get", "create"] as const) {
+    const request = { ...input, kind };
+    expect(parsePasskeyRequest({ ...request, rpId: "example.s3.amazonaws.com" }, tenant).kind).toBe(kind);
+    for (const rpId of ["other.s3.amazonaws.com", "s3.amazonaws.com", "amazonaws.com"]) {
+      expect(() => parsePasskeyRequest({ ...request, rpId }, tenant)).toThrow("Invalid relying party");
+    }
+  }
+});

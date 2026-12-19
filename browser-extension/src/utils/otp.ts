@@ -19,7 +19,7 @@ function validSecret(value: unknown): value is string {
 export function isOtp(value: unknown): value is Otp {
   const otp = value as Otp;
   if (!validSecret(otp?.secret) || ![6, 7, 8].includes(otp.digits) ||
-      !Object.prototype.hasOwnProperty.call(algorithms, otp.algorithm)) return false;
+      typeof otp.algorithm !== "string" || !Object.prototype.hasOwnProperty.call(algorithms, otp.algorithm)) return false;
   if (otp.type === "totp") return Number.isSafeInteger(otp.period) && otp.period > 0 && otp.period <= 86400;
   return otp.type === "hotp" && typeof otp.counter === "string" &&
     /^(0|[1-9]\d{0,19})$/.test(otp.counter) && BigInt(otp.counter) <= maxCounter;

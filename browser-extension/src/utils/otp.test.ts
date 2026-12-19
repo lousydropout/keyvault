@@ -1,4 +1,5 @@
 import { describe, it, expect } from "bun:test";
+import { createHmac } from "node:crypto";
 import { base32nopad } from "@scure/base";
 import { advanceHotp, isOtp, otpCode, parseOtp } from "./otp";
 
@@ -73,9 +74,34 @@ it("rejects ambiguous URLs, duplicate decoded parameters and out-of-range period
 
 it("refuses to generate codes for malformed settings loaded from a backup", async () => {
   const otp = parseOtp(secret);
-  for (const change of [{ digits: 5 }, { secret: "MY=" }, { period: 0 }, { period: 2.5 }, { algorithm: "MD5" }]) {
+  for (const change of [{ digits: 5 }, { secret: "MY=" }, { period: 0 }, { period: 2.5 }, { algorithm: "MD5" }, { algorithm: ["SHA1"] }]) {
     const value = { ...otp, ...change };
     expect(isOtp(value)).toBe(false);
     await expect(otpCode(value as typeof otp)).rejects.toThrow("Invalid OTP settings");
+  }
+});
+
+it("agrees with an independent issuer at custom periods, backward clock changes and 64-bit counters", async () => {
+  const seed = Buffer.from("synthetic interoperability fixture");
+  const key = base32nopad.encode(seed);
+  for (const algorithm of ["SHA1", "SHA256", "SHA512"]) {
+    for (const digits of [6, 7, 8]) {
+      const params = "?secret=" + key + "&digits=" + digits + "&algorithm=" + algorithm;
+      function issue(counter: bigint) {
+        const message = Buffer.alloc(8);
+        message.writeBigUInt64BE(counter);
+        const digest = createHmac(algorithm, seed).update(message).digest();
+        const value = digest.readUInt32BE(digest[digest.length - 1] & 15) & 0x7fffffff;
+        return String(value).padStart(digits, "0").slice(-digits);
+      }
+      const timed = parseOtp("otpauth://totp/Example" + params + "&period=45");
+      for (const time of [44_999, 45_000, 135_001, 89_999, 20_000_000_000_000]) {
+        expect(await otpCode(timed, time)).toBe(issue(BigInt(Math.floor(time / 45_000))));
+      }
+      const counter = 2n ** 53n + 1n;
+      const hotp = parseOtp("otpauth://hotp/Example" + params + "&counter=" + counter);
+      expect(await otpCode(hotp)).toBe(issue(counter));
+      expect(await otpCode(advanceHotp(hotp))).toBe(issue(counter + 1n));
+    }
   }
 });

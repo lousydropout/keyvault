@@ -7,7 +7,7 @@ import { AuthenticatorCode } from "@/side_panel/otp.solid";
 import { Editor } from "./otpFixture.solid";
 import { createSignal, flush } from "solid-js";
 import { basePasswordCred, type PasswordAdditionCred } from "@/utils/credentials";
-import { closeVault, reveal, unlockVault } from "@/utils/localVault";
+import { closeVault, resumeVault, reveal, unlockVault } from "@/utils/localVault";
 import { parseOtp } from "@/utils/otp";
 
 const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
@@ -165,4 +165,29 @@ it("reserves an HOTP only once when two panels issue from the same revision", as
   expect(screen.getAllByText("755224")).toHaveLength(1);
   expect(screen.getAllByLabelText("Copy one-time code")).toHaveLength(1);
   expect(screen.getByRole("alert")).toHaveTextContent("Could not advance");
+});
+
+it.each(["unmount", "lock and unlock"])("discards an unfinished HOTP before reserving a counter after %s", async action => {
+  local.pendingCreds = JSON.stringify([login]);
+  await unlockVault("create", "", "", "device");
+  const view = showCode(await indexLogin(login));
+  const before = local.pendingCreds;
+  let finish!: (signature: ArrayBuffer) => void;
+  const signing = new Promise<ArrayBuffer>(resolve => { finish = resolve; });
+  const sign = vi.spyOn(crypto.subtle, "sign").mockReturnValueOnce(signing);
+  fireEvent.click(button("Generate code"));
+  await waitFor(() => expect(sign).toHaveBeenCalledOnce());
+  if (action === "unmount") view.unmount();
+  else {
+    closeVault();
+    expect(await resumeVault()).toBe("open");
+  }
+  const writes = vi.spyOn(storage.local, "set");
+  finish(new ArrayBuffer(20));
+  await new Promise(resolve => setTimeout(resolve, 0));
+  // Drain the same storage lock used for reserving the next counter.
+  await navigator.locks.request("keyvault:storage:local:credsByUrl", async () => {});
+  expect(writes).not.toHaveBeenCalled();
+  expect(local.pendingCreds).toEqual(before);
+  expect(screen.queryByLabelText("Copy one-time code")).toBeNull();
 });

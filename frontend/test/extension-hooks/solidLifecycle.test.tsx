@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { button, click, startVault } from "./panelFixture";
 import { renderSolid } from "./solidFixture";
@@ -57,4 +57,52 @@ it.each(["cancel", "unmount"])("stops a camera stream granted after %s", async a
     if (original) Object.defineProperty(navigator, "mediaDevices", original);
     else Reflect.deleteProperty(navigator, "mediaDevices");
   }
+});
+
+it("stops every capture track on timeout and discards a late media grant after retry", async () => {
+  const onRead = vi.fn(), stop = vi.fn(), stopSecond = vi.fn(), lateStop = vi.fn();
+  const track = Object.assign(new EventTarget(), { stop });
+  const stream = { getTracks: () => [track, { stop: stopSecond }], getVideoTracks: () => [track] };
+  const getDisplayMedia = vi.fn().mockResolvedValue(stream);
+  let grant!: () => void;
+  const getUserMedia = () => new Promise(resolve => {
+    grant = () => resolve({ getTracks: () => [{ stop: lateStop }] });
+  });
+  Object.assign(navigator, { mediaDevices: { getDisplayMedia, getUserMedia } });
+  vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() => new Promise(() => {}));
+  const view = renderSolid(() => QrScanner({ onRead }));
+  const video = view.container.querySelector("video")!;
+  vi.useFakeTimers();
+  try {
+    click("Camera");
+    click("Cancel scan");
+    click("Scan tab");
+    await act(async () => grant());
+    expect(lateStop).toHaveBeenCalledOnce();
+    expect(video.srcObject).toBe(stream);
+    await act(async () => vi.advanceTimersByTimeAsync(45000));
+    expect(stop).toHaveBeenCalledOnce();
+    expect(stopSecond).toHaveBeenCalledOnce();
+    expect(video.srcObject).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent("Scan stopped");
+    expect(onRead).not.toHaveBeenCalled();
+    view.unmount();
+    expect(stop).toHaveBeenCalledOnce();
+  } finally { vi.useRealTimers(); }
+});
+
+it.each(["cancel", "unmount"])("releases an image decoded after %s without delivering a QR", async action => {
+  let finish!: () => void;
+  const close = vi.fn(), onRead = vi.fn();
+  const decode = vi.fn(() => new Promise(resolve => { finish = () => resolve({ close }); }));
+  vi.stubGlobal("createImageBitmap", decode);
+  const view = renderSolid(() => QrScanner({ onRead }));
+  const file = new File(["synthetic"], "setup.png", { type: "image/png" });
+  fireEvent.change(screen.getByLabelText("Choose QR image"), { target: { files: [file] } });
+  expect(decode).toHaveBeenCalledWith(file);
+  if (action === "cancel") click("Cancel scan");
+  else view.unmount();
+  await act(async () => finish());
+  expect(close).toHaveBeenCalledOnce();
+  expect(onRead).not.toHaveBeenCalled();
 });
