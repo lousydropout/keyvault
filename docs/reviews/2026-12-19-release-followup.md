@@ -267,3 +267,15 @@ Chromium and Brave on Linux passed `node frontend/test/e2e/unpacked-upgrade.mjs`
 ## F04 encrypted login export
 
 On Linux, `node frontend/test/e2e/authenticators.mjs` passed on extracted 9d12419 in Chromium and Brave. The packaged UI exported a synthetic login with a password, HOTP and a software passkey. After deletion, an altered file was rejected. Importing the intact file twice restored one login and skipped one duplicate. The password matched, the next HOTP was correct and the new sign-in signature verified against the public key recorded at registration. Both runs used the same vault key within a disposable browser profile. A physical second-device transfer remains open.
+
+## F01 and F03 Brave CSV round trip
+
+Passed with extracted 9d12419 in a temporary Brave 159.1.101.66 profile on Linux under Xvfb. Browser sync was disabled. The test used one synthetic login with a note and a comma in the password.
+
+1. In Keyvault, choose **Settings → Import and export → Export unencrypted CSV**. Download after confirming the local passphrase.
+2. At `brave://password-manager/settings`, choose **Select file** and import the CSV. [Brave reported one password imported](2026-12-19-recovery/brave-import.png).
+3. Choose **Download file** in Brave and save to a different filename. Delete only the test login in the disposable Keyvault vault and confirm zero remaining logins.
+4. In **Import from Chrome or Brave**, select Brave and load the second file. Review and confirm. [Keyvault reported one new login, zero updated and zero skipped](2026-12-19-recovery/keyvault-reimport.png).
+5. Open **Edit login** and compare the username, password and note with the original. All three matched. Both plaintext test files were removed.
+
+The [seven CI suites](https://github.com/lousydropout/keyvault/actions/runs/50531901980) and [security checks](https://github.com/lousydropout/keyvault/actions/runs/50531901974) passed at cab182c. The desktop Brave round trip and subsequent JSON checks ran separately.
