@@ -631,6 +631,18 @@ In **Sync → Manual uploads**, choose **Open** for the target network. Connect 
 
 **Updated 0.6.1 source build.** Chain counts are estimates of what remains to upload. Before requesting approval, Keyvault compares the ordered encrypted entries at the finalized block and the current head. If the network has not finalized recent changes, wait and refresh. If histories disagree or a reset is detected, keep your backup and compare the original wallet and network before continuing. Matching passwords alone cannot establish identical encrypted histories.
 
+### Edit a wallet login on two devices
+
+Keyvault assumes you own both devices. Before switching, publish pending edits on the first device and wait for confirmation. On the second, use **Vault → Refresh from chain** before editing.
+
+**Last write wins among accepted changes to the same login.** If a conflict blocks a write, the change may still appear locally. Check the sync warning and resolve it before assuming your other device has the change. GitHub-primary sync can ask you to choose between conflicting versions.
+
+- The newest timestamp on the login wins, even if you upload an older edit later. Keep both device clocks accurate. For equal timestamps, the later entry on the chain wins.
+- Each edit saves the whole login. Editing a note on a stale copy can replace a newer password with the old one.
+- A newer deletion hides the login. A still newer edit on another device can bring it back. Other logins in the same confirmed batch keep their own changes.
+
+You can use **Sync → Manual uploads** to back up to GitHub often and publish to the blockchain less frequently. A GitHub backup leaves edits pending for the chain. Only a separate wallet approval publishes them and incurs a network fee. Encrypted history may survive while the provider retains it. The extension has no button to restore a single earlier revision.
+
 ### Share pending edits
 
 Optional **Sync → Automatic sync → Set up automatic sync** needs a trusted HTTPS server ending in **/sync**. Use the same vault and server on both browsers and choose **Enable sync**. Leave it off to avoid sending edits to a sync server or Turso. Never paste a database token.

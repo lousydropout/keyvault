@@ -4,6 +4,17 @@
 
 See the [internal security, UX, storage and privacy review](../reviews/2026-12-18-extension-review.md). This covers the development build. The release candidate still needs the checks below.
 
+## Priority order for the next candidate
+
+The extension workflows now use XState 5 and both dashboards run on Solid 2. The [wallet regression tests](../../browser-extension/README.md) cover two Chromium profiles on Hardhat and frequent backups against a GitHub fixture. Live provider checks remain open.
+
+1. **Prove recovery and sync first.** Restore into a clean profile, compare the primary with each backup and test failed writes, stale clients and retries. Run the combined provider matrix below. Keep the [manual wallet rules](../guide/keyvault-user-guide.md#edit-a-wallet-login-on-two-devices) under regression test.
+2. **Finish recovery and messaging.** Rehearse threshold recovery offline and verify contact trust changes, message handling and key portability before relying on them.
+3. **Review the migrated panel.** Check lock races, permission prompts and accidental disclosure alongside the Chrome and Brave usability walkthrough. Fix findings and repeat on the packaged candidate.
+4. **Prepare release materials and verify the package.** Match screenshots, disclosures, guide and landing site to the tested build. Keep publication on hold until final review.
+
+Field-level merging and a single-revision restore screen can follow 0.7.0.
+
 ## Chrome store permission disclosures
 
 - **favicon** is optional. Keyvault reads a site icon from Chrome’s cache when a user chooses a favicon, or when they save a new login for the active HTTPS site after opting in. The image and site mapping sync in the encrypted cloud vault. No request goes to the site or a third-party favicon service.

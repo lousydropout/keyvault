@@ -46,6 +46,8 @@ The [storage interface](browser-extension/src/storage/types.ts) shares signed hi
 
 A manual GitHub upload from wallet mode is a one-way backup. Use **Settings → Move vault to GitHub** for two-way GitHub sync. Earlier public transactions and remote copies remain.
 
+**One vault across your devices.** For [manual wallet sync](docs/guide/keyvault-user-guide.md#edit-a-wallet-login-on-two-devices), last write wins among accepted revisions of each login. A conflict that blocks a write leaves it out of shared history. The newest device timestamp wins for the whole login, with later chain entries breaking ties. A newer edit can bring back a deleted login. Refresh from the chain before editing on another device. GitHub-primary sync has its own conflict review.
+
 In the **development build**, expand **Wallet and storage** first. The manual wallet backup requires a private repository that is not a fork. Use a dedicated repository. The older `entries/` format supports up to 999 files. If a backup would exceed this limit, export encrypted JSON and save the key separately. A new repository helps only when the history to upload fits within the limit. This limit applies to manual backups only.
 
 ## Local vault and recovery

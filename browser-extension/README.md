@@ -108,7 +108,7 @@ Run these tests one at a time from the repository root. Each starts a temporary 
 - `bun run test:wallet-backups` uses a wallet vault with a simulated private GitHub repository. Three manual GitHub pushes must leave the changes pending without starting a wallet transaction. The second profile decrypts each backup. One explicit blockchain push then confirms the batch in both browsers.
 - `bun run test:publication` uses Anvil and a local SQLite cache. It covers competing edits with conflict resolution, restart after broadcast and offline publication.
 
-**Manual wallet conflict behavior.** The newest timestamp wins for the whole login. If timestamps tie, the later entry in the chain wins. A newer edit can make a deleted login visible again. Changing separate fields on two devices can also hide one of the changes. These tests record the current behavior. Until manual sync offers conflict review, refresh from the chain before editing the same login on another device.
+**Manual wallet conflict behavior.** Last write wins among accepted revisions of each login. A blocked write cannot supersede a confirmed entry on another device. The newest device timestamp wins for the whole login, with later chain entries breaking ties. A newer edit can restore a deleted login or overwrite another field. Other logins in the batch resolve independently. [Refresh before switching devices](../docs/guide/keyvault-user-guide.md#edit-a-wallet-login-on-two-devices).
 
 **Backup frequency.** A manual GitHub backup can repeat pending revisions from earlier backups. Compare recovered logins, since the number of numbered files can differ from the number of blockchain entries. A GitHub-primary vault uses a separate sync workflow and does not publish to a blockchain.
 

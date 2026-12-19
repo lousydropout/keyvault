@@ -14,7 +14,7 @@ The most sensitive step happens [inside the browser](#who-can-read-a-saved-passw
 
 1. **Work through an outage.** Once set up, a local vault should still let the user find a login and save a change while the remote service is unavailable.
 2. **Make storage replaceable.** Users should be able to keep an independent encrypted export and move a wallet vault to a private repository.
-3. **Make a conflict visible.** Two offline browsers may edit the same account. A clock alone cannot tell which password the website accepted.
+3. **Explain which change wins.** GitHub-primary sync can pause for review. Manual wallet sync selects a whole login from the accepted history. Only the website can confirm which password works.
 4. **Keep authorization specific.** Selecting a login, approving a passkey, writing a repository file and publishing a wallet transaction are separate decisions.
 
 ## One login, two storage choices
@@ -88,7 +88,11 @@ Keyvault preserves changes as revisions. The extension protects the local copy w
 
 Once connectivity returns, Sam’s laptop can send encrypted changes. The GitHub path adds encrypted batches and updates the signed index in one commit. The wallet path can publish a batch of encrypted entries. The optional synchronization service can relay pending revisions between browsers before a wallet approves them. Each path has its own evidence of completion.
 
-If the desktop also edited that login, the two changes may conflict. Sam might have saved a tentative password there before leaving. Keyvault can preserve both changes and record a choice. Only the website can confirm the working password. The [worked merge](technical-paper.md#concurrent-edits-and-lost-replies) follows the case where the earlier edit is the right one.
+Sam owns both devices. With GitHub as primary, a conflict can block a write until Sam chooses a version. The [worked merge](technical-paper.md#concurrent-edits-and-lost-replies) shows how the earlier password can be the right one.
+
+With manual wallet sync, last write wins among accepted revisions of each login. A blocked write stays outside shared history. The newest device timestamp wins, with later chain entries breaking ties. If Sam changes a password on the laptop and later edits a note on an outdated desktop copy, that whole copy can win, old password included. A later edit can also undo a deletion. Other logins in the batch resolve independently.
+
+Sam can back up to GitHub several times before approving a single wallet transaction. Those backups leave edits pending for publication. Retained encrypted history may contain earlier versions, but the extension has no single-revision restore control.
 
 ## Recovery is a separate product feature
 

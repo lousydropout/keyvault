@@ -235,9 +235,17 @@ The [sync protocol](../../browser-extension/src/sync/protocol.ts) decrypts the i
 
 The [publication verifier](../../frontend/src/machines/publication.ts) checks receipt identity, sender, destination, exact calldata and canonical block. It checks finality outside the local development chain and compares the stored range against the submitted entries. The extension also tracks [publication state](../../browser-extension/src/sync/browserPublication.ts). If broadcast status is unknown, check wallet activity and reconnect the transaction hash before sending again. Retrying blindly can duplicate writes and fees.
 
+### Manual wallet sync across devices
+
+Last write wins only among accepted revisions. A conflict that prevents publication adds nothing to shared history. Two devices belonging to one user may still publish competing edits. The [login reducer](../../browser-extension/src/utils/credentials.ts) groups by ID and sorts by device timestamp. A stable sort gives equal timestamps to the later chain entry, including the later row within a batch. Clock skew can reverse the apparent order of edits.
+
+The winning row replaces the whole login. An edit newer than a deletion restores visibility, even if the deletion reached the chain first. Other IDs resolve independently. The [wallet reader](../../browser-extension/src/side_panel/walletHistory.ts) checks fresh entries against the live pending queue. Only an exact revision match acknowledges that edit. A pending local view can therefore differ from a fresh restore.
+
+The [two-profile tests](../../frontend/test/e2e/wallet-race.mjs) cover concurrent edits and deletes. Separate manual GitHub backups can repeat pending entries before wallet approval. Retained entries provide history without a per-revision restore UI.
+
 ## Revision ancestry and cache signatures
 
-In blockchain mode a revision names its item and parents. For one item, start with the set of all accepted revision IDs and remove every ID mentioned as a parent. The remainder is the set of tips. This calculation depends on checking that each parent is already known and belongs to the same item. An arbitrary reference to a different login must never retire its current value.
+In the optional automatic sync protocol, a versioned revision names its item and parents. For one item, start with the set of all accepted revision IDs and remove every ID mentioned as a parent. The remainder is the set of tips. This calculation depends on checking that each parent is already known and belongs to the same item. An arbitrary reference to a different login must never retire its current value.
 
 ```text
 accepted in order     parents         tips after insertion
