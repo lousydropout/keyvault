@@ -48,6 +48,10 @@ try {
     await page.goto("chrome-extension://" + id + "/" + info.panel.path);
     await page.getByRole("heading", { name: "Protect this browser" }).waitFor();
     await page.getByText("v" + manifest.version, { exact: true }).waitFor();
+    const logo = page.locator("header img");
+    await logo.evaluate(image => image.decode());
+    assert.equal(await logo.evaluate(image => image.naturalWidth), 128);
+    assert.equal(await page.locator('link[rel="icon"]').evaluate(link => new URL(link.href).pathname), "/" + manifest.icons["32"]);
     // A normal tab alone cannot prove that the browser can host the panel.
     // Trigger the native API from a test-only user gesture on the extension page.
     await page.evaluate(async () => {

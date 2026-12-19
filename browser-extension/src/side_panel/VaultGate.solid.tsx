@@ -144,7 +144,7 @@ export function VaultGate(props: { dashboard: (logout: () => Promise<void>) => J
   }
   const Brand = () => <header class="row px-4 pt-3 pb-2">
     <div class="flex gap-2 items-center">
-      <img src="../icons/icon32.png" alt="" width={24} height={24} />
+      <img src="../icons/icon128.png" alt="" width={24} height={24} />
       <strong class="text-base tracking-tight">Keyvault</strong>
       <span class="text-xs text-muted-foreground">v{globalThis.chrome?.runtime?.getManifest?.().version}</span>
     </div>

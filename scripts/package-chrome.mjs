@@ -27,6 +27,16 @@ const panel = readdirSync("dist/assets").filter(name => name.endsWith(".js"))
 assert(!/http:\/\/localhost:5173|http:\/\/127\.0\.0\.1:8787|Sign in with a GitHub device code/.test(panel));
 assert(panel.includes("https://github.com/lousydropout/keyvault/blob/main/PRIVACY.md"));
 assert(manifest.icons["128"]);
+for (const icons of [manifest.icons, manifest.action.default_icon]) {
+  for (const [size, file] of Object.entries(icons)) {
+    assert.equal(file, manifest.icons[size], "Toolbar icon missing from package list");
+    const png = readFileSync("dist/" + file);
+    assert(png.equals(readFileSync("public/" + file)), "Stale icon " + file);
+    assert.equal(png.toString("hex", 0, 8), "89504e470d0a1a0a");
+    assert.equal(png.readUInt32BE(16), Number(size), file + " width");
+    assert.equal(png.readUInt32BE(20), Number(size), file + " height");
+  }
+}
 
 // Build a new archive from runtime files only. Never update an existing ZIP
 // in place, which could retain deleted assets, local keys or test files.
