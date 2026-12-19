@@ -8,7 +8,8 @@ import {
 } from "lucide-react";
 import { useAccount } from "wagmi";
 import { CHAIN_CONFIGS } from "@/chainConfig";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { PublicationError } from "@/machines/publication";
 import { Button } from "@/components/ui/button";
 import { ChainBanner } from "@/components/ChainBanner";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -46,6 +47,14 @@ export default function App() {
   } = useBatchSubmission();
 
   const [recoveryError, setRecoveryError] = useState("");
+  const feedback = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isError || document.activeElement !== document.body) return;
+    // Bring the explanation and the next action into view together. Leave
+    // the action itself one Tab away so a repeated Enter cannot retry.
+    feedback.current?.focus({ preventScroll: true });
+    feedback.current?.scrollIntoView({ block: "center" });
+  }, [isError, error]);
 
   const target =
     expectedChainId ?? (destination.isFromUrl ? destination.chainId : null);
@@ -83,10 +92,9 @@ export default function App() {
         : "Encrypted updates received",
       detail: isWaiting ? (
         <>
-          Keep this tab active. In the extension, open <strong>Sync</strong> and
-          choose <strong>Push</strong>
-          {network ? ` for ${network}` : ""}. In 0.5.0, look under{" "}
-          <strong>Manual uploads</strong>.
+          Keep this tab active. In the extension, open <strong>Sync</strong>.
+          Under <strong>Manual uploads</strong>, choose <strong>Push</strong>
+          {network ? ` for ${network}` : " for your network"}.
         </>
       ) : (
         `${total} ${total === 1 ? "entry" : "entries"} from the extension`
@@ -212,8 +220,8 @@ export default function App() {
             )}
             {/* Error with retry */}
             {isError && (
-              <div className="feedback flex flex-col gap-4" role="alert">
-                <p className="text-red-400">{error}</p>
+              <div ref={feedback} tabIndex={-1} className="feedback flex flex-col gap-4" role="alert">
+                <p>{error}</p>
                 {error?.startsWith("Broadcast status unknown") ? (
                   <form
                     className="flex flex-col gap-3"
@@ -226,7 +234,7 @@ export default function App() {
                         );
                       } catch (cause) {
                         setRecoveryError(
-                          cause instanceof Error
+                          cause instanceof PublicationError
                             ? cause.message
                             : "Could not check transaction.",
                         );
@@ -246,7 +254,7 @@ export default function App() {
                     <Button type="submit">Verify transaction</Button>
                   </form>
                 ) : (
-                  <Button variant="outline" onClick={retry}>
+                  <Button variant="outline" className="h-auto min-h-10 whitespace-normal text-foreground" onClick={retry}>
                     Retry or check confirmation
                   </Button>
                 )}

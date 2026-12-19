@@ -1,4 +1,4 @@
-import { publish } from "./publication";
+import { publish, PublicationError } from "./publication";
 import { setup, assign, fromPromise } from "xstate";
 import type { Address } from "viem";
 import type { PublicClient, WalletClient } from "./publication";
@@ -423,9 +423,9 @@ export const batchSubmissionMachine = setup({
             type: "assignError",
             params: ({ event }) => ({
               message:
-                event.error instanceof Error
+                event.error instanceof PublicationError
                   ? event.error.message
-                  : "Transaction failed",
+                  : "Could not verify this batch. Check your wallet activity and network before retrying.",
             }),
           },
         },

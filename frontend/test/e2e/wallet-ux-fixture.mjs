@@ -29,6 +29,8 @@ function rpc(chain, { id, method, params }) {
   if (fixture.offline) return { jsonrpc: "2.0", id, error: { code: -32603, message: "Offline fixture" } };
   const reply = result => ({ jsonrpc: "2.0", id, result });
   if (method === "eth_getTransactionByHash") {
+    if (params[0] === "0x" + "4".repeat(64))
+      return { jsonrpc: "2.0", id, error: { code: -32603, message: "synthetic RPC details" } };
     const same = params[0] === hashForBatch;
     return reply({ from: wallet, to: same ? fixture.batch.to : wallet, input: same ? fixture.batch.data : "0x",
       hash: params[0], type: "0x0", value: "0x0", blockHash: "0x" + "7".repeat(64) });

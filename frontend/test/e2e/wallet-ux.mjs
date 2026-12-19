@@ -363,6 +363,27 @@ async function manual() {
   await button(openBase, base).waitFor();
 }
 
+async function checkContrast(control, state) {
+  const ratio = await control.evaluate(async el => {
+    await Promise.all(el.getAnimations().map(animation => animation.finished));
+    const style = getComputedStyle(el);
+    const canvas = document.createElement("canvas").getContext("2d");
+    function luminance(color) {
+      canvas.clearRect(0, 0, 1, 1);
+      canvas.fillStyle = color;
+      canvas.fillRect(0, 0, 1, 1);
+      const [r, g, b, alpha] = canvas.getImageData(0, 0, 1, 1).data;
+      if (alpha !== 255) throw Error("Expected opaque button colors");
+      const linear = v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      return 0.2126 * linear(r / 255) + 0.7152 * linear(g / 255) + 0.0722 * linear(b / 255);
+    }
+    const text = luminance(style.color), background = luminance(style.backgroundColor);
+    return (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
+  });
+  console.log("Button contrast", state, ratio.toFixed(2));
+  assert(ratio >= 4.5);
+}
+
 async function publication() {
   const [web] = await Promise.all([ctx.waitForEvent("page"), enter(openBase, base)]);
   // A chrome.tabs.create navigation can start before Playwright attaches.
@@ -376,7 +397,9 @@ async function publication() {
   await web.goto(target);
   await web.setViewportSize({ width: 1280, height: 820 });
   await button("Connect wallet", web).waitFor();
-  console.log("Desktop preview link visible", await web.getByRole("link", { name: "0.5.0 preview" }).isVisible());
+  const preview = web.getByRole("link", { name: "Preview guide", exact: true });
+  assert(await preview.isVisible());
+  assert.equal(await preview.getAttribute("href"), "https://www.blockchainkeyvault.com/preview");
   await web.setViewportSize({ width: 640, height: 820 });
   const id = await p.evaluate(async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0].id);
   await p.evaluate(id => chrome.tabs.setZoom(id, 2), id);
@@ -396,6 +419,7 @@ async function publication() {
           [kind, rule.id, rule.nodes.length]));
       });
       console.log("Website axe", state, issues);
+      assert.deepEqual(issues.filter(([kind]) => kind === "violations"), [], state);
     }
     for (const [r, pattern] of expected)
       assert(nodes.some(n => role(n) === r && pattern.test(name(n))), state + " missing " + r + " " + pattern);
@@ -408,7 +432,9 @@ async function publication() {
   }
   const connect = button("Connect wallet", web);
   await connect.press("Enter");
-  await web.getByRole("dialog", { name: "Connect wallet" }).waitFor();
+  const dialog = web.getByRole("dialog", { name: "Connect wallet" });
+  await dialog.waitFor();
+  await dialog.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished)));
   await website("provider picker", [["dialog", /Connect wallet/], ["button", /Local test wallet/]]);
   const provider = button(/Local test wallet/, web);
   assert(await focused(provider));
@@ -425,23 +451,20 @@ async function publication() {
   await enter(/Local test wallet/, web);
   await button("Switch to Base", web).waitFor();
   await website("network mismatch", [["button", /^Switch to Base$/]]);
-  console.log("Switch colors", await button("Switch to Base", web).evaluate(el => {
-    const style = getComputedStyle(el);
-    const canvas = document.createElement("canvas").getContext("2d");
-    function rgb(color) {
-      canvas.fillStyle = color;
-      canvas.fillRect(0, 0, 1, 1);
-      return [...canvas.getImageData(0, 0, 1, 1).data];
-    }
-    return [rgb(style.color), rgb(style.backgroundColor), style.fontSize, style.fontWeight];
-  }));
+  const changeNetwork = button("Switch to Base", web);
+  await checkContrast(changeNetwork, "switch default");
+  await changeNetwork.focus();
+  await checkContrast(changeNetwork, "switch focus");
+  await changeNetwork.hover();
+  await checkContrast(changeNetwork, "switch hover");
+  await web.mouse.move(0, 0);
   await capture("network", button("Switch to Base", web), session);
   await enter("Switch to Base", web);
   await web.getByText("Ready for updates").waitFor();
   await website("ready", [["status", /.*/], ["button", /Disconnect wallet/]]);
   await web.getByText(/Review the network and fee/).waitFor();
-  console.log("Preview references", await web.getByText(/0\.5\.0/).evaluateAll(nodes =>
-    nodes.map(n => [n.tagName, n.checkVisibility()])));
+  assert.equal(await web.getByText(/\b\d+\.\d+\.\d+\b/).count(), 0);
+  await web.locator('[aria-current="step"]').filter({ hasText: /Manual uploads, choose Push for Base/ }).waitFor();
   await web.bringToFront();
   await enter("Push to Base", base);
   await button("Retry or check confirmation", web).waitFor();
@@ -451,14 +474,28 @@ async function publication() {
     rejection: /reject/i.test(el.textContent), height: el.getBoundingClientRect().height,
     retryTop: el.querySelector("button").getBoundingClientRect().top,
   }));
-  assert(rejection.rejection);
   console.log("Rejection summary", rejection);
-  const close = web.locator("[toast-close]");
+  assert(rejection.rejection && rejection.length < 150 && !rejection.includesCall);
+  assert(await focused(web.getByRole("alert").first()));
+  await web.keyboard.press("Tab");
+  assert(await focused(button("Retry or check confirmation", web)));
+  await checkReviewAction(web, "Retry or check confirmation");
+  const retry = button("Retry or check confirmation", web);
+  await checkContrast(retry, "retry focus");
+  await capture("rejected", retry, session);
+  await retry.hover();
+  await checkContrast(retry, "retry hover");
+  await web.mouse.move(0, 0);
+  const close = button("Dismiss notification", web);
+  assert(await close.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    return getComputedStyle(el).opacity === "1" && rect.width >= 24 && rect.height >= 24;
+  }));
   await close.focus();
   const buttons = (await session.send("Accessibility.getFullAXTree")).nodes;
   const action = buttons.find(n => role(n) === "button" && n.properties?.some(v => v.name === "focused" && v.value.value));
   assert(action && await focused(close));
-  console.log("Notification dismiss name", JSON.stringify(name(action)));
+  assert.equal(name(action), "Dismiss notification");
   await web.keyboard.press("Enter");
   await close.waitFor({ state: "hidden" });
   assert.equal(await web.evaluate(() => window.attempts), 1);
@@ -471,6 +508,11 @@ async function publication() {
   assert(await focused(button("Verify transaction", web)));
   await enter("Verify transaction", web);
   await web.getByText(/Enter a complete transaction hash/).waitFor();
+  await checkContrast(button("Verify transaction", web), "verify focus");
+  await hash.fill("0x" + "4".repeat(64));
+  await enter("Verify transaction", web);
+  await web.getByText("Could not check transaction.", { exact: true }).waitFor();
+  assert.equal(await web.getByText(/synthetic RPC details/).count(), 0);
   await hash.fill("0x" + "2".repeat(64));
   await enter("Verify transaction", web);
   await web.getByText(/Transaction does not match/).waitFor();

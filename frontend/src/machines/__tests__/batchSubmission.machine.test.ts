@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { createActor, fromPromise, waitFor } from "xstate";
+import { PublicationError } from "../publication";
 import {
   batchSubmissionMachine,
   EntryContext,
@@ -188,7 +189,7 @@ describe("batchSubmissionMachine", () => {
       const testMachine = batchSubmissionMachine.provide({
         actors: {
           submitBatch: fromPromise(async (): Promise<{ batchSize: number; hash: string }> => {
-            throw new Error("Transaction reverted");
+            throw new PublicationError("Transaction reverted");
           }),
         },
       });

@@ -48,7 +48,7 @@ export const ChainBanner = ({
         {isValidChainId(expectedChainId) && (
           <Button
             variant="outline"
-            className="w-full bg-yellow-600 hover:bg-yellow-700 text-white border-yellow-500"
+            className="w-full bg-yellow-400 text-slate-950 hover:bg-yellow-300 hover:text-slate-950 border-yellow-500"
             disabled={isPending}
             onClick={() => switchChain({ chainId: expectedChainId })}
           >
