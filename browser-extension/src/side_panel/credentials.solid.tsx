@@ -71,9 +71,9 @@ export function VaultList(props: Props) {
   const incomplete = () => noteMatches() === null;
 
   onSettled(() => { window.scrollTo(0, 0); });
-  createEffect(() => [logins(), query()] as const, ([entries, term]) => {
+  createEffect(() => [logins(), query(), hasNotes()] as const, ([entries, term, withNotes]) => {
     setNotes(undefined);
-    if (!term || !hasNotes()) return;
+    if (!term || !withNotes) return;
     let active = true;
     const timer = setTimeout(() => {
       void matchingNotes(entries, term, () => active).then(ids => {
