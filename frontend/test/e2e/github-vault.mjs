@@ -685,7 +685,8 @@ async function checkConnections(a, mount, objects, secondary) {
 }
 
 async function runVaultScenario() {
-  const a = await profile();
+  const persistent = process.argv.includes("--scheduled") ? join(temp, "weekly-profile") : "";
+  const a = await profile(false, false, persistent);
   await preview(a.panel, "github-new");
   const ready = "My private repo is ready";
   const nameInput = a.panel.getByLabel("Repository name", { exact: true });
@@ -753,7 +754,7 @@ async function runVaultScenario() {
     assert.equal(writes.length, 1);
     return;
   }
-  if (process.argv.includes("--connections") || process.argv.includes("--backups")) {
+  if (persistent || process.argv.includes("--connections") || process.argv.includes("--backups")) {
     const { cloudFixture } = await import("./cloud-fixture.mjs");
     const { panel, click, visible } = a;
     const { state, objects, secondary, access, mount } = await cloudFixture(panel.context(), panel, errors);
@@ -817,6 +818,39 @@ async function runVaultScenario() {
     await preview(panel, "verification-quick");
     await schedule.selectOption("weekly");
     await panel.locator("select:has(option[value=weekly]:checked)").waitFor();
+    if (persistent) {
+      await panel.waitForFunction(() => !document.querySelector("select:has(option[value=weekly])").disabled);
+      const address = panel.url();
+      await panel.context().close();
+      const restored = await profile(false, false, persistent, address);
+      await mount(restored.panel.context(), restored.panel);
+      await restored.panel.evaluate(() => chrome.permissions.request({
+        origins: ["https://objects.example.test/*", "https://secondary.example.test/*"],
+      }));
+      const mutations = [];
+      restored.panel.context().on("request", request => {
+        if (request.url().startsWith("https://") && !["GET", "HEAD", "OPTIONS"].includes(request.method()))
+          mutations.push(request.method());
+      });
+      restored.reconnect();
+      await restored.click("Sync");
+      await restored.click("Verify backups");
+      assert.equal(await restored.panel.getByLabel("Scheduled deep verification").inputValue(), "weekly");
+      await restored.click("Sync now");
+      const result = restored.panel.getByRole("region", { name: "Verification results" });
+      await result.getByText(/Deep verification ·/).waitFor();
+      await result.getByText("All backups match").waitFor();
+      assert.equal(JSON.stringify([...objects, ...secondary]), beforeChecks);
+      assert.equal(writes.length, 2);
+      await preview(restored.panel, "weekly-restart");
+      await restored.click("Sync now");
+      await result.getByText(/Quick check ·/).waitFor();
+      await result.getByText("All backups match").waitFor();
+      assert.deepEqual(mutations, []);
+      assert.deepEqual(errors, []);
+      console.log("PASS C06 weekly schedule survives restart, runs one due deep check then a quick check without writes");
+      return;
+    }
     await click("Sync now");
     await report.getByText(/Deep verification ·/).waitFor();
     assert.deepEqual(await report.getByRole("row", { name: /^Passwords/ }).getByRole("cell").allTextContents(), ["1", "1", "1"]);
