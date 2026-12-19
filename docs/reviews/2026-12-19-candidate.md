@@ -1,8 +1,14 @@
 # Chrome 0.7.0 candidate checks · December 19, 2026
 
+## Unsigned build afd6998
+
+**Hold signing and submission.** [Source](https://github.com/lousydropout/keyvault/commit/afd6998) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50554543826) · [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50554543793)
+
+Local ZIP SHA-256 was `514d5c06fd4c924e9bd43f98fb0d8a4f91ecde11178481644c3a172e90ece554`. An [independent rebuild](0.7.0-docs-final.md#setup-and-csv-illustrations-on-afd6998) matched all 23 files and the archive itself. The [packaged tests](2026-12-19-release-followup.md#replacement-zip-afd6998) passed 47 functional runs and six simulated recovery runs. [Orca missed CSV warnings and errors](0.7.0-adf-final.md#integrated-speech-check). Rebuild after correcting those failures and use the new commit’s CI digest for signing.
+
 ## Replacement build f09d390
 
-**Signed and verified locally · Hold submission.** [Source](https://github.com/lousydropout/keyvault/commit/f09d390) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50549562517) · [Security](https://github.com/lousydropout/keyvault/actions/runs/50549562444)
+**Superseded. Do not upload this signed build.** [Source](https://github.com/lousydropout/keyvault/commit/f09d390) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50549562517) · [Security](https://github.com/lousydropout/keyvault/actions/runs/50549562444)
 
 The replacement includes HOTP target spacing, an intact Deny label and stacked login and note deletion actions below 280 CSS pixels. On Linux, a clean Git archive with a fresh frozen Bun install produced ZIP SHA-256 `deeb171fca6a7263621cf162220939bb2a7cae943acf7edd78b318218245d0d5`. The extracted directory matched the build output except for the intentionally excluded favicon.ico and vite.svg. The manifest and packaged icons matched f9aafa5 byte for byte. All seven CI suites and security checks passed. The [hosted Chromium digest](https://github.com/lousydropout/keyvault/actions/runs/50549562517/job/155975369846) matched before local signing. Chrome packed the clean extraction with the existing upload key. The signed CRX SHA-256 is `9990787b43fedc11b9409a71e966f896564644dc770df412be0f307fe807201b`. Both signatures, signed IDs, matching public keys and 23 files verified again after copying. The prior package is under superseded-f9aafa5.
 
