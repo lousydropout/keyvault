@@ -1,6 +1,6 @@
 # Keyvault 0.7.0 release checklist
 
-**Signed candidate f94237b · Publication on hold.** [Package identity and verification](../reviews/2026-12-19-candidate.md). This replaces 889eb11 and excludes messaging.
+**Superseded candidate f94237b · Do not upload.** [Package identity and verification](../reviews/2026-12-19-candidate.md). This excludes messaging. Its reused dependency tree produced different runtime chunks from the fresh CI install. Rebuild after branch integration.
 
 ## Physical checks and deferrals
 
@@ -87,7 +87,7 @@ The separate **keyvault landing site** session owns site review, recommendations
 **Hold publication** for unresolved credential disclosure, unauthorized actions, silent data loss, failed recovery, a blocked or untested critical journey, failing required checks or a mismatch between tested and submitted packages. Record lower-risk exceptions with their impact, workaround and follow-up.
 
 - [ ] Build from a clean commit, repeat the [internal review](../reviews/2026-12-19-extension-review.md) and required tests after integration, and review the evidence above. If a fix changes the package, regenerate the digest and rerun affected checks.
-- [x] Confirm version, source commit, ZIP and SHA-256 digest. Record build and verification instructions.
+- [ ] Build from a clean Git archive with a fresh `bun install --frozen-lockfile`. Match the ZIP SHA-256 to the public CI result for that commit before signing. Verify the CRX signature and compare all extracted files. Record version, source commit, digests and verification instructions.
 - [ ] Obtain release approval before tagging or submitting.
 - [ ] Tag the approved commit, attach the tested ZIP, digest and provenance attestation, and submit the verified CRX with identical contents to the Chrome Web Store. Verify the public install and upgrade paths before changing the website's release label.
 

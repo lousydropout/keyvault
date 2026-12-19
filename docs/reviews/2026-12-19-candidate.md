@@ -1,6 +1,8 @@
 # Chrome 0.7.0 candidate checks · December 19, 2026
 
-## Current candidate f94237b
+## Superseded candidate f94237b
+
+**Do not submit this build.** The clean archive originally reused installed modules. Normalizing ZIP metadata alone did not reconcile the different viem and dashboard chunks. A separate clean archive of 8e601b2 with a fresh frozen-lockfile install matched [hosted packaging](https://github.com/lousydropout/keyvault/actions/runs/50541586495/job/155950439495) and [the next CI run](https://github.com/lousydropout/keyvault/actions/runs/50541733235/job/155950898237) byte for byte at ZIP SHA-256 `6631597b6a0ced94cc30d0d5599d4ef0fd16e29879f92aeffbcc3862c3d11a83`. This was a reproducibility check only. Generate and sign a new release candidate after integration.
 
 [Source](https://github.com/lousydropout/keyvault/commit/f94237b) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50540933298) · [Security](https://github.com/lousydropout/keyvault/actions/runs/50540933333). All seven suites, the aggregate report and security checks passed for f94237b. The Chromium job exercised an extracted CI build and used a separate development build for simulated device authorization. Rerun after integrating the release branches. See the [scope and regression report](2026-12-19-release-followup.md#release-scope-change-and-tools-menu).
 
