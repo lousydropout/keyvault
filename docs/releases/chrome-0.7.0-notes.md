@@ -27,7 +27,9 @@ These notes include the authentication, backup, file import, wallet, interface a
 - Leaving the login editor or a CSV or JSON import cancels a pending write until browser storage takes over. Check the result before retrying. Collapsing CSV export requires fresh confirmation. Import errors and diagnostic logs expose fewer details.
 - Locking leaves already-filled fields, the system clipboard and browser-owned Save dialogs in place. Cancel an open Save dialog separately.
 - Short panels keep **Deny** and **Use browser instead** visible during passkey review. Logout starts at the warning and keeps **Cancel** visible. Approval and logout still require confirmation.
-- Search and failed unlock return focus to their fields. Login and note deletion start on **Cancel** and support Escape. Fields and selected filters have stronger contrast, the S3 example wraps below the field and scanner help points to **Settings → Import and export → Transfer authenticators**.
+- Passkey errors stay visible when you retry in a short panel. Check the passphrase or, if none is requested, the selected account. Login and note deletion start on **Cancel** and support Escape. Screen reader descriptions include deletion warnings and the number of unsynced changes at logout.
+- Search and failed unlock return focus to their fields. **Searching login notes…** appears while an otherwise empty search is pending. If the lookup fails, other matches remain available. **No matches outside notes** means the search is incomplete.
+- Fields and selected filters have stronger contrast. On narrow panels the HOTP **Next counter** field gets a separate row and the S3 example wraps below the field. Scanner help points to **Settings → Import and export → Transfer authenticators**.
 
 ## Wallet updates
 

@@ -188,7 +188,7 @@ Read the [technical paper](../docs/papers/technical-paper.md) for local field pr
 
 **Vault** opens on **This site**. It keeps unrelated site names out of view, including while checking the tab and on pages where Keyvault cannot connect. Choose **All sites** to browse everything. Opening another tab or reloading a page resets the filter and search.
 
-Vault groups logins by saved host. Sites with multiple matching entries show a count. Expand a site to choose an account, then expand the account to copy, view an authenticator, edit or delete. Current-site matches show their account names and a direct **Fill** button for passwords. Each login keeps its own linked sites and fill checks. Search still finds hidden usernames.
+Vault groups logins by saved host. Sites with multiple matching entries show a count. Expand a site to choose an account, then expand the account to copy, view an authenticator, edit or delete. Current-site matches show their account names and a direct **Fill** button for passwords. Each login keeps its own linked sites and fill checks. Search still finds hidden usernames. While encrypted login notes are being searched, an empty list shows **Searching login notes…**. If the lookup fails, available matches remain visible with an incomplete-results warning.
 
 If the panel can’t connect, allow Keyvault access to the HTTPS sign-in page. **Refresh page** appears only when Keyvault can verify an eligible HTTPS address. If the browser hides the address, reload the sign-in page from the browser toolbar. Reloading can clear unsaved form entries. Browser settings pages stay quiet and **All sites** remains available.
 
