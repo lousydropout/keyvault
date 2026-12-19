@@ -152,7 +152,7 @@ export function LoginForm(props: EditorProps) {
           <input class="flex-1 h-6" type="range" min={4} max={128} value={length()} onInput={e => setLength(+e.currentTarget.value)} />
           <output>{length()}</output>
         </label>
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid grid-cols-2 gap-2 max-[280px]:grid-cols-1">
           {Object.keys(groups).map(name => <label class="flex gap-2 items-center text-[13px]">
             <input type="checkbox" checked={enabled().includes(name)} onChange={e => setEnabled(e.currentTarget.checked
               ? [...enabled(), name] : enabled().filter(x => x !== name))} />{name}

@@ -181,7 +181,24 @@ try {
   assert.equal(await panel.locator("#URL").inputValue(), "");
   await check("new-login");
   assert.notEqual(await caret(panel.getByLabel("Notes", { exact: true })), hiddenCaret);
+  await panel.setViewportSize({ width: 280, height: 560 });
+  const scan = button("Scan setup QR");
+  await scan.focus();
+  await scan.press("Tab");
+  const notes = panel.getByLabel("Notes", { exact: true });
+  assert(await notes.evaluate(el => document.activeElement === el));
+  const notesVisible = await notes.evaluate(el => el.getBoundingClientRect().bottom <= innerHeight);
   await panel.getByText(/Generator options/).click();
+  await panel.setViewportSize({ width: 240, height: 410 });
+  for (const name of ["Uppercase", "Lowercase"]) {
+    assert(await panel.getByLabel(name).evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el.parentElement.lastChild);
+      return range.getClientRects().length === 1;
+    }), name + " should fit on one line");
+  }
+  assert(notesVisible, "Tab from Scan setup QR should reveal the full Notes field");
+  await panel.setViewportSize({ width: 360, height: 900 });
   assert(await panel.getByRole("slider").evaluate(el => el.getBoundingClientRect().height >= 24));
   await panel.locator("#password-input").fill("manually typed");
   await checkEye(panel.locator("#password-input"), "password");
