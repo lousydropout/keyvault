@@ -1,25 +1,23 @@
+import { relyingParty, verifyAccount } from "./passkey-rp.mjs";
 import { expandLogin } from "./login-card.mjs";
 // Run after building browser-extension in Chrome mode. No wallet, real
 // accounts, external site or network connection required.
 import assert from "node:assert/strict";
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { resolve } from "node:path";
-import { chromium } from "playwright-core";
+import { extensionProfile } from "./extension-profile.mjs";
 
-const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
-const context = await chromium.launchPersistentContext("", {
-  channel: "chromium", headless: true, executablePath: process.env.KEYVAULT_BROWSER,
-  args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
-});
-context.setDefaultTimeout(20000);
+const { ctx: context, extensionId } = await extensionProfile("", 20000);
 const passphrase = "synthetic local passphrase";
 const origin = "https://login.example.test";
 const bytes = data => Buffer.from(data, "base64url");
 const hash = data => createHash("sha256").update(data).digest();
 
+let migration;
 try {
-  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
-  const manifest = await worker.evaluate(() => chrome.runtime.getManifest());
+  const panel = context.pages()[0];
+  await panel.goto("chrome-extension://" + extensionId + "/manifest.json");
+  const manifest = await panel.evaluate(() => chrome.runtime.getManifest());
   assert.equal(manifest.oauth2, undefined);
   assert.deepEqual(manifest.permissions.sort(), ["activeTab", "scripting", "sidePanel", "storage"]);
   assert.deepEqual(manifest.optional_host_permissions, ["https://*/*"]);
@@ -30,14 +28,15 @@ try {
     assert(!script.all_frames);
   }
   // Exercise panel-only connections. passkey-popup.mjs covers the default.
-  await worker.evaluate(async () => {
+  const vaultKey = await panel.evaluate(async () => {
     const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
-    await chrome.storage.local.set({ step: "3", passkeyPopup: "false", jwk: JSON.stringify(await crypto.subtle.exportKey("jwk", key)) });
+    const jwk = JSON.stringify(await crypto.subtle.exportKey("jwk", key));
+    await chrome.storage.local.set({ step: "3", passkeyPopup: "false", jwk });
+    return jwk;
   });
-  const panel = context.pages()[0];
   panel.on("pageerror", e => console.error("Panel", e.message));
   await panel.setViewportSize({ width: 390, height: 800 });
-  await panel.goto("chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html");
+  await panel.goto("chrome-extension://" + extensionId + "/side_panel/index.html");
   const policy = panel.getByRole("link", { name: "Privacy policy" });
   assert.equal(await policy.getAttribute("href"), "https://github.com/lousydropout/keyvault/blob/main/PRIVACY.md");
   const button = name => panel.getByRole("button", { name, exact: true });
@@ -69,29 +68,7 @@ try {
   const dialog = panel.getByRole("alertdialog");
   const mode = panel.getByRole("combobox", { name: "Passkey prompts" });
   await connected();
-  const request = (kind, id, rpId = "example.test", userVerification = "required") => site.evaluate(({ kind, id, rpId, userVerification }) => {
-    const challenge = new Uint8Array(32).fill(kind === "create" ? 1 : 2);
-    const list = id ? [{ type: "public-key", id: Uint8Array.fromBase64(id, { alphabet: "base64url" }) }] : [];
-    const publicKey = kind === "create" ? {
-      challenge, rp: { id: rpId, name: "Test" }, excludeCredentials: list,
-      user: { id: new Uint8Array([1, 2]), name: "alice", displayName: "Alice" },
-      pubKeyCredParams: [{ type: "public-key", alg: -7 }], extensions: { credProps: true },
-    } : {
-      challenge, rpId, userVerification,
-      allowCredentials: list,
-    };
-    window.abort = new AbortController();
-    window.result = navigator.credentials[kind]({ publicKey, signal: window.abort.signal }).then(credential => {
-      if (!(credential instanceof PublicKeyCredential) || !(credential.rawId instanceof ArrayBuffer))
-        throw new Error("Invalid WebAuthn response");
-      if (kind === "create" && credential.response.getPublicKeyAlgorithm() !== -7)
-        throw new Error("Invalid algorithm");
-      return credential.toJSON();
-    }, error => error.name);
-  }, { kind, id, rpId, userVerification });
-  const result = () => site.evaluate(() => Promise.race([window.result, new Promise((_, reject) => {
-    setTimeout(() => reject(new Error("WebAuthn result timed out")), 12000);
-  })]));
+  const { request, result } = relyingParty(site);
   const approve = async (label, value = passphrase) => {
     const field = panel.getByLabel("Local vault passphrase", { exact: true });
     await field.fill(value);
@@ -414,6 +391,98 @@ try {
   await button("Edit login").click();
   assert.equal(await panel.locator("#password-input").inputValue(), "example only");
   console.log("PASS F04 encrypted JSON recovered HOTP counter and usable passkey without duplicates");
+  migration = { vaultKey, buffer, original: linked };
 } finally {
   await context.close();
+}
+
+await recoverInFreshProfile(migration);
+
+// Only the synthetic backup and its vault key cross the profile boundary.
+async function recoverInFreshProfile({ vaultKey, buffer, original }) {
+  const { ctx, extensionId } = await extensionProfile("", 20000);
+  try {
+    const panel = ctx.pages()[0];
+    const base = "chrome-extension://" + extensionId;
+    await panel.goto(base + "/manifest.json");
+    await panel.evaluate(jwk => chrome.storage.local.set({ step: "3", passkeyPopup: "false", jwk }), vaultKey);
+    await panel.goto(base + "/side_panel/index.html");
+    const button = name => panel.getByRole("button", { name, exact: true });
+    await button("No passphrase").click();
+    await panel.getByRole("checkbox").check();
+    await button("Continue without passphrase").click();
+    await button("Settings").click();
+    await button("Import and export").click();
+    await panel.getByLabel("Select encrypted JSON").setInputFiles({
+      name: "logins.json", mimeType: "application/json", buffer,
+    });
+    await panel.getByText("Imported 1. Skipped 0 duplicates.").waitFor();
+    await button("Vault").click();
+    await expandLogin(panel);
+    await button("Generate code").click();
+    await panel.getByText("359152", { exact: true }).waitFor();
+    const site = await ctx.newPage();
+    await site.route("**/*", route => route.fulfill({ contentType: "text/html", body: '<title>Test RP</title><input autocomplete="username"><input type="password">' }));
+    await site.goto(origin);
+    await site.bringToFront();
+    await site.waitForFunction(() => Object.hasOwn(navigator.credentials, "get"));
+    const { request, result } = relyingParty(site);
+    const account = panel.getByRole("alertdialog").getByRole("combobox");
+    const sign = async (registration, username) => {
+      await button("Sign in").click();
+      const assertion = await result();
+      verifyAccount(registration, assertion, origin, username);
+    };
+    const get = id => request("get", id, "example.test", "preferred");
+    // Simulate the password step before the RP requests a separate second factor.
+    await button("Fill login").click();
+    await site.waitForFunction(() => document.querySelector("input[type=password]").value === "example only");
+    assert.equal(await site.locator("[autocomplete=username]").inputValue(), "alice");
+    assert.equal(await panel.getByRole("alertdialog").count(), 0);
+    await get(original.id);
+    await sign(original, "alice");
+    console.log("PASS E12 clean profile restored HOTP and answered a fresh challenge with the original key");
+
+    await request("create", null, "example.test", "preferred", "bob");
+    assert.equal(await account.inputValue(), "new");
+    await button("Save passkey").click();
+    const bob = await result();
+    await get();
+    await account.selectOption(bob.id);
+    assert.equal(await account.locator("option").count(), 2);
+    await sign(bob, "bob");
+    await get(original.id);
+    assert.equal(await account.inputValue(), original.id);
+    assert.equal(await account.locator("option").count(), 1);
+    await sign(original, "alice");
+    console.log("PASS E09 selected account and RP allow list returned the corresponding handle and signature");
+
+    // Remove only Alice's key and keep her other sign-in methods.
+    const expandAlice = async () => {
+      await panel.getByRole("button", { name: /^All sites \(/ }).click();
+      const siteGroup = panel.locator("section h2 button").filter({ hasText: "login.example.test" });
+      if (await siteGroup.getAttribute("aria-expanded") === "false") await siteGroup.click();
+      const alice = panel.locator("article h3 button").filter({ hasText: "alice" });
+      if (await alice.getAttribute("aria-expanded") === "false") await alice.click();
+    };
+    await expandAlice();
+    await button("Edit login").click();
+    assert.equal(await panel.locator("#password-input").inputValue(), "example only");
+    const passkeys = panel.locator("section").filter({ has: panel.getByRole("heading", { name: "Passkeys" }) });
+    const remove = passkeys.getByRole("button", { name: "Remove" });
+    await remove.click();
+    await passkeys.getByRole("button", { name: "Undo" }).click();
+    await remove.click();
+    await button("Update credential").click();
+    await expandAlice();
+    await button("Generate code").click();
+    await panel.getByText("969429", { exact: true }).waitFor();
+    await get(original.id);
+    await panel.getByText("No matching passkeys in this vault.").waitFor();
+    await button("Deny").click();
+    assert.equal(await result(), "NotAllowedError");
+    await get(bob.id);
+    await sign(bob, "bob");
+    console.log("PASS E12 removed only the restored passkey and retained the next HOTP and other account");
+  } finally { await ctx.close(); }
 }
