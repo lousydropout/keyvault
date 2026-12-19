@@ -321,3 +321,9 @@ Passed on Linux Chromium and Brave with extracted 9d12419 using `node frontend/t
 ## G11 wallet to S3
 
 Passed with extracted 9d12419 in Linux Chromium and Brave via `node frontend/test/e2e/github-vault.mjs --wallet-to-s3`. Seed a disposable wallet profile with a saved login and a separate pending login. Move to simulated S3, download the checkpoint and close the source profile. The initial test omitted checkpoint selection and restore stayed disabled. Supplying the key and checkpoint in a clean profile restored both usernames. S3 objects were unchanged by recovery. No live transactions or hardware were involved.
+
+### GitHub rehearsal startup in CI
+
+[Tests run 50534460878](https://github.com/lousydropout/keyvault/actions/runs/50534460878) timed out waiting for a service worker before independent edits began. The harness now obtains the installed ID from the extensions manager or the CDP installation response and reads storage from a trusted extension page. No extension code changed.
+
+On Linux with extracted candidate 9d12419, run `node frontend/test/e2e/github-vault.mjs` separately with no arguments, `--independent`, `--wallet-to-s3`, `--connections` and `--scheduled`. All five passed in both Chromium and Brave with simulated providers, including reopening a persistent profile and restoring into fresh profiles. Hosted CI still needs confirmation.

@@ -274,14 +274,21 @@ async function profile(moving = false, fresh = false, directory = "", reopenUrl)
     ],
   });
   profiles.push(ctx);
+  let extensionId;
   if (loadByProtocol) {
     const protocol = await ctx.browser().newBrowserCDPSession();
-    await protocol.send("Extensions.loadUnpacked", { path: resolve(dist) });
+    ({ id: extensionId } = await protocol.send("Extensions.loadUnpacked", { path: resolve(dist) }));
   }
   await ctx.addCookies([{ name: "test_session", value: "synthetic-cookie", url: "https://api.github.com/" }]);
   ctx.setDefaultTimeout(10500);
-  // The browser can leave a restored profile's worker asleep until panel startup.
-  const worker = reopenUrl ? undefined : ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+  // Worker startup is transient. Discover the installed extension independently
+  // and use the trusted extension page for the storage assertions below.
+  if (!reopenUrl && !extensionId) {
+    const manager = ctx.pages()[0];
+    await manager.goto("chrome://extensions/");
+    extensionId = await manager.locator("extensions-item").filter({ hasText: "Keyvault Password Manager" }).getAttribute("id");
+    assert.match(extensionId, /^[a-p]{32}$/);
+  }
   let disconnected = Boolean(reopenUrl);
   const panel = ctx.pages()[0];
   panel.on("pageerror", (e) => errors.push(e.message));
@@ -294,8 +301,9 @@ async function profile(moving = false, fresh = false, directory = "", reopenUrl)
       await route.abort();
     }
   });
-  if (moving)
-    await worker.evaluate(async () => {
+  if (moving) {
+    await panel.goto("chrome-extension://" + extensionId + "/manifest.json");
+    await panel.evaluate(async () => {
       const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, [
         "encrypt",
         "decrypt",
@@ -318,8 +326,9 @@ async function profile(moving = false, fresh = false, directory = "", reopenUrl)
         pendingCreds: JSON.stringify([{ ...old, id: 102, url: "queued.test", username: "pending login" }]),
       });
     });
+  }
   await panel.setViewportSize({ width: 360, height: 850 });
-  await panel.goto(reopenUrl ?? "chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html");
+  await panel.goto(reopenUrl ?? "chrome-extension://" + extensionId + "/side_panel/index.html");
   const button = (name) => panel.getByRole("button", { name, exact: true });
   const click = (name) => button(name).click();
   const visible = (text) => panel.getByText(text, { exact: true }).first().waitFor();
@@ -355,7 +364,7 @@ async function profile(moving = false, fresh = false, directory = "", reopenUrl)
     if (moving) await confirmExport(panel, passphrase);
     await (await wait).saveAs(file);
   }
-  return { worker, panel, click, visible, connect, download, button };
+  return { panel, click, visible, connect, download, button };
 }
 async function waitForWrites(n) {
   for (let i = 0; i < 80 && writes.length < n; i++) await new Promise((resolve) => setTimeout(resolve, 100));
@@ -423,7 +432,7 @@ async function checkExports({ panel, click, button }, password) {
 }
 
 async function logoutAndRestore(p, backupFile = backup) {
-  const { panel, worker, click, button, visible } = p;
+  const { panel, click, button, visible } = p;
   const another = await panel.context().newPage();
   another.on("pageerror", (error) => errors.push(error.message));
   await another.goto(panel.url());
@@ -441,7 +450,7 @@ async function logoutAndRestore(p, backupFile = backup) {
   await (await savedReceipt).saveAs(checkpoint);
   const count = writes.length;
   await click("Settings");
-  const before = await worker.evaluate(() => chrome.storage.local.get(null));
+  const before = await panel.evaluate(() => chrome.storage.local.get(null));
   await click("Log out");
   await click("Review logout");
   const dialog = panel.getByRole("alertdialog");
@@ -450,7 +459,7 @@ async function logoutAndRestore(p, backupFile = backup) {
   assert(await button(confirm).isDisabled());
   await dialog.getByRole("checkbox").check();
   await click("Cancel");
-  assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get(null)), before);
+  assert.deepEqual(await panel.evaluate(() => chrome.storage.local.get(null)), before);
   await click("Review logout");
   assert(await button(confirm).isDisabled());
   await preview(panel, "github-logout");
@@ -460,7 +469,7 @@ async function logoutAndRestore(p, backupFile = backup) {
   await confirmExport(dialog, passphrase);
   await (await download).saveAs(path);
   assert.deepEqual(JSON.parse(await readFile(path, "utf8")), JSON.parse(await readFile(backupFile, "utf8")));
-  await worker.evaluate(async () => {
+  await panel.evaluate(async () => {
     await chrome.storage.session.set({ transient: "old session" });
     await chrome.storage.local.set({ walletAddress: "old address" });
   });
@@ -469,8 +478,8 @@ async function logoutAndRestore(p, backupFile = backup) {
   await visible("Protect this browser");
   await another.getByText("Protect this browser").waitFor();
   await preview(panel, "github-logged-out");
-  assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get(null)), {});
-  assert.deepEqual(await worker.evaluate(() => chrome.storage.session.get(null)), {});
+  assert.deepEqual(await panel.evaluate(() => chrome.storage.local.get(null)), {});
+  assert.deepEqual(await panel.evaluate(() => chrome.storage.session.get(null)), {});
   assert.deepEqual(file, original);
   await panel.reload();
   await visible("Protect this browser");
@@ -499,7 +508,7 @@ async function logoutAndRestore(p, backupFile = backup) {
     await visible("pending login");
   }
   await checkDisk(p);
-  const after = await worker.evaluate(() => chrome.storage.local.get("localVaultV1"));
+  const after = await panel.evaluate(() => chrome.storage.local.get("localVaultV1"));
   assert.notEqual(after.localVaultV1.recovery, before.localVaultV1.recovery);
   assert.equal(writes.length, count);
   assert.deepEqual(file, original);
@@ -508,7 +517,7 @@ async function logoutAndRestore(p, backupFile = backup) {
   console.log("PASS cancelled, logged out across panels, cleared both stores and restored in place without remote writes");
 }
 async function logoutDuringWrite(p) {
-  const { panel, worker, click, visible } = p;
+  const { panel, click, visible } = p;
   await expandLogin(panel, "demo.test");
   await panel.locator("article").filter({ hasText: "demo.test" }).getByLabel("Edit login").click();
   await panel.locator("#username").fill("before-logout");
@@ -536,8 +545,8 @@ async function logoutDuringWrite(p) {
   await expandLogin(restored.panel, "demo.test");
   await restored.visible("before-logout");
   await visible("Protect this browser");
-  assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get(null)), {});
-  assert.deepEqual(await worker.evaluate(() => chrome.storage.session.get(null)), {});
+  assert.deepEqual(await panel.evaluate(() => chrome.storage.local.get(null)), {});
+  assert.deepEqual(await panel.evaluate(() => chrome.storage.session.get(null)), {});
   await panel.reload();
   await visible("Protect this browser");
   assert.equal(writes.length, count + 1);
@@ -637,7 +646,7 @@ async function restore(fileName, directory) {
     await b.panel.getByLabel("Vault backup").setInputFiles(fileName);
     await b.click("Restore from GitHub");
     await b.panel.getByText(/Could not verify this vault/).waitFor();
-    const before = await b.worker.evaluate(() =>
+    const before = await b.panel.evaluate(() =>
       chrome.storage.local.get(["jwk", "githubPrimaryV1", "pendingCreds"]),
     );
     assert.deepEqual(before, {});
@@ -651,7 +660,7 @@ async function restore(fileName, directory) {
 
 async function checkConnections(a, mount, objects, secondary, state) {
   const original = JSON.stringify([...objects, ...secondary]);
-  const saved = p => p.worker.evaluate(() => chrome.storage.local.get("githubPrimaryV1"));
+  const saved = p => p.panel.evaluate(() => chrome.storage.local.get("githubPrimaryV1"));
   async function verify(p) {
     await checkDisk(p);
     await p.click("Sync");
@@ -1263,7 +1272,7 @@ async function runVaultScenario() {
       await access(name, false, fresh.panel);
       await fresh.click("Restore from S3");
       await fresh.panel.getByText(/Checkpoint mismatch/).waitFor();
-      assert.deepEqual(await fresh.worker.evaluate(() =>
+      assert.deepEqual(await fresh.panel.evaluate(() =>
         chrome.storage.local.get(["jwk", "githubPrimaryV1", "pendingCreds"])), {});
       console.log("PASS C05 rejected another destination's valid checkpoint on", name);
       await receipt.setInputFiles(proof(name));
@@ -1307,7 +1316,7 @@ async function runVaultScenario() {
     await createItems(a);
     await a.click("Sync");
     await a.visible("Verified on GitHub");
-    const stored = JSON.stringify(await a.worker.evaluate(() => chrome.storage.local.get(null))) +
+    const stored = JSON.stringify(await a.panel.evaluate(() => chrome.storage.local.get(null))) +
       [...writes, ...[...parts.values()].map(part => Buffer.from(part.content, "base64").toString())].join("");
     for (const marker of markers) assert(!stored.includes(marker));
     const restored = await restore(backup);
@@ -1771,7 +1780,7 @@ async function runVaultScenario() {
     });
     await migrated.click("Review changes");
   };
-  const local = () => migrated.worker.evaluate(() => chrome.storage.local.get("pendingCreds"));
+  const local = () => migrated.panel.evaluate(() => chrome.storage.local.get("pendingCreds"));
   const before = await local();
   await choose();
   await migrated.click("Cancel import");
