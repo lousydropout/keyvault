@@ -47,7 +47,7 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 ## 3. Prove sync, backup and recovery on the candidate
 
 - [x] **B07, B10 and D05.** Restart an offline browser, exercise both edit/delete orders and both resolution choices, and compare unrelated changes across three profiles using the GitHub fixture.
-- [x] **C07.** Disable schedule controls during a manual deep check and enable them after it completes.
+- [x] **C07.** Disable schedule controls during a manual deep check and enable them after it completes. Switching scheduled deep verification off during an automatic check persisted through the next sync in Chromium and Brave.
 - [ ] **B01–B15, C01–C16.** Live GitHub reads and writes through a test bridge and S3 primary and backup restores passed. Complete direct GitHub token authorization and remaining live combinations using isolated resources, real access grants and the packaged extension. Test each primary, supported backup combinations and recovery from each copy while the original primary is unavailable.
 - [ ] Start with empty profiles and repeat on a second device. Restore using the original key and checkpoints, then the key and encrypted connections file. Confirm the intended primary and backups, compare actual records and verify read-only recovery causes no remote writes.
 - [ ] **D13–D15, E01–E12, F05, H01–H07.** Compare passwords, mappings, OTP settings and counters, passkeys, notes, icons, contacts and message keys wherever supported. Check edits, deletion, older clients and migration. Verify wallet-only exclusions and mobile file compatibility.

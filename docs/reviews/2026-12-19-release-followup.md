@@ -41,7 +41,9 @@ All three checks passed in Chromium and Brave with the same extracted ZIP. Use t
 | A11 | `node frontend/test/e2e/github-vault.mjs --independent` | Hold the provider response after accepting an edit. Review logout, check the pending-change warning and confirm. Release the response. A fresh profile recovered the edit. The old profile retained no local or session entries and remained on setup after reload. Exactly one write occurred. |
 | C07 | `node frontend/test/e2e/github-vault.mjs --backups` | Delay S3 reads during a manual deep check. The weekly schedule and check type were disabled. The schedule became editable after completion and could be switched off. Both backups matched. No remote writes occurred. |
 
-The first C07 harness intercepted the same request twice. Moving the delay into the cloud fixture let the existing route handle the request once. C07 covers the manual check. Changing the schedule while an automatic check runs remains a separate variant.
+The first C07 harness intercepted the same request twice. Moving the delay into the cloud fixture let the existing route handle the request once. The manual check temporarily disables the schedule control.
+
+On extracted 9d12419, Chromium and Brave also passed `node frontend/test/e2e/github-vault.mjs --scheduled --disable-during-check`. Pause the simulated S3 manifest read while the browser holds the verification lock, then switch Weekly to Off. The automatic deep check finished and the next sync ran a quick check. Both reports matched both backups, Off survived both reports and neither check wrote to storage providers.
 
 ## Keyboard and accessibility · A03 and D01
 

@@ -102,6 +102,8 @@ For example, keep GitHub as the place where devices exchange changes and store e
 
 In the development build, unlock a GitHub or S3 vault and open **Sync → Verify backups**. Choose a check and click **Run**. Keep the panel open until the report appears.
 
+Under **Scheduled deep verification**, choose **Daily**, **Weekly** or **Every 30 days**. When a deep check is due, it runs after sync while the panel is open and unlocked. Storage reads may cost money. **Off** stops future scheduled deep checks. An automatic check already in progress finishes, and quick checks continue after sync. During a manual check, wait for the report before changing the schedule.
+
 ![Deep backup check with two synthetic S3 destinations](images/verification.png)
 
 The first column of numbers is your primary. Each remaining column is a backup, in the order shown under **Additional backups**. Compare the revision and item counts across each row. A zero means no items of that type. A dash means Keyvault could not verify the value. Open **Last verified by location** for the destination and the dates of previous checks.

@@ -867,17 +867,41 @@ async function runVaultScenario() {
       restored.reconnect();
       await restored.click("Sync");
       await restored.click("Verify backups");
-      assert.equal(await restored.panel.getByLabel("Scheduled deep verification").inputValue(), "weekly");
-      await restored.click("Sync now");
+      const scheduleControl = restored.panel.getByLabel("Scheduled deep verification");
+      assert.equal(await scheduleControl.inputValue(), "weekly");
+      const disable = process.argv.includes("--disable-during-check");
+      if (disable) {
+        let resume;
+        state.readBarrier = new Promise(resolve => { resume = resolve; });
+        try {
+          await Promise.all([
+            restored.panel.waitForRequest(r => r.url().endsWith("/keyvault-v1/manifest.enc") && r.method() === "GET"),
+            restored.click("Sync now"),
+          ]);
+          assert(await restored.panel.evaluate(async () =>
+            (await navigator.locks.query()).held.some(lock => lock.name === "keyvault:verify-backups")),
+            "Pause inside verification, after replication");
+          await scheduleControl.selectOption("off", { timeout: 3000 });
+          await restored.panel.locator("select:has(option[value=weekly]):has(option[value=off]:checked)").waitFor();
+        } finally {
+          state.readBarrier = undefined;
+          resume();
+        }
+      } else {
+        await restored.click("Sync now");
+      }
       const result = restored.panel.getByRole("region", { name: "Verification results" });
       await result.getByText(/Deep verification ·/).waitFor();
       await result.getByText("All backups match").waitFor();
       assert.equal(JSON.stringify([...objects, ...secondary]), beforeChecks);
       assert.equal(writes.length, 2);
-      await preview(restored.panel, "weekly-restart");
+      assert.equal(await scheduleControl.inputValue(), disable ? "off" : "weekly");
+      if (!disable) await preview(restored.panel, "weekly-restart");
       await restored.click("Sync now");
       await result.getByText(/Quick check ·/).waitFor();
       await result.getByText("All backups match").waitFor();
+      assert.equal(await scheduleControl.inputValue(), disable ? "off" : "weekly");
+      if (disable) console.log("PASS C07 turning off scheduled deep checks during deep verification survived report updates");
       assert.deepEqual(mutations, []);
       assert.deepEqual(errors, []);
       console.log("PASS C06 weekly schedule survives restart, runs one due deep check then a quick check without writes");
