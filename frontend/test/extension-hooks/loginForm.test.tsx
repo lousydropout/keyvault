@@ -91,6 +91,31 @@ it("preserves edits on quota failure and saves exactly once on retry", async () 
   expect(JSON.stringify(local)).not.toContain(original);
 });
 
+it.each(["add", "edit"])("discards an interrupted %s before the pending queue is written", async mode => {
+  await startVault([alice]);
+  if (mode === "edit") session[CRED_TO_BE_EDITED] = await protect(CRED_TO_BE_EDITED, JSON.stringify(alice));
+  const view = render(mode === "edit" ? <EditCred /> : <AddCred />);
+  await screen.findByLabelText("Username");
+  change("Username", "discarded-draft");
+  // Let the editor prepare and seal the change, but hold the final vault lock.
+  let resume!: () => void;
+  const held = new Promise<void>(resolve => { resume = resolve; });
+  const lock = "keyvault:local-vault";
+  const blocker = navigator.locks.request(lock, () => held);
+  const requests = vi.spyOn(navigator.locks, "request");
+  try {
+    click(mode === "edit" ? "Update credential" : "Add credential");
+    await waitFor(() => expect(requests).toHaveBeenCalledWith(lock, expect.any(Function)));
+    view.unmount();
+  } finally {
+    resume();
+    await blocker;
+  }
+  await navigator.locks.request("keyvault:storage:local:pendingCreds", () => {});
+  expect(await readPending()).toEqual([alice]);
+  expect(session[VIEW]).toBeUndefined();
+});
+
 it("prevents a second submission if returning to Vault fails after saving", async () => {
   await startVault();
   render(<AddCred />);
