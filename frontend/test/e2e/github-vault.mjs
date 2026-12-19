@@ -1315,10 +1315,28 @@ async function runVaultScenario() {
     assert.deepEqual(errors, []);
     return;
   }
+  // The closed-panel popup can install credentials.get before the panel owns
+  // the request. Observe the real panel handshake without faking a response.
+  await a.panel.evaluate(() => {
+    const connect = chrome.tabs.connect;
+    chrome.tabs.connect = function (...args) {
+      const port = connect.apply(this, args);
+      if (port.name === "keyvault-passkeys") {
+        port.onMessage.addListener(message => {
+          if (message.type === "ready" && message.origin === "https://demo.test") {
+            window.demoPanelReady = true;
+            chrome.tabs.connect = connect;
+          }
+        });
+      }
+      return port;
+    };
+  });
   const site = await a.panel.context().newPage();
   await site.route("https://demo.test/**", route => route.fulfill({ contentType: "text/html", body: "<title>Demo</title>" }));
   await site.goto("https://demo.test/");
   await site.bringToFront();
+  await a.panel.waitForFunction(() => window.demoPanelReady);
   await site.waitForFunction(() => Object.hasOwn(navigator.credentials, "get"));
   await site.evaluate(() => {
     window.attempt = navigator.credentials.get({ publicKey: { challenge: new Uint8Array(32) } })

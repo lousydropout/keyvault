@@ -394,3 +394,11 @@ Ran Orca separately for each browser after simultaneous screen reader launches c
 Chrome and Brave passed `github-vault.mjs --contacts` and `--independent` on extracted 889eb11 with simulated GitHub. Both retained trust decisions through restore, rejected tampered imports and kept browser storage empty after logout during a delayed GitHub acknowledgement.
 
 The [KV-06 test](../../contract/test/Validation.ts) referenced by the December 18 remediation was present locally but absent from the candidate commit. The patch was tracked. The candidate CI results therefore exclude these five checks. With the previously untracked test included, `bun run test:contract` passed 42 cases locally, including all five Hardhat dependency resolutions. This changes test coverage only.
+
+### Hosted Hardhat coverage and browser timing
+
+The [contract job on aa4f4b1](https://github.com/lousydropout/keyvault/actions/runs/50539620712/job/155944248312) passed 42 tests including KV-06.
+
+[Chromium on d5a46a9](https://github.com/lousydropout/keyvault/actions/runs/50538689505) timed out waiting for the passkey dialog before the delete-first conflict scenario. The popup can install the WebAuthn hook before the panel connects. The test now waits for the actual panel port to report ready for the synthetic origin before requesting a passkey. It still requires the panel dialog, Deny and NotAllowedError. This addresses a timing assumption in the test. The log alone does not establish which window received the original request.
+
+On Linux with extracted 889eb11 and simulated GitHub, Chrome, Brave and Chromium each passed `node frontend/test/e2e/github-vault.mjs --edit-delete --delete-first --keep-remote`. The remote deletion won and the unrelated login survived offline restart. No extension files changed.
