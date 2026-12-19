@@ -51,6 +51,7 @@ try {
       await writeFile(join(process.env.PANEL_SCREENSHOTS, label + ".png"), Buffer.from(data, "base64"));
     }
     if (!result.alert || !result.ring || !result.focus) issues.push(label);
+    await checkAccessibility(panel, label);
   }
   async function snapshot(name) {
     await checkAccessibility(panel, name);
@@ -97,23 +98,52 @@ try {
   const proof = panel.getByLabel("Local vault passphrase", { exact: true });
   const description = control => control.evaluate(element =>
     Array.from(element.ariaDescribedByElements ?? [], node => node.textContent).join(" "));
+  const waitForProof = () => panel.waitForFunction(() =>
+    document.activeElement?.matches('form[aria-label="Download CSV"] input[type="password"]'));
   await summary.click();
-  await click("Download CSV");
+  // Orca can silently relocate its cursor if the focused trigger is removed
+  // before the passphrase field receives focus.
+  await button("Download CSV").evaluate(trigger => {
+    document.addEventListener("focusin", function entering(event) {
+      if (!event.target.matches('form[aria-label="Download CSV"] input[type="password"]')) return;
+      window.csvFocusBeforeRemoval = trigger.isConnected;
+      document.removeEventListener("focusin", entering);
+    });
+  });
+  await button("Download CSV").press("Enter");
+  await waitForProof();
+  assert(await panel.evaluate(() => window.csvFocusBeforeRemoval), "Focus the CSV field before removing its trigger");
+  await button("Download CSV").waitFor({ state: "detached" });
   const warning = "Anyone with this CSV can read your passwords.";
   assert.equal(await description(proof), warning);
   assert.equal(await description(button("Confirm download")), warning);
+  await checkAccessibility(panel, "CSV exposure warning");
   await proof.fill(pass + " incorrect");
   await button("Confirm download").press("Enter");
   const failure = "Download failed. Check your passphrase and try again.";
   await visible(failure);
   assert(await proof.evaluate(field => document.activeElement === field && field.value === "" && field.type === "password"),
     "Failed export should return focus to the empty masked passphrase field");
-  assert.equal(await panel.getByRole("alert").innerText(), failure);
-  assert.equal(await description(proof), warning);
+  assert.equal(await panel.getByRole("alert").count(), 0, "The focused field should announce the failure only once");
+  assert.equal(await description(proof), failure + " " + warning);
+  await checkAccessibility(panel, "CSV retry");
   assert.equal(await panel.evaluate(() => window.csvDownloads), 0);
   await proof.press("Escape");
+  // A user can move to Cancel while the passphrase is being checked.
+  await button("Download CSV").press("Enter");
+  await waitForProof();
+  await proof.fill(pass + " incorrect");
+  await button("Cancel export").evaluate(cancel => {
+    cancel.form.addEventListener("submit", () => queueMicrotask(() => cancel.focus()), { once: true });
+  });
+  await button("Confirm download").press("Enter");
+  assert.equal(await panel.getByRole("alert").innerText(), failure);
+  assert(await button("Cancel export").evaluate(el => el === document.activeElement));
+  assert.equal(await proof.inputValue(), "");
+  await panel.keyboard.press("Escape");
+  assert.equal(await panel.evaluate(() => window.csvDownloads), 0);
   await click("Download CSV");
-  assert(await proof.evaluate(field => field === document.activeElement));
+  await waitForProof();
   assert.equal(await description(proof), warning);
   await proof.fill(pass);
   await summary.click();
@@ -201,7 +231,9 @@ try {
       };
     });
     await malformed();
-    await button("Reading…").waitFor();
+    await panel.getByRole("status").filter({ hasText: "Reading…" }).waitFor();
+    assert(await button("Choose CSV").evaluate(el => el === document.activeElement && el.ariaDisabled === "true"),
+      "A pending file read must keep the unavailable action focused");
     const copy = button("Copy settings address");
     if (move === "scroll") await panel.evaluate(() => window.scrollTo(0, 0));
     else await copy.evaluate(el => el.focus({ preventScroll: true }));
@@ -246,7 +278,15 @@ try {
   await choose(csv);
   await action.selectOption({label: "Update saved login"});
   await click("Review changes");
-  await leaveDuringImport(panel, () => click("Confirm import"));
+  await leaveDuringImport(panel, async () => {
+    await button("Confirm import").press("Enter");
+    const pending = button("Confirm import");
+    await panel.getByRole("status").filter({ hasText: "Saving…" }).waitFor();
+    assert(await pending.evaluate(el => el === document.activeElement && el.ariaDisabled === "true"),
+      "A pending save must keep the unavailable action focused");
+    await panel.keyboard.press("Enter");
+    assert(await pending.isDisabled());
+  });
   console.log("PASS F01/F02 navigation before the final write cancelled the entire confirmed batch");
   await start();
   await choose(csv);
@@ -268,6 +308,8 @@ try {
     await button("Confirm import").press("Enter");
     await panel.getByText(/Check available browser storage/).waitFor();
     await checkFeedback("csv-quota", "Confirm import");
+    assert(await button("Confirm import").evaluate(el =>
+      document.getElementById(el.getAttribute("aria-details")) === document.querySelector('[role="alert"]')));
     await viewport();
     assert.deepEqual(await queue(), before);
   } finally {
