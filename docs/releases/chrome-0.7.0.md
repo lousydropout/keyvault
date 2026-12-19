@@ -1,6 +1,6 @@
 # Keyvault 0.7.0 release checklist
 
-**Hold upload.** The [replacement build f09d390](../reviews/2026-12-19-candidate.md#replacement-build-f09d390) includes the HOTP, passkey and deletion dialog fixes. The hosted ZIP digest and local signature are verified. A previous success message can obscure actions during a second protection edit. Review the fix and repeat package verification if the runtime changes. Earlier signed packages are superseded.
+**Hold upload.** The [replacement build f09d390](../reviews/2026-12-19-candidate.md#replacement-build-f09d390) includes the HOTP, passkey and deletion dialog fixes. That signed build predates the protection fix. Rebuild after the export fix, rerun affected tests and verify the new package before submission. Earlier signed packages are superseded.
 
 ## Remaining priorities in release order
 
@@ -85,7 +85,7 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 - [x] [Verify forward and reverse keyboard order in docked setup](../reviews/2026-12-19-release-followup.md#docked-panel-keyboard-order) in Google Chrome and Brave.
 - [ ] Walk every browser journey in Chrome and Brave. Include narrow panels, zoom, keyboard navigation, screen readers, focus, contrast, loading, empty states, permission failures and interrupted operations.
 - [x] [Check collapsed Settings and Sync sections](../reviews/2026-12-19-release-followup.md#settings-and-backup-warnings), active storage labels, backup status and logout safeguards. Verify that warnings remain discoverable and that [backup results](../guide/keyvault-user-guide.md#verify-backups-in-the-extension) explain what to do next.
-- [ ] Resolve the protection status overlay during rapid repeat edits. Recheck the affected controls and retain the [earlier Chrome and Brave walkthroughs](../reviews/0.7.0-ux-final.md) on f09d390. Capture release screenshots and [short demonstrations](../reviews/2026-12-19-demos/backup-checks.mp4) with synthetic data. Record remaining limitations.
+- [ ] Verify the protection status and export warning and focus fixes on the next package. Recheck the affected controls and retain the [earlier Chrome and Brave walkthroughs](../reviews/0.7.0-ux-final.md) on f09d390. Capture release screenshots and [short demonstrations](../reviews/2026-12-19-demos/backup-checks.mp4) with synthetic data. Record remaining limitations.
 
 ## 5. Complete the guide
 
@@ -98,7 +98,7 @@ The separate **keyvault landing site** session owns site review, recommendations
 **Hold publication** for unresolved credential disclosure, unauthorized actions, silent data loss, failed recovery, a blocked or untested critical journey, failing required checks or a mismatch between tested and submitted packages. Record lower-risk exceptions with their impact, workaround and follow-up.
 
 - [ ] Finish the [integrated internal review](../reviews/2026-12-19-extension-review.md#integrated-regression-evidence-for-f09d390) and review all required evidence, including the clean build and three-browser authentication rerun recorded above. Complete the [final Store copy, screenshot, URL and disclosure checks](../reviews/0.7.0-documentation.md#before-submission). If a fix changes the package, regenerate the digest and rerun affected checks.
-- [x] [Replacement package verification for f09d390](../reviews/2026-12-19-candidate.md#replacement-build-f09d390). Build from a clean Git archive with a fresh `bun install --frozen-lockfile`. Match the ZIP SHA-256 to the public CI result for that commit before signing. Verify the CRX signature and compare all extracted files. Record version, source commit, digests and verification instructions.
+- [ ] Repeat after the protection and export fixes. [Previous package verification for f09d390](../reviews/2026-12-19-candidate.md#replacement-build-f09d390). Build from a clean Git archive with a fresh `bun install --frozen-lockfile`. Match the ZIP SHA-256 to the public CI result for that commit before signing. Verify the CRX signature and compare all extracted files. Record version, source commit, digests and verification instructions.
 - [ ] Obtain release approval before tagging or submitting.
 - [ ] Tag the approved commit, attach the tested ZIP, digest and provenance attestation, and submit the verified CRX with identical contents to the Chrome Web Store. Verify the public install and upgrade paths before changing the website's release label.
 

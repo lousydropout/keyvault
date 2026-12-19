@@ -621,3 +621,5 @@ The [flow inventory](../guide/flows.md) and [development results](2026-12-18-jou
 | M01–M06 | [Mobile emulator](2026-12-18-journeys.md#follow-up-on-the-nine-gaps) | Companion preview only. Physical devices were deferred. |
 
 [Automated scans](#replacement-accessibility-scans-in-chrome-and-brave) and [targeted walkthroughs](0.7.0-ux-final.md) are separate from functional results. Keep the all-journey accessibility check open while browser-specific reports are reconciled.
+
+**Protection fix 49e1dd9 · focused pass.** The clock-controlled regression and Chrome test failed before the fix. On the scoped build the UX session reported eight passing machine tests. Chrome and Brave at 320 × 410 CSS pixels and 200% zoom kept Cancel, its focus ring and Save unobstructed. Orca announced the initial success and subsequent permission denial. Repeat on the next integrated ZIP. The signed f09d390 package predates this fix.
