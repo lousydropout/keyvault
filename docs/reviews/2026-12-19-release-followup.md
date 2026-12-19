@@ -654,3 +654,11 @@ At 40ea56e, 20 mounted wallet cases failed on old button labels and a missing re
 The clean 40ea56e archive with 9b83173 test selectors passed `bun run test:wallet-backups` and `bun run test:wallet-race` on local Hardhat. Three simulated GitHub backups produced no wallet writes, and one explicit publication confirmed all three revisions on both profiles. The 999-file limit retained the pending login. Twelve same-login cases, unrelated edits, acknowledgements and fresh restore passed.
 
 The UX session reported successful Orca announcements for keyboard Fill on ec53080, including repeated actions and ambiguous fields in Chrome and Brave. One Brave run queued duplicate speech for one-time Fill when focus returned, with one field update and no submission. The integrated de56fb1 build includes this change and the [backup action changes](0.7.0-storage-keyboard-final.md). Its unsigned ZIP SHA-256 is `7ab7b71f12403c34c8e8586b8af27249212eab609a561b1fa3ad4b9f6cacf71c`. Recheck before signing.
+
+### Combined de56fb1 checks
+
+**Passed.** With the de56fb1 ZIP above, Chrome and Brave each passed `node frontend/test/e2e/github-vault.mjs --provider-rehearsal` with and without `--s3-primary`. Use the [provider procedures](0.7.0-storage-final.md) in disposable profiles. These four simulated checks are separate from the owner's live check. All three browsers also passed login-fill.mjs.
+
+**Failed.** With the same axe setup as above, `github-vault.mjs --backups` reported a target-size violation on additional-backups in Brave. Chrome and Chromium passed. Investigate before closing.
+
+**Mounted tests.** Two vault list cases initially failed because Fill added status regions. With 3fa0c6a targeting the actual search region, all 389 tests in 33 files passed. With e68cded tracking note availability explicitly, all 30 vault list tests passed. The UX session's instrumented check reported eight untracked reads before the fix and zero after it.
