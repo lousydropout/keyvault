@@ -1,5 +1,13 @@
 # Chrome 0.7.0 candidate checks · December 19, 2026
 
+## Replacement build f09d390
+
+**Unsigned · Hold submission.** [Source](https://github.com/lousydropout/keyvault/commit/f09d390) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50549562517) · [Security](https://github.com/lousydropout/keyvault/actions/runs/50549562444)
+
+The replacement includes HOTP target spacing, an intact Deny label and stacked login and note deletion actions below 280 CSS pixels. On Linux, a clean Git archive with a fresh frozen Bun install produced ZIP SHA-256 `deeb171fca6a7263621cf162220939bb2a7cae943acf7edd78b318218245d0d5`. The extracted directory matched the build output except for the intentionally excluded favicon.ico and vite.svg. The manifest and packaged icons matched f9aafa5 byte for byte. Hosted comparison and signing are pending.
+
+On the extracted ZIP, installation, panel, cloud items and HOTP multi-panel tests passed in Chrome, Brave and Chromium. These 12 checks used isolated profiles and synthetic data.
+
 ## Integrated build f9aafa5
 
 **Signed locally · Hold submission.** [Source](https://github.com/lousydropout/keyvault/commit/f9aafa5) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50546016839) · [Security](https://github.com/lousydropout/keyvault/actions/runs/50546016964)
