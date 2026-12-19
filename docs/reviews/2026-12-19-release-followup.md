@@ -552,3 +552,7 @@ The failure checks verified that a rejected token left pending changes intact, r
 [Authentication continuity](0.7.0-authentication-final.md) and [wallet recovery](0.7.0-wallet-final.md) cover synthetic data and file interoperability. Older file coverage does not establish compatibility with running older clients. Direct live storage and replacement-package checks remain open.
 
 In an isolated archive combining main at `8ea4163` with the test changes from `1691c63` and `d0dd8b8`, the GitHub history suite passed 31 tests with 228 assertions. With `KEYVAULT_DIST` set to the extracted f9aafa5 ZIP, `node frontend/test/e2e/installation.mjs` passed A01 in Chrome, Brave and Chromium. Each browser opened two clean profiles with independent local storage, the expected version and side panel, and no initial optional provider grants.
+
+### Replacement f09d390
+
+See the [clean ZIP and initial checks](2026-12-19-candidate.md#replacement-build-f09d390). The first local test runner exited with signal 15 during the three authenticator runs. No exit statuses were captured for those suites. Keep the 12 completed checks and rerun all 15 outstanding checks, including authenticators. The [security workflow](https://github.com/lousydropout/keyvault/actions/runs/50549562444) passed. The [provider report](0.7.0-storage-final.md) separates simulated authorization and recovery from the six live configurations still awaiting direct evidence.
