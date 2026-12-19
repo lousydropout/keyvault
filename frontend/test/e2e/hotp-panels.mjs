@@ -22,6 +22,19 @@ try {
   await panel.locator("[name=confirm]").fill(pass);
   await panel.getByRole("button", { name: "Encrypt local vault" }).click();
   await expandLogin(panel);
+  async function checkTargets(page, label) {
+    for (const width of [240, 320]) {
+      await page.setViewportSize({ width, height: 410 });
+      const action = page.getByRole("button", { name: label, exact: true });
+      await action.evaluate(el => el.scrollIntoView({ block: "center" }));
+      const code = await action.boundingBox();
+      const qr = await page.getByRole("button", { name: "Show setup QR" }).boundingBox();
+      assert(code.width >= 24 && code.height >= 24 && code.y + code.height + 4 <= qr.y,
+        label + " needs a distinct target above Show setup QR at " + width + " CSS px");
+    }
+    await page.setViewportSize({ width: 320, height: 760 });
+  }
+  await checkTargets(panel, "Generate code");
   const url = panel.url();
   async function reopen() {
     const page = await ctx.newPage();
@@ -61,6 +74,7 @@ try {
   const fresh = await reopen();
   await generate(fresh);
   await fresh.getByText("287082", { exact: true }).waitFor();
+  await checkTargets(fresh, "Next code");
   console.log("Concurrent HOTP requests issued one code and persisted one advance.");
 
   // Hold the HMAC across a real lock and unlock in the same panel document.
