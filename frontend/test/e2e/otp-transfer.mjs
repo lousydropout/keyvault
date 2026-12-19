@@ -5,39 +5,34 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
-import { chromium } from "playwright-core";
+import { extensionProfile } from "./extension-profile.mjs";
 
 const require = createRequire(resolve("browser-extension/package.json"));
 const encode = require("qr").default;
 const decode = require("qr/decode.js").default;
-const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
-const ctx = await chromium.launchPersistentContext("", {
-  channel: "chromium", headless: true, executablePath: process.env.KEYVAULT_BROWSER,
-  args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
-});
-ctx.setDefaultTimeout(12000);
+const { ctx, extensionId } = await extensionProfile();
 const errors = [];
 ctx.on("weberror", error => errors.push(error.error().message));
 try {
-  const worker = ctx.serviceWorkers()[0] ?? await ctx.waitForEvent("serviceworker");
   const panel = ctx.pages()[0];
+  await panel.goto("chrome-extension://" + extensionId + "/manifest.json");
   const button = name => panel.getByRole("button", { name, exact: true });
   const click = name => button(name).click();
-  const queue = () => worker.evaluate(() => chrome.storage.local.get("pendingCreds"));
+  const queue = () => panel.evaluate(() => chrome.storage.local.get("pendingCreds"));
   const website = "otpauth://hotp/Store:alex?secret=JBSWY3DPEHPK3PXP&counter=9007199254740993&digits=8&algorithm=SHA256";
   const transfer = "otpauth-migration://offline?data=ChwKCjEyMzQ1Njc4OTASBGFsZXgaAkhRIAEoATACEAEYAShN";
   const image = text => encode(text, "data-url", { scale: 5, border: 4 });
   const scan = text => panel.getByLabel("Choose QR image").setInputFiles({
     name: "qr.gif", mimeType: "image/gif", buffer: Buffer.from(image(text).split(",")[1], "base64"),
   });
-  await worker.evaluate(async () => {
+  await panel.evaluate(async () => {
     const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt","decrypt"]);
     await chrome.storage.local.set({ step: "3", jwk: JSON.stringify(await crypto.subtle.exportKey("jwk", key)),
       pendingCreds: JSON.stringify([{ type: 0, version: 1, isDeleted: false, timestamp: 1234, id: 123,
         url: "https://mail.example.test", username: "alex", password: "synthetic", description: "Keep this note" }]) });
   });
   await panel.setViewportSize({ width: 320, height: 760 });
-  await panel.goto("chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html");
+  await panel.goto("chrome-extension://" + extensionId + "/side_panel/index.html");
   const snapshot = async name => {
     if (process.env.PANEL_SCREENSHOTS) await panel.screenshot({
       path: resolve(process.env.PANEL_SCREENSHOTS, name + ".png"), fullPage: true, animations: "disabled",

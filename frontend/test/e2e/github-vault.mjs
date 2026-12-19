@@ -1,7 +1,7 @@
 import { expandLogin } from "./login-card.mjs";
 // Run against a built extension. All GitHub calls go to the in-memory fixture.
 // Never obtain a real token, create a remote repo or contact a wallet.
-import { chromium } from "playwright-core";
+import { extensionProfile } from "./extension-profile.mjs";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -9,7 +9,6 @@ import { mkdir, mkdtemp, rm, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
 const { encode } = createRequire(resolve("browser-extension/package.json"))("@msgpack/msgpack");
 let legacyFile;
 const temp = await mkdtemp(join(tmpdir(), "kv-gh-"));
@@ -261,34 +260,9 @@ async function checkManualLink(panel, name, kind, blocked, repoName = "keyvault"
 }
 
 async function profile(moving = false, fresh = false, directory = "", reopenUrl) {
-  const loadByProtocol = process.env.KEYVAULT_LOAD_CDP === "1";
-  const ctx = await chromium.launchPersistentContext(directory, {
-    channel: "chromium",
-    executablePath: process.env.KEYVAULT_BROWSER,
-    headless: true,
-    ignoreDefaultArgs: ["--disable-extensions"],
-    args: [
-      ...(loadByProtocol ? ["--enable-unsafe-extension-debugging"] :
-        ["--disable-extensions-except=" + dist, "--load-extension=" + dist]),
-      "--host-resolver-rules=MAP * ~NOTFOUND",
-    ],
-  });
+  const { ctx, extensionId } = await extensionProfile(directory, 10500);
   profiles.push(ctx);
-  let extensionId;
-  if (loadByProtocol) {
-    const protocol = await ctx.browser().newBrowserCDPSession();
-    ({ id: extensionId } = await protocol.send("Extensions.loadUnpacked", { path: resolve(dist) }));
-  }
   await ctx.addCookies([{ name: "test_session", value: "synthetic-cookie", url: "https://api.github.com/" }]);
-  ctx.setDefaultTimeout(10500);
-  // Worker startup is transient. Discover the installed extension independently
-  // and use the trusted extension page for the storage assertions below.
-  if (!reopenUrl && !extensionId) {
-    const manager = ctx.pages()[0];
-    await manager.goto("chrome://extensions/");
-    extensionId = await manager.locator("extensions-item").filter({ hasText: "Keyvault Password Manager" }).getAttribute("id");
-    assert.match(extensionId, /^[a-p]{32}$/);
-  }
   let disconnected = Boolean(reopenUrl);
   const panel = ctx.pages()[0];
   panel.on("pageerror", (e) => errors.push(e.message));

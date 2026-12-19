@@ -331,3 +331,13 @@ On Linux with extracted candidate 9d12419, run `node frontend/test/e2e/github-va
 Google Chrome 159.0.8154.112 on Linux also passed `--independent`, `--wallet-to-s3`, `--scheduled`, `--connections` and `--interrupt-migration` with the same extracted candidate and simulated providers. Set `KEYVAULT_LOAD_CDP=1 KEYVAULT_BROWSER=/usr/bin/google-chrome` for these runs. The interrupted 0.5.0 upgrade published exactly one migration commit despite a lost response.
 
 [Backup recovery walkthrough](2026-12-19-demos/backup-checks.mp4) · 24 seconds, captioned stills from the same Chrome run configuration with `--backups` and `PANEL_SCREENSHOTS` set. One simulated S3 destination failed while the other stayed current. After access returned, retry brought both to revision 1. Quick and deep checks matched GitHub. The test also restored each backup independently with GitHub offline and observed no remote writes. This uses synthetic data and does not establish live provider availability.
+
+### Shared profile checks and edit conflicts
+
+With extracted 9d12419 on Linux, Chrome, Brave and Chromium each passed `browser-import.mjs`, `otp-transfer.mjs`, `cloud-storage.mjs` and `github-vault.mjs --scheduled` under `frontend/test/e2e/`. The 12 runs used synthetic records, temporary profiles and intercepted provider requests. They covered quota rejection and retry, duplicate QR import, S3 reconnect and restore, and a due weekly check across restart.
+
+Chrome also passed all four `github-vault.mjs --edit-delete` combinations of `--delete-first` or `--edit-first` with `--keep-local` or `--keep-remote`. Each preserved the unrelated login across the offline restart and conflict decision.
+
+The first Chrome `--contacts` run on 2ddeb6c failed at the final plaintext check because the test referenced a removed worker handle. Reading the same extension storage through the panel retains every marker assertion. The corrected `github-vault.mjs --contacts` passed in Chrome, Brave and Chromium, including trust withdrawal, historical signatures, re-verification, deletion and restore. All three also passed `cloud-storage.mjs` with each of `--interrupt-export`, `--s3-backup` and `--s3-backup --lost-reply`.
+
+Additional Chrome runs passed with `github-vault.mjs` for `--cloud-items`, `--expired-token`, `--first-backup-offline`, `--import-during-sync`, `--note-edit`, `--scheduled --disable-during-check` and both `--hotp-race` choices (`--keep-local` and `--keep-remote`). These simulated runs use the same extracted package. They do not replace physical device checks.

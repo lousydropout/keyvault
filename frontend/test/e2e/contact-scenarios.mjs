@@ -154,7 +154,7 @@ export async function githubContacts({ a, restore, backup, stored, sync }) {
   const c = await restore(backup);
   await menu(c, "Contacts");
   await c.visible("Your private address book");
-  const data = stored() + JSON.stringify(await a.worker.evaluate(() => chrome.storage.local.get(null)));
+  const data = stored() + JSON.stringify(await a.panel.evaluate(() => chrome.storage.local.get(null)));
   for (const marker of [alias, name, text, "Bob-private-test", bob.publicKey.getFingerprint(), "BEGIN PGP", reply])
     assert(!data.includes(marker));
   console.log("PASS encrypted GitHub contact sync, signed exchange, restore, withdrawal of trust, historical signature checks, re-verification and deletion");

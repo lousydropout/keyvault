@@ -3,30 +3,24 @@ import { cloudContacts } from "./contact-scenarios.mjs";
 import { expandLogin } from "./login-card.mjs";
 import { cloudFixture } from "./cloud-fixture.mjs";
 // Disposable Chromium profile, synthetic keys and intercepted provider requests only.
-import { chromium } from "playwright-core";
+import { extensionProfile } from "./extension-profile.mjs";
 import assert from "node:assert/strict";
-import { resolve, join } from "node:path";
+import { join } from "node:path";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
-const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
 const temp = await mkdtemp(join(tmpdir(), "kv-cloud-"));
-const ctx = await chromium.launchPersistentContext("", {
-  channel: "chromium", headless: true, executablePath: process.env.KEYVAULT_BROWSER,
-  args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
-});
-ctx.setDefaultTimeout(9000);
+const { ctx, extensionId } = await extensionProfile("", 9000);
 const errors = [];
 ctx.on("weberror", err => errors.push(err.error().message));
 
 const panel = ctx.pages()[0];
 try {
-  const worker = ctx.serviceWorkers()[0] ?? await ctx.waitForEvent("serviceworker");
   const button = name => panel.getByRole("button", { name, exact: true });
   const click = name => button(name).click();
   const visible = text => panel.getByText(text, { exact: true }).first().waitFor();
   await panel.setViewportSize({ width: 320, height: 760 });
-  await panel.goto("chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html");
+  await panel.goto("chrome-extension://" + extensionId + "/side_panel/index.html");
   const { access, objects, secondary, state } = await cloudFixture(ctx, panel, errors);
   const pass = "synthetic passphrase for tests";
   const backup = join(temp, "backup.json");
@@ -256,7 +250,7 @@ try {
     await click("Reconnect " + name);
     await visible(status);
     console.log("PASS B14 S3 rejected reconnect left objects intact and retry succeeded");
-    const raw = JSON.stringify(await worker.evaluate(() => chrome.storage.local.get(null)));
+    const raw = JSON.stringify(await panel.evaluate(() => chrome.storage.local.get(null)));
     for (const text of [raw, JSON.stringify([...objects, ...secondary])])
       for (const secret of ["synthetic-test-token", "synthetic-test-secret", "demo-login", "synthetic-password", "demo.test", pass, ...contacts.markers, ...markers])
         assert(!text.includes(secret));
@@ -305,7 +299,7 @@ try {
     };
     panel.on("request", track);
     const assertEmpty = async () => {
-      assert.deepEqual(await worker.evaluate(async () =>
+      assert.deepEqual(await panel.evaluate(async () =>
         Object.keys(await chrome.storage.local.get(["jwk", "githubPrimaryV1", "pendingCreds"]))), []);
       assert.deepEqual(writes, []);
     };

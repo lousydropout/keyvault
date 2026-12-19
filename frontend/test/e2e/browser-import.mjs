@@ -1,37 +1,32 @@
 import { expandLogin } from "./login-card.mjs";
 // Synthetic CSV and local vault only. Block external requests.
-import { chromium } from "playwright-core";
+import { extensionProfile } from "./extension-profile.mjs";
 import assert from "node:assert/strict";
-import { resolve, join } from "node:path";
+import { join } from "node:path";
 
-const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
-const ctx = await chromium.launchPersistentContext("", {
-  channel: "chromium", headless: true, executablePath: process.env.KEYVAULT_BROWSER,
-  args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
-});
-ctx.setDefaultTimeout(12000);
+const { ctx, extensionId } = await extensionProfile();
 const errors = [];
 ctx.on("weberror", error => errors.push(error.error().message));
 try {
-  const worker = ctx.serviceWorkers()[0] ?? await ctx.waitForEvent("serviceworker");
   const panel = ctx.pages()[0];
+  await panel.goto("chrome-extension://" + extensionId + "/manifest.json");
   const button = name => panel.getByRole("button", { name, exact: true });
   const click = name => button(name).click();
   const visible = text => panel.getByText(text, { exact: true }).first().waitFor();
-  const queue = () => worker.evaluate(() => chrome.storage.local.get("pendingCreds"));
+  const queue = () => panel.evaluate(() => chrome.storage.local.get("pendingCreds"));
   async function snapshot(name) {
     assert(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (process.env.PANEL_SCREENSHOTS) await panel.screenshot({
       path: join(process.env.PANEL_SCREENSHOTS, name + ".png"), fullPage: true, animations: "disabled",
     });
   }
-  await worker.evaluate(() => chrome.storage.local.set({ step: "3", pendingCreds: JSON.stringify([{
+  await panel.evaluate(() => chrome.storage.local.set({ step: "3", pendingCreds: JSON.stringify([{
     type: 0, version: 1, isDeleted: false, timestamp: 1234, id: 123,
     url: "https://mail.example.test", username: "alex", password: "old-test-password", description: "Existing note",
     otp: { type: "totp", digits: 6, algorithm: "SHA1", period: 30, secret: "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" },
   }]) }));
   await panel.setViewportSize({ width: 320, height: 760 });
-  await panel.goto("chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html");
+  await panel.goto("chrome-extension://" + extensionId + "/side_panel/index.html");
   const pass = "synthetic vault test passphrase";
   await panel.getByRole("checkbox").check();
   await panel.locator("[name=password]").fill(pass);
@@ -97,7 +92,7 @@ try {
   assert.deepEqual(await queue(), before);
   // Reserve all but 128 bytes in the temporary profile. A failed encrypted
   // write must leave the previous queue intact and the review retryable.
-  await worker.evaluate(async () => {
+  await panel.evaluate(async () => {
     const store = chrome.storage.local;
     const remaining = store.QUOTA_BYTES - await store.getBytesInUse(null);
     await store.set({ quotaProbe: "x".repeat(remaining - 128 - "quotaProbe".length - 2) });
@@ -107,7 +102,7 @@ try {
     await panel.getByText(/Check available browser storage/).waitFor();
     assert.deepEqual(await queue(), before);
   } finally {
-    await worker.evaluate(() => chrome.storage.local.remove("quotaProbe"));
+    await panel.evaluate(() => chrome.storage.local.remove("quotaProbe"));
   }
   await click("Confirm import");
   await visible("Import complete");
@@ -126,11 +121,11 @@ try {
   await action.selectOption({label: "Update saved login"});
   await click("Review changes");
   // Simulate a concurrent removal after reviewing one update and one new login.
-  await worker.evaluate(data => chrome.storage.local.set(data), before);
+  await panel.evaluate(data => chrome.storage.local.set(data), before);
   await click("Confirm import");
   await panel.getByText(/Your vault changed/).waitFor();
   assert.deepEqual(await queue(), before);
-  await worker.evaluate(data => chrome.storage.local.set(data), after);
+  await panel.evaluate(data => chrome.storage.local.set(data), after);
   await click("Cancel import");
   console.log("PASS stale conflict stopped the entire batch");
   // Both panels review the same login. The second panel commits first.
