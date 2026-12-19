@@ -60,7 +60,12 @@ it("stops before comparing logins when a pending file read finishes after unmoun
   const pending = new Promise<ArrayBuffer>(resolve => { finish = resolve; });
   const file = { size: 90, arrayBuffer: () => pending };
   fireEvent.change(screen.getByLabelText("Browser password CSV"), { target: { files: [file] } });
-  await screen.findByText("Reading…");
+  await waitFor(() => expect(button("Choose CSV")).toHaveAttribute("aria-disabled", "true"));
+  expect(button("Choose CSV")).toHaveTextContent("Reading…");
+  expect(screen.getAllByRole("status").some(status => status.textContent === "Reading…")).toBe(true);
+  const reopen = vi.spyOn(screen.getByLabelText("Browser password CSV"), "click");
+  click("Choose CSV");
+  expect(reopen).not.toHaveBeenCalled();
   view.unmount();
   expect(read).not.toHaveBeenCalled();
   const csv = new TextEncoder().encode("url,username,password\nhttps://example.test,alice,late");

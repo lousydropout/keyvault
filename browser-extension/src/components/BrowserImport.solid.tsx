@@ -1,7 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { mountSolid } from "./mountSolid";
-import { revealError } from "./panelFocus";
 import { createActor } from "xstate";
 import { createActorSnapshot } from "./solidActor";
 import { browserImportMachine } from "@/machines/browserImport.machine";
@@ -40,7 +39,7 @@ function Destination(props: Pick<ImportProps, "github">) {
   </div>;
 }
 
-function ImportAction(props: { busy: boolean; error?: string; onClick: () => void; children: string }) {
+function ImportAction(props: { busy: boolean; error?: string; onClick: () => void; label: string; progress: string }) {
   let button!: HTMLButtonElement;
   let scrollAtStart: number;
   // Measure after the previous error disappears. Removing it at the bottom
@@ -49,12 +48,20 @@ function ImportAction(props: { busy: boolean; error?: string; onClick: () => voi
     if (pending) scrollAtStart = window.scrollY;
   });
   return <>
-    <button ref={node => { button = node; }} class={primary} disabled={props.busy} onClick={props.onClick}
-      aria-describedby={props.error ? "import-error" : undefined}>{props.children}</button>
-    {props.error && <p id="import-error" role="alert" class="scroll-mb-2" ref={message => {
-      // Don't undo a scroll while the file was being read or saved.
-      if (window.scrollY === scrollAtStart) revealError(message, () => button);
-    }}>{props.error}</p>}
+    {/* Moving focus or changing its accessible name can interrupt the error.
+        Keep the action stable and report progress separately. */}
+    <button ref={node => { button = node; }} class={primary} aria-label={props.label}
+      aria-disabled={props.busy ? "true" : undefined}
+      onClick={() => { if (!props.busy) props.onClick(); }}
+      aria-details={props.error ? "import-error" : undefined}>{props.busy ? props.progress : props.label}</button>
+    <span role="status" class="sr-only">{props.busy ? props.progress : ""}</span>
+    {/* The alert speaks the error. Changing the focused button's description
+        as well can make Orca read it twice. */}
+    {props.error && <p id="import-error" role="alert" class="scroll-mb-2" ref={message => queueMicrotask(() => {
+      if (!message.isConnected || !document.hasFocus() || window.scrollY !== scrollAtStart) return;
+      if (document.activeElement === document.body) button.focus({ preventScroll: true });
+      if (document.activeElement === button) message.scrollIntoView?.({ block: "nearest" });
+    })}>{props.error}</p>}
   </>;
 }
 
@@ -97,9 +104,7 @@ function Choose(props: { load: (file: File) => void; busy: boolean; error?: stri
         event.currentTarget.value = "";
         if (file) props.load(file);
       }} />
-    <ImportAction busy={props.busy} error={props.error} onClick={() => input.click()}>
-      {props.busy ? "Reading…" : "Choose CSV"}
-    </ImportAction>
+    <ImportAction busy={props.busy} error={props.error} onClick={() => input.click()} label="Choose CSV" progress="Reading…" />
     <p class="hint text-center">UTF-8 CSV · Up to 4 MiB and 10,000 logins</p>
   </>;
 }
@@ -359,9 +364,7 @@ export function Wizard(props: ImportProps) {
       {counts => <>
         <Summary counts={counts()} />
         <Destination github={props.github} />
-        <ImportAction busy={busy()} error={state().context.error} onClick={save}>
-          {busy() ? "Saving…" : "Confirm import"}
-        </ImportAction>
+        <ImportAction busy={busy()} error={state().context.error} onClick={save} label="Confirm import" progress="Saving…" />
         <button class={secondary} disabled={busy()} onClick={() => send({ type: "BACK" })}>Back to preview</button>
       </>}
     </Show>
