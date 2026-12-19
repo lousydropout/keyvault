@@ -312,11 +312,15 @@ try {
     await panel.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await card.getByText(issue(Math.floor(time / 30000)), { exact: true }).waitFor();
   };
-  await clock(59999);
-  await clock(60000);
+  // Keep the correction inside the unlocked session. A jump back to 1970
+  // predates the unlock and deliberately locks the vault.
+  const boundary = step + 2;
+  await clock(boundary * 30000 - 1);
+  await clock(boundary * 30000);
+  await clock(boundary * 30000 - 1);
+  await clock(boundary * 30000);
   await code.click();
-  assert.equal(await panel.evaluate(() => window.copies.at(-1)), issue(2));
-  await clock(29999);
+  assert.equal(await panel.evaluate(() => window.copies.at(-1)), issue(boundary));
   console.log("PASS E05 TOTP display and simulated copy at rollover and backward clock correction");
   await click("Settings");
   await click("Import and export");

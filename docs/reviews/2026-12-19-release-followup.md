@@ -428,3 +428,9 @@ From the root, `bun run test:browser-extension`, `bun run test:extension-hooks` 
 - `node frontend/test/e2e/hotp-panels.mjs` issued one code across simultaneous requests and preserved the next counter on lock.
 
 The [Chrome and Brave walkthrough](0.7.0-ux.md) records the separate UX build and includes screenshots and recordings. Repeat affected checks after integration. This trial used an unsigned build and no live provider accounts.
+
+## E05 rollover after integration
+
+The Linux build from `a7f7194` produced ZIP SHA-256 `57bd00f8172aee317d51251a8498195e6c94e51e307a6a54993ec1bdeff6676e` using the clean archive procedure above. In Chrome, the original otp-transfer.mjs timed out waiting for the first TOTP after moving the clock back to January 1970. That timestamp predates the unlock and invalidates a timed session. The test now moves to the next full 30-second window, checks the code immediately before and at its end, then crosses the boundary backward and forward before checking the copied code. No extension code changed.
+
+Using KEYVAULT_DIST set to the extracted ZIP and the [browser settings](0.7.0-authentication.md), rerun `node frontend/test/e2e/otp-transfer.mjs`. Chrome, Brave and Chromium passed the revised rollover, simulated copy, QR transfer and lock cleanup checks on isolated profiles.
