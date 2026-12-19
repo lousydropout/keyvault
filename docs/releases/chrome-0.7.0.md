@@ -73,7 +73,7 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 - [x] [Verify forward and reverse keyboard order in docked setup](../reviews/2026-12-19-release-followup.md#docked-panel-keyboard-order) in Google Chrome and Brave.
 - [ ] Walk every browser journey in Chrome and Brave. Include narrow panels, zoom, keyboard navigation, screen readers, focus, contrast, loading, empty states, permission failures and interrupted operations.
 - [x] [Check collapsed Settings and Sync sections](../reviews/2026-12-19-release-followup.md#settings-and-backup-warnings), active storage labels, backup status and logout safeguards. Verify that warnings remain discoverable and that [backup results](../guide/keyvault-user-guide.md#verify-backups-in-the-extension) explain what to do next.
-- [ ] Fix findings and repeat the walkthrough. Capture release screenshots and short demonstrations with synthetic data. Record remaining limitations.
+- [ ] Fix findings and repeat the walkthrough. Capture release screenshots and [short demonstrations](../reviews/2026-12-19-demos/backup-checks.mp4) with synthetic data. Record remaining limitations.
 
 ## 5. Review the landing site, publish evidence and complete the guide
 
