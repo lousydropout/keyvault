@@ -372,19 +372,32 @@ A file export captures the counter at the time you export. After generating more
 
 ### Import records
 
-To recover an encrypted Keyvault export, open the vault with its matching key. Open **Settings**, expand **Import and export** in the development build, then choose **Import encrypted JSON** and select the dated export. Check the imported and skipped counts. Existing website and username pairs are skipped. Use **Vault → All sites** to verify your records.
+To recover an encrypted Keyvault export, open the vault with its matching key. Open **Settings**, expand **Import and export** in the development build, then choose **Import encrypted JSON** and select the dated export. Choosing the file starts the import immediately. Cancel the file picker if unsure. Check the imported and skipped counts. Existing website and username pairs are skipped. Use **Vault → All sites** to verify your records.
+
+If import fails, reopen the correct vault and check that the file is the encrypted login export. The vault key file, connections file and mobile archive serve different purposes. Never rename a rejected JSON file to CSV.
+
+### Exchange logins with the mobile preview
+
+Use **Settings → Backups & transfers** on the phone. The file picker locks the mobile vault. Unlock again to continue. These transfers are snapshots. Keep the vault key separate from the encrypted records and remove temporary copies after checking the destination.
+
+- **Browser to phone.** In the extension, use **Settings → Import and export → Export encrypted JSON** and separately **Settings → Vault backup → Download vault backup**. On the phone choose **Import from extension**, select the encrypted login file first and its matching key second. Review the accounts before importing.
+- **Phone to browser.** Choose **Export for extension** and select the destination browser’s vault key. Save the encrypted JSON. In that browser use **Settings → Import and export → Import encrypted JSON**. Check the counts and open a transferred login. Existing accounts can be skipped. Compare changed passwords manually.
+
+Check linked sites, field mappings and the latest HOTP counter before relying on the copy. The mobile preview preserves authenticator and passkey data for use in the extension. For app-only logins, multiline fields, favorites and Android links, keep a separate [mobile backup](../../mobile/README.md#backups-and-transfers).
 
 ### Export passwords for another manager
 
-In **Settings → Import and export**, expand **Export unencrypted CSV**. Confirm only on a trusted device. Anyone who can read the CSV can read the passwords and notes. Import it directly into the destination password manager. Avoid opening it in a spreadsheet, which may interpret saved text as formulas. Verify a login and remove the plaintext copies. Keep an encrypted backup separately for sign-in methods and data the CSV omits.
+In **Settings → Import and export**, expand **Export unencrypted CSV**. Choose **Download CSV**, then **Confirm download** only on a trusted device. Choose **Cancel export** to stop before downloading. Anyone who can read the CSV can read the passwords and notes. Import it directly into the destination password manager. Avoid opening it in a spreadsheet, which may interpret saved text as formulas. Verify a login and remove the plaintext copies. Keep an encrypted backup separately for sign-in methods and data the CSV omits.
 
 ### Import passwords from Chrome or Brave
 
-The **updated 0.7.0 source build** includes a three-step wizard for GitHub and wallet vaults. Older versions with **Import CSV or encrypted JSON** can save records immediately when you choose a file. Back up the vault before importing.
+The **updated 0.7.0 source build** includes a three-step wizard for GitHub, S3 and wallet vaults. Older versions with **Import CSV or encrypted JSON** can save records immediately when you choose a file. Back up the vault before importing.
 
 1. Open **Settings → Import and export → Import from Chrome or Brave**. Check the destination. Select the browser and copy its settings address into a new tab. Use [Chrome](https://support.google.com/chrome/answer/13068232?hl=en) at `chrome://password-manager/settings` or [Brave](https://support.brave.app/hc/en-us/articles/360018185951-How-do-I-use-the-built-in-password-manager) at `brave://password-manager/settings`. Under **Export passwords**, select **Download file**. Keep the file outside cloud sync.
 2. Return to Keyvault and select **Choose CSV**. Review the four groups below. Search by site or username. Use the eye icon to compare masked details privately. **Cancel import** discards the preview.
-3. Choose **Review changes**. Check the counts and destination. **Back to preview** lets you change your choices. **Confirm import** saves the batch locally. Connected GitHub vaults then sync encrypted edits. Wallet publication requires your approval.
+3. Choose **Review changes**. Check the counts and destination. **Back to preview** lets you change your choices. **Confirm import** saves the batch locally. Connected GitHub and S3 vaults then sync encrypted edits. Wallet publication requires your approval.
+
+If **Your vault changed** appears, select the CSV again and review the latest matches before confirming. Check the saved accounts and **Sync** before removing the original logins.
 
 ![The import preview shows a password conflict with both passwords hidden](images/browser-import-preview.png)
 

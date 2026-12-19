@@ -127,7 +127,7 @@ export function Transfers({
         />
       </View>
       <Text style={s.body}>
-        In extension Settings, use “Export as Encrypted JSON” and “Download vault backup”. Keep the key
+        In extension Settings, use “Export encrypted JSON” and “Download vault backup”. Keep the key
         private and separate from the encrypted passwords. Authenticator keys and passkeys are included
         in encrypted transfers. Use them in Chrome.
       </Text>
