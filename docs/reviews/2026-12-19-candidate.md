@@ -2,9 +2,16 @@
 
 ## Replacement build f09d390
 
-**Unsigned · Hold submission.** [Source](https://github.com/lousydropout/keyvault/commit/f09d390) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50549562517) · [Security](https://github.com/lousydropout/keyvault/actions/runs/50549562444)
+**Signed and verified locally · Hold submission.** [Source](https://github.com/lousydropout/keyvault/commit/f09d390) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50549562517) · [Security](https://github.com/lousydropout/keyvault/actions/runs/50549562444)
 
-The replacement includes HOTP target spacing, an intact Deny label and stacked login and note deletion actions below 280 CSS pixels. On Linux, a clean Git archive with a fresh frozen Bun install produced ZIP SHA-256 `deeb171fca6a7263621cf162220939bb2a7cae943acf7edd78b318218245d0d5`. The extracted directory matched the build output except for the intentionally excluded favicon.ico and vite.svg. The manifest and packaged icons matched f9aafa5 byte for byte. Hosted comparison and signing are pending.
+The replacement includes HOTP target spacing, an intact Deny label and stacked login and note deletion actions below 280 CSS pixels. On Linux, a clean Git archive with a fresh frozen Bun install produced ZIP SHA-256 `deeb171fca6a7263621cf162220939bb2a7cae943acf7edd78b318218245d0d5`. The extracted directory matched the build output except for the intentionally excluded favicon.ico and vite.svg. The manifest and packaged icons matched f9aafa5 byte for byte. All seven CI suites and security checks passed. The [hosted Chromium digest](https://github.com/lousydropout/keyvault/actions/runs/50549562517/job/155975369846) matched before local signing. Chrome packed the clean extraction with the existing upload key. The signed CRX SHA-256 is `9990787b43fedc11b9409a71e966f896564644dc770df412be0f307fe807201b`. Both signatures, signed IDs, matching public keys and 23 files verified again after copying. The prior package is under superseded-f9aafa5.
+
+From the repository root with Python 3, cryptography and a trusted local 0.5.0 CRX, run the [verifier](../../scripts/verify-chrome-release.py).
+
+```sh
+p=browser-extension/packages/keyvault-chrome
+python3 scripts/verify-chrome-release.py "$p-0.5.0.crx" "$p-0.7.0.crx" "$p-0.7.0.zip" deeb171fca6a7263621cf162220939bb2a7cae943acf7edd78b318218245d0d5
+```
 
 A second clean archive of f09d390 with a fresh frozen install and `TZ=Pacific/Auckland bun run package:chrome` in browser-extension produced the same ZIP byte for byte. All 23 extracted files matched the first build.
 
