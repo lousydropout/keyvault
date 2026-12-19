@@ -9,7 +9,7 @@ Keyvault stores passwords in an encrypted vault on your phone. Choose a login to
 ## Start here
 
 1. **Prepare your phone.** Set a screen lock. On Android 11 or later, open the preview APK from a trusted build and tap **Install**. On iOS 15.1 or later, you need a signed build with the AutoFill extension. See [Build and install](../README.md#build-and-install) in `mobile/README.md`.
-2. **Create your vault.** Open Keyvault, tap **Create vault** and follow the device prompt. Anyone who can unlock this phone can open the vault. There is no separate mobile master password.
+2. **Create your vault.** Open Keyvault, tap **Create vault** and follow the device prompt. Anyone who can unlock this phone can open the vault. There is no separate mobile master password. If you cancel authentication, return to Keyvault and retry the device prompt.
 3. **Choose how to start.** On the **Your first login** screen, tap **Add a login** to try the example below. If you already use the extension, tap **Import passwords** for transfer options.
 
 <img src="locked.png" width="216" alt="Keyvault lock screen with the Unlock Keyvault button" />
@@ -46,7 +46,7 @@ Open **Generator**. Set **Length** from 12 to 64 and choose lowercase letters, u
 - **Find** a website, username, note or linked app with **Search logins**. Tap **All** to leave Favorites. The sort icon switches between alphabetical and most recently updated.
 - **Edit** a login by tapping its name. Tap the eye to show or hide the password. After editing, tap **Save changes**.
 - **Copy** a password with the two overlapping squares beside the entry. Prefer Autofill when available because the clipboard contains readable text.
-- **Delete** a saved copy with **Delete login** and confirm **Delete**. The account, other devices and previous backups stay unchanged.
+- **Delete** a saved copy with **Delete login** and confirm **Delete**. Tap **Cancel** to keep the login. The account, other devices and previous backups stay unchanged.
 
 > **Save before switching apps.** Keyvault locks when it goes into the background or after two minutes without touch input. Locking discards unsaved changes. To lock immediately, use the padlock or **Settings → Lock now**.
 
@@ -123,7 +123,7 @@ Mobile changes stay on the phone until you export them. Make a new encrypted bac
 
 1. Create or unlock the destination vault. Go to **Settings → Backups & transfers → Restore a backup**.
 2. Choose the encrypted mobile file. Enter the full **Mobile recovery code**, tap **Unlock and review** and authenticate.
-3. On **Review import**, check the account names and counts. Tap **Import logins** to add the new entries. Existing entries stay unchanged.
+3. On **Review import**, check the accounts, duplicates and conflicts. Go back to cancel before saving. **Import logins** is disabled when there are no new entries. Otherwise tap it and look for **Import saved**. Existing entries stay unchanged.
 4. Lock and reopen the destination vault. Check a known test login, its password, notes and favorite status. Verify Android app links before using them.
 
 ### Before you retire the old phone
@@ -138,8 +138,8 @@ Each transfer is a one-time copy. Later changes stay on the device where you mak
 
 ### From the extension to your phone
 
-1. Unlock the updated browser extension. In **Settings**, select **Export encrypted JSON**. This creates a dated file ending in `.encrypted.json`. Avoid the unencrypted CSV option.
-2. Select **Download vault backup** for that same vault. The key is named `keyvault_backup.json` or, for an older vault, `encryption_key.json`. Transfer each file to the phone separately using a private method.
+1. Unlock the updated browser extension. In 0.7.0, choose **Settings → Import and export → Export encrypted JSON**. This creates a dated file ending in `.encrypted.json`. Avoid the unencrypted CSV option.
+2. Select **Settings → Vault backup → Download vault backup** for that same vault and confirm the download. The key is named `keyvault_backup.json` or, for an older vault, `encryption_key.json`. Transfer each file to the phone separately using a private method.
 3. On your phone, open **Settings → Backups & transfers → Import from extension**. Select the **encrypted export first**.
 4. Tap **Choose vault key** and select the matching key file. Authenticate, review the list and tap **Import logins**. Check a known entry in **Vault**.
 
@@ -147,14 +147,14 @@ Each transfer is a one-time copy. Later changes stay on the device where you mak
 
 1. Obtain the key file for the **destination** extension vault. On the phone, tap **Settings → Backups & transfers → Export for extension**.
 2. Choose that key file, authenticate and save the encrypted JSON. Give it a distinct name, such as `for-browser.json`.
-3. Transfer the encrypted JSON to your computer. Unlock the destination extension, open **Settings → Import CSV or encrypted JSON** and choose that file. Check the imported and skipped counts, then verify the new accounts.
+3. Transfer the encrypted JSON to your computer. Unlock the destination extension, open **Settings → Import and export → Import encrypted JSON** in 0.7.0 and choose that file. Selection starts the import immediately. Check the imported and skipped counts, then verify the new accounts.
 4. Remove temporary transfer copies, especially the unencrypted key on the phone. Keep your protected original recovery materials.
 
 ### What carries over
 
 Browser transfers include web addresses, usernames, passwords and notes.
 
-Encrypted transfers with Chrome 0.5.0 preserve authenticator setup keys, HOTP counters and passkeys, including logins without passwords. The mobile preview stores these for backup only. It does not connect to your GitHub vault. Use Chrome to generate codes or sign in with passkeys. A backup is a snapshot. Check the latest HOTP counter before using a restored login. Favorites and Android links stay in the mobile backup. An app-only login or any field with a line break blocks the whole phone-to-browser export. Keep your entries intact and use a mobile backup in that case.
+Encrypted transfers with the Chrome 0.7.0 candidate preserve linked sites, extra sign-in field mappings, authenticator setup keys, HOTP counters and passkeys, including logins without passwords. The mobile preview stores these for backup only. It does not sync with GitHub or S3. Use Chrome to generate codes or sign in with passkeys. A backup is a snapshot. Check the latest HOTP counter before using a restored login. Favorites and Android links stay in the mobile backup. An app-only login or any field with a line break blocks the whole phone-to-browser export. Keep your entries intact and use a mobile backup in that case.
 
 ## Troubleshoot common problems
 
