@@ -31,7 +31,7 @@ Each ID identifies a user outcome. The last column points to the closest test su
 
 ## Choose or reconnect storage
 
-[GitHub](keyvault-user-guide.md#connect-a-private-repository) · [S3 and Drive](keyvault-user-guide.md#use-s3-or-google-drive) · [Sync](keyvault-user-guide.md#sync-between-browsers)
+[GitHub](keyvault-user-guide.md#connect-a-private-repository) · [S3](keyvault-user-guide.md#use-s3) · [Sync](keyvault-user-guide.md#sync-between-browsers)
 
 | ID | Goal and route | Expected result and alternate path | Test |
 |---|---|---|---|
@@ -40,7 +40,7 @@ Each ID identifies a user outcome. The last column points to the closest test su
 | B03 | Connect with a repository token and create a vault | Require key download, verify destination and stop on existing history or missing permissions | github-vault |
 | B04 | Use a build with optional GitHub device sign-in | Confirm account, handle denial and expired codes. Stock build offers token setup | github-device + manual live sign-in |
 | B05 | Create S3 primary with bucket URL, region and access keys | Verify conditional writes and read-back. Test a temporary session, denied access and wrong region | cloud-storage + live S3 |
-| B06 | Create Drive primary using browser sign-in or a temporary token | Bind to the correct account. Cancel, renew or reconnect without overwriting a vault | cloud-storage + manual live Drive |
+| B06 | Deferred beyond 0.7.0 | Drive setup requires a new authorization experience. Existing remote copies remain untouched. | Out of scope |
 | B07 | Save online, offline and after a restart | Local pending changes survive failure. Reconnect, sync and verify on a second browser | github-vault |
 | B08 | Run Sync now while automatic sync is active | Avoid duplicate commits. Handle a lost reply by checking remote history before retry | github-independent, UI/githubStorage |
 | B09 | Edit different logins on two browsers | Preserve both edits after both profiles refresh | github-independent |
@@ -58,7 +58,7 @@ Each ID identifies a user outcome. The last column points to the closest test su
 | ID | Goal and route | Expected result and alternate path | Test |
 |---|---|---|---|
 | C01 | Save or re-download the vault key | Require confirmation and keep the file separate from records. Cancelling saves nothing | github-vault |
-| C02 | Add S3, Drive or both as backups | Keep primary unchanged. Require synced history and a distinct destination | cloud-storage |
+| C02 | Add one or more S3 destinations as backups | Keep primary unchanged. Require synced history and a distinct destination | cloud-storage |
 | C03 | One backup fails while another succeeds | Identify the stale copy, retry just that copy, verify matching revisions | cloud-storage |
 | C04 | Remove a backup | Stop future uploads while retaining remote files and the remaining destinations | cloud-storage |
 | C05 | Download a checkpoint for each destination | Verify the correct destination and revision on restore. Try a wrong or newer receipt | UI/backupHealth, cloud-storage |
@@ -69,7 +69,7 @@ Each ID identifies a user outcome. The last column points to the closest test su
 | C10 | Import connections into an existing vault | Preview, discard or approve. Require explicit primary switch. Wrong key, unavailable provider or denied permission leaves settings intact | UI/connectionFiles |
 | C11 | Restore from connections on a fresh profile | Select both files, review destinations, verify history, restore primary and check backup roles | cloud-storage |
 | C12 | Restore GitHub after logout or on a new machine | Create local protection, choose Restore, supply provider access and original key. Check with receipt and explicit opt-out | github-vault |
-| C13 | Restore S3 or Drive primary from a clean browser | Use original key, destination credentials and checkpoint. Validate login, notes, icons and contacts where present | cloud-storage + manual live Drive |
+| C13 | Restore S3 primary from a clean browser | Use original key, destination credentials and checkpoint. Validate login, notes, icons and contacts where present | cloud-storage + manual live S3 |
 | C14 | Recover from each backup with GitHub unavailable | Read only the selected provider, confirm the recovered password, leave all histories unchanged | cloud-storage |
 | C15 | Recover with missing key, wrong file, tampering or no network | Stop before saving provider settings. Preserve any working profile and retrieve the original files | github-vault, UI/connectionFiles |
 | C16 | Restore after browser or machine loss | Test each supported provider and account from a second physical device. Compare recent changes before retiring the first device | cloud-storage + manual second device |
@@ -143,7 +143,7 @@ Each ID identifies a user outcome. The last column points to the closest test su
 | G08 | Race edit and deletion with unrelated changes | Test older and newer edits and deletions in both orders. Preserve other IDs and edits still pending | wallet-race |
 | G09 | Set up optional server sync on two browsers | Confirm endpoint, enable, verify pending changes and disable. No wallet submission occurs | automatic-sync |
 | G10 | Reconnect after server outage or conflicting changes | Verify pinned service and revision ancestry. Pause or retry safely on failure | UI/automaticSync + manual hosted service |
-| G11 | Move wallet history to a cloud primary | Verify saved and pending logins, keep the old chain history and stop wallet publication for this profile | github-vault + manual S3 and Drive |
+| G11 | Move wallet history to a cloud primary | Verify saved and pending logins, keep the old chain history and stop wallet publication for this profile | github-vault + manual S3 |
 
 ## Existing messaging features
 

@@ -1,6 +1,6 @@
 # Keyvault Password Manager privacy policy
 
-Chrome extension · Updated December 18, 2026
+Chrome extension · Updated December 19, 2026
 
 ## Which version do you use?
 
@@ -12,9 +12,9 @@ The extension keeps your wallet address, vault key and pending changes in browse
 
 The extension queries blockchain providers with your public address and communicates with the wallet site for publication. Published encrypted entries, addresses and transaction details are public and may be permanent. Network services receive connection information such as your IP address. The message tool looks up public keys and handles message text on your device. Removing the extension clears its local copy but leaves downloads, clipboard contents and public records in place. [Back up the key and encrypted logins](https://www.blockchainkeyvault.com/docs#files) before removing the extension.
 
-## Chrome extension 0.5.0 preview
+## Chrome extension 0.5.0 and 0.7.0 preview
 
-The following sections describe the preview build.
+Development features below refer to 0.7.0. This version adds S3-compatible storage, encrypted notes and icons, browser imports, additional sign-in fields and backup checks. Drive sync from experimental builds is disabled. Existing local connections may retain encrypted settings until removed. No Drive requests are made by 0.7.0.
 
 Keyvault helps you store, fill, sync and recover sign-in credentials. You choose where your encrypted vault goes. You can use a private GitHub repository without a wallet. Blockchain storage and a separate sync server are optional.
 
@@ -22,11 +22,11 @@ Keyvault helps you store, fill, sync and recover sign-in credentials. You choose
 
 Chrome gives Keyvault its own [extension storage area](https://developer.chrome.com/docs/extensions/reference/api/storage). Keyvault restricts local storage access to trusted Chrome extension contexts and encrypts saved credentials separately. While unlocked, the panel can read decrypted records. Access to the browser profile can grant access to the vault, especially with remembered unlock or no passphrase. [Read how a login moves through the extension](docs/papers/technical-paper.md#from-the-side-panel-to-a-sign-in-form).
 
-**Sync connections in the development build.** You can export your cloud connections together to a separate encrypted file for another device. This can include a GitHub token, S3 endpoint and keys, Google Drive account identifier, manually entered Drive token, provider roles and history checkpoints. Browser-managed Google authorization requires sign-in on the receiving device. The login exports and vault key file omit sync credentials. Keep the files separate. Anyone with the matching vault key and connections file can use those credentials. Received drafts are encrypted locally until applied, discarded or cleared on logout. When you approve verification, Keyvault contacts the listed providers to check access and history. Successful verification enables normal sync. Discarding a draft or deleting a download does not revoke provider credentials.
+**Sync connections in the development build.** You can export your cloud connections together to a separate encrypted file for another device. This can include a GitHub token, S3 endpoint and keys, provider roles and history checkpoints. The login exports and vault key file omit sync credentials. Keep the files separate. Anyone with the matching vault key and connections file can use those credentials. Received drafts are encrypted locally until applied, discarded or cleared on logout. When you approve verification, Keyvault contacts the listed providers to check access and history. Successful verification enables normal sync. Discarding a draft or deleting a download does not revoke provider credentials.
 
 **Backup verification in the development build.** Sync → Verify backups reads your configured cloud storage. With additional backups, the unlocked panel checks for changes after sync. You can opt into scheduled full reads. These requests are visible to each storage provider and may incur charges. The browser encrypts the schedule, verification times and latest summary, including destination identifiers, revision numbers, status and item counts, in local vault storage. Recovery rehearsal opens the two files you select locally and tests access to the configured destinations.
 
-**OpenPGP contacts in the development build.** Keyvault encrypts contact labels, public certificates, fingerprints and trust decisions locally. GitHub, S3 and Drive vaults sync these records encrypted. Wallet contacts stay local. Your own message keypair is part of vault sync. Publishing your public key on a chain reveals the certificate and its alias. Contact searches and message processing run locally. The extension does not save a chat history. Copying text places it on the system clipboard. The service you paste it into receives what you paste.
+**OpenPGP contacts in the development build.** Keyvault encrypts contact labels, public certificates, fingerprints and trust decisions locally. GitHub and S3 vaults sync these records encrypted. Wallet contacts stay local. Your own message keypair is part of vault sync. Publishing your public key on a chain reveals the certificate and its alias. Contact searches and message processing run locally. The extension does not save a chat history. Copying text places it on the system clipboard. The service you paste it into receives what you paste.
 
 **Secure notes and icons in cloud vaults.** Titles, note text, custom PNGs and their site associations are encrypted with the local vault and sent encrypted to the selected cloud primary and backup destinations. A thumbnail comes from a PNG you select or from Chromium’s favicon cache with optional `favicon` permission. Keyvault looks up the HTTPS site when you choose a favicon or, if you enable automatic capture, when you save a new login for the active site. A local cache lookup may include the active page path if the browser grants access. Keyvault excludes query strings and fragments from this lookup and never sends a request to a website or an icon service to retrieve icons. You can hide icons and turn off automatic capture in **Settings → Site icons**. Changes can reveal timing and approximate sizes. Prior encrypted records can remain after deletion.
 
@@ -56,18 +56,17 @@ Chrome gives Keyvault its own [extension storage area](https://developer.chrome.
 
 Network services receive connection information such as your IP address, request times and transfer sizes. Their operators may keep access logs under their own retention policies. Opening external links also connects your browser to the linked site.
 
-### S3 and Google Drive in the development build
+### S3 in the development build
 
-When you connect one of these providers, Keyvault requests access to its HTTPS host. The extension declares optional HTTPS host access because users can supply their own S3 endpoint. It requests the selected host during setup or reconnection. The browser may retain granted permissions after logout.
+When you connect a bucket, Keyvault requests access to its HTTPS host. The extension declares optional HTTPS host access because users can supply their own S3 endpoint. It requests the selected host during setup or reconnection. The browser may retain granted permissions after logout.
 
 The extension protects connection details in the local vault. It uploads encrypted history and an encrypted file list directly to the chosen provider. It checks for updates after edits and every minute while the panel is open and unlocked. Providers can see storage identifiers, object names, sizes, access patterns and timing. Earlier revisions, unused uploads and deleted records can remain in storage. Moving changes this profile’s primary destination and leaves the previous copy in place.
 
-Under **Sync → Additional backups**, you can also opt in to sending a copy of the verified encrypted history to S3, Drive or both. This browser sends changes after primary sync and when you request a backup. Each provider sees its own uploads and metadata. Backup settings, access credentials and status stay in the protected browser profile. Removing a destination stops future backups from this profile and forgets its saved access. Existing remote copies remain.
+Under **Sync → Additional backups**, you can also opt in to sending a copy of the verified encrypted history to one or more S3 destinations. This browser sends changes after primary sync and when you request a backup. Each provider sees its own uploads and metadata. Backup settings, access credentials and status stay in the protected browser profile. Removing a destination stops future backups from this profile and forgets its saved access. Existing remote copies remain.
 
 - **S3-compatible service.** The endpoint receives a signed request with the access key ID, bucket path, time, signature and temporary session token when applicable. The secret access key is used locally for signing. Setup writes a small compatibility test object. Use a trusted host and private bucket.
-- **Google Drive.** The extension uses the Drive app data scope. It sends an OAuth bearer token to Google, reads the account permission ID to check the connected account, and lists, reads and creates files in hidden app storage. A stable vault-derived name and revision numbers identify manifests. Chrome manages authorization when built with Google sign-in. A manually supplied token is protected with the local vault. See [Google’s privacy policy](https://policies.google.com/privacy).
 
-Disconnecting removes the saved connection credentials from Keyvault. Revoke access separately with the provider. Log out to clear local vault data. To remove remote copies, manage bucket versions or Drive’s hidden app data with the provider after verifying an independent backup.
+Disconnecting removes the saved connection credentials from Keyvault. Revoke access separately with the provider. Log out to clear local vault data. To remove remote copies, manage bucket versions with the provider after verifying an independent backup.
 
 ### Private GitHub repository
 

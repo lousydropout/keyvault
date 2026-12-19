@@ -1,6 +1,13 @@
 # Keyvault 0.7.0 release checklist
 
-**Feature freeze · Release on hold.** Prioritize untested variants in the highest-risk journeys, reproduce failures and fix them. Work down the priorities below. Start automated checks early and repeat them against the final candidate.
+**Draft package prepared · Publication on hold.** Review the [candidate evidence and hashes](../reviews/2026-12-19-candidate.md). Open items below track broader publication checks. Do not assume a passing suite covers every variant.
+
+## Prepare a store draft
+
+1. Use the existing item `mgdcnfdccekpbegddnhalbibogjohfoo`. In `browser-extension/packages`, run `sha256sum -c keyvault-chrome-0.7.0.sha256` and compare with the recorded hashes. Upload **keyvault-chrome-0.7.0.crx** using the registered upload key signature. Keep the matching ZIP for unpacked installs.
+2. Confirm version 0.7.0. Use the [description](chrome-store-0.7.0.txt), [screenshots and promo tiles](chrome-store-0.7.0/) and the [public policy](https://github.com/lousydropout/keyvault/blob/main/PRIVACY.md). Check permission changes and review the public data disclosures and certifications before submission.
+3. In a fresh profile choose passphrase protection, save the recovery code and choose a private test repository or S3 bucket. Save a fictional login, verify sync and test a restore in another profile. Never send reviewers a personal vault, key or token.
+4. For upgrades from 0.5.0, follow the [GitHub migration steps](../guide/keyvault-user-guide.md#upgrade-github-storage) before syncing. For experimental Drive profiles, first move to a supported destination in the previous build and test recovery. No Drive authorization is available in this candidate.
 
 ## Evidence so far
 
@@ -23,14 +30,14 @@
 See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#december-19-protection-checks) for development results and manual checks still needed.
 
 - [ ] **A01–A12, D01–D12, F01–F04.** Test upgrade, lock, timeout, restart, recovery-code rotation and logout across panels. Interrupt fill, copy, import and export by locking or navigating. Verify destination checks for subdomains, linked sites, one-time fills and extra fields. Check for unintended disclosure in previews, logs, clipboard and storage.
-- [ ] Run `bun run test:protection` and `bun run test:credential-memory`. Inspect which decrypted records the unlocked panel retains. Compare observed behavior with the [credential security explanation](../papers/white-paper.md#who-can-read-a-saved-password).
+- [x] Run `bun run test:protection` and `bun run test:credential-memory`. Inspect which decrypted records the unlocked panel retains. Compare observed behavior with the [credential security explanation](../papers/white-paper.md#who-can-read-a-saved-password).
 - [ ] **E01–E12, H01–H07.** Test OTP import and export, HOTP counter continuity, passkey registration and approval, browser fallback and cancellation. Verify trust withdrawal, edited ciphertext, origin restrictions and message size limits. Keep decrypted messages and key availability out of web pages.
 - [ ] Review the packaged manifest, actual permission prompts, denial and revocation in Chrome and Brave. Confirm no native messaging access. Reconcile the [permission disclosures](#chrome-store-permission-disclosures), threat model, key handling and privacy policy with the observed network requests.
-- [ ] Run dependency checks and triage findings. Review dependency changes, CodeQL results and secret scanning alerts. Document remediation or the rationale for any accepted residual risk.
+- [x] Run dependency checks and triage findings. Review dependency changes, CodeQL results and secret scanning alerts. Document remediation or the rationale for any accepted residual risk.
 
 ## 3. Prove sync, backup and recovery on the candidate
 
-- [ ] **B01–B15, C01–C16.** Prioritize the missing live Google Drive rehearsal with a dedicated account. Repeat GitHub and S3 using isolated resources, real access grants and the packaged extension. Test each primary, supported backup combinations and recovery from each copy while the original primary is unavailable.
+- [ ] **B01–B15, C01–C16.** Live GitHub reads and S3 primary and backup restores passed. Complete direct GitHub token and write checks for GitHub and S3 using isolated resources, real access grants and the packaged extension. Test each primary, supported backup combinations and recovery from each copy while the original primary is unavailable.
 - [ ] Start with empty profiles and repeat on a second device. Restore using the original key and checkpoints, then the key and encrypted connections file. Confirm the intended primary and backups, compare actual records and verify read-only recovery causes no remote writes.
 - [ ] **D13–D15, E01–E12, F05, H01–H07.** Compare passwords, mappings, OTP settings and counters, passkeys, notes, icons, contacts and message keys wherever supported. Check edits, deletion, older clients and migration. Verify wallet-only exclusions and mobile file compatibility.
 - [ ] Exercise outages, expired tokens, interrupted and concurrent writes, missing objects, wrong keys, tampering and rollback. Verify unaffected destinations keep working. Check that a retry converges without duplicates and a quick check preserves an unresolved deep-check warning.
@@ -53,15 +60,25 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 **Hold publication** for unresolved credential disclosure, unauthorized actions, silent data loss, failed recovery, a blocked or untested critical journey, failing required checks or a mismatch between tested and submitted packages. Record lower-risk exceptions with their impact, workaround and follow-up.
 
 - [ ] Build from a clean commit, repeat the final internal audit and required tests, and review the evidence above. If a fix changes the package, regenerate the digest and rerun affected checks.
-- [ ] Confirm version, source commit, ZIP and SHA-256 digest. Prepare build provenance and verification instructions. Obtain release approval before tagging or submitting.
-- [ ] Tag the approved commit, attach the tested ZIP, digest and provenance attestation, and submit that same ZIP to the Chrome Web Store. Verify the public install and upgrade paths before changing the website's release label.
+- [x] Confirm version, source commit, ZIP and SHA-256 digest. Prepare build provenance and verification instructions. Obtain release approval before tagging or submitting.
+- [ ] Tag the approved commit, attach the tested ZIP, digest and provenance attestation, and submit the verified CRX with identical contents to the Chrome Web Store. Verify the public install and upgrade paths before changing the website's release label.
 
 ## After 0.7.0
+
+- Revisit Google Drive authorization and renewal before restoring Drive support.
 
 - Build an interactive guide from the flow IDs. Route by goal, installed version, storage and available recovery files. Show the next action, expected result and recovery branch. Keep choices local and accept no secrets or uploads.
 - Revisit [Shamir recovery and further OpenPGP work](../plans/openpgp-and-recovery.md), including discovery and new key exchange features. Keep field-level merging, revision restore UI and the separate CLI branch outside this release.
 
 ## Chrome store permission disclosures
+
+**Single purpose** — Keyvault manages sign-in credentials. Users save, fill and recover passwords, passkeys and one-time codes in an encrypted vault using storage they choose.
+
+- **storage** keeps encrypted vault records, protected connection details, preferences and session unlock state in this browser.
+- **sidePanel** displays the vault alongside the active tab for choosing a login, reviewing requests and managing backups.
+- **idle** is optional. When screen-lock protection is enabled, Keyvault locks the vault when Chrome reports the locked state. It does not record idle or active history.
+- **Host permissions** cover GitHub API requests for private repository sync and optional access to the specific HTTPS host of a user-selected S3 bucket. Bundled top-frame scripts on permitted HTTPS sites match the current origin, inspect sign-in fields, fill chosen credentials, handle passkey requests and relay encrypted wallet updates on the wallet site. The extension does not record browsing history. Users can restrict site access in Chrome.
+- **Remote code** — The extension bundles its executable code. Storage services provide data.
 
 - **favicon** is optional. Keyvault reads a site icon from Chrome’s cache when a user chooses a favicon, or when they save a new login for the active HTTPS site after opting in. The image and site mapping sync in the encrypted cloud vault. No request goes to the site or a third-party favicon service.
 - **activeTab** gives Keyvault temporary access when the user invokes the extension on a tab. It lets the vault check the current HTTPS address when a page predates an extension reload and the normal content script cannot answer. It may also use the current page path locally to find a cached favicon for that site when the user has authorized icon capture.

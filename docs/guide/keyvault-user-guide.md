@@ -1,8 +1,8 @@
 # Keyvault user guide
 
-Chrome extension **0.5.0 preview** · [Download the ZIP](https://github.com/lousydropout/keyvault/releases/download/v0.5.0/keyvault-chrome-0.5.0.zip) · [PDF](../../output/pdf/keyvault-user-guide.pdf)
+Chrome extension **0.7.0 preview** · [Previous 0.5.0 ZIP](https://github.com/lousydropout/keyvault/releases/download/v0.5.0/keyvault-chrome-0.5.0.zip) · [PDF](../../output/pdf/keyvault-user-guide.pdf)
 
-> **Using the 0.6.1 source build?** This guide also covers automatic passkey prompts and the [GitHub storage upgrade](#upgrade-github-storage). The 0.5.0 ZIP uses the earlier storage format.
+> **Using the 0.7.0 source build?** This guide also covers automatic passkey prompts and the [GitHub storage upgrade](#upgrade-github-storage). The 0.5.0 ZIP uses the earlier storage format.
 
 > **Settings in the development build.** Browser protection appears first. Expand **Passkeys** for approval options, **Wallet and storage** for chains and GitHub backups, **Import and export** for transfers and login files, or **Vault backup** for the separate key file. Use Enter or Space to open or close a section. Expand **Log out** to review what clearing the local vault would remove. **Lock vault** keeps your data here.
 >
@@ -10,7 +10,7 @@ Chrome extension **0.5.0 preview** · [Download the ZIP](https://github.com/lous
 
 > **Check your version.** For 0.2.0, use the [wallet guide](https://www.blockchainkeyvault.com/docs). Before upgrading, [save the key and encrypted export](https://www.blockchainkeyvault.com/docs#files) separately. Keep your original installation.
 
-[Setup](#set-up-your-vault) · [GitHub](#connect-a-private-repository) · [S3 and Drive](#use-s3-or-google-drive) · [Logins](#save-and-fill-logins) · [Codes](#add-an-authenticator) · [Passkeys](#use-a-passkey) · [Backups](#back-up-your-passwords) · [Sync](#sync-between-browsers) · [Logout](#lock-or-log-out) · [Restore](#restore-access) · [Blockchain](#publish-to-a-blockchain)
+[Setup](#set-up-your-vault) · [GitHub](#connect-a-private-repository) · [S3](#use-s3) · [Logins](#save-and-fill-logins) · [Codes](#add-an-authenticator) · [Passkeys](#use-a-passkey) · [Backups](#back-up-your-passwords) · [Sync](#sync-between-browsers) · [Logout](#lock-or-log-out) · [Restore](#restore-access) · [Blockchain](#publish-to-a-blockchain)
 
 ## Find the right starting point
 
@@ -37,7 +37,7 @@ Open **Extensions → Keyvault Password Manager**. Check the version beside the 
 
 ### Choose your next step
 
-In the development build, you can also [use a private bucket or Google Drive](#use-s3-or-google-drive). For a fresh GitHub vault, choose **Use GitHub → New vault**. If your vault is already on GitHub, choose **Use GitHub → Restore** and follow [Restore access](#restore-access). For a wallet, see [Publish to a blockchain](#publish-to-a-blockchain).
+In the development build, you can also [use a private bucket](#use-s3). For a fresh GitHub vault, choose **Use GitHub → New vault**. If your vault is already on GitHub, choose **Use GitHub → Restore** and follow [Restore access](#restore-access). For a wallet, see [Publish to a blockchain](#publish-to-a-blockchain).
 
 > **Upgrading from 0.2.0?** Save the key and an encrypted export first if possible. Keep the existing installation. After protecting the browser, check **Vault → All sites** (**All** in older versions). Existing logins and GitHub settings stay in place. Avoid downgrading encrypted storage.
 
@@ -62,13 +62,13 @@ Create the repository before requesting a token. GitHub can only limit the token
 
 > **No new tab?** Choose **Copy link**, open a new tab and paste the address. Or go to GitHub **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**.
 
-## Use S3 or Google Drive
+## Use S3
 
-These options are in the development extension. The 0.5.0 ZIP does not include them. They need no wallet or Keyvault account.
+S3-compatible storage is available in 0.7.0. You can use it without a wallet or Keyvault account.
 
-1. Protect this browser, then select **Use S3 or Google Drive**. Pick the provider and **Create**. To recover an existing vault, use **Restore** instead.
+1. Protect this browser, then select **Use S3**. Choose **Create**. To recover an existing vault, use **Restore** instead.
 2. Select **Download vault backup**. Check that you have the file and store it separately from the remote data. This file contains the private vault key. It cannot recreate missing records.
-3. Follow the provider steps below. Allow the storage host when the browser asks. Once connected, open **Sync** and check for **Verified on S3** or **Verified on Google Drive**.
+3. Follow the provider steps below. Allow the storage host when the browser asks. Once connected, open **Sync** and check for **Verified on S3**.
 4. Add a test login, let it sync and choose **Sync → Restore on another device → Download checkpoint**. Save that small file independently. Test restore in a fresh browser profile before relying on the new location.
 
 ### S3-compatible storage
@@ -80,47 +80,29 @@ These options are in the development extension. The 0.5.0 ZIP does not include t
 
 The service must support Signature V4, strong ETags and [conditional writes](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html). Before the first vault upload, Keyvault writes a small test object under `checks/` and expects HTTP 412 on conflicting writes. For a 403 on this check, verify that the key can both read and write test objects. AWS requires both permissions to evaluate `If-Match`. Keep `manifest.enc` and the entire `objects/` directory together. Deleting older batches can break restore.
 
-### Google Drive
-
-Keyvault uses [Drive app data](https://developers.google.com/workspace/drive/api/guides/appdata). These files do not appear in My Drive. Keep access to the same Google account and OAuth project. A different app may see an empty folder even under the same account.
-
-**With Chrome sign-in**, choose **Create Google Drive vault** and approve access to app data. Chrome handles renewal while authorized. A maintainer can enable this path by enabling the Drive API in Google Cloud, configuring the consent screen and creating a [Chrome Extension OAuth client](https://developer.chrome.com/docs/extensions/how-to/integrate/oauth) for the installed extension ID. From `browser-extension/`, run `KEYVAULT_GOOGLE_CLIENT_ID=<client-id> bun run build` with the placeholder replaced by the public ID. Do not bundle a client secret.
-
-**With a temporary access token**, use your own Google Cloud project with the Drive API enabled. Configure the consent screen, add yourself as a test user if needed, create a Desktop OAuth client and download the client JSON privately. One way to request only the app data scope is the [Google Cloud CLI](https://docs.cloud.google.com/sdk/gcloud/reference/auth/application-default/login). Use a separate CLI configuration so you keep existing application credentials intact.
-
-```sh
-(
-  export CLOUDSDK_CONFIG="$(mktemp -d)"
-  gcloud auth application-default login --client-id-file=/path/to/client.json \
-    --scopes=https://www.googleapis.com/auth/drive.appdata &&
-  gcloud auth application-default print-access-token
-  printf 'Temporary credential directory %s\n' "$CLOUDSDK_CONFIG"
-)
-```
-
-Keep the terminal private. Paste only the access token into **Drive access token**. Protect or remove the temporary directory afterwards because it can contain refresh credentials. Do not paste a client file, refresh token or Google password. When the access token expires, repeat authorization with the same project and account.
-
-Drive saves each revision as a new file. A [reserved file ID](https://developers.google.com/workspace/drive/api/guides/create-file#use_a_pre-generated_id_to_upload_files) prevents two writers from publishing the same next revision. Initialize on one device, then restore everywhere else. Duplicate initial revisions stop sync. Drive multipart uploads are limited here to 5 MiB per file.
+**Moving from a Drive preview?** Before upgrading, use the earlier build to sync and verify another copy, save your key and export the vault. Drive sync and restore are unavailable in 0.7.0. Removing a backup connection leaves remote files in place. Keep your original profile until a second profile can restore.
 
 ### Add backups without changing primary storage
 
 **Sync** opens with your primary storage expanded. You can see backup status even while the other sections are collapsed. Green means up to date, gray means off, blue indicates a check in progress and amber flags pending changes or a problem. Read the status text for details.
 
-For example, keep GitHub as the place where devices exchange changes and store extra encrypted copies on S3 and Google Drive.
+For example, keep GitHub as the place where devices exchange changes and store extra encrypted copies on separate S3 destinations.
 
-1. Open **Sync**, check that the primary has finished syncing, then expand **Additional backups**. **Move to S3 or Google Drive** switches the primary, so leave that button alone for this setup.
-2. Choose **Add S3 backup**. Enter a separate bucket or prefix and credentials as described above. Select **Save and back up**. Repeat with **Add Google Drive backup**. You can use either or both.
+1. Open **Sync**, check that the primary has finished syncing, then expand **Additional backups**. **Move to S3** switches the primary, so leave that button alone for this setup.
+2. Choose **Add S3 backup**. Enter a separate bucket or prefix and credentials as described above. Select **Save and back up**. For another backup, repeat with a different bucket or prefix.
 3. Check each destination’s revision and time. **Up to date** means the copy matches the last verified primary history. Pending local edits and unresolved conflicts wait for successful primary sync. This browser sends new revisions while the panel is open and unlocked. Each copy includes encrypted history, including deletions.
 4. For each destination, open **Manage backup → Download backup checkpoint** after syncing important changes. Keep the latest checkpoint for each location and your original vault key file outside the remote storage. The key works across these copies. A checkpoint is specific to its location.
-5. Test a restore in a fresh browser profile. Choose **Use S3 or Google Drive → provider → Restore**, then supply your key file, the matching checkpoint and storage access. The restored copy becomes that profile’s primary. Pause other writers before continuing there so the histories stay together.
+5. Test a restore in a fresh browser profile. Choose **Use S3 → Restore**, then supply your key file, the matching checkpoint and storage access. The restored copy becomes that profile’s primary. Pause other writers before continuing there so the histories stay together.
 
 **If a backup fails**, the primary and other destinations continue independently. Automatic retries follow successful primary sync. **Back up now** verifies the remote batches and retries from the last confirmed primary state. For expired credentials choose **Manage backup → Update access**. If the remote history went backwards or contains different or newer changes, Keyvault stops that backup. Check the remote copy separately before choosing a fresh destination.
 
-**Manage backup → Remove backup → Stop backing up** forgets the destination and access in this browser. Existing remote files remain. Backup settings are local to the profile. After logout or restore, connect the destinations again. Use a single browser for initial setup, especially for Drive. Backups add redundancy and share the same vault key. Protect that key separately.
+**Manage backup → Remove backup → Stop backing up** forgets the destination and access in this browser. Existing remote files remain. Backup settings are local to the profile. After logout or restore, connect the destinations again. Use a single browser for initial setup. Backups add redundancy and share the same vault key. Protect that key separately.
 
 ### Verify backups in the extension
 
-In the development build, unlock a GitHub, S3 or Google Drive vault and open **Sync → Verify backups**. Choose a check and click **Run**. Keep the panel open until the report appears.
+In the development build, unlock a GitHub or S3 vault and open **Sync → Verify backups**. Choose a check and click **Run**. Keep the panel open until the report appears.
+
+![Deep backup check with two synthetic S3 destinations](images/verification.png)
 
 The first column of numbers is your primary. Each remaining column is a backup, in the order shown under **Additional backups**. Compare the revision and item counts across each row. A zero means no items of that type. A dash means Keyvault could not verify the value. Open **Last verified by location** for the destination and the dates of previous checks.
 
@@ -128,7 +110,7 @@ The first column of numbers is your primary. Each remaining column is a backup, 
 | --- | --- |
 | Quick check | Reads the current indexes and checks ordered history against previously verified revisions. It reuses unchanged authenticated batches, so a missing remote object can go undetected. |
 | Deep verification | Downloads and validates the remote histories with your unlocked vault key, including numbered originals even when grouped checkpoints are available. |
-| Recovery rehearsal | Uses the original key file from **Settings → Vault backup** and the encrypted file from **Settings → Import and export → Export sync connections**. Both must cover the current vault and destinations. The extension rebuilds each remote history in memory using the supplied files, checks their checkpoints and compares with the current vault. Browser-managed Drive access still requires the authorized Google account. |
+| Recovery rehearsal | Uses the original key file from **Settings → Vault backup** and the encrypted file from **Settings → Import and export → Export sync connections**. Both must cover the current vault and destinations. The extension rebuilds each remote history in memory using the supplied files, checks their checkpoints and compares with the current vault. |
 
 **All backups match** requires at least one backup, the same ordered history on each destination and no pending local revisions. The comparison covers historical edits and deletions. The inventory counts current passwords, passkeys, authenticators, secure notes, contacts and site icons. Matching counts alone cannot establish that the histories match.
 
@@ -142,9 +124,9 @@ Checks read from your storage providers and may incur charges. The extension sav
 
 ### Switch, reconnect or restore
 
-- **Switch** from GitHub or another cloud destination via **Sync → Change primary storage → Move to S3 or Google Drive**. From a wallet, disable automatic server sync and open **Settings → Wallet and storage**. Sync first and stop editing on other devices. Moving copies this browser’s history, including earlier revisions, into a new destination. Wallet-only contacts stay local. The previous primary receives no further writes from this browser unless you explicitly configure it as a backup. Other configured backups continue. Other browsers still use the old location until you restore them from the new one. Download a fresh checkpoint for the new destination.
-- **Reconnect** via **Sync → Disconnect or update access**. Disconnect, enter fresh credentials for the original location, then choose **Reconnect**. Pending edits stay in the browser. Revoke old credentials with the provider. Disconnecting cannot revoke a Google grant.
-- **Restore** in a fresh profile via **Use S3 or Google Drive → provider → Restore**. Choose the original vault key file and the latest checkpoint from this location. If you skip the checkpoint, a valid older history can pass verification. Supply the same storage settings and authorize access. Verify your newest entries before clearing any working installation.
+- **Switch** from GitHub or another cloud destination via **Sync → Change primary storage → Move to S3**. From a wallet, disable automatic server sync and open **Settings → Wallet and storage**. Sync first and stop editing on other devices. Moving copies this browser’s history, including earlier revisions, into a new destination. Wallet-only contacts stay local. The previous primary receives no further writes from this browser unless you explicitly configure it as a backup. Other configured backups continue. Other browsers still use the old location until you restore them from the new one. Download a fresh checkpoint for the new destination.
+- **Reconnect** via **Sync → Disconnect or update access**. Disconnect, enter fresh credentials for the original location, then choose **Reconnect**. Pending edits stay in the browser. Revoke old credentials with the provider.
+- **Restore** in a fresh profile via **Use S3 → Restore**. Choose the original vault key file and the latest checkpoint from this location. If you skip the checkpoint, a valid older history can pass verification. Supply the same storage settings and authorize access. Verify your newest entries before clearing any working installation.
 
 While open and unlocked, the panel syncs after edits and checks every minute. A simultaneous edit to the same record may require a choice. Retry a stale write to load the other device’s changes. Interrupted uploads can leave unused files. Providers may charge for requests and retained versions. Keep independent encrypted exports.
 
@@ -216,13 +198,13 @@ A login can store one authenticator setup key. Keep the website’s recovery cod
 ### Link the site
 
 1. In the website’s security settings, choose the authenticator app option. Keep the setup QR or manual key visible.
-2. Edit the login in **Vault**, or choose **New login**. In the updated 0.6.1 source build, choose **Authenticator → Scan setup QR → Scan tab**. Share only the setup tab and keep one QR visible. You can also use **Camera**, choose a **QR image**, or paste the Base32 setup key or full `otpauth://` link into **Authenticator**. A temporary code will not work as a setup key.
+2. Edit the login in **Vault**, or choose **New login**. In the updated 0.7.0 source build, choose **Authenticator → Scan setup QR → Scan tab**. Share only the setup tab and keep one QR visible. You can also use **Camera**, choose a **QR image**, or paste the Base32 setup key or full `otpauth://` link into **Authenticator**. A temporary code will not work as a setup key.
 3. Check the type and settings. For a code-only entry, clear the generated password. Choose **Update credential** or **Add credential**.
 4. Copy the code from the login card and enter it on the website to finish enrollment.
 
 ### Move from Google Authenticator or Authy
 
-The Chrome and Brave password CSV leaves out authenticators. The following transfer tools are available in the **updated 0.6.1 source build**. Keep your old app and independent recovery codes until you have tested each account.
+The Chrome and Brave password CSV leaves out authenticators. The following transfer tools are available in the **updated 0.7.0 source build**. Keep your old app and independent recovery codes until you have tested each account.
 
 1. On your phone, open [Google Authenticator](https://support.google.com/accounts/answer/1066447). Choose **Transfer accounts → Export accounts**, unlock the app and select accounts. Keep the QR codes private.
 2. In Keyvault, open **Settings → Import and export → Transfer authenticators → Camera**. Allow camera access and hold one QR in view. For multiple codes, select **Camera** again for each remaining code from that export. Keyvault waits for all parts before showing a preview. **Start over** discards an incomplete batch.
@@ -265,7 +247,7 @@ Keyvault can create and use software passkeys on compatible HTTPS pages. You can
 
 ### Register or sign in
 
-1. Open the site’s security or sign-in page. In the 0.6.1 Chrome source build, you can leave the panel closed with **Panel + popup**. Otherwise keep it open and unlocked. In **0.5.0** or **Manual** mode, choose **Vault → This site → Use passkeys on this tab** and wait for **Ready**. In **Automatic** mode you can stay on any dashboard screen.
+1. Open the site’s security or sign-in page. In the 0.7.0 Chrome source build, you can leave the panel closed with **Panel + popup**. Otherwise keep it open and unlocked. In **0.5.0** or **Manual** mode, choose **Vault → This site → Use passkeys on this tab** and wait for **Ready**. In **Automatic** mode you can stay on any dashboard screen.
 2. On the website, choose the option to add a passkey or sign in with one. Verify the site, passkey domain and account shown by Keyvault.
 3. To register, select a matching login or **New login**. To sign in, select the saved account.
 4. Enter your local passphrase only in the Keyvault panel or its approval window if asked. Choose **Save passkey** or **Sign in**. Wait for site confirmation. If verification is required and you have no passphrase, add one in Settings or choose **Use browser instead**.
@@ -282,7 +264,7 @@ Choose the website’s passkey button next (for example, **Authenticate** on Web
 
 ### Use a passkey with the panel closed
 
-In the **0.6.1 Chrome source build**, **Settings → Passkeys** defaults to **Automatic** with **Panel + popup**. If you see **Panel only**, turn on **Show passkey requests when the panel is closed** to allow the popup again. Keyvault remembers your choice. After reloading the extension, refresh any sign-in tab you already had open.
+In the **0.7.0 Chrome source build**, **Settings → Passkeys** defaults to **Automatic** with **Panel + popup**. If you see **Panel only**, turn on **Show passkey requests when the panel is closed** to allow the popup again. Keyvault remembers your choice. After reloading the extension, refresh any sign-in tab you already had open.
 
 Close the panel and click the website’s passkey button. A small Keyvault window opens for supported requests made within five seconds of your interaction. Check the site before unlocking. A fresh unlock counts as verification for this request. If Keyvault remembered your session, a site that requires verification still needs your passphrase. You always confirm the action separately.
 
@@ -300,7 +282,7 @@ For an existing device-bound passkey, add another passkey on the site.
 
 ## Secure notes and site icons
 
-**Development build with GitHub, S3 or Google Drive as primary storage.** Update every device before adding notes or icons. Earlier clients may reject these new records during sync. Wallet-only vaults do not offer these features.
+**Development build with GitHub or S3 as primary storage.** Update every device before adding notes or icons. Earlier clients may reject these new records during sync. Wallet-only vaults do not offer these features.
 
 - **Tools → Secure notes → New note** saves a title and plain text separately from logins. Search by title and open a note to read, edit or delete it. Save before navigating away. Locking clears the form. A note can list your primary and backup destinations. Keep independent recovery instructions and keys outside this vault.
 
@@ -325,7 +307,7 @@ Both features use encrypted cloud history, including configured backup copies. L
 3. Enter a message and select **Sign and encrypt**. Copy the encrypted block into your mail or chat app. Only the recipient can open this copy. To read a reply, open the sender’s entry, choose **Decrypt**, paste the signed encrypted block and select **Decrypt and check signature**.
 4. If you stop trusting the key, select **Remove trust**. This keeps the contact and blocks sending. A signature can still match a usable key without proving the sender’s identity. Verify again before resuming. Removing trust cannot recall earlier messages or revoke someone else’s key.
 
-**What survives logout?** GitHub, S3 and Drive sync include the encrypted address book and message keys. Wait for verified sync on each browser after changing trust. Offline devices still have the old decision. With wallet storage, contacts exist only in that browser and disappear on logout. They do not transfer when you switch to GitHub. Save public certificates separately and verify them again. The login export omits contacts and message keys.
+**What survives logout?** GitHub and S3 sync include the encrypted address book and message keys. Wait for verified sync on each browser after changing trust. Offline devices still have the old decision. With wallet storage, contacts exist only in that browser and disappear on logout. They do not transfer when you switch to GitHub. Save public certificates separately and verify them again. The login export omits contacts and message keys.
 
 ### Exchange messages using a wallet address
 
@@ -350,7 +332,7 @@ Keep the key and the records separately. A new browser needs the original key fi
 
 In the development build, expand **Settings → Vault backup**. Choose **Download vault backup**. Save **keyvault_backup.json** or the older **encryption_key.json** in protected storage outside the vault repository. This file contains unencrypted key material. Anyone with it and the encrypted records can read the vault.
 
-**Updated 0.6.1 source build.** Enter this browser’s local passphrase and select **Confirm download** each time you download an existing key. This includes the logout dialog, moving to GitHub and resuming wallet setup. The first download during new key creation stays available immediately. **Cancel export** stops the request.
+**Updated 0.7.0 source build.** Enter this browser’s local passphrase and select **Confirm download** each time you download an existing key. This includes the logout dialog, moving to GitHub and resuming wallet setup. The first download during new key creation stays available immediately. **Cancel export** stops the request.
 
 If you chose **No passphrase**, read the warning and select **Confirm download** on a trusted device. Anyone who can open your profile can do this. The same rules apply to **Export unencrypted CSV → Download CSV**.
 
@@ -374,7 +356,7 @@ In **Settings → Import and export**, expand **Export unencrypted CSV**. Confir
 
 ### Import passwords from Chrome or Brave
 
-The **updated 0.6.1 source build** includes a three-step wizard for GitHub and wallet vaults. Older versions with **Import CSV or encrypted JSON** can save records immediately when you choose a file. Back up the vault before importing.
+The **updated 0.7.0 source build** includes a three-step wizard for GitHub and wallet vaults. Older versions with **Import CSV or encrypted JSON** can save records immediately when you choose a file. Back up the vault before importing.
 
 1. Open **Settings → Import and export → Import from Chrome or Brave**. Check the destination. Select the browser and copy its settings address into a new tab. Use [Chrome](https://support.google.com/chrome/answer/13068232?hl=en) at `chrome://password-manager/settings` or [Brave](https://support.brave.app/hc/en-us/articles/360018185951-How-do-I-use-the-built-in-password-manager) at `brave://password-manager/settings`. Under **Export passwords**, select **Download file**. Keep the file outside cloud sync.
 2. Return to Keyvault and select **Choose CSV**. Review the four groups below. Search by site or username. Use the eye icon to compare masked details privately. **Cancel import** discards the preview.
@@ -403,7 +385,7 @@ GitHub vaults save locally first. Keyvault syncs after edits and checks for chan
 
 ### Upgrade GitHub storage
 
-**The first sync in 0.6.1 automatically upgrades an existing GitHub vault.** This happens when the panel opens with the vault unlocked and GitHub connected, including after a restore. No new edit or manual approval is needed. New vaults already use numbered files. Wallet publication and manual GitHub backups stay unchanged.
+**The first sync in 0.7.0 automatically upgrades an existing GitHub vault.** This happens when the panel opens with the vault unlocked and GitHub connected, including after a restore. No new edit or manual approval is needed. New vaults already use numbered files. Wallet publication and manual GitHub backups stay unchanged.
 
 1. Before switching versions, let every browser finish syncing. Save **Settings → Download vault backup** and **Export encrypted JSON** separately. Keep any browser with unsent edits intact.
 2. Update every browser that uses the repository. Older versions cannot sync or restore the upgraded vault. If another browser already upgraded it, update this browser in place to preserve local edits.
@@ -412,7 +394,7 @@ GitHub vaults save locally first. Keyvault syncs after edits and checks for chan
 
 The upgrade replaces `keyvault-v1.json` on the default branch with a signed, encrypted index called `keyvault.json` and numbered files such as `keyvault-entries/1.enc`. Each sync adds the latest edits, including deletions. After five small batches, you’ll see `1.enc` through `5.enc` alongside `1-5.group.enc`. The group is a checkpoint that speeds up restore. If it disappears or fails verification, Keyvault checks the original files and rebuilds the checkpoint on sync. If an original is missing or has changed, sync stops to protect the history. Earlier encrypted versions remain in Git history. Leave the names and contents intact. For a new browser use **Use GitHub → Restore** with your original vault key.
 
-**Coming from 0.6.0?** Update all browsers to 0.6.1. If an earlier group replaced its numbered files, the next sync restores them from the verified group. A vault that only contains numbered files needs no conversion. Version 0.6.0 cannot read a group alongside its originals.
+**Coming from 0.6.0?** Update all browsers to 0.7.0. If an earlier group replaced its numbered files, the next sync restores them from the verified group. A vault that only contains numbered files needs no conversion. Version 0.6.0 cannot read a group alongside its originals.
 
 **Using a wallet too?** GitHub sync and wallet publication are separate modes. A GitHub vault uses the same encrypted batch encoding as the wallet, but syncing it does not publish records to a blockchain. The GitHub dashboard currently has no wallet publish action.
 
@@ -422,13 +404,13 @@ The upgrade replaces `keyvault-v1.json` on the default branch with a signed, enc
 2. On the second browser, follow [Restore access](#restore-access) once. On later visits, unlock the panel and select **Sync now**.
 3. Check the newest login in **Vault → All sites**. When **Needs review** appears, compare the two versions. Choose **Keep this device** or **Keep GitHub version** for each conflict, then **Resolve and sync**.
 
-**Before you resolve a conflict in the updated 0.6.1 source build**, check the warnings under each version. Choosing a login can remove a passkey or replace an authenticator. Check that you can still sign in before continuing.
+**Before you resolve a conflict in the updated 0.7.0 source build**, check the warnings under each version. Choosing a login can remove a passkey or replace an authenticator. Check that you can still sign in before continuing.
 
 For the same login, HOTP key, algorithm and digit count, either choice keeps the highest next counter in the histories Keyvault verified. Choosing an older edit cannot reset that counter. If the site resets your authenticator, follow its setup instructions and register a fresh key. Two offline browsers can still issue the same code. Generate HOTP codes on one device and sync before switching.
 
 ### Save a GitHub checkpoint
 
-In the updated 0.6.1 source build, open **Sync** and let pending changes finish. After syncing at least one revision, expand **Restore on another device** and select **Download checkpoint**. Keep the newest `keyvault-checkpoint-….json` somewhere you trust outside the repo. Save another after important edits and before logout. This file helps detect a rollback. You still need your vault key and repository access.
+In the updated 0.7.0 source build, open **Sync** and let pending changes finish. After syncing at least one revision, expand **Restore on another device** and select **Download checkpoint**. Keep the newest `keyvault-checkpoint-….json` somewhere you trust outside the repo. Save another after important edits and before logout. This file helps detect a rollback. You still need your vault key and repository access.
 
 ### Replace a token
 
@@ -446,13 +428,13 @@ GitHub can see repository metadata, file sizes and update times. Keep an indepen
 
 ## Move sync connections to another device
 
-Use the updated extension on both devices. The connection file carries the primary, additional backups, saved provider credentials and verified history checkpoints for GitHub, S3-compatible storage and Google Drive. It excludes the vault key, login records, browser protection settings, wallet networks and automatic server sync. **Keep the files separate.** Anyone with the connections file and the matching vault key can use the saved provider credentials.
+Use the updated extension on both devices. The connection file carries the primary, additional backups, saved provider credentials and verified history checkpoints for GitHub and S3-compatible storage. It excludes the vault key, login records, browser protection settings, wallet networks and automatic server sync. **Keep the files separate.** Anyone with the connections file and the matching vault key can use the saved provider credentials.
 
 1. On the source, open **Sync**. Finish any pending edits, check the primary and backups, and reconnect expired credentials.
 2. Choose **Settings → Import and export → Sync connections → Export sync connections**. Check **Included connections** and confirm the download. Transfer `keyvault_connections.encrypted.json` privately. The login JSON, CSV and vault key downloads all omit these connections.
 3. On an **existing profile** using the same cloud vault, open **Settings → Import and export → Import sync connections**. Choose the file. Review the destinations and choose **Verify and apply**.
 4. On a **new profile**, complete local browser protection. Under **Choose your storage**, select **Restore from connections file**. Choose the original vault key file from **Settings → Vault backup** and the separate encrypted connections file. Select **Review connections**, check the destinations, then **Verify and restore**. The extension downloads the encrypted records from primary storage. You need network access.
-5. Allow the requested hosts. If Drive uses browser-managed access, sign in to the same Google account when prompted. Check **Sync** and verify recent logins.
+5. Allow the requested hosts. Check **Sync** and verify recent logins.
 
 Keyvault checks every included destination before saving the group. Existing profiles keep unrelated backups. A switch to a different primary requires explicit approval. If access fails or the histories differ, the existing connections stay in place. Check access and finish syncing on both devices before retrying. To replace an outdated import, discard the pending connections and export again.
 
@@ -466,7 +448,7 @@ Credentials copied to multiple devices expire or lose access together. Refresh t
 
 ### Replace a recovery code
 
-In the updated 0.6.1 source build, open **Settings → Browser protection → Rotate recovery code**. Save the new code separately, check **I saved my recovery code**, enter your current local passphrase and select **Save new recovery code**. Wait for confirmation before discarding the old code. Other open panels lock. Your unlock schedule stays the same.
+In the updated 0.7.0 source build, open **Settings → Browser protection → Rotate recovery code**. Save the new code separately, check **I saved my recovery code**, enter your current local passphrase and select **Save new recovery code**. Wait for confirmation before discarding the old code. Other open panels lock. Your unlock schedule stays the same.
 
 The old code stops working with the updated local data. Rotation cannot revoke previously copied data, exported vault keys or GitHub tokens.
 
@@ -489,7 +471,7 @@ The default locks after five minutes of inactivity or when you close the panel. 
 
 ## Restore access
 
-If you see [Unlock Keyvault](https://github.com/lousydropout/keyvault/blob/main/docs/guide/images/unlock.png), use your local passphrase. If you forgot it, choose **Use recovery code**, enter this browser’s code, and type a new passphrase twice. In the updated 0.6.1 build, save the replacement code and confirm you saved it. Select **Reset passphrase** to restore the five-minute lock. A cleared profile needs a restore instead.
+If you see [Unlock Keyvault](https://github.com/lousydropout/keyvault/blob/main/docs/guide/images/unlock.png), use your local passphrase. If you forgot it, choose **Use recovery code**, enter this browser’s code, and type a new passphrase twice. In the updated 0.7.0 build, save the replacement code and confirm you saved it. Select **Reset passphrase** to restore the five-minute lock. A cleared profile needs a restore instead.
 
 ![Restore from GitHub asks for the original private vault key file](images/restore.png)
 
@@ -499,7 +481,7 @@ If you see [Unlock Keyvault](https://github.com/lousydropout/keyvault/blob/main/
 2. Choose **Use GitHub → Restore**. Paste a valid repository token or [create a replacement](#connect-a-private-repository). Choose **Connect GitHub**.
 3. Check the account, enter the repository name alone and select **Check repository**. For a legacy backup with numbered .enc files only, select the older backup option before checking.
 4. Select the original **keyvault_backup.json** or **encryption_key.json**. If another browser still opens the vault, use **Settings → Download vault backup** there.
-5. In the updated 0.6.1 build, choose your latest **Checkpoint receipt**. If it fails, stop and check the repository, branch and other browser before proceeding. If you never saved one, acknowledge **Restore without a checkpoint**. A valid signature alone cannot establish that you received the latest records.
+5. In the updated 0.7.0 build, choose your latest **Checkpoint receipt**. If it fails, stop and check the repository, branch and other browser before proceeding. If you never saved one, acknowledge **Restore without a checkpoint**. A valid signature alone cannot establish that you received the latest records.
 6. Choose **Restore from GitHub**. For the older numbered-file import use **Import and start sync**. The receipt check is available for signed GitHub vaults. Check recent logins under **Vault → All sites** and verify the status in **Sync**.
 
 ### If the file does not work
@@ -524,7 +506,7 @@ Choose this route for wallet-approved publication of encrypted records. You can 
 
 In **Sync → Manual uploads**, choose **Open** for the target network. Connect the same account on the [wallet site](https://dapp.blockchainkeyvault.com). When you see **Ready for updates**, keep that tab active and choose **Push** in the panel. Review the account, network and fees before approving. Base uses ETH and Astar uses ASTR. Check confirmation before retrying an interrupted transaction.
 
-**Updated 0.6.1 source build.** Chain counts are estimates of what remains to upload. Before requesting approval, Keyvault compares the ordered encrypted entries at the finalized block and the current head. If the network has not finalized recent changes, wait and refresh. If histories disagree or a reset is detected, keep your backup and compare the original wallet and network before continuing. Matching passwords alone cannot establish identical encrypted histories.
+**Updated 0.7.0 source build.** Chain counts are estimates of what remains to upload. Before requesting approval, Keyvault compares the ordered encrypted entries at the finalized block and the current head. If the network has not finalized recent changes, wait and refresh. If histories disagree or a reset is detected, keep your backup and compare the original wallet and network before continuing. Matching passwords alone cannot establish identical encrypted histories.
 
 ### Edit a wallet login on two devices
 
