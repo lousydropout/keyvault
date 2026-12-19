@@ -388,3 +388,9 @@ Ran Orca separately for each browser after simultaneous screen reader launches c
 **Passed on extracted 889eb11.** Run `node frontend/test/e2e/clipboard.mjs` on isolated Linux X11 displays in Chrome, Brave and Chromium. Hold the synthetic login read until the user switches to Settings or locks the vault. Both interruptions left the previous username on the clipboard. After unlocking, a new explicit copy succeeded. Locking after a completed copy left the generated password on the clipboard as described in the user guide. This checks cancellation before a clipboard write begins.
 
 **Fill interruption passed in the same three browsers.** Return to Vault after unlocking. On a synthetic HTTPS password form, hold the login read after field detection and switch to Settings or lock before releasing it. After returning to Vault or unlocking, the form stayed empty and the extension sent zero fill messages. One new click sent exactly one message and populated the expected password. No form was submitted.
+
+### Candidate review reruns
+
+Chrome and Brave passed `github-vault.mjs --contacts` and `--independent` on extracted 889eb11 with simulated GitHub. Both retained trust decisions through restore, rejected tampered imports and kept browser storage empty after logout during a delayed GitHub acknowledgement.
+
+The [KV-06 test](../../contract/test/Validation.ts) referenced by the December 18 remediation was present locally but absent from the candidate commit. The patch was tracked. The candidate CI results therefore exclude these five checks. With the previously untracked test included, `bun run test:contract` passed 42 cases locally, including all five Hardhat dependency resolutions. This changes test coverage only.
