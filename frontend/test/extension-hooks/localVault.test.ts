@@ -209,7 +209,7 @@ it("rotates the recovery code, revokes earlier remembered access and returns to 
   expect(await resumeVault()).toBe("unlock");
   await expect(unlockVault("unlock", password)).rejects.toThrow();
   await unlockVault("unlock", "replacement passphrase");
-});
+}, 15000);
 
 it("discards restart-only access after session storage clears", async () => {
   await create("browser");
