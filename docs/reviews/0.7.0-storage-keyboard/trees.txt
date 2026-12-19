@@ -1,0 +1,99 @@
+Keyvault 0.7.0 / f09d390 / Linux / synthetic GitHub and S3
+Google Chrome 159.0.8154.112 and Brave 159.1.101.66
+Selected nodes from Accessibility.getFullAXTree. Both browsers produced identical
+projections at each stop. Repeated nodes are retained in browser response order.
+Fields are role | name | description | selected state. A dash indicates no text
+or no selected state in this projection. Form values and node IDs are excluded.
+
+[Two S3 backups after retry and deep verification]
+heading | Additional backups | - | -
+heading | Verify backups | - | -
+button | Additional backups | S3 (2) · Up to date | expanded=true
+article | S3 backup | - | -
+article | S3 backup | - | -
+button | Verify backups | All backups match | expanded=true
+region | Verification results | - | -
+button | Back up now | - | -
+button | Back up now | - | -
+table | Vault contents by location | - | -
+DisclosureTriangle | Manage backup | - | expanded=false
+DisclosureTriangle | Manage backup | - | expanded=false
+heading | All backups match | - | -
+rowheader | Revision | - | -
+cell | 3 | - | -
+cell | 3 | - | -
+cell | 3 | - | -
+rowheader | Passwords | - | -
+cell | 1 | - | -
+cell | 1 | - | -
+cell | 1 | - | -
+columnheader | Location | - | -
+columnheader | GitHub Primary | - | -
+columnheader | S3 Backup 1 | - | -
+columnheader | S3 Backup 2 | - | -
+
+[Deep verification waiting for an S3 batch]
+button | Lock vault | - | -
+button | Verifying vault history… | - | disabled=true
+combobox | Check type | - | expanded=false, disabled=true
+combobox | Scheduled deep verification | - | expanded=false, disabled=true
+
+[Second S3 backup batch denied during deep verification]
+button | Additional backups | S3 (2) · Needs attention | expanded=true
+button | Verify backups | Needs attention | expanded=true
+status | - | - | live=polite
+status | - | - | live=polite
+status | - | - | live=polite
+status | - | - | live=polite
+StaticText | Needs attention | - | -
+StaticText | Needs attention | - | -
+StaticText | Needs attention | - | -
+StaticText | Check access and connectivity, then retry. The data may still be intact. | - | -
+StaticText | Needs attention | - | -
+
+[Quick check after the failed deep read]
+button | Additional backups | S3 (2) · Needs attention | expanded=true
+button | Verify backups | Needs attention | expanded=true
+heading | Needs attention | - | -
+StaticText | Full check needed | - | -
+StaticText | The previous full read failed. Run deep verification again. | - | -
+StaticText | Quick check | - | -
+
+[Remove backup, Tab then Escape]
+button | Stop backing up | - | focused=true
+button | Cancel | - | -
+StaticText | Stop updates from this browser and forget its saved access. Files already uploaded stay in place. | - | -
+
+[Old connections file rejected, then Tab]
+alert | - | - | live=assertive
+button | Verify and restore | - | -
+button | Cancel | - | focused=true
+StaticText | GitHub rejected this token. Reconnect with a valid token. | - | -
+button | Vault key file | - | -
+button | Encrypted connections file | - | -
+
+[S3 restore before selecting either file]
+checkbox | Restore without a checkpoint. An older copy could be missing recent changes. | - | -
+button | Vault backup | - | focused=true
+button | Signed checkpoint (optional) | - | -
+button | Restore from S3 | - | disabled=true
+textbox | Bucket URL with optional prefix | Example · https://bucket.s3.us-east-1.amazonaws.com/vault | -
+textbox | Signing region | - | -
+textbox | Access key ID | - | -
+textbox | Secret access key | - | -
+textbox | Session token (temporary keys only) | - | -
+
+[S3 restore paused during batch read, Tab to Lock vault]
+button | Lock vault | - | focused=true
+button | Back | - | disabled=true
+button | Vault backup | - | disabled=true
+button | Signed checkpoint (optional) | - | disabled=true
+button | Checking storage… | - | disabled=true
+textbox | Secret access key | - | disabled=true
+
+[Lock then release the S3 response]
+heading | Unlock Keyvault | - | focused=true
+button | Unlock | - | -
+button | Use recovery code | - | -
+textbox | Passphrase | - | -
+button | Show passphrase | Show passphrase | -
