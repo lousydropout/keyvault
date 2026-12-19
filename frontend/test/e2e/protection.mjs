@@ -467,6 +467,28 @@ try {
   await click("Save protection");
   await btn("Change protection").waitFor();
   assert.equal((await header()).frequency, "screen");
+  // Session grants can survive closing the panel, but never a browser restart.
+  const screenAccess = () => panel.evaluate(async () =>
+    !!(await chrome.storage.session.get("keyvaultScreenUnlock")).keyvaultScreenUnlock);
+  assert(await screenAccess());
+  await context.close();
+  await start();
+  await panel.goto(address);
+  await text("Unlock Keyvault");
+  assert.equal(await screenAccess(), false);
+  const stillGranted = await panel.evaluate(() => chrome.permissions.contains({ permissions: ["idle"] }));
+  await unlock();
+  await settings();
+  // Reloading an unpacked extension via CDP can also drop the optional
+  // permission. In that case unlocking must fall back to idle protection.
+  assert.equal(await screenAccess(), stillGranted);
+  assert.equal((await header()).frequency, stillGranted ? "screen" : "idle");
+  if (!stillGranted) {
+    await text("Passphrase · After 5 minutes of inactivity");
+    await update("screen");
+  }
+  assert(await screenAccess());
+  console.log("PASS A08 restart removed screen access, idle permission", stillGranted ? "retained" : "lost and re-granted");
   // Exercise the real permissions.onRemoved listener and lock every open panel.
   const second = await context.newPage();
   await second.goto(address);
