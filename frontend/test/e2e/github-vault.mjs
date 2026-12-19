@@ -261,7 +261,7 @@ async function checkManualLink(panel, name, kind, blocked, repoName = "keyvault"
   await guide.locator("summary").click();
 }
 
-async function profile(moving = false, fresh = false, directory = "", reopenUrl) {
+async function profile(moving = false, fresh = false, directory = "", reopenUrl, walletState) {
   const { ctx, extensionId } = await extensionProfile(directory, 10500);
   profiles.push(ctx);
   await ctx.addCookies([{ name: "test_session", value: "synthetic-cookie", url: "https://api.github.com/" }]);
@@ -277,7 +277,10 @@ async function profile(moving = false, fresh = false, directory = "", reopenUrl)
       await route.abort();
     }
   });
-  if (moving) {
+  if (walletState) {
+    await panel.goto("chrome-extension://" + extensionId + "/manifest.json");
+    await panel.evaluate(data => chrome.storage.local.set(data), walletState);
+  } else if (moving) {
     await panel.goto("chrome-extension://" + extensionId + "/manifest.json");
     await panel.evaluate(async () => {
       const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, [
@@ -318,7 +321,8 @@ async function profile(moving = false, fresh = false, directory = "", reopenUrl)
   await panel.locator("[name=password]").fill(passphrase);
   await panel.locator("[name=confirm]").fill(passphrase);
   await click("Encrypt local vault");
-  if (moving) {
+  if (walletState) await visible("Credentials");
+  else if (moving) {
     await click("Settings");
     await click("Wallet and storage");
     await click(moving === "s3" ? "Move to S3" : "Move vault to GitHub");
@@ -337,7 +341,7 @@ async function profile(moving = false, fresh = false, directory = "", reopenUrl)
   async function download(file) {
     const wait = panel.waitForEvent("download");
     await click("Download vault backup");
-    if (moving) await confirmExport(panel, passphrase);
+    if (moving || walletState) await confirmExport(panel, passphrase);
     await (await wait).saveAs(file);
   }
   return { panel, click, visible, connect, download, button };
@@ -806,6 +810,16 @@ async function interruptedMigration() {
 }
 
 async function runVaultScenario() {
+  if (process.argv.includes("--wallet-compat")) {
+    const { walletCompatibility } = await import("./wallet-compat.mjs");
+    exists = true;
+    await walletCompatibility({
+      fresh: state => profile(false, true, "", undefined, state), temp, passphrase,
+      githubWrites: () => writes.length, errors, s3: process.argv.includes("--s3-primary"),
+    });
+    assert.deepEqual(errors, []);
+    return;
+  }
   if (process.argv.includes("--s3-primary") && !process.argv.includes("--storage-matrix")) {
     const { s3Profiles, simultaneous } = await import("./s3-profiles.mjs");
     const s3 = await s3Profiles(directory => profile(false, true, directory), backup, temp, otp, errors);
