@@ -2,9 +2,13 @@
 
 ## Integrated build f9aafa5
 
-**Unsigned · Hold submission.** [Source](https://github.com/lousydropout/keyvault/commit/f9aafa5) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50546016839) · [Security](https://github.com/lousydropout/keyvault/actions/runs/50546016964)
+**Signed locally · Hold submission.** [Source](https://github.com/lousydropout/keyvault/commit/f9aafa5) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50546016839) · [Security](https://github.com/lousydropout/keyvault/actions/runs/50546016964)
 
-Local ZIP SHA-256 is `a39dd5cd5e4630e9bbee2a633e372b3826ff55a2987fc536b18deba9d55eca61`. Extract a fresh Git archive on Linux, run `bun install --frozen-lockfile` at its root and `bun run package:chrome` in browser-extension. Compare the ZIP with the hosted result for this commit before signing.
+Local ZIP SHA-256 is `a39dd5cd5e4630e9bbee2a633e372b3826ff55a2987fc536b18deba9d55eca61`. Extract a fresh Git archive on Linux, run `bun install --frozen-lockfile` at its root and `bun run package:chrome` in browser-extension. All seven test jobs and the security workflow passed. The [hosted Chromium job](https://github.com/lousydropout/keyvault/actions/runs/50546016839/job/155964246213) printed the same ZIP digest and repeated packaging in a second time zone before local signing.
+
+Signed CRX SHA-256 is `a58c5dd535669052ed4837c4b83a95a730125137537d47a9ca78648fc07dd91c`. Use the [upload key procedure](../releases/chrome-0.5.0.md#sign-an-update) on an empty directory populated by extracting the verified ZIP. In browser-extension/packages run `sha256sum -c keyvault-chrome-0.7.0.sha256`. Both files passed after copying. The old package is under superseded-f94237b.
+
+Verified both CRX3 RSA signatures over the signed headers and embedded archives. The signing public key matched the 0.5.0 upload. The signed ID matched the first 16 bytes of the public key digest (local CRX ID `fmgialnobknebgkcpikfpjghpognoija`). Keep the existing Store listing `mgdcnfdccekpbegddnhalbibogjohfoo` separate from that local ID. Compared the names and uncompressed bytes of all 23 files with the CI-matched ZIP and rejected duplicate names. Store acceptance and public upgrade remain unverified.
 
 The ZIP matched the separate clean build of `fadcce8` byte for byte. Its extracted files matched the build directory except for the two intentionally omitted development icons. The packaged manifest and extension icons matched `a7f7194`. The UX changes altered runtime files, so the earlier ZIP and any earlier CRX are unsuitable for upload.
 

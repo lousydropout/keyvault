@@ -1,6 +1,6 @@
 # Keyvault 0.7.0 release checklist
 
-**Hold upload.** The [integrated build f9aafa5](../reviews/2026-12-19-candidate.md#integrated-build-f9aafa5) is unsigned. The earlier signed candidate f94237b is superseded. Do not use it for the Store draft.
+**Hold upload.** The [integrated build f9aafa5](../reviews/2026-12-19-candidate.md#integrated-build-f9aafa5) is signed and verified locally. The earlier signed candidate f94237b is superseded. Do not use it for the Store draft.
 
 ## Remaining priorities in release order
 
@@ -98,7 +98,7 @@ The separate **keyvault landing site** session owns site review, recommendations
 **Hold publication** for unresolved credential disclosure, unauthorized actions, silent data loss, failed recovery, a blocked or untested critical journey, failing required checks or a mismatch between tested and submitted packages. Record lower-risk exceptions with their impact, workaround and follow-up.
 
 - [ ] Build from a clean commit, repeat the [authentication matrix](../reviews/0.7.0-authentication.md) on the new package, repeat the [internal review](../reviews/2026-12-19-extension-review.md) and required tests after integration, and review the evidence above. Complete the [final Store copy, screenshot, URL and disclosure checks](../reviews/0.7.0-documentation.md#before-submission). If a fix changes the package, regenerate the digest and rerun affected checks.
-- [ ] Build from a clean Git archive with a fresh `bun install --frozen-lockfile`. Match the ZIP SHA-256 to the public CI result for that commit before signing. Verify the CRX signature and compare all extracted files. Record version, source commit, digests and verification instructions.
+- [x] [Package verification for f9aafa5](../reviews/2026-12-19-candidate.md#integrated-build-f9aafa5). Build from a clean Git archive with a fresh `bun install --frozen-lockfile`. Match the ZIP SHA-256 to the public CI result for that commit before signing. Verify the CRX signature and compare all extracted files. Record version, source commit, digests and verification instructions.
 - [ ] Obtain release approval before tagging or submitting.
 - [ ] Tag the approved commit, attach the tested ZIP, digest and provenance attestation, and submit the verified CRX with identical contents to the Chrome Web Store. Verify the public install and upgrade paths before changing the website's release label.
 
