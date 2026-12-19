@@ -116,6 +116,23 @@ it("offers a separate write only for a lagging backup and distinguishes missing 
   }
 });
 
+it("identifies each retry by the same backup number as the table, status and destination", () => {
+  const lagging = { ...deep.results[1], status: "behind" as const, revision: 70 };
+  const report = { ...deep, results: [deep.results[0], lagging, lagging] };
+  const names = ["demo/vault", "objects.test/first", "objects.test/second"];
+  const retry = vi.fn();
+  renderSolid(() => VerificationResult({ report, names, time: 10, retry }));
+  const buttons = screen.getAllByRole("button", { name: "Back up now" });
+  expect(buttons).toHaveLength(2);
+  buttons.forEach((button, i) => {
+    const label = "S3 Backup " + (i + 1);
+    expect(screen.getByRole("columnheader", { name: label })).toBeVisible();
+    expect(button).toHaveAccessibleDescription(label + " · 3 revisions behind " + names[i + 1]);
+  });
+  fireEvent.click(buttons[1]);
+  expect(retry).toHaveBeenCalledExactlyOnceWith(2);
+});
+
 it("keeps the browser-only check collapsed and requires both recovery exports", async () => {
   const keys = await openVaultKeys(await createVaultBackup());
   const save = vi.fn(async () => {});
