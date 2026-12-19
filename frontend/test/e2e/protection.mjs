@@ -295,11 +295,16 @@ try {
   await text("Allow computer lock detection or choose a different interval.");
   assert.equal(await notice().count(), 0);
   await panel.keyboard.press("Tab");
-  assert(await btn("Cancel").evaluate(button => {
-    const rect = button.getBoundingClientRect();
-    return button === document.activeElement && rect.bottom + 4 <= innerHeight &&
-      rect.top - 4 >= document.querySelector('nav[aria-label="Main"]').getBoundingClientRect().bottom;
-  }), "Tab should expose the entire Cancel focus ring after denial");
+  assert(await btn("Cancel").evaluate(button => button === document.activeElement), "Tab should focus Cancel after denial");
+  for (const name of ["Save protection", "Cancel"]) {
+    assert(await btn(name).evaluate(button => {
+      const rect = button.getBoundingClientRect();
+      const margin = button === document.activeElement ? 4 : 0;
+      const nav = document.querySelector('nav[aria-label="Main"]').getBoundingClientRect();
+      return rect.top - margin >= nav.bottom && rect.bottom + margin <= innerHeight &&
+        rect.left - margin >= 0 && rect.right + margin <= innerWidth;
+    }), name + " and its focus ring should fit after denial");
+  }
   await panel.keyboard.press("Enter");
   await text("Passphrase · Hourly");
   assert.deepEqual(await header(), firstHeader);
@@ -582,6 +587,15 @@ try {
   await enter();
   await click("Remove passphrase");
   await btn("Add passphrase").waitFor();
+  await text("Browser protection updated.");
+  const deviceHeader = await header();
+  await btn("Add passphrase").press("Enter");
+  await frequency().waitFor();
+  assert.equal(await notice().count(), 0, "Previous success overlaps adding a passphrase");
+  await click("Cancel");
+  await btn("Add passphrase").waitFor();
+  assert.deepEqual(await header(), deviceHeader);
+  console.log("PASS A06 re-adding a passphrase clears the previous success and Cancel preserves device protection");
   await panel.reload();
   await btn("Add passphrase").waitFor();
   await click("Vault");
