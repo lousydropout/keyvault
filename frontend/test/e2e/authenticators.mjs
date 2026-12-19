@@ -90,12 +90,21 @@ try {
   await mode.waitFor();
   assert.equal(await mode.inputValue(), "automatic");
   await panel.getByText("Panel only", { exact: true }).waitFor();
+  await panel.setViewportSize({ width: 320, height: 410 });
   await request("create");
   await dialog.getByText(origin, { exact: true }).waitFor();
   await button("Save passkey").waitFor();
   assert.equal(await dialog.evaluate(() => document.activeElement.textContent), "Deny");
+  assert(await dialog.evaluate(el => {
+    const bounds = el.getBoundingClientRect();
+    const site = el.querySelector("#passkey-site").getBoundingClientRect();
+    const deny = document.activeElement.getBoundingClientRect();
+    return site.top >= bounds.top && site.bottom <= deny.top && deny.bottom + 4 <= bounds.bottom &&
+      document.elementFromPoint(deny.x + 8, deny.y + 8) === document.activeElement;
+  }), "Keep the request origin and focused Deny action visible after loading logins");
   await panel.keyboard.press("Escape");
   assert.equal(await result(), "NotAllowedError");
+  await panel.setViewportSize({ width: 390, height: 800 });
   await mode.waitFor();
   await button("Vault").click();
   await panel.getByRole("button", { name: /^All sites \(/ }).click();

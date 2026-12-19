@@ -7,11 +7,13 @@ import { buttonVariants } from "./ui/buttonVariants";
 import type { VariantProps } from "class-variance-authority";
 
 type ButtonProps = VariantProps<typeof buttonVariants> & {
+  ref?: (element: HTMLButtonElement) => void;
   id?: string; "aria-label"?: string; "aria-pressed"?: boolean; class?: string; disabled?: boolean; type?: "button" | "submit";
   onClick?: JSX.EventHandler<HTMLButtonElement, MouseEvent>; children: JSX.Element;
 };
 export function Button(props: ButtonProps) {
   return <button id={props.id} aria-label={props["aria-label"]} aria-pressed={props["aria-pressed"] === undefined ? undefined : props["aria-pressed"] ? "true" : "false"} type={props.type ?? "button"} disabled={props.disabled}
+    ref={node => props.ref?.(node)}
     class={cn(buttonVariants({ variant: props.variant, size: props.size }), props.class)}
     onClick={event => props.onClick?.(event)}>{props.children}</button>;
 }

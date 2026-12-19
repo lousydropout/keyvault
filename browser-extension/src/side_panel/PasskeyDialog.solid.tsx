@@ -49,22 +49,24 @@ export function PasskeyDialog(props: PromptProps) {
     } catch { transition({ type: "FAILED" }); }
   };
   return <dialog ref={node => { dialog = node; }} role="alertdialog" aria-modal="true" aria-labelledby="passkey-title"
-    aria-describedby="passkey-site" class="m-auto w-[calc(100%-2rem)] max-w-sm max-h-[90vh] overflow-y-auto rounded-xl border bg-background text-foreground p-4 space-y-4 shadow-lg backdrop:bg-black/80">
-    <h2 id="passkey-title" class="flex gap-2 items-center text-lg font-semibold">
-      <Icon name="fingerprint" size={21} class="text-violet-300"/>
-      {request.kind === "create" ? "Create a passkey?" : "Sign in with a passkey?"}
-    </h2>
-    <div id="passkey-site" class="rounded-lg bg-card p-3 space-y-1 text-sm text-muted-foreground">
-      <p class="break-all text-foreground font-medium">{request.origin}</p>
-      <p>Passkey for <strong>{request.rpId}</strong></p>
-      {request.kind === "create" && <p>Account · <bdi>{request.username}</bdi></p>}
+    aria-describedby="passkey-site" class="review-dialog">
+    <div class="review-body" tabindex={0} role="region" aria-label="Passkey request details">
+      <h2 id="passkey-title" class="flex gap-2 items-center text-lg font-semibold">
+        <Icon name="fingerprint" size={21} class="text-violet-300"/>
+        {request.kind === "create" ? "Create a passkey?" : "Sign in with a passkey?"}
+      </h2>
+      <div id="passkey-site" class="rounded-lg bg-card p-3 space-y-1 text-sm text-muted-foreground">
+        <p class="break-all text-foreground font-medium">{request.origin}</p>
+        <p>Passkey for <strong>{request.rpId}</strong></p>
+        {request.kind === "create" && <p>Account · <bdi>{request.username}</bdi></p>}
+      </div>
+      <Show when={logins()} fallback={logins() === null
+        ? <p role="alert">Could not read saved logins.</p> : <p role="status">Checking logins…</p>}>
+        {rows => <PasskeyPrompt request={request} freshUnlock={props.freshUnlock} approve={approve}
+          busy={busy()} error={state().matches({ review: "retry" })} logins={rows()} />}
+      </Show>
     </div>
-    <Show when={logins()} fallback={logins() === null
-      ? <p role="alert">Could not read saved logins.</p> : <p role="status">Checking logins…</p>}>
-      {rows => <PasskeyPrompt request={request} freshUnlock={props.freshUnlock} approve={approve}
-        busy={busy()} error={state().matches({ review: "retry" })} logins={rows()} />}
-    </Show>
-    <div class="flex justify-between gap-2">
+    <div class="review-actions justify-between">
       <button type="button" class="text-action" onClick={() => decline(true)} disabled={busy()}>Use browser instead</button>
       <button ref={node => { deny = node; }} type="button" class={buttonVariants({ variant: "outline" })} disabled={busy()} onClick={() => decline(false)}>Deny</button>
     </div>

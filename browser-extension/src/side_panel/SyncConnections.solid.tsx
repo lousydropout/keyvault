@@ -1,4 +1,5 @@
 /** @jsxImportSource @solidjs/web */
+import { startPage } from "@/components/panelFocus";
 import { createActor } from "xstate";
 import { createSignal, onCleanup, Show } from "solid-js";
 import { createWorkflow, createOperation } from "@/components/solidActor";
@@ -186,7 +187,7 @@ export function RestoreConnections(props: { close: () => void }) {
     }
   }
   return <div class="page space-y-3">
-    <h1>Restore sync connections</h1>
+    <h1 ref={startPage} tabindex={-1}>Restore sync connections</h1>
     <p class="hint">Use the original vault key and a separate connections export. Review the destinations before Keyvault downloads your vault.</p>
     <fieldset disabled={busy()} class="space-y-3" onChange={() => { transition({ type: "CHANGE" }); setRows(undefined); setError(""); }}>
       <label class="field">Vault key file<input class={inputClass} ref={node => { backup = node; }} type="file" accept=".json,application/json"/></label>

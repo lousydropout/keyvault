@@ -24,6 +24,16 @@ for (const protectedMode of [true, false]) {
     await panel.goto("chrome-extension://" + id + "/side_panel/index.html");
     const button = name => panel.getByRole("button", { name, exact: true });
     if (protectedMode) {
+      const contrast = await panel.locator("[name=password]").evaluate(input => {
+        const luminance = rgb => {
+          const channels = rgb.match(/\d+/g).map(Number).map(value => value / 255)
+            .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+          return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+        };
+        const field = getComputedStyle(input);
+        return (luminance(field.borderTopColor) + 0.05) / (luminance(field.backgroundColor) + 0.05);
+      });
+      assert(contrast >= 3, "An empty passphrase field needs a distinguishable boundary");
       for (const name of ["password", "confirm"])
         await panel.locator('[name="' + name + '"]').fill("synthetic setup passphrase");
     } else {
@@ -36,6 +46,22 @@ for (const protectedMode of [true, false]) {
     await panel.waitForTimeout(2000);
     assert.equal(requests, 0, "Unexpected HTTP request during local setup");
     console.log("PASS no observed HTTP requests during local setup", protectedMode ? "with passphrase" : "without passphrase");
+    await panel.setViewportSize({ width: 320, height: 410 });
+    await button("Use S3").press("Enter");
+    await panel.getByLabel(/Bucket URL/).waitFor();
+    assert(await panel.evaluate(() => scrollY === 0 && document.querySelector("h1").getBoundingClientRect().top >= 0),
+      "S3 setup must start at the title, with Back and the first step visible");
+    await button("Back").press("Enter");
+    await button("Use GitHub").waitFor();
+    assert(await panel.evaluate(() => scrollY === 0));
+    if (protectedMode) {
+      await button("Lock vault").click();
+      const field = panel.locator("[name=password]");
+      await field.fill("incorrect synthetic passphrase");
+      await button("Unlock").press("Enter");
+      await panel.getByRole("alert").waitFor();
+      assert(await field.evaluate(el => document.activeElement === el), "Restore focus for a failed unlock");
+    }
   } finally {
     await context.close();
   }

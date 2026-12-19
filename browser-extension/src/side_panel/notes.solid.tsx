@@ -1,11 +1,12 @@
 /** @jsxImportSource @solidjs/web */
-import { createSignal, For, Show, untrack } from "solid-js";
+import { createEffect, createSignal, For, Show, untrack } from "solid-js";
 import { createActor } from "xstate";
 import { editorMachine } from "../machines/credentials.machine";
 import { operationMachine } from "../machines/operation.machine";
 import { createWorkflow } from "@/components/solidActor";
 import { mountSolid } from "@/components/mountSolid";
 import { Button, Icon } from "@/components/controls.solid";
+import { focusCancel, startPage } from "@/components/panelFocus";
 import { PENDING_CREDS } from "@/constants/hookVariables";
 import { protectedStore } from "@/sync/browserJournal";
 import { appendItem, currentItems } from "@/utils/cloudItems";
@@ -40,8 +41,8 @@ export function Notes(props: Props) {
   const matches = () => props.notes?.filter(n => n.title.toLowerCase().includes(query().trim().toLowerCase()));
   return <Show keyed when={selected()} fallback={
     <main class="page">
-      <div class="row">
-        <h1>Secure notes</h1>
+      <div class="row flex-wrap">
+        <h1 ref={startPage} tabindex={-1}>Secure notes</h1>
         <Button size="sm" disabled={!props.ready || busy() || !!props.error} onClick={() => select("new")}><Icon name="plus"/>New note</Button>
       </div>
       <p class="hint">Encrypted with your vault and included in cloud sync and backups. Keep a separate record of where to restore your vault.</p>
@@ -54,7 +55,7 @@ export function Notes(props: Props) {
         </div> : <>
           <input class={fieldClass + " h-10"} type="search" aria-label="Search note titles" placeholder="Search note titles"
             value={query()} onInput={e => setQuery(e.currentTarget.value)}/>
-          <For each={matches()} fallback={<p class="hint">No matching notes.</p>}>
+          <For each={matches()} fallback={<p class="hint" role="status">No matching notes.</p>}>
             {note => <button class="row surface text-left" onClick={() => open(note.id)}>
               <span class="min-w-0"><strong><bdi>{note.title}</bdi></strong>
                 <span class="hint block">{new Date(note.timestamp).toLocaleDateString()}</span></span>
@@ -78,6 +79,18 @@ function NoteEditor(props: { note?: CloudItem; close: () => void }) {
   const confirm = () => state().matches("confirm") || state().matches("deleting");
   const busy = () => !state().matches("editing") && !state().matches("confirm");
   const [failed, setFailed] = createSignal(false);
+  let review!: HTMLElement;
+  let cancelButton!: HTMLButtonElement;
+  let deleteButton!: HTMLButtonElement;
+  let returning = false;
+  createEffect(confirm, visible => {
+    if (visible) focusCancel(cancelButton, review);
+    else if (returning) deleteButton.focus();
+    returning = false;
+  });
+  function cancelDelete() {
+    if (!busy()) returning = transition({ type: "BACK" });
+  }
   async function save(remove: boolean) {
     const values = { title: title().trim(), body: body() };
     if (remove) {
@@ -102,7 +115,7 @@ function NoteEditor(props: { note?: CloudItem; close: () => void }) {
     <button type="button" class="text-action flex gap-2 items-center" disabled={busy()} onClick={() => props.close()}>
       <Icon name="back" size={16}/>All notes
     </button>
-    <h1>{note ? "Edit note" : "New note"}</h1>
+    <h1 ref={startPage} tabindex={-1}>{note ? "Edit note" : "New note"}</h1>
     <label class="field">Title
       <input class={fieldClass + " h-10"} value={title()} maxlength={120} required spellcheck={false} disabled={busy()}
         onInput={e => setTitle(e.currentTarget.value)}/>
@@ -113,17 +126,18 @@ function NoteEditor(props: { note?: CloudItem; close: () => void }) {
     </label>
     <p class="hint">Save before leaving. Unsaved text is cleared on lock.</p>
     {failed() && <p role="alert">Couldn’t save. Check for a newer version or available storage. Your edits are still here.</p>}
-    {confirm() ? <section class="surface space-y-3">
+    {confirm() ? <section ref={node => { review = node; }} class="surface space-y-3 scroll-mb-2"
+      aria-label="Delete this note?" onKeyDown={event => { if (event.key === "Escape") cancelDelete(); }}>
       <h2>Delete this note?</h2>
       <p class="hint">Earlier versions may remain in encrypted history and backups.</p>
       <div class="row">
-        <Button type="button" disabled={busy()} variant="outline" onClick={() => transition({ type: "BACK" })}>Cancel</Button>
+        <Button ref={node => { cancelButton = node; }} type="button" disabled={busy()} variant="outline" onClick={cancelDelete}>Cancel</Button>
         <Button type="button" disabled={busy()} variant="destructive" onClick={() => save(true)}>Confirm delete</Button>
       </div>
     </section> : <>
       <Button type="submit" disabled={busy() || !title().trim() || !body().trim() ||
         (title() === note?.title && body() === note?.body)}>Save note</Button>
-      {note && <button type="button" disabled={busy()} class="text-rose-300 text-sm" onClick={() => transition({ type: "DELETE" })}>Delete note</button>}
+      {note && <button type="button" ref={node => { deleteButton = node; }} disabled={busy()} class="text-rose-300 text-sm" onClick={() => transition({ type: "DELETE" })}>Delete note</button>}
     </>}
   </form>;
 }

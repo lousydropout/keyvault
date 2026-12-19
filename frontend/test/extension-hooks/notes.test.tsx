@@ -64,7 +64,12 @@ it("discards a draft on Back and requires confirmation to remove a note", async 
   click(/Backups/);
   expect(await screen.findByLabelText("Note")).toHaveValue(note.body);
   click("Delete note");
+  expect(button("Cancel")).toHaveFocus();
+  fireEvent.keyDown(button("Confirm delete"), { key: "Escape" });
+  expect(button("Delete note")).toHaveFocus();
+  click("Delete note");
   click("Cancel");
+  expect(button("Delete note")).toHaveFocus();
   expect(await readPending()).toEqual([note]);
   click("Delete note");
   click("Confirm delete");

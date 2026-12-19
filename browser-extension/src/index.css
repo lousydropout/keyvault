@@ -22,7 +22,7 @@
     --destructive: 353 66% 47%;
     --destructive-foreground: 0 0% 100%;
     --border: 242 10% 23%;
-    --input: 242 10% 32%;
+    --input: 242 10% 51%;
     --ring: 258 100% 79%;
     --radius: 0.75rem;
     scrollbar-color: hsl(var(--input)) transparent;
@@ -45,6 +45,7 @@
   :focus-visible { @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background; }
   svg { flex-shrink: 0; }
   h1 { @apply text-[22px] leading-7 tracking-tight font-semibold; }
+  h1[tabindex="-1"]:focus-visible { @apply ring-0 ring-offset-0 underline underline-offset-4 decoration-violet-400; }
   h2 { @apply text-[15px] font-semibold; }
   summary { @apply cursor-pointer; }
   [role="alert"] { @apply text-sm text-rose-300; }
@@ -63,5 +64,22 @@
   .segments button { @apply flex-1 rounded-md text-[13px] font-medium text-muted-foreground py-1.5; }
   .segments button:hover { @apply text-foreground; }
   .segments button[aria-pressed=true] { @apply bg-accent text-violet-200; }
+  .segments button[aria-pressed=true]:not(:focus-visible) { @apply ring-1 ring-inset ring-violet-400; }
+  /* Keep the safe action in view when a review grows after opening. Only
+     the review body scrolls, starting at the site or the loss warning. */
+  .review-dialog {
+    @apply m-auto w-[calc(100%-2rem)] max-w-sm max-h-[90vh] overflow-y-auto rounded-xl border bg-background text-foreground shadow-lg backdrop:bg-black/80;
+  }
+  .review-dialog[open] { @apply flex flex-col; }
+  .review-body {
+    @apply overflow-y-auto px-4 py-4 space-y-4 scroll-py-2 focus-visible:ring-inset focus-visible:ring-offset-0;
+  }
+  .review-actions { @apply shrink-0 flex gap-2 px-4 pb-4 pt-2; }
+  @media (max-height: 480px) {
+    .review-body { @apply p-3 space-y-2; }
+    .review-actions { @apply px-3 pb-3; }
+    .review-body #passkey-site { @apply p-2; }
+    .review-body #passkey-site + form { @apply space-y-2; }
+  }
   .text-action { @apply text-[13px] text-violet-300 hover:text-violet-200 hover:underline font-medium; }
 }

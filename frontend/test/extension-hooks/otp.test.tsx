@@ -63,9 +63,10 @@ it("copies the current TOTP at the step boundary even before the next display ti
   showCode(await indexLogin({ ...login, otp: parseOtp(secret) }));
   expect(await screen.findByText("755224")).toBeVisible();
   expect(screen.getByText("TOTP · 1s")).toBeVisible();
+  expect(screen.getByRole("status")).toBeEmptyDOMElement();
   now.mockReturnValue(30_000);
   fireEvent.click(button("Copy one-time code"));
-  await screen.findByText("Copied");
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Copied"));
   expect(writeText).toHaveBeenCalledWith("287082");
   fireEvent(document, new Event("visibilitychange"));
   expect(await screen.findByText("287082")).toBeVisible();
@@ -100,7 +101,7 @@ it("shows an issued HOTP only for its saved revision and never advances on copy"
   view.update(await indexLogin(rows[1]));
   expect(screen.getByText("755224")).toBeVisible();
   fireEvent.click(button("Copy one-time code"));
-  await screen.findByText("Copy failed");
+  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Copy failed"));
   fireEvent.click(button("Copy one-time code"));
   await screen.findByText("Copied");
   expect(writeText).toHaveBeenLastCalledWith("755224");

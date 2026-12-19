@@ -1,4 +1,5 @@
 /** @jsxImportSource @solidjs/web */
+import { startPage } from "@/components/panelFocus";
 import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { createActor } from "xstate";
 import { isAddress } from "viem/utils";
@@ -44,7 +45,7 @@ function Welcome(props: Props & { wallet: string }) {
 
   return <div class="page">
     <Show when={props.wallet} fallback={<>
-      <h1>Choose your storage</h1>
+      <h1 ref={startPage} tabindex={-1}>Choose your storage</h1>
       <Button class="w-full" variant="outline" onClick={() => props.onRestore()}>Restore from connections file</Button>
       <section class="surface space-y-3">
         <h2 class="flex gap-2 items-center"><Icon name="github" size={18} class="text-violet-300" />GitHub</h2>

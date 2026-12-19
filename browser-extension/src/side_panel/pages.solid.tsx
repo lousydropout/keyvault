@@ -67,7 +67,7 @@ function Logins(props: Pages) {
 
 function NewLogin(props: Pages) {
   const { tab, origin } = createTab();
-  return <Show when={tab()} fallback={<p class="page">Loading site…</p>}>
+  return <Show when={tab()} fallback={<p role="status" class="page">Loading site…</p>}>
     <LoginForm tabId={tab()?.id} defaultUrl={origin() ?? ""} icons={props.icons} close={() => props.navigate("Current Page")}/>
   </Show>;
 }
@@ -76,7 +76,7 @@ function EditLogin(props: Pages) {
   const { tab, origin } = createTab();
   const cred = createField(CRED_TO_BE_EDITED, basePasswordCred, "session");
   return <Show keyed when={cred.ready() && cred.value().id !== -1 && String(cred.value().id)}
-    fallback={cred.error() || cred.ready() ? <p role="alert" class="page">Open this login again from Vault.</p> : <p class="page">Loading login…</p>}>
+    fallback={cred.error() || cred.ready() ? <p role="alert" class="page">Open this login again from Vault.</p> : <p role="status" class="page">Loading login…</p>}>
     {id => id && <LoginForm tabId={tab()?.id} original={cred.value()} defaultUrl={origin() ?? ""} icons={props.icons}
       close={() => props.navigate("Current Page")}/>}
   </Show>;

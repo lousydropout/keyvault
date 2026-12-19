@@ -1,4 +1,5 @@
 /** @jsxImportSource @solidjs/web */
+import { startPage } from "@/components/panelFocus";
 import { createSignal, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { createActor } from "xstate";
@@ -142,13 +143,13 @@ export function VaultGate(props: { dashboard: (logout: () => Promise<void>) => J
       send({ type: "CLEAR_FAILED" });
     }
   }
-  const Brand = () => <header class="row px-4 pt-3 pb-2">
+  const Brand = () => <header class="row flex-wrap px-4 pt-3 pb-2">
     <div class="flex gap-2 items-center">
       <img src="../icons/icon128.png" alt="" width={24} height={24} />
       <strong class="text-base tracking-tight">Keyvault</strong>
       <span class="text-xs text-muted-foreground">v{globalThis.chrome?.runtime?.getManifest?.().version}</span>
     </div>
-    {state().matches("open") && vaultFrequency() !== "device" && <button class="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground p-2 -mr-2"
+    {state().matches("open") && vaultFrequency() !== "device" && <button class="flex ml-auto items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground p-2 -mr-2"
       onClick={() => window.dispatchEvent(new Event("keyvault-lock"))}><Icon name="lock" size={14} />Lock vault</button>}
   </header>;
   // Key the subtree by lifecycle, never by the submission state. A failed
@@ -163,7 +164,7 @@ export function VaultGate(props: { dashboard: (logout: () => Promise<void>) => J
     </Show>
     <Show when={state().matches("clearing")}><p role="status" class="p-6">Clearing this browser’s vault…</p></Show>
     <Show when={state().matches("loading") || state().matches("failed")}>
-      <p class="p-6">{state().context.error || "Opening local storage…"}</p>
+      <p role={state().matches("failed") ? "alert" : "status"} class="p-6">{state().context.error || "Opening local storage…"}</p>
     </Show>
     <Show keyed when={(state().matches("editing") || busy()) && state().context.form}>
       {mode => accessForm(mode)}
@@ -210,7 +211,7 @@ export function VaultGate(props: { dashboard: (logout: () => Promise<void>) => J
       <div class="bg-accent text-violet-300 p-3 rounded-xl w-fit"><Icon name="shield" size={26} /></div>
       <div class="space-y-2">
         {approval && <p class="hint break-all">Passkey request from <strong>{approval.origin}</strong></p>}
-        <h1>{creating ? "Protect this browser" : changing ? "Recover local vault" : "Unlock Keyvault"}</h1>
+        <h1 ref={heading => { if (!creating) startPage(heading); }} tabindex={-1}>{creating ? "Protect this browser" : changing ? "Recover local vault" : "Unlock Keyvault"}</h1>
         <p class="hint">{creating && state().context.loggedOut ? "Local vault cleared. Choose how to open it here, then select your storage provider and choose Restore." :
           creating ? "Choose how to open Keyvault in this profile. Your existing logins and storage settings stay in place." :
           changing ? "Enter your current recovery code and save the replacement below. Resetting restores the five-minute lock." : "Enter your local passphrase to access your vault."}</p>
@@ -226,7 +227,14 @@ export function VaultGate(props: { dashboard: (logout: () => Promise<void>) => J
         {changing && <SecretInput id="vault-confirm" label="Confirm passphrase" name="confirm" required disabled={busy()} autoComplete="new-password" />}
         {mode === "recover" && <RecoveryCode replacing code={code()} busy={busy()} />}
       </>}
-      {state().context.error && <p role="alert">{state().context.error}</p>}
+      {state().context.error && <p role="alert" ref={message => {
+        // Submission briefly disables the field. Restore the retry point only
+        // while this same unlock form still owns the error.
+        if (!changing) queueMicrotask(() => {
+          if (message.isConnected && document.hasFocus() && document.activeElement === document.body)
+            message.closest("form")?.querySelector<HTMLInputElement>("[name=password]")?.focus();
+        });
+      }}>{state().context.error}</p>}
       {creating && <PrivacyNotice />}
       <Button disabled={busy()} type="submit">{device() ? <Icon name="unlock" size={16} /> : <Icon name="lock" size={16} />}{busy() ? "Working…" : device() ? "Continue without passphrase" : creating ? "Encrypt local vault" : changing ? "Reset passphrase" : "Unlock"}</Button>
       {approval && <div class="row">

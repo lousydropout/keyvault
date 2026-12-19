@@ -3,6 +3,7 @@ import { createEffect, createMemo, createSignal, For, onSettled, Show, untrack }
 import { createOperation } from "@/components/solidActor";
 import { mountSolid } from "@/components/mountSolid";
 import { Button, Icon, inputClass } from "@/components/controls.solid";
+import { startPage } from "@/components/panelFocus";
 import { refreshableOrigin, type ActiveSite } from "@/utils/activeSite";
 import { groupLogins, loginSite, vaultMatch } from "@/utils/credentialOrigin";
 import { matchingNotes, type LoginSummary } from "@/utils/loginIndex";
@@ -43,6 +44,17 @@ export function VaultList(props: Props) {
   const [search, setSearch] = createSignal("");
   const [refresh, setRefresh] = createSignal("");
   const [thisSite, setThisSite] = createSignal(true);
+  let searchField!: HTMLInputElement;
+  let focusSearch = false;
+  function searchAll() {
+    focusSearch = true;
+    setThisSite(false);
+  }
+  createEffect(thisSite, () => {
+    // The shortcut disappears and the input may have been disabled until now.
+    if (focusSearch) searchField.focus();
+    focusSearch = false;
+  });
   const origin = untrack(() => props.origin);
   const tabId = untrack(() => props.tab?.id);
   const logins = createMemo(() => props.logins ?? []);
@@ -73,6 +85,11 @@ export function VaultList(props: Props) {
         .some(text => text?.toLowerCase().includes(term)));
     return Array.from(groupLogins(matches), ([key, group]) => ({ key, ...group }));
   });
+  const searchStatus = createMemo(() => {
+    if (!query() || !props.logins || !props.tab || props.error) return "";
+    const count = groups().reduce((sum, group) => sum + group.accounts.length, 0);
+    return count + (count === 1 ? " matching login" : " matching logins");
+  });
 
   createEffect(refresh, message => {
     if (message !== "Chain checked") return;
@@ -89,16 +106,17 @@ export function VaultList(props: Props) {
   }
 
   return <main class="page">
-    <div class="row">
-      <h1>Credentials</h1>
+    <div class="row flex-wrap">
+      <h1 ref={startPage} tabindex={-1}>Credentials</h1>
       <Button size="sm" onClick={() => props.add()}><Icon name="plus" size={17} />New login</Button>
     </div>
     <div class="relative">
       <Icon name="search" size={17} class="absolute top-3 left-3 text-muted-foreground" />
-      <input aria-label="Search credentials" value={search()} disabled={!props.tab || (thisSite() && !origin)} onInput={event => setSearch(event.currentTarget.value)}
+      <input ref={node => { searchField = node; }} aria-label="Search credentials" value={search()} disabled={!props.tab || (thisSite() && !origin)} onInput={event => setSearch(event.currentTarget.value)}
         class={inputClass + " px-9"} placeholder={thisSite() ? "Search this site" : "Search all logins"} />
       {search() && <button class="icon-button absolute top-1 right-1" aria-label="Clear search"
-        onClick={() => setSearch("")}><Icon name="close" size={16} /></button>}
+        onClick={() => { setSearch(""); searchField.focus(); }}><Icon name="close" size={16} /></button>}
+      <span role="status" class="sr-only">{searchStatus()}</span>
     </div>
     <div class="row">
       <div class="segments" role="group" aria-label="Filter credentials">
@@ -120,12 +138,12 @@ export function VaultList(props: Props) {
     {props.error ? <p role="alert">Could not read saved logins. Reopen the vault to retry.</p> :
       !props.logins || !props.tab ? <p role="status">Loading logins…</p> :
       thisSite() && !origin && logins().length > 0 ? (
-        !props.tab.refreshOrigin && <button class="text-action self-center" onClick={() => setThisSite(false)}>Search all sites</button>
+        !props.tab.refreshOrigin && <button class="text-action self-center" onClick={searchAll}>Search all sites</button>
       ) : <Show when={groups().length > 0} fallback={
         <div class="text-center py-7 px-4 space-y-2">
           <Icon name="key" size={26} class="text-violet-300 mx-auto mb-3" />
           <h2>{query() ? "No matching logins" : !logins().length ? "Your vault is empty" : "No logins for this site"}</h2>
-          {thisSite() && logins().length ? <button class="text-action" onClick={() => setThisSite(false)}>Search all sites</button> :
+          {thisSite() && logins().length ? <button class="text-action" onClick={searchAll}>Search all sites</button> :
             <p class="hint">{query() ? "Try another site or username." : "Use New login to save a password or authenticator. Open an HTTPS site to use passkeys."}</p>}
         </div>
       }>

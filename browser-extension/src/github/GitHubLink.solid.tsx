@@ -74,7 +74,7 @@ export function GitHubLink(props: LinkProps) {
   }
 
   return <div class="space-y-1">
-    <div class="row">
+    <div class="row max-[300px]:flex-col max-[300px]:items-stretch">
       <a class={page === "repository" && props.name ? buttonVariants({ className: "flex-1 px-2" }) : "text-action inline-flex items-center gap-1"} href={url()} target="_blank"
         rel="noopener noreferrer" onClick={open}>{title}<Icon name="external" size={14}/></a>
       <CopyButton value={url()} label={"Copy " + (page === "repository" ? "repository" : page === "device" ? "device" : "token") + " link"} text="Copy link" />
