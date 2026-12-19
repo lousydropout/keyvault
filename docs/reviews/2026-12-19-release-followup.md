@@ -100,3 +100,7 @@ Built from a clean Git archive of 9d12419 on Linux. The [ZIP and CRX hashes](202
 ## C06 · Weekly verification after restart
 
 **Passed in Chromium and Brave** on the extracted 9d12419 candidate. Run `node frontend/test/e2e/github-vault.mjs --scheduled` with a simulated GitHub primary and two S3 backups. Select Weekly after a quick check, close the browser and reopen the same profile offline. Restore the simulated grants and reconnect. The first sync ran the due deep check and [reported matching histories](2026-12-19-recovery/weekly-restart.png). The next sync ran a quick check. Both used read-only requests. This exercises the first due check without waiting seven days.
+
+## C08 and C10 · Interrupted recovery and access rejection
+
+**Passed in Chromium and Brave** on the extracted replacement with `node frontend/test/e2e/github-vault.mjs --connections`. Each single-file selection was rejected. Changing modes cleared the selected key. Supplying both files completed the rehearsal. After restoring into a fresh profile, the second simulated S3 backup [returned HTTP 401 during import](2026-12-19-recovery/connections-access-lost.png). The saved provider configuration stayed unchanged and retry succeeded when access returned. No remote writes occurred. Live revocation remains open.

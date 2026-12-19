@@ -623,7 +623,7 @@ async function restore(fileName, directory) {
   return b;
 }
 
-async function checkConnections(a, mount, objects, secondary) {
+async function checkConnections(a, mount, objects, secondary, state) {
   const original = JSON.stringify([...objects, ...secondary]);
   const saved = p => p.worker.evaluate(() => chrome.storage.local.get("githubPrimaryV1"));
   async function verify(p) {
@@ -646,6 +646,18 @@ async function checkConnections(a, mount, objects, secondary) {
   await a.click("Sync");
   await a.click("Verify backups");
   await a.panel.getByLabel("Check type").selectOption("recovery");
+  await a.panel.getByLabel("Vault key file").setInputFiles(backup);
+  await a.click("Run recovery rehearsal");
+  await a.visible("Select the vault key and encrypted sync connections files.");
+  await a.panel.getByLabel("Check type").selectOption("quick");
+  await a.panel.getByLabel("Check type").selectOption("recovery");
+  assert.equal(await a.panel.getByLabel("Vault key file").inputValue(), "");
+  await a.panel.getByLabel("Encrypted sync connections", { exact: true }).setInputFiles(filename);
+  await a.click("Run recovery rehearsal");
+  await a.visible("Select the vault key and encrypted sync connections files.");
+  assert.equal(JSON.stringify([...objects, ...secondary]), original);
+  assert.equal(writes.length, 2);
+  console.log("PASS C08 partial selections blocked rehearsal and switching modes cleared the key");
   await a.panel.getByLabel("Vault key file").setInputFiles(backup);
   await a.panel.getByLabel("Encrypted sync connections", { exact: true }).setInputFiles(filename);
   await a.click("Run recovery rehearsal");
@@ -675,6 +687,26 @@ async function checkConnections(a, mount, objects, secondary) {
   await c.click("Settings");
   await c.click("Import and export");
   await c.panel.getByLabel("Import sync connections").setInputFiles(filename);
+  // The last backup rejects access after review. No partial update is allowed.
+  await c.button("Verify and apply").waitFor();
+  const prior = await saved(c);
+  assert(prior.githubPrimaryV1, "Expected an existing encrypted provider configuration");
+  state.secondaryOffline = true;
+  try {
+    await c.click("Verify and apply");
+    await c.panel.getByText(/No connections were applied/).waitFor();
+    assert.deepEqual(await saved(c), prior);
+    assert.equal(JSON.stringify([...objects, ...secondary]), original);
+    assert.equal(writes.length, 2);
+    if (process.env.PANEL_SCREENSHOTS) {
+      await c.panel.getByRole("heading", { name: "Review sync connections" }).locator("..").screenshot({
+        path: join(process.env.PANEL_SCREENSHOTS, "connections-access-lost.png"), animations: "disabled",
+      });
+    }
+  } finally {
+    state.secondaryOffline = false;
+  }
+  console.log("PASS C10 secondary S3 rejection preserved the primary and allowed retry");
   await c.click("Verify and apply");
   await c.panel.getByText(/Connections applied/).waitFor();
   await verify(c);
@@ -805,7 +837,7 @@ async function runVaultScenario() {
     await action("Second S3", "Back up now");
     await copy("Second S3").getByText(/Revision 1/).waitFor();
     await preview(panel, "backups-retried");
-    if (process.argv.includes("--connections")) return checkConnections(a, mount, objects, secondary);
+    if (process.argv.includes("--connections")) return checkConnections(a, mount, objects, secondary, state);
     const beforeChecks = JSON.stringify([...objects, ...secondary]);
     await click("Additional backups");
     await click("Verify backups");
