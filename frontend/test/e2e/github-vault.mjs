@@ -244,8 +244,8 @@ async function checkManualLink(panel, name, kind, blocked, repoName = "keyvault"
   await guide.locator("summary").click();
 }
 
-async function profile(moving = false, fresh = false) {
-  const ctx = await chromium.launchPersistentContext("", {
+async function profile(moving = false, fresh = false, directory = "", reopenUrl) {
+  const ctx = await chromium.launchPersistentContext(directory, {
     channel: "chromium",
     executablePath: process.env.KEYVAULT_BROWSER,
     headless: true,
@@ -257,11 +257,14 @@ async function profile(moving = false, fresh = false) {
   });
   profiles.push(ctx);
   ctx.setDefaultTimeout(10500);
-  const worker = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+  // The browser can leave a restored profile's worker asleep until panel startup.
+  const worker = reopenUrl ? undefined : ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+  let disconnected = Boolean(reopenUrl);
   const panel = ctx.pages()[0];
   panel.on("pageerror", (e) => errors.push(e.message));
   await ctx.route(/^https?:/, async (route) => {
     try {
+      if (disconnected) return route.abort();
       await routeGitHub(route);
     } catch (error) {
       errors.push(error.message);
@@ -293,10 +296,16 @@ async function profile(moving = false, fresh = false) {
       });
     });
   await panel.setViewportSize({ width: 360, height: 850 });
-  await panel.goto("chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html");
+  await panel.goto(reopenUrl ?? "chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html");
   const button = (name) => panel.getByRole("button", { name, exact: true });
   const click = (name) => button(name).click();
   const visible = (text) => panel.getByText(text, { exact: true }).first().waitFor();
+  if (reopenUrl) {
+    await panel.locator("[name=password]").fill(passphrase);
+    await click("Unlock");
+    await visible("Credentials");
+    return { panel, click, visible, button, reconnect() { disconnected = false; } };
+  }
   await panel.getByRole("checkbox").check();
   await panel.locator("[name=password]").fill(passphrase);
   await panel.locator("[name=confirm]").fill(passphrase);
@@ -475,8 +484,79 @@ async function logoutAndRestore(p, backupFile = backup) {
   await visible("Verified on GitHub");
   console.log("PASS cancelled, logged out across panels, cleared both stores and restored in place without remote writes");
 }
-async function restore(fileName) {
-  const b = await profile();
+async function editDeleteRace(a, deleteFirst, keepLocal) {
+  const directory = join(temp, "offline-profile");
+  let b = await restore(backup, directory);
+  async function change(p, remove) {
+    await expandLogin(p.panel, "demo.test");
+    if (remove) {
+      await p.click("Delete login");
+      await p.click("Confirm delete");
+    } else {
+      await p.click("Edit login");
+      await p.panel.locator("#username").fill("edited-account");
+      await p.click("Update credential");
+    }
+    await p.visible("Credentials");
+  }
+  // The offline browser has two pending changes. Restart it before allowing
+  // either one to reach the provider.
+  offline = true;
+  await change(b, !deleteFirst);
+  await b.click("New login");
+  await b.panel.locator("#URL").fill("https://other.test");
+  await b.panel.locator("#username").fill("unrelated-account");
+  await b.panel.locator("#password-input").fill("synthetic-other");
+  await b.click("Add credential");
+  await b.click("Sync");
+  await b.visible("Sync paused");
+  const url = b.panel.url();
+  await b.panel.context().close();
+  b = await profile(false, false, directory, url);
+  await b.click("Sync");
+  await b.visible("Sync paused");
+  assert.equal(writes.length, 2);
+  // Keep B offline while A publishes the opposite change.
+  offline = false;
+  await a.click("Vault");
+  await change(a, deleteFirst);
+  await waitForWrites(3);
+  await a.click("Sync");
+  await a.visible("Verified on GitHub");
+  b.reconnect();
+  await b.click("Sync now");
+  await b.visible("Needs review");
+  await b.panel.getByText(/demo\.test · Deleted/).waitFor();
+  await b.panel.getByText(/demo\.test · edited-account/).waitFor();
+  assert.equal(writes.length, 3);
+  assert(await b.button("Resolve and sync").isDisabled());
+  assert(!(await b.panel.locator("body").innerText()).includes("synthetic-password"));
+  await b.click(keepLocal ? "Keep this device" : "Keep GitHub version");
+  await b.click("Resolve and sync");
+  await b.visible("Verified on GitHub");
+  await waitForWrites(4);
+  await a.click("Sync now");
+  await a.visible("Verified on GitHub");
+  const deleted = keepLocal ? !deleteFirst : deleteFirst;
+  for (const p of [a, b, await restore(backup)]) {
+    await p.click("Vault");
+    await expandLogin(p.panel, "other.test");
+    await p.visible("unrelated-account");
+    assert.equal(await p.panel.locator("article h2 button").filter({ hasText: "demo.test" }).count(), deleted ? 0 : 1);
+    if (!deleted) {
+      await expandLogin(p.panel, "demo.test");
+      await p.visible("edited-account");
+      await p.button("Copy one-time code").waitFor();
+    }
+  }
+  assert.equal(writes.length, 4);
+  assert.deepEqual(errors, []);
+  console.log("PASS B07 B10 D05", deleteFirst ? "delete first" : "edit first",
+    keepLocal ? "keep local" : "keep GitHub", "offline restart and unrelated login survived");
+}
+
+async function restore(fileName, directory) {
+  const b = await profile(false, false, directory);
   await b.click("Restore");
   assert.equal(await b.panel.getByRole("link", { name: "Create on GitHub" }).count(), 0);
   await b.connect();
@@ -859,6 +939,10 @@ async function runVaultScenario() {
     assert(![...writes, ...[...parts.values()].map(part => Buffer.from(part.content, "base64").toString())].join("").includes(secret));
   assert.deepEqual([...parts.keys()], [dir + "/1.enc"]);
   console.log("PASS created a private repository, signed and uploaded a login and OTP without a wallet");
+  if (process.argv.includes("--edit-delete")) {
+    await editDeleteRace(a, process.argv.includes("--delete-first"), process.argv.includes("--keep-local"));
+    return;
+  }
   if (process.argv.includes("--independent")) {
     await a.click("Vault");
     await a.click("New login");

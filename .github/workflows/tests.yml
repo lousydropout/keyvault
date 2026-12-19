@@ -108,6 +108,11 @@ jobs:
         if: matrix.suite == 'chromium'
         run: |
           node frontend/test/e2e/github-vault.mjs --independent
+          for order in --delete-first --edit-first; do
+            for choice in --keep-local --keep-remote; do
+              node frontend/test/e2e/github-vault.mjs --edit-delete "$order" "$choice"
+            done
+          done
           bun run test:github-device
           node frontend/test/e2e/otp-transfer.mjs
 

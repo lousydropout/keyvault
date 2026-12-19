@@ -11,6 +11,8 @@
 
 ## Evidence so far
 
+The release remains open until each requirement has evidence or an explicit deferral. Open grouped items can contain passing variants. Track the [additional conflict and clipboard checks](../reviews/2026-12-19-release-followup.md) alongside the original candidate report.
+
 - [x] Migrate extension workflows to XState 5 and both dashboards to Solid 2. Keep the CLI, terminal menus, native helpers, agent host and MCP on `codex/cli-native-agents`. The browser retains encrypted connections files and backup verification.
 - [x] Enumerate [99 user journeys](../guide/flows.md), including six mobile preview journeys. The inventory identifies relevant suites and manual checks. Individual variants still need results.
 - [x] Confirm the [public seven-job workflow](https://github.com/lousydropout/keyvault/actions/runs/50457609357). The [updated baseline](https://github.com/lousydropout/keyvault/actions/runs/50458081424) passed 1,529 tests and a separate Chromium job. The workflow now compares the packaged assets against the build directory and tests the extracted ZIP.
@@ -29,6 +31,7 @@
 
 See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#december-19-protection-checks) for development results and manual checks still needed.
 
+- [x] **A03 and D03.** Verify actual clipboard behavior in Chromium and Brave on an isolated X11 display. Lock removes controls but leaves copied values in the clipboard.
 - [ ] **A01–A12, D01–D12, F01–F04.** Test upgrade, lock, timeout, restart, recovery-code rotation and logout across panels. Interrupt fill, copy, import and export by locking or navigating. Verify destination checks for subdomains, linked sites, one-time fills and extra fields. Check for unintended disclosure in previews, logs, clipboard and storage.
 - [x] Run `bun run test:protection` and `bun run test:credential-memory`. Inspect which decrypted records the unlocked panel retains. Compare observed behavior with the [credential security explanation](../papers/white-paper.md#who-can-read-a-saved-password).
 - [ ] **E01–E12, H01–H07.** Test OTP import and export, HOTP counter continuity, passkey registration and approval, browser fallback and cancellation. Verify trust withdrawal, edited ciphertext, origin restrictions and message size limits. Keep decrypted messages and key availability out of web pages.
@@ -37,7 +40,8 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 
 ## 3. Prove sync, backup and recovery on the candidate
 
-- [ ] **B01–B15, C01–C16.** Live GitHub reads and S3 primary and backup restores passed. Complete direct GitHub token and write checks for GitHub and S3 using isolated resources, real access grants and the packaged extension. Test each primary, supported backup combinations and recovery from each copy while the original primary is unavailable.
+- [x] **B07, B10 and D05.** Restart an offline browser, exercise both edit/delete orders and both resolution choices, and compare unrelated changes across three profiles using the GitHub fixture.
+- [ ] **B01–B15, C01–C16.** Live GitHub reads and writes through a test bridge and S3 primary and backup restores passed. Complete direct GitHub token authorization and remaining live combinations using isolated resources, real access grants and the packaged extension. Test each primary, supported backup combinations and recovery from each copy while the original primary is unavailable.
 - [ ] Start with empty profiles and repeat on a second device. Restore using the original key and checkpoints, then the key and encrypted connections file. Confirm the intended primary and backups, compare actual records and verify read-only recovery causes no remote writes.
 - [ ] **D13–D15, E01–E12, F05, H01–H07.** Compare passwords, mappings, OTP settings and counters, passkeys, notes, icons, contacts and message keys wherever supported. Check edits, deletion, older clients and migration. Verify wallet-only exclusions and mobile file compatibility.
 - [ ] Exercise outages, expired tokens, interrupted and concurrent writes, missing objects, wrong keys, tampering and rollback. Verify unaffected destinations keep working. Check that a retry converges without duplicates and a quick check preserves an unresolved deep-check warning.
@@ -60,7 +64,8 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 **Hold publication** for unresolved credential disclosure, unauthorized actions, silent data loss, failed recovery, a blocked or untested critical journey, failing required checks or a mismatch between tested and submitted packages. Record lower-risk exceptions with their impact, workaround and follow-up.
 
 - [ ] Build from a clean commit, repeat the final internal audit and required tests, and review the evidence above. If a fix changes the package, regenerate the digest and rerun affected checks.
-- [x] Confirm version, source commit, ZIP and SHA-256 digest. Prepare build provenance and verification instructions. Obtain release approval before tagging or submitting.
+- [x] Confirm version, source commit, ZIP and SHA-256 digest. Record build and verification instructions.
+- [ ] Obtain release approval before tagging or submitting.
 - [ ] Tag the approved commit, attach the tested ZIP, digest and provenance attestation, and submit the verified CRX with identical contents to the Chrome Web Store. Verify the public install and upgrade paths before changing the website's release label.
 
 ## After 0.7.0
