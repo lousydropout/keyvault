@@ -6,6 +6,10 @@
 
 Local ZIP SHA-256 was `514d5c06fd4c924e9bd43f98fb0d8a4f91ecde11178481644c3a172e90ece554`. An [independent rebuild](0.7.0-docs-final.md#setup-and-csv-illustrations-on-afd6998) matched all 23 files and the archive itself. The [packaged tests](2026-12-19-release-followup.md#replacement-zip-afd6998) passed 47 functional runs and six simulated recovery runs. [Orca missed CSV warnings and errors](0.7.0-adf-final.md#integrated-speech-check). Rebuild after correcting those failures and use the new commit’s CI digest for signing.
 
+**Package comparison passed.** The [Chromium job](https://github.com/lousydropout/keyvault/actions/runs/50554543826/job/155990877881) reported the same SHA-256 for the ZIP as both local builds. The Tests and Security workflows passed. This digest applies only to afd6998.
+
+Compare the four permission arrays in the 0.5.0 and afd6998 ZIP manifests. Required permissions gained `activeTab` and `scripting`. Optional permissions gained `favicon` and optional host permissions gained `https://*/*`. Required hosts stayed unchanged. These changes match the [Store disclosure draft](../releases/chrome-store-0.7.0-privacy.md). The four PNGs listed in the new manifest matched their files in `browser-extension/public/icons` byte for byte. Their square PNG dimensions matched the declared sizes of 16, 32, 128 and 192 pixels.
+
 ## Replacement build f09d390
 
 **Superseded. Do not upload this signed build.** [Source](https://github.com/lousydropout/keyvault/commit/f09d390) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50549562517) · [Security](https://github.com/lousydropout/keyvault/actions/runs/50549562444)
