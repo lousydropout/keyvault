@@ -830,7 +830,8 @@ async function runVaultScenario() {
     assert.equal(writes.length, 1);
     return;
   }
-  if (persistent || process.argv.includes("--connections") || process.argv.includes("--backups")) {
+  const firstOffline = process.argv.includes("--first-backup-offline");
+  if (persistent || process.argv.includes("--connections") || process.argv.includes("--backups") || firstOffline) {
     const { cloudFixture } = await import("./cloud-fixture.mjs");
     const { panel, click, visible } = a;
     const { state, objects, secondary, access, mount } = await cloudFixture(panel.context(), panel, errors);
@@ -878,7 +879,10 @@ async function runVaultScenario() {
     assert.equal(writes.length, 1);
     console.log("PASS collapsed settings, keyboard logout review, safe focus and Escape cancellation");
     await click("Vault");
-    state.secondaryOffline = true;
+    const unavailable = "https://objects.example.test/**";
+    const beforeFailure = new Map(objects);
+    if (firstOffline) await panel.route(unavailable, route => route.fulfill({ status: 403 }));
+    else state.secondaryOffline = true;
     await click("New login");
     await panel.locator("#URL").fill("https://demo.test");
     await panel.locator("#username").fill("demo-login");
@@ -889,6 +893,35 @@ async function runVaultScenario() {
     await visible("S3 (2) · Needs attention");
     assert.equal(await a.button("Additional backups").getAttribute("aria-expanded"), "false");
     await preview(panel, "sync-backup-status");
+    if (firstOffline) {
+      await click("Additional backups");
+      await copy("S3").getByText("Needs attention").waitFor();
+      await copy("Second S3").getByText(/Revision 1/).waitFor();
+      await visible("Verified on GitHub");
+      assert.deepEqual(objects, beforeFailure);
+      const healthy = new Map(secondary);
+      const puts = [];
+      panel.on("request", req => {
+        if (req.method() === "PUT") puts.push(new URL(req.url()));
+      });
+      await panel.unroute(unavailable);
+      await action("S3", "Back up now");
+      await copy("S3").getByText(/Revision 1/).waitFor();
+      await visible("S3 (2) · Up to date");
+      assert.deepEqual(secondary, healthy);
+      assert.equal(writes.length, 2);
+      assert(puts.every(url => url.hostname === "objects.example.test"));
+      assert.equal(puts.filter(url => url.pathname.endsWith("/manifest.enc")).length, 1);
+      assert.equal(new Set(puts.map(url => url.pathname)).size, puts.length);
+      await click("Additional backups");
+      await click("Verify backups");
+      await panel.getByLabel("Check type").selectOption("deep");
+      await click("Run deep verification");
+      await panel.getByRole("region", { name: "Verification results" }).getByText(/Deep verification ·/).waitFor();
+      await panel.getByRole("heading", { name: "All backups match" }).waitFor();
+      console.log("PASS C03 first backup denied, second advanced and retry repaired only the failed copy");
+      return;
+    }
     if (process.argv.includes("--backups")) {
       await a.button("Verify backups").press("Enter");
       const warning = panel.getByRole("region", { name: "Verification results" });

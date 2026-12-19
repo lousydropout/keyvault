@@ -103,6 +103,7 @@ jobs:
           node frontend/test/e2e/github-vault.mjs
           node frontend/test/e2e/github-vault.mjs --connections
           node frontend/test/e2e/github-vault.mjs --backups
+          node frontend/test/e2e/github-vault.mjs --first-backup-offline
           node frontend/test/e2e/github-vault.mjs --scheduled
           node frontend/test/e2e/github-vault.mjs --scheduled --disable-during-check
           node frontend/test/e2e/github-vault.mjs --contacts

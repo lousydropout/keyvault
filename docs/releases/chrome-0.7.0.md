@@ -54,6 +54,7 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 ## 3. Prove sync, backup and recovery on the candidate
 
 - [x] **B07, B10 and D05.** Restart an offline browser, exercise both edit/delete orders and both resolution choices, and compare unrelated changes across three profiles using the GitHub fixture.
+- [x] **C03, C06.** [Isolate the failed S3 backup and retry](../reviews/2026-12-19-release-followup.md#c03-first-backup-unavailable). [Recover a lost reply and keep a failed deep-check warning visible after a quick check](../reviews/2026-12-19-release-followup.md#c03--backup-committed-before-connection-loss) with simulated providers.
 - [x] **B14, C05 and C15.** [Simulate denied S3 access, rollback, missing keys and damaged objects](../reviews/2026-12-19-release-followup.md#b14-and-c05--s3-reconnect-and-checkpoint-mismatch) in Chromium and Brave. Retry with the original key and intact history.
 - [x] **C07.** Disable schedule controls during a manual deep check and enable them after it completes. Switching scheduled deep verification off during an automatic check persisted through the next sync in Chromium and Brave.
 - [ ] **B01–B15, C01–C16.** Live GitHub reads and writes through a test bridge and S3 primary and backup restores passed. Complete direct GitHub token authorization and remaining live combinations using isolated resources, real access grants and the packaged extension. Test each primary, supported backup combinations and recovery from each copy while the original primary is unavailable.

@@ -297,3 +297,7 @@ Passed in headed Brave and Chromium on isolated Linux X11 displays with extracte
 ## C15 wrong key and changed connections file
 
 Passed on extracted 9d12419 in Linux Chromium and Brave with `node frontend/test/e2e/github-vault.mjs --connections`. After closing the source profile, supply a different valid synthetic vault key with the original connections file. Review was blocked. Supply the correct pair, review, then replace the connections file with a damaged copy. The restore action disappeared and another review rejected the file. The target retained no primary configuration and made zero HTTPS requests through both failures and the subsequent valid review. Only after explicit verification did the correct files restore the login and all three simulated destinations.
+
+## C03 first backup unavailable
+
+Linux Chromium and Brave passed `node frontend/test/e2e/github-vault.mjs --first-backup-offline` twice on extracted 9d12419, with the final run explicitly checking the deep report label. Simulate HTTP 403 from the first S3 backup while creating a login. The GitHub primary and second S3 backup advanced to revision 1. After access returned, **Back up now** wrote only to the first backup, once per path with exactly one manifest write. The healthy backup remained unchanged. Deep verification reported **All backups match**. The existing `--backups` case exercises a 401 on the second backup.
