@@ -98,6 +98,8 @@ it("recovers from an approval failure without displaying a raw error", async () 
   click("Sign in");
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not verify");
   expect(screen.queryByText(/sensitive detail/)).toBeNull();
+  expect(screen.getByRole("combobox")).toHaveAccessibleDescription(/Check the selected account/);
+  expect(screen.getByRole("alert")).not.toHaveTextContent(/passphrase/i);
   click("Sign in");
   expect(approve).toHaveBeenCalledTimes(2);
 });

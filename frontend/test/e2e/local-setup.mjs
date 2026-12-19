@@ -61,6 +61,8 @@ for (const protectedMode of [true, false]) {
       await button("Unlock").press("Enter");
       await panel.getByRole("alert").waitFor();
       assert(await field.evaluate(el => document.activeElement === el), "Restore focus for a failed unlock");
+      assert(await field.evaluate(el => document.getElementById(el.getAttribute("aria-describedby"))?.getAttribute("role") === "alert"),
+        "Keep the failed unlock explanation available from the retry field");
     }
   } finally {
     await context.close();

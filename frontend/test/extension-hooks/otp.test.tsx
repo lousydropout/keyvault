@@ -35,8 +35,10 @@ it("rejects invalid replacement keys without exposing them and restores the orig
   renderSolid(() => Editor(login.otp));
   change("Authenticator", "invalid!");
   expect(screen.getByRole("alert")).not.toHaveTextContent("invalid!");
+  expect(screen.getByLabelText("Authenticator")).toHaveAccessibleDescription(/valid Base32/);
   expect(button("Save code")).toBeDisabled();
   change("Authenticator", "");
+  expect(screen.getByLabelText("Authenticator")).not.toHaveAttribute("aria-describedby");
   expect(button("Save code")).toBeEnabled();
   expect(screen.getByText(/Next counter 0/)).toBeVisible();
 });
@@ -47,7 +49,9 @@ it("validates HOTP counters and switches to the URI settings for pasted links", 
   change("Code type", "hotp");
   change("Next counter", "-1");
   expect(screen.getByRole("alert")).toBeVisible();
+  expect(screen.getByLabelText("Next counter")).toHaveAccessibleDescription(/counter/i);
   change("Next counter", "9007199254740993");
+  expect(screen.getByLabelText("Next counter")).not.toHaveAttribute("aria-describedby");
   expect(screen.getByText(/Next counter 9007199254740993/)).toBeVisible();
   change("Authenticator", "otpauth://totp/test?secret=" + secret + "&period=60");
   expect(screen.queryByLabelText("Next counter")).toBeNull();
@@ -67,6 +71,8 @@ it("copies the current TOTP at the step boundary even before the next display ti
   now.mockReturnValue(30_000);
   fireEvent.click(button("Copy one-time code"));
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Copied"));
+  expect(button("Copy one-time code")).toHaveAccessibleDescription("Copied · One-time code");
+  expect(screen.getByRole("status")).not.toHaveTextContent(/\d/);
   expect(writeText).toHaveBeenCalledWith("287082");
   fireEvent(document, new Event("visibilitychange"));
   expect(await screen.findByText("287082")).toBeVisible();

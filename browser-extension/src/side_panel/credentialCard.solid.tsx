@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, createUniqueId, For, Show } from "solid-js";
 import { dynamic } from "@solidjs/web";
 import { createActor } from "xstate";
 import { createWorkflow } from "@/components/solidActor";
@@ -72,6 +72,8 @@ function CredentialCard(props: { cred: LoginSummary; group: GroupProps; account?
   const { state: flow, transition } = createWorkflow(createActor(credentialMachine));
   const deleting = () => flow().matches("deleting");
   const confirm = () => deleting() || flow().matches("confirm");
+  const warningId = createUniqueId();
+  const warning = () => props.cred.otp || props.cred.passkeys?.length ? warningId : undefined;
   let deleteButton!: HTMLButtonElement;
   let cancelButton!: HTMLButtonElement;
   let review!: HTMLDivElement;
@@ -258,15 +260,15 @@ function CredentialCard(props: { cred: LoginSummary; group: GroupProps; account?
       {confirm() && <div ref={node => { review = node; }} class="border-t pt-3 mt-2 space-y-2 scroll-mb-2" role="group" aria-label="Delete this login?"
         onKeyDown={event => { if (event.key === "Escape") cancelDelete(); }}>
         <strong>Delete this login?</strong>
-        {(props.cred.otp || !!props.cred.passkeys?.length) && <p class="hint">
+        {warning() && <p id={warningId} class="hint">
           This also removes {[
             props.cred.otp && "the authenticator",
             !!props.cred.passkeys?.length && "saved passkeys",
           ].filter(Boolean).join(" and ")} for this login. Make sure you have another way to sign in.
         </p>}
         <div class="flex justify-end gap-2">
-          <Button ref={node => { cancelButton = node; }} variant="ghost" size="sm" disabled={deleting()} onClick={cancelDelete}>Cancel</Button>
-          <Button variant="destructive" size="sm" disabled={deleting()} onClick={remove}>Confirm delete</Button>
+          <Button ref={node => { cancelButton = node; }} aria-describedby={warning()} variant="ghost" size="sm" disabled={deleting()} onClick={cancelDelete}>Cancel</Button>
+          <Button aria-describedby={warning()} variant="destructive" size="sm" disabled={deleting()} onClick={remove}>Confirm delete</Button>
         </div>
       </div>}
     </>}

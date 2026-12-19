@@ -99,9 +99,13 @@ try {
     const bounds = el.getBoundingClientRect();
     const site = el.querySelector("#passkey-site").getBoundingClientRect();
     const deny = document.activeElement.getBoundingClientRect();
-    return site.top >= bounds.top && site.bottom <= deny.top && deny.bottom + 4 <= bounds.bottom &&
+    return document.activeElement.autofocus && site.top >= bounds.top && site.bottom <= deny.top && deny.bottom + 4 <= bounds.bottom &&
       document.elementFromPoint(deny.x + 8, deny.y + 8) === document.activeElement;
   }), "Keep the request origin and focused Deny action visible after loading logins");
+  assert(await dialog.getByRole("heading").evaluate(title => {
+    title.focus();
+    return document.activeElement === title && title.tabIndex === -1;
+  }), "The request heading must accept screen reader focus without adding a tab stop");
   await panel.keyboard.press("Escape");
   assert.equal(await result(), "NotAllowedError");
   await panel.setViewportSize({ width: 390, height: 800 });
@@ -114,8 +118,17 @@ try {
     await panel.setViewportSize({ width: 360, height: 900 });
     await panel.screenshot({ path: resolve(process.env.PANEL_SCREENSHOTS, "passkey.png"), fullPage: true });
   }
+  await panel.setViewportSize({ width: 320, height: 410 });
   await approve("Save passkey", "wrong passphrase");
   await panel.getByRole("alert").filter({ hasText: /Could not verify or complete/ }).waitFor();
+  assert(await dialog.evaluate(el => {
+    const input = el.querySelector('[name="passphrase"]');
+    const error = el.querySelector('[role="alert"]');
+    return document.activeElement === input && !input.value && input.getAttribute("aria-describedby") === error.id &&
+      input.getBoundingClientRect().top >= el.getBoundingClientRect().top &&
+      error.getBoundingClientRect().bottom <= el.querySelector(".review-actions").getBoundingClientRect().top;
+  }), "After failed verification, focus the empty retry field with the full error in view");
+  await panel.setViewportSize({ width: 390, height: 800 });
   assert.equal(await panel.evaluate(async () => (await chrome.storage.local.get("pendingCreds")).pendingCreds), undefined);
   await approve("Save passkey");
   const created = await result();

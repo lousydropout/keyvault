@@ -29,6 +29,8 @@ it("requires a new acknowledgement after cancel, a new pending count or a storag
   click("Log out");
   click("Review logout");
   expect(button("Cancel")).toHaveFocus();
+  expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(/1 pending change/);
+  expect(screen.getByRole("checkbox", { name: /unsynced changes/ })).toHaveAccessibleDescription(/Cancel and sync first/);
   expect(button(confirm)).toBeDisabled();
   accept();
   expect(button(confirm)).toBeEnabled();
@@ -38,6 +40,7 @@ it("requires a new acknowledgement after cancel, a new pending count or a storag
   accept();
   view.rerender(settings({ ...cloud, pending: 2 }));
   expect(screen.getByText(/2 pending changes/)).toBeVisible();
+  expect(screen.getByRole("alertdialog")).toHaveAccessibleDescription(/2 pending changes/);
   expect(button(confirm)).toBeDisabled();
   accept();
   view.rerender(settings({ ...cloud, pending: 2, repo: "owner/new" }));

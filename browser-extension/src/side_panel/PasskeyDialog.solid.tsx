@@ -51,7 +51,7 @@ export function PasskeyDialog(props: PromptProps) {
   return <dialog ref={node => { dialog = node; }} role="alertdialog" aria-modal="true" aria-labelledby="passkey-title"
     aria-describedby="passkey-site" class="review-dialog">
     <div class="review-body" tabindex={0} role="region" aria-label="Passkey request details">
-      <h2 id="passkey-title" class="flex gap-2 items-center text-lg font-semibold">
+      <h2 id="passkey-title" tabindex={-1} class="flex gap-2 items-center text-lg font-semibold">
         <Icon name="fingerprint" size={21} class="text-violet-300"/>
         {request.kind === "create" ? "Create a passkey?" : "Sign in with a passkey?"}
       </h2>
@@ -68,7 +68,7 @@ export function PasskeyDialog(props: PromptProps) {
     </div>
     <div class="review-actions justify-between">
       <button type="button" class="text-action" onClick={() => decline(true)} disabled={busy()}>Use browser instead</button>
-      <button ref={node => { deny = node; }} type="button" class={buttonVariants({ variant: "outline" })} disabled={busy()} onClick={() => decline(false)}>Deny</button>
+      <button ref={node => { deny = node; }} autofocus type="button" class={buttonVariants({ variant: "outline" })} disabled={busy()} onClick={() => decline(false)}>Deny</button>
     </div>
   </dialog>;
 }
@@ -97,11 +97,22 @@ function PasskeyPrompt(props: Omit<PromptProps, "cancel"> & {
     if (input) input.value = "";
     await props.approve(password, selection(), base());
   }
+  function focusRetry(error: HTMLParagraphElement) {
+    // Submission disables the controls. Restore focus only if the user
+    // hasn't already moved to another action while waiting.
+    queueMicrotask(() => {
+      if (!error.isConnected || (document.activeElement !== document.body && document.activeElement !== error.closest("dialog"))) return;
+      const form = error.closest("form");
+      form?.querySelector<HTMLElement>(verify() ? '[name="passphrase"]' : "select")?.focus();
+      error.scrollIntoView?.({ block: "nearest" });
+    });
+  }
   return <form class="space-y-3" onSubmit={submit}>
     {blocked ? <p role="alert">This site requires verification. Add a passphrase in Settings or use the browser instead.</p> :
       unavailable() ? <p role="alert">{create ? "This passkey is already registered." : "No matching passkeys in this vault."}</p> : <>
       <label class="field">{create ? "Save to" : "Account"}
         <select class="w-full rounded-lg border border-input bg-background p-2 h-10" value={selection()} disabled={props.busy}
+          aria-describedby={props.error && !verify() ? "passkey-error" : undefined}
           onChange={event => setSelection(event.currentTarget.value)}>
           {create ? <>
             <option value="new">New login</option>
@@ -110,9 +121,11 @@ function PasskeyPrompt(props: Omit<PromptProps, "cancel"> & {
         </select>
       </label>
       {verify() ? <SecretInput id="passkey-passphrase" label="Local vault passphrase" class="bg-background text-white"
-        name="passphrase" required disabled={props.busy} /> :
+        name="passphrase" required disabled={props.busy} aria-describedby={props.error ? "passkey-error" : undefined} /> :
         <p class="hint">Check the site and account before you confirm.</p>}
-      {props.error && <p role="alert" class="text-red-300">Could not verify or complete this request. Check the passphrase and login.</p>}
+      {props.error && <p id="passkey-error" role="alert" class="text-red-300" ref={focusRetry}>
+        Could not verify or complete this request. {verify() ? "Check the passphrase and login." : "Check the selected account and try again."}
+      </p>}
       <Button type="submit" class="w-full" disabled={!valid() || props.busy}>{props.busy ? "Verifying…" : create ? "Save passkey" : "Sign in"}</Button>
     </>}
   </form>;

@@ -60,25 +60,34 @@ export function VaultList(props: Props) {
   const logins = createMemo(() => props.logins ?? []);
   const ranked = createMemo(() => rankLogins(logins(), origin));
   const query = createMemo(() => search().trim().toLowerCase());
-  const [notes, setNotes] = createSignal<{ entries: LoginSummary[]; term: string; ids: Set<number> }>();
+  const [notes, setNotes] = createSignal<{ entries: LoginSummary[]; term: string; ids: Set<number> | null }>();
+  const hasNotes = createMemo(() => logins().some(login => !!login.note));
+  const noteMatches = createMemo(() => {
+    const result = notes();
+    return result && result.entries === logins() && result.term === query() ? result.ids : undefined;
+  });
+  // Don't report zero results before the deferred search of encrypted notes completes.
+  const searchingNotes = () => !!query() && hasNotes() && noteMatches() === undefined;
+  const incomplete = () => noteMatches() === null;
 
   onSettled(() => { window.scrollTo(0, 0); });
   createEffect(() => [logins(), query()] as const, ([entries, term]) => {
     setNotes(undefined);
-    if (!term || !entries.length) return;
+    if (!term || !hasNotes()) return;
     let active = true;
     const timer = setTimeout(() => {
       void matchingNotes(entries, term, () => active).then(ids => {
         if (active) setNotes({ entries, term, ids });
-      }).catch(() => {});
+      }).catch(() => {
+        if (active) setNotes({ entries, term, ids: null });
+      });
     }, 150);
     return () => { active = false; clearTimeout(timer); };
   });
 
   const groups = createMemo(() => {
-    const note = notes();
     const term = query();
-    const ids = note && note.entries === logins() && note.term === term ? note.ids : undefined;
+    const ids = noteMatches();
     const list = thisSite() ? ranked().site : ranked().all;
     const matches = !term ? list : list.filter(login => ids?.has(login.id) ||
       [login.url, login.username, ...(login.linkedSites ?? []), ...(login.passkeys ?? []).map(key => key.rpId)]
@@ -86,8 +95,9 @@ export function VaultList(props: Props) {
     return Array.from(groupLogins(matches), ([key, group]) => ({ key, ...group }));
   });
   const searchStatus = createMemo(() => {
-    if (!query() || !props.logins || !props.tab || props.error) return "";
+    if (!query() || searchingNotes() || !props.logins || !props.tab || props.error) return "";
     const count = groups().reduce((sum, group) => sum + group.accounts.length, 0);
+    if (!count && incomplete()) return "";
     return count + (count === 1 ? " matching login" : " matching logins");
   });
 
@@ -112,11 +122,13 @@ export function VaultList(props: Props) {
     </div>
     <div class="relative">
       <Icon name="search" size={17} class="absolute top-3 left-3 text-muted-foreground" />
-      <input ref={node => { searchField = node; }} aria-label="Search credentials" value={search()} disabled={!props.tab || (thisSite() && !origin)} onInput={event => setSearch(event.currentTarget.value)}
+      <input ref={node => { searchField = node; }} aria-label="Search credentials"
+        aria-describedby={incomplete() ? "login-search-status login-search-error" : "login-search-status"}
+        value={search()} disabled={!props.tab || (thisSite() && !origin)} onInput={event => setSearch(event.currentTarget.value)}
         class={inputClass + " px-9"} placeholder={thisSite() ? "Search this site" : "Search all logins"} />
       {search() && <button class="icon-button absolute top-1 right-1" aria-label="Clear search"
         onClick={() => { setSearch(""); searchField.focus(); }}><Icon name="close" size={16} /></button>}
-      <span role="status" class="sr-only">{searchStatus()}</span>
+      <span id="login-search-status" role="status" aria-live="polite" aria-atomic="true" class="sr-only">{searchStatus()}</span>
     </div>
     <div class="row">
       <div class="segments" role="group" aria-label="Filter credentials">
@@ -131,6 +143,7 @@ export function VaultList(props: Props) {
       Logins for <bdi class="font-medium text-foreground">{new URL(origin).host}</bdi>
     </p>}
     {refresh() && <p role="status" class="hint">{refresh()}</p>}
+    {incomplete() && <p id="login-search-error" role="alert">Could not search login notes. Results may be incomplete.</p>}
     {thisSite() && origin && tabId !== undefined && props.manual &&
       <PasskeyControl tabId={tabId} origin={origin} automatic={false}/>}
     {!origin && tabId !== undefined && props.tab?.refreshOrigin &&
@@ -140,9 +153,10 @@ export function VaultList(props: Props) {
       thisSite() && !origin && logins().length > 0 ? (
         !props.tab.refreshOrigin && <button class="text-action self-center" onClick={searchAll}>Search all sites</button>
       ) : <Show when={groups().length > 0} fallback={
-        <div class="text-center py-7 px-4 space-y-2">
+        searchingNotes() ? <p class="hint text-center py-7">Searching login notes…</p> : <div class="text-center py-7 px-4 space-y-2">
           <Icon name="key" size={26} class="text-violet-300 mx-auto mb-3" />
-          <h2>{query() ? "No matching logins" : !logins().length ? "Your vault is empty" : "No logins for this site"}</h2>
+          <h2>{incomplete() ? "No matches outside notes" : query() ? "No matching logins" :
+            !logins().length ? "Your vault is empty" : "No logins for this site"}</h2>
           {thisSite() && logins().length ? <button class="text-action" onClick={searchAll}>Search all sites</button> :
             <p class="hint">{query() ? "Try another site or username." : "Use New login to save a password or authenticator. Open an HTTPS site to use passkeys."}</p>}
         </div>

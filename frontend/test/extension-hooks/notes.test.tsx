@@ -65,6 +65,8 @@ it("discards a draft on Back and requires confirmation to remove a note", async 
   expect(await screen.findByLabelText("Note")).toHaveValue(note.body);
   click("Delete note");
   expect(button("Cancel")).toHaveFocus();
+  expect(button("Cancel")).toHaveAccessibleDescription(/encrypted history/);
+  expect(button("Confirm delete")).toHaveAccessibleDescription(/encrypted history/);
   fireEvent.keyDown(button("Confirm delete"), { key: "Escape" });
   expect(button("Delete note")).toHaveFocus();
   click("Delete note");

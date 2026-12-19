@@ -190,6 +190,12 @@ try {
   await panel.getByLabel("Authenticator", { exact: true }).fill(otp);
   await panel.getByLabel("Code type").selectOption("hotp");
   assert(await panel.getByLabel("Code type").evaluate(el => el.clientWidth >= 130));
+  await panel.setViewportSize({ width: 240, height: 410 });
+  const counter = panel.getByLabel("Next counter");
+  await counter.fill("9007199254740993");
+  assert(await counter.evaluate(el => el.scrollWidth <= el.clientWidth && el.clientWidth >= 170),
+    "A narrow panel must leave enough room to read a long HOTP counter");
+  await counter.fill("0");
   await check("generator");
   const priorRequests = rpcRequests;
   await button("Settings").click();
@@ -295,9 +301,14 @@ try {
     const box = dialog.getBoundingClientRect();
     const title = dialog.querySelector("h2").getBoundingClientRect();
     const cancel = document.activeElement.getBoundingClientRect();
-    return document.activeElement.textContent === "Cancel" && title.top >= box.top &&
+    return document.activeElement.autofocus && document.activeElement.textContent === "Cancel" && title.top >= box.top &&
       title.bottom < cancel.top && cancel.bottom + 4 <= box.bottom;
   }), "A short panel must show both the start of the logout warning and the focused safe action");
+  // Orca can move its reading position to the heading when an alert dialog opens.
+  assert(await panel.getByRole("alertdialog").getByRole("heading").evaluate(title => {
+    title.focus();
+    return document.activeElement === title && title.tabIndex === -1;
+  }), "Reading the warning heading must keep focus inside the dialog without adding a tab stop");
   await panel.keyboard.press("Escape");
   assert(await reviewLogout.evaluate(el => document.activeElement === el));
   await reviewLogout.press("Enter");
