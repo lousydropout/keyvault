@@ -104,13 +104,31 @@ try {
   console.log("PASS E02 hands-on QR fixture recognized and discarded");
   await scan("https://invalid.example.test");
   await panel.getByText(/QR is invalid/).waitFor();
-  await scan(transfer);
+  // Two synthetic Google migration parts, each containing one OtpParameters.
+  const part = (index, batch = 77) => {
+    const account = Buffer.from(transfer.split("=")[1], "base64").subarray(0, 30);
+    if (index) {
+      account[4] = 90; // Different seed and account of the same encoded length.
+      account.write("skip", 16);
+    }
+    const payload = Buffer.from([...account, 16, 1, 24, 2, 32, index, 40, batch]);
+    return "otpauth-migration://offline?data=" + encodeURIComponent(payload.toString("base64"));
+  };
+  await scan(part(1));
+  await panel.getByText(/Received 1 of 2/).waitFor();
+  assert.equal(await panel.getByText("Review authenticators").count(), 0);
+  await scan(part(0, 78));
+  await panel.getByRole("alert").filter({ hasText: /same transfer/ }).waitFor();
+  assert.deepEqual(await queue(), before);
+  await scan(part(0));
   await panel.getByLabel("Save HQ alex").selectOption("123");
+  await panel.getByLabel("Save HQ skip").selectOption("skip");
   await snapshot("authenticator-review");
   assert.deepEqual(await queue(), before);
   await click("Save 1 authenticator");
   await click("Done");
   await click("Transfer authenticators");
+  console.log("PASS E03 out-of-order parts, mismatched batch rejection, attach and skip");
   await scan(transfer);
   await panel.getByText(/Duplicate key/).waitFor();
   assert(await button("Save 0 authenticators").isDisabled());
@@ -132,6 +150,11 @@ try {
       return window.blankStream = canvas.captureStream(5);
     };
   });
+  await click("Scan tab");
+  await panel.waitForFunction(() => window.blankStream?.active);
+  await panel.evaluate(() => window.blankStream.getVideoTracks()[0].dispatchEvent(new Event("ended")));
+  await panel.getByRole("alert").filter({ hasText: /Scan stopped/ }).waitFor();
+  assert(await panel.evaluate(() => !window.blankStream.active && !document.querySelector("video").srcObject));
   for (const action of ["Cancel scan", "Back to Settings"]) {
     await click("Scan tab");
     await panel.waitForFunction(() => window.blankStream?.active);
@@ -169,6 +192,15 @@ try {
   await click("Export authenticators");
   const bytes = await readFile(await (await downloading).path());
   assert.doesNotMatch(bytes.toString(), /alex|JBSWY|mail\.example|synthetic/);
+  const damaged = JSON.parse(bytes);
+  damaged.ciphertext = (damaged.ciphertext[0] === "A" ? "B" : "A") + damaged.ciphertext.slice(1);
+  const beforeBackup = await queue();
+  await panel.getByLabel("Authenticator backup").setInputFiles({
+    name: "damaged.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(damaged)),
+  });
+  await panel.getByRole("alert").filter({ hasText: /intact authenticator backup/ }).waitFor();
+  assert.equal(await panel.getByText("Review authenticators").count(), 0);
+  assert.deepEqual(await queue(), beforeBackup);
   await panel.getByLabel("Authenticator backup").setInputFiles({
     name: "backup.json", mimeType: "application/json", buffer: bytes,
   });
@@ -194,6 +226,9 @@ try {
   await expandLogin(panel, "Authenticator · Store");
   await card.getByText("Show setup QR").click();
   const canvas = card.getByLabel("Authenticator setup QR");
+  await click("Cancel export");
+  assert.equal(await canvas.count(), 0);
+  await card.getByText("Show setup QR").click();
   await card.locator("[name=password]").fill("wrong passphrase");
   await click("Reveal for 30 seconds");
   await card.getByRole("alert").waitFor();
@@ -215,7 +250,41 @@ try {
   await canvas.waitFor();
   await panel.evaluate(() => window.dispatchEvent(new Event("blur")));
   await canvas.waitFor({ state: "hidden" });
+  // A synthetic clipboard keeps issued codes off the host clipboard.
+  await panel.evaluate(() => {
+    window.copies = [];
+    navigator.clipboard.writeText = async value => { window.copies.push(value); };
+  });
+  const code = card.getByRole("button", { name: "Copy one-time code" });
+  const issuerCode = (counter, algorithm, key, digits) => {
+    const bytes = Buffer.alloc(8);
+    bytes.writeBigUInt64BE(BigInt(counter));
+    const digest = createHmac(algorithm, key).update(bytes).digest();
+    return String((digest.readUInt32BE(digest.at(-1) & 15) & 0x7fffffff) % 10 ** digits).padStart(digits, "0");
+  };
+  const issued = issuerCode(9007199254740993n, "sha256", Buffer.from("48656c6c6f21deadbeef", "hex"), 8);
+  await click("Generate code");
+  await card.getByText(issued, { exact: true }).waitFor();
+  const reserved = await queue();
+  await code.click();
+  await code.click();
+  assert.deepEqual(await panel.evaluate(() => window.copies), [issued, issued]);
+  assert.deepEqual(await queue(), reserved);
+  await click("Settings");
+  await click("Import and export");
+  await click("Transfer authenticators");
+  await panel.getByLabel("Authenticator backup").setInputFiles({
+    name: "older.json", mimeType: "application/json", buffer: bytes,
+  });
+  await button("Save 0 authenticators").waitFor();
+  assert.equal(await panel.getByText(/Duplicate key/).count(), 2);
+  assert.deepEqual(await queue(), reserved);
+  await click("Vault");
+  await expandLogin(panel, "Authenticator · Store");
   await card.getByLabel("Edit login").click();
+  await card.waitFor({ state: "hidden" });
+  await panel.getByText(/Next counter 9007199254740994/).waitFor();
+  console.log("PASS E06 large restored counter, double copy and stale backup kept the next counter");
   await click("Scan setup QR");
   await scan(website);
   await button("Scan setup QR").waitFor();
@@ -231,18 +300,39 @@ try {
   await button("Scan setup QR").waitFor();
   await click("Update credential");
   await expandLogin(panel, "Authenticator · Store");
-  const code = card.getByRole("button", { name: "Copy one-time code" });
   await code.waitFor();
   const observed = await code.innerText();
   const step = Math.floor(Date.now() / 30000);
-  const accepted = [step, step - 1].map(counter => {
-    const bytes = Buffer.alloc(8);
-    bytes.writeBigUInt64BE(BigInt(counter));
-    const digest = createHmac("sha1", "12345678901234567890").update(bytes).digest();
-    return String((digest.readUInt32BE(digest[19] & 15) & 0x7fffffff) % 1000000).padStart(6, "0");
-  });
+  const issue = counter => issuerCode(counter, "sha1", "12345678901234567890", 6);
+  const accepted = [step, step - 1].map(issue);
   assert(accepted.includes(observed), "Replacement code did not match the synthetic issuer");
   console.log("PASS E04 replacement enrollment using a fresh QR and independent issuer check");
+  const clock = async time => {
+    await panel.clock.setFixedTime(new Date(time));
+    await panel.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await card.getByText(issue(Math.floor(time / 30000)), { exact: true }).waitFor();
+  };
+  await clock(59999);
+  await clock(60000);
+  await code.click();
+  assert.equal(await panel.evaluate(() => window.copies.at(-1)), issue(2));
+  await clock(29999);
+  console.log("PASS E05 TOTP display and simulated copy at rollover and backward clock correction");
+  await click("Settings");
+  await click("Import and export");
+  await click("Transfer authenticators");
+  const beforeLock = await queue();
+  await panel.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () =>
+      window.lockStream = document.createElement("canvas").captureStream(5);
+  });
+  await click("Camera");
+  await panel.waitForFunction(() => window.lockStream?.active);
+  await click("Lock vault");
+  await panel.getByText("Unlock Keyvault", { exact: true }).waitFor();
+  await panel.waitForFunction(() => !window.lockStream.active);
+  assert.deepEqual(await queue(), beforeLock);
+  console.log("PASS E02 lock released the active simulated camera without changing the queue");
   assert.deepEqual(errors, []);
   console.log("QR transfer, preview, duplicate prevention, capture cleanup, encrypted file and protected QR passed.");
 } finally {

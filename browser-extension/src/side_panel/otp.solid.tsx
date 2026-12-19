@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import { createSignal, createMemo, createEffect, onSettled, Show } from "solid-js";
+import { createSignal, createMemo, createEffect, onCleanup, onSettled, Show } from "solid-js";
 import { createOperation } from "@/components/solidActor";
 import { SecretInput, Icon, inputClass } from "@/components/controls.solid";
 import { QrScanner } from "@/components/QrScanner.solid";
@@ -141,8 +141,11 @@ function CounterCode(props: { cred: LoginSummary }) {
   const [issued, setIssued] = createSignal<{ code: string; timestamp: number }>();
   const { busy, begin, done } = createOperation();
   const [failed, setFailed] = createSignal(false);
+  let mounted = true;
+  onCleanup(() => { mounted = false; });
   async function generate() {
     const cred = props.cred;
+    const active = () => mounted && sessionId() === cred.session && !sessionExpired();
     if (!begin()) return;
     setFailed(false);
     setIssued(undefined);
@@ -151,8 +154,13 @@ function CounterCode(props: { cred: LoginSummary }) {
       if (login.otp?.type !== "hotp") throw new Error("Invalid counter");
       const next = updatePasswordCred(login, { otp: advanceHotp(login.otp) });
       const code = await otpCode(login.otp);
-      await withCurrentLogins((_, append) => append(next, login));
-      setIssued({ code, timestamp: next.timestamp });
+      // The card may close or a different session may open while HMAC or
+      // the queue lock is pending. Never consume a counter for that old view.
+      if (!active()) return;
+      await withCurrentLogins((_, append) => {
+        if (active()) append(next, login);
+      });
+      if (active()) setIssued({ code, timestamp: next.timestamp });
     } catch { setFailed(true); }
     finally { done(); }
   }
