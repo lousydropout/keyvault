@@ -458,3 +458,5 @@ On Linux, use a fresh archive of `f9aafa5` and `bun install --frozen-lockfile`. 
 | `bun run test:wallet-recovery` | Passed on local Anvil. Rejection retained the frozen batch. A mismatched receipt and unrelated transaction hash retired neither edit. Recovery verified the saved hash without the website, preserved the newer edit and avoided a duplicate submission. |
 
 No live chain or GitHub accounts were involved in these runs.
+
+On the same Linux checkout, `bun run test:publication` passed with local Anvil. One transaction published three revisions while the cache was offline. A clean profile restored the bundle and a divergent history stopped before submission. Against the extracted integrated ZIP, `node frontend/test/e2e/automatic-sync.mjs --packaged` passed on Chromium with a local cache. Retry restored the offline edit across profiles without losing either pending change and both profiles disconnected successfully.
