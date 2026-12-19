@@ -15,6 +15,7 @@
   "include": [
     "src/test/setup.ts",
     "test/e2e/profile.ts",
+    "test/e2e/storage-records.ts",
     "test/extension-hooks/**/*.ts",
     "test/extension-hooks/**/*.tsx",
     "../browser-extension/src/vite-env.d.ts"
