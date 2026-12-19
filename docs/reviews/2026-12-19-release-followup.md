@@ -42,3 +42,23 @@ All three checks passed in Chromium and Brave with the same extracted ZIP. Use t
 | C07 | `node frontend/test/e2e/github-vault.mjs --backups` | Delay S3 reads during a manual deep check. The weekly schedule and check type were disabled. The schedule became editable after completion and could be switched off. Both backups matched. No remote writes occurred. |
 
 The first C07 harness intercepted the same request twice. Moving the delay into the cloud fixture let the existing route handle the request once. C07 covers the manual check. Changing the schedule while an automatic check runs remains a separate variant.
+
+## Keyboard and accessibility · A03 and D01
+
+**Passed for the inspected controls** — Load the extracted ZIP in Chromium and Brave, one browser at a time on an isolated Linux X11 display. Use Orca 49.4 and AT-SPI 2.58.1 with speech output muted. Inspect generated utterances for a synthetic profile. Tab through setup, unlock the test vault, choose **All sites** with Enter, expand the test login, tab through actions and activate **Lock vault**.
+
+Orca generated the site count, fictional domain, collapsed and expanded states, and names for copy, edit and delete controls. Neither synthetic password nor passphrase occurred in generated utterances. The lock action returned both browsers to unlock. This check did not confirm an audible lock announcement. The first parallel run could start only one reader. Sequential runs succeeded.
+
+**Passed for sampled states** — In both browsers at 320 CSS pixels use axe-core 4.10.3 with WCAG 2.0, 2.1 and 2.2 A/AA rule tags. The setup, storage picker, S3, GitHub, vault, expanded login, editor, wallet sync, tools, settings, passkeys, import/export, vault backup, logout section, logout confirmation and unlock states returned no violations or incomplete checks. The scanner was loaded only in disposable test documents. These results cannot establish accessibility of every journey, keyboard sequence, theme or native browser surface.
+
+## Local blockchain reruns · G01–G11
+
+The owner deferred live blockchain transactions on December 19. Hardware connection and read-only physical checks remain open. These runs use a temporary local development build with a simulated wallet and no live transaction.
+
+| Command | Observed result |
+|---|---|
+| `bun run test:wallet-race` | Passed. Two profiles preserved an in-flight edit, converged across 12 same-login cases, kept unrelated changes and restored without duplicate uploads. |
+| `bun run test:wallet-backups` | Passed. Three GitHub fixture backups left the queue pending with zero wallet writes. A single explicit Hardhat publication confirmed all three revisions in both profiles. |
+| `bun run test:publication` | Passed. Anvil and local SQLite recovered after restart, reconciled competing changes, rejected the wrong secret, mirrored a pending edit, restored with the cache offline and blocked a divergent history before submission. |
+
+The hosted server and physical hardware wallet remain separate checks.

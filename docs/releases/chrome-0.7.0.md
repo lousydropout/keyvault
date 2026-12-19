@@ -52,10 +52,12 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 - [ ] Start with empty profiles and repeat on a second device. Restore using the original key and checkpoints, then the key and encrypted connections file. Confirm the intended primary and backups, compare actual records and verify read-only recovery causes no remote writes.
 - [ ] **D13–D15, E01–E12, F05, H01–H07.** Compare passwords, mappings, OTP settings and counters, passkeys, notes, icons, contacts and message keys wherever supported. Check edits, deletion, older clients and migration. Verify wallet-only exclusions and mobile file compatibility.
 - [ ] Exercise outages, expired tokens, interrupted and concurrent writes, missing objects, wrong keys, tampering and rollback. Verify unaffected destinations keep working. Check that a retry converges without duplicates and a quick check preserves an unresolved deep-check warning.
-- [ ] **G01–G11.** Repeat [manual wallet conflict tests](../guide/keyvault-user-guide.md#edit-a-wallet-login-on-two-devices) in two profiles. Include both deletion orders, timestamp ties, unrelated edits and blocked writes. Back up to GitHub repeatedly between wallet approvals. Confirm no automatic transaction, then verify the published batch and fresh restore. Test rejection, lost replies and optional server sync independently.
+- [x] **Local Hardhat and Anvil.** [Repeat conflict, manual backup and offline publication checks](../reviews/2026-12-19-release-followup.md#local-blockchain-reruns--g01g11).
+- [ ] **G01–G11.** Compare [manual wallet behavior](../guide/keyvault-user-guide.md#edit-a-wallet-login-on-two-devices) with the guide. Check hardware-wallet discovery without signing, simulated rejection and lost replies, and optional hosted server sync and outage handling.
 
 ## 4. Audit usability and repeat affected tests
 
+- [x] Check Orca-generated login announcements and keyboard expansion in Chromium and Brave. Run automated accessibility checks on 16 sampled states in each browser. [Results and limitations](../reviews/2026-12-19-release-followup.md#keyboard-and-accessibility--a03-and-d01).
 - [ ] Walk every browser journey in Chrome and Brave. Include narrow panels, zoom, keyboard navigation, screen readers, focus, contrast, loading, empty states, permission failures and interrupted operations.
 - [ ] Check collapsed Settings and Sync sections, active storage labels, backup status and logout safeguards. Verify that warnings remain discoverable and that [backup results](../guide/keyvault-user-guide.md#verify-backups-in-the-extension) explain what to do next.
 - [ ] Fix findings and repeat the walkthrough. Capture release screenshots and short demonstrations with synthetic data. Record remaining limitations.
