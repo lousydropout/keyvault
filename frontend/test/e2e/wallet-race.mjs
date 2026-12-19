@@ -1,6 +1,7 @@
 // Two independent extension stores, one wallet and vault key. The test wallet
 // signs on a fresh loopback Hardhat chain. No sync cache participates.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { toFunctionSelector } from "viem";
 import { expandLogin } from "./login-card.mjs";
 
@@ -174,18 +175,20 @@ async function sameLoginRace(a, b, webA, webB, first, second, restore) {
 
 // Wallet primary + manual numbered GitHub backups. Exercise the real Push
 // controls while replacing only the private repository's HTTP responses.
-export async function githubBackups(a, b, web, writes) {
+export async function githubBackups(a, b, web, writes, connectSecond) {
   const repo = "synthetic/periodic";
   const root = "https://api.github.com/repos/" + repo;
   const files = [];
-  await a.call("configureBackup", repo);
+  let full = false;
+
   await a.context.route("https://api.github.com/**", route => {
     const request = route.request();
     const url = request.url();
     if (request.method() === "GET" && url === root)
       return route.fulfill({ json: { id: 12, private: true, visibility: "private", full_name: repo, default_branch: "main" } });
     if (request.method() === "GET" && url === root + "/contents/entries")
-      return route.fulfill({ json: files.map((_, i) => ({ name: i + ".enc", type: "file" })) });
+      return route.fulfill({ json: (full ? Array(999).fill(files[0]) : files).map((file, i) => ({ name: i + ".enc", type: "file",
+        sha: createHash("sha1").update("blob " + Buffer.byteLength(file) + "\0" + file).digest("hex") })) });
     if (request.method() === "PUT" && url === root + "/contents/entries/" + files.length + ".enc") {
       files.push(Buffer.from(request.postDataJSON().content, "base64").toString());
       return route.fulfill({ status: 201, json: {} });
@@ -194,6 +197,14 @@ export async function githubBackups(a, b, web, writes) {
   });
 
   const [first, second] = await Promise.all([openPanel(a), openPanel(b)]);
+  await click(first, "Settings");
+  await click(first, "Wallet and storage");
+  await click(first, "Add repository");
+  await first.getByLabel("Repository URL").fill("https://github.com/" + repo);
+  await first.getByLabel("Personal access token", { exact: true }).fill("github_pat_synthetic");
+  await click(first, "Save repository");
+  await first.locator("[data-repo-url]").waitFor();
+  await click(first, "Vault");
   const initial = writes();
   const active = ["example.test"];
   // Two additions and a deletion. Save three snapshots while the blockchain
@@ -239,4 +250,114 @@ export async function githubBackups(a, b, web, writes) {
     assert.deepEqual(await device.call("currentLogins"), { example: "demo", alpha: "deleted", beta: "original" });
   }
   console.log("PASS One explicit blockchain push confirmed all three revisions on both profiles");
+
+  // Four files do not cover a third chain entry when three were pending snapshots.
+  await b.call("changeLogins", [{ site: "other-device", operation: "add" }]);
+  await publish(b, await connectSecond());
+  await refresh(first, 3);
+  assert.equal(await a.call("pendingCount"), 0);
+  await click(first, "Sync");
+  await click(first, "GitHub backups");
+  const row = first.locator("[data-repo-url]");
+  await row.getByText("4 files on GitHub").waitFor();
+  const push = row.getByRole("button", { name: "Push", exact: true });
+  assert(await push.isEnabled(), "A backup with extra snapshots must still offer to copy missing chain history");
+  await push.click();
+  await row.getByText("Push complete").waitFor();
+  assert.deepEqual(await b.call("summarizeBackup", files), {
+    rows: 11, active: ["beta.test", "example.test", "other-device.test"],
+  });
+  const complete = [...files];
+  await click(first, "Refresh status");
+  await row.getByText("6 files on GitHub").waitFor();
+  assert(await push.isDisabled());
+
+  // The repository filled up on another device. Push must re-read the
+  // directory before the first PUT, even with a smaller count on screen.
+  await a.call("changeLogins", [{ site: "over-limit", operation: "add" }]);
+  await first.getByText(/1 change awaiting blockchain confirmation/).waitFor();
+  await row.getByText("6 files on GitHub").waitFor();
+  full = true;
+  await push.click();
+  await first.getByText(/would exceed the 999-file restore limit/).waitFor();
+  assert.equal(await a.call("pendingCount"), 1);
+  assert.deepEqual(files, complete);
+  console.log("PASS the 999-file limit stopped a stale push and preserved the pending login");
+  await click(first, "Settings");
+  await click(first, "Wallet and storage");
+  first.once("dialog", dialog => dialog.accept());
+  await first.getByRole("button", { name: /Remove repository/ }).click();
+  await first.locator("[data-repo-url]").waitFor({ state: "detached" });
+  assert.deepEqual(files, complete);
+  assert.equal(writes(), initial + 2);
+  assert.equal(await a.call("chainCount"), 3);
+  console.log("PASS copied later chain edits despite extra snapshots and disconnected without deleting files");
+}
+
+// Reject before broadcast, then lose the response to an approved transaction.
+// Only the test wallet sees the hash until the user enters it on the website.
+export async function walletRecovery(profile, web, writes, unrelatedHash) {
+  const panel = await openPanel(profile);
+  const initial = writes();
+  await profile.call("changeLogins", [{ site: "frozen", operation: "add" }]);
+  await click(panel, "Sync");
+  await web.evaluate(() => {
+    const send = window.localRpc;
+    let attempts = 0;
+    window.localRpc = async (method, params) => {
+      if (method !== "eth_sendTransaction") return send(method, params);
+      if (++attempts === 1) throw Object.assign(Error("User rejected request"), { code: 4001 });
+      window.broadcast = await send(method, params);
+      throw Error("Simulated lost reply");
+    };
+  });
+  await web.bringToFront();
+  await click(panel, "Push");
+  const retry = button(web, "Retry or check confirmation");
+  await retry.waitFor();
+  await panel.getByText(/Saved publication/).waitFor();
+  assert.equal(writes(), initial);
+  assert.equal(await profile.call("pendingCount"), 1);
+  assert.equal(await profile.call("chainCount"), 1);
+  console.log("PASS wallet rejected before broadcast and the pending edit and frozen batch survived");
+
+  await retry.click();
+  const input = web.getByLabel("Transaction hash from your wallet");
+  await input.waitFor();
+  assert.equal(writes(), initial + 1);
+  assert.equal(await profile.call("pendingCount"), 1);
+  await input.fill(unrelatedHash);
+  await click(web, "Verify transaction");
+  await web.getByText(/Transaction does not match/).waitFor();
+  assert.equal(await profile.call("pendingCount"), 1);
+  await profile.call("changeLogins", [{ site: "later", operation: "add" }]);
+  // Give only the extension a mismatched receipt. A successful website
+  // confirmation must not override independent verification in the panel.
+  const url = "http://localhost:8545/**";
+  await panel.route(url, async route => {
+    if (route.request().postDataJSON().method !== "eth_getTransactionReceipt") return route.continue();
+    const response = await route.fetch();
+    const json = await response.json();
+    json.result.from = "0x" + "a".repeat(40);
+    await route.fulfill({ response, json });
+  });
+  await input.fill(await web.evaluate(() => window.broadcast));
+  await click(web, "Verify transaction");
+  await web.getByText(/synced successfully/).waitFor();
+  await panel.getByText("Receipt mismatch", { exact: true }).waitFor();
+  assert.equal(await profile.call("pendingCount"), 2);
+  assert.equal(writes(), initial + 1);
+  console.log("PASS unrelated hash and mismatched receipt did not retire either edit");
+
+  await panel.unrouteAll({ behavior: "wait" });
+  await web.close();
+  await click(panel, "Check confirmation");
+  await panel.getByText(/Saved publication/).waitFor({ state: "hidden" });
+  await click(panel, "Vault");
+  await refresh(panel, 2);
+  assert.equal(await profile.call("pendingCount"), 1);
+  assert.deepEqual(await profile.call("currentLogins"), { example: "demo", frozen: "original", later: "original" });
+  assert.equal(await profile.call("chainCount"), 2);
+  assert.equal(writes(), initial + 1);
+  console.log("PASS verified saved hash without the website, retained newer edit and sent no duplicate");
 }

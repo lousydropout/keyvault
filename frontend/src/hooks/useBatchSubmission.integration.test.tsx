@@ -71,7 +71,8 @@ beforeEach(() => {
     request: (_key: string, run: () => Promise<unknown>) => run(),
   } });
   env.finalized = true;
-  env.read.mockReset().mockImplementation(async () => env.write.mock.calls.at(-1)![0].args[0]);
+  env.read.mockReset().mockImplementation(async ({ functionName }) =>
+    functionName === "numEntries" ? 0n : env.write.mock.calls.at(-1)![0].args[0]);
   env.write.mockReset().mockResolvedValue("0x" + "1".repeat(64));
   env.receipt.mockReset().mockResolvedValue({ status: "success" });
   env.toast.mockReset();
@@ -309,6 +310,20 @@ describe("extension publication bridge", () => {
       expect(post).toHaveBeenCalledWith({ type: "KEYVAULT_SUBMITTED", publicationId,
         hash: "0x" + "1".repeat(64) }, location.origin);
     } finally { post.mockRestore(); }
+  });
+
+  it("does not sign at a shifted index after a wallet refusal", async () => {
+    env.write.mockRejectedValueOnce(Object.assign(new Error("User rejected request"), { code: 4001 }));
+    const { result } = renderHook(() => useBatchSubmission());
+    await act(async () => bridge(false));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    // A second browser published while the first user was deciding.
+    env.read.mockResolvedValueOnce(1n);
+    await act(async () => result.current.retry());
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(env.write).toHaveBeenCalledTimes(1);
+    expect(result.current.error).toMatch(/history changed/i);
+    expect(result.current.remaining).toBe(1);
   });
 
   it("never silently signs again after losing the website checkpoint", async () => {

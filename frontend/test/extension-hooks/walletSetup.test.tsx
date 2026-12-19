@@ -145,3 +145,23 @@ it("keeps a key saved in another panel while the selected file was opening", asy
   expect(await reveal("jwk", local.jwk)).toBe(JSON.stringify(other));
   expect(local.step).toBe(JSON.stringify(SETUP_ENCRYPTION_KEY));
 });
+
+it.each([false, true])("does not treat failed discovery as an empty wallet (partial = %s)", async partial => {
+  vi.mocked(discoverAccounts).mockReset();
+  const unavailable = { ...networks[0], numEntries: 0, error: "offline" };
+  vi.mocked(discoverAccounts).mockResolvedValueOnce({
+    accounts: [], errors: [unavailable],
+    allChains: [
+      { ...unavailable, status: "error" },
+      ...(partial ? [{ ...networks[1], status: "not_found" as const, numEntries: 0 }] : []),
+    ],
+  }).mockResolvedValueOnce(found(networks.slice(0, 1)));
+  await setup();
+  await screen.findByText(/networks were unavailable/);
+  expect(screen.queryByText("No account was detected")).toBeNull();
+  expect(screen.queryByText("Generate new vault key")).toBeNull();
+  expect(button("Import existing backup")).toBeEnabled();
+  click("Retry");
+  await screen.findByText("Using Base");
+  expect(local.jwk).toBeUndefined();
+});

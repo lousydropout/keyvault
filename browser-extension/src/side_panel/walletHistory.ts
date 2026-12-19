@@ -1,11 +1,13 @@
-import type { Hex } from "viem";
+import { wireText } from "../../../shared/wire";
+import { createChainClient } from "@/config";
+import { getChainConfig } from "@/constants/chains";
+import { finalizedHistory } from "@/sync/finality";
 import browser from "webextension-polyfill";
 import { CREDS_BY_URL, ENCRYPTEDS, KEYPAIRS, PENDING_CREDS, PUBKEY, SECRET_SHARES, STEP } from "@/constants/hookVariables";
 import { DASHBOARD } from "@/constants/steps";
 import { cacheField } from "@/sync/browserSync";
 import { categorizeEntries, decryptAndCategorizeEntries, getCredsByUrl, reconcileChainRead } from "@/utils/credentials";
-import type { Encrypted } from "@/utils/encryption";
-import { getEntries } from "@/utils/getEntries";
+import { parseEncryptedText, type Encrypted } from "@/utils/encryption";
 import { protect, reveal, saveVaultData } from "@/utils/localVault";
 import { readPending } from "@/utils/loginIndex";
 import { decode } from "@/utils/watchStore";
@@ -21,8 +23,12 @@ const lock = async (field: string, run: () => Promise<void>) => navigator.locks.
 // a pending edit. Use the same lock order as withCurrentLogins.
 export async function loadHistory(input: Input, active: () => boolean) {
   const { key, wallet, chain, count, cached, automatic } = input;
-  const fresh = count > cached.length
-    ? await getEntries(wallet as Hex, cached.length, count - cached.length, chain) : [];
+  // The cached prefix can be from a different network. Read the complete
+  // range at one canonical block before merging or retiring local changes.
+  const target = { wallet, chainId: chain, contract: getChainConfig(chain).address };
+  const { entries } = await finalizedHistory(createChainClient(chain), target, cached.map(wireText), count);
+  if (!entries || entries.length !== count) throw new Error("Chain count changed or is not finalized");
+  const fresh = entries.slice(cached.length).map(parseEncryptedText);
   if (!active()) return;
   const result = await reconcileChainRead(key, cached, fresh);
   if (!active()) return;

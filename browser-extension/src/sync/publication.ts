@@ -120,7 +120,8 @@ export async function publishFrozen(store: Store, client: PublicClient, send: Se
     }
     if (job.intentId) return;
     if (!job.prefix) throw new Error("Older publication lacks a prefix. Verify chain history before continuing.");
-    const prefix = await checkPrefix(client, job, { count: job.startIndex, digest: job.prefix }, previous, receipt);
+    const prefix = await checkPrefix(client, job, { count: job.startIndex, digest: job.prefix }, previous,
+      { blockNumber: receipt.blockNumber, blockHash: receipt.blockHash, appended: entries.length });
     job.prefix = await prefixDigest([...prefix, ...entries]);
     job.startIndex += entries.length;
     job.entries.splice(0, entries.length);

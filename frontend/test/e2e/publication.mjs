@@ -3,7 +3,8 @@ import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright-core";
 import { preview } from "vite";
@@ -30,8 +31,12 @@ async function rpc(method, params = []) {
 async function startChain() {
   execFileSync("bun", ["run", "hardhat", "compile"], { cwd: "contract" });
   const hardhat = hardhatRace || githubCadence;
+  // Bun can hoist Hardhat to the workspace root. Resolve its declared CLI
+  // from the contract workspace and keep the node as a direct child.
+  const require = createRequire(resolve("contract/package.json"));
+  const cli = () => resolve(dirname(require.resolve("hardhat/package.json")), require("hardhat/package.json").bin.hardhat);
   node = hardhat ? spawn(process.execPath,
-    ["node_modules/hardhat/dist/src/cli.js", "node", "--hostname", "127.0.0.1", "--port", "8545", "--chain-id", "31337"],
+    [cli(), "node", "--hostname", "127.0.0.1", "--port", "8545", "--chain-id", "31337"],
     { cwd: "contract", stdio: ["ignore", "pipe", "inherit"] }) : spawn("anvil", ["--host", "127.0.0.1", "--port", "8545", "--chain-id", "31337"], { stdio: ["ignore", "pipe", "ignore"] });
   // Require our own node's startup announcement. Never attach to an existing RPC.
   await new Promise((ok, fail) => {
@@ -132,9 +137,15 @@ async function run() {
   console.log("First profile published a legacy bundle");
   const b = await openProfile("second", input);
   assert.deepEqual(await b.call("restore"), { count: 1, password: "synthetic-original" });
+  if (process.argv.includes("--wallet-recovery")) {
+    const { walletRecovery } = await import("./wallet-race.mjs");
+    const { transactions } = await rpc("eth_getBlockByNumber", ["latest", false]);
+    await walletRecovery(a, web, () => writes, transactions[0]);
+    return;
+  }
   if (githubCadence) {
     const { githubBackups } = await import("./wallet-race.mjs");
-    await githubBackups(a, b, web, () => writes);
+    await githubBackups(a, b, web, () => writes, () => connect(b.context));
     return;
   }
   if (hardhatRace) {

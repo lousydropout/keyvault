@@ -15,6 +15,7 @@ export type GitHubSyncContext = {
   repoStatuses: Map<string, GitHubRepoSyncStatus>;
   syncTargetUrl: string | null;
   localCredentialCount: number;
+  confirmedEntries?: Encrypted[];
   hasPendingCreds: boolean;
   error: string | null;
 };
@@ -30,7 +31,7 @@ export type GitHubSyncInput = {
  * Events that can be sent to the GitHub sync machine.
  */
 export type GitHubSyncEvent =
-  | { type: "DISCOVER"; localCredentialCount?: number; hasPendingCreds?: boolean; githubRepos?: GitHubRepo[] }
+  | { type: "DISCOVER"; localCredentialCount?: number; confirmedEntries?: Encrypted[]; hasPendingCreds?: boolean; githubRepos?: GitHubRepo[] }
   | { type: "SYNC"; targetUrl: string; confirmedEntries: Encrypted[]; newEntries: Encrypted[] }
   | { type: "RETRY" }
   | { type: "RESET" };
@@ -49,6 +50,7 @@ type DiscoverOutput = {
 type DiscoverInput = {
   githubRepos: GitHubRepo[];
   localCredentialCount: number;
+  confirmedEntries?: Encrypted[];
   hasPendingCreds: boolean;
 };
 
@@ -71,20 +73,14 @@ type SyncInput = {
 /**
  * Actor that discovers entry counts for all configured GitHub repositories.
  *
- * Queries entry counts in parallel (with per-repo failure isolation) and
- * computes sync status relative to both other repos and local credentials.
- *
- * Sync Status Calculation:
- * - maxEntries = max(entries across all repos, localCredentialCount)
- * - A repo is "behind" if its numEntries < maxEntries
- *
- * This mirrors the multiChainSync `discoverChainStatusesActor` logic exactly.
+ * Use the ordered confirmed prefix when history is available. Retain
+ * count estimates for callers that supply only a local count.
  */
 const discoverGitHubReposActor = fromPromise<DiscoverOutput, DiscoverInput>(
   async ({ input }): Promise<DiscoverOutput> => {
     const { githubRepos, localCredentialCount, hasPendingCreds } = input;
 
-    const discoveries = await discoverGitHubRepos(githubRepos);
+    const discoveries = await discoverGitHubRepos(githubRepos, input.confirmedEntries);
 
     // localCredentialCount = confirmed entries only (no pending +1).
     // Add 1 for pending creds on top of the repo max so that a pending cred
@@ -99,7 +95,9 @@ const discoverGitHubReposActor = fromPromise<DiscoverOutput, DiscoverInput>(
     const repoStatuses = new Map<string, GitHubRepoSyncStatus>();
 
     for (const discovery of discoveries) {
-      const behind = maxEntries - discovery.numEntries;
+      const behind = discovery.missingConfirmed === undefined
+        ? maxEntries - discovery.numEntries
+        : discovery.missingConfirmed + Number(hasPendingCreds);
       repoStatuses.set(discovery.url, {
         numEntries: discovery.numEntries,
         status: behind === 0 ? "up-to-date" : "behind",
@@ -122,8 +120,7 @@ const discoverGitHubReposActor = fromPromise<DiscoverOutput, DiscoverInput>(
 /**
  * Actor that pushes delta encrypted entries to a GitHub repository.
  *
- * Delegates directly to `pushEntriesToGitHub` which always re-fetches
- * the current entry count to avoid relying on stale cached counts.
+ * Delegates directly to `pushEntriesToGitHub` which rechecks the directory.
  */
 const syncToGitHubActor = fromPromise<SyncOutput, SyncInput>(
   async ({ input }): Promise<SyncOutput> => {
@@ -175,16 +172,12 @@ export const githubSyncMachine = setup({
         params: { targetUrl: string }
       ) => params.targetUrl,
     }),
-    assignLocalCredentialCount: assign({
-      localCredentialCount: (_, params: { localCredentialCount: number }) =>
-        params.localCredentialCount,
-    }),
-    assignHasPendingCreds: assign({
-      hasPendingCreds: (_, params: { hasPendingCreds: boolean }) => params.hasPendingCreds,
-    }),
-    assignGitHubRepos: assign({
-      githubRepos: (_, params: { githubRepos: GitHubRepo[] }) => params.githubRepos,
-    }),
+    assignDiscovery: assign(({ context, event }) => event.type === "DISCOVER" ? {
+      localCredentialCount: event.confirmedEntries?.length ?? event.localCredentialCount ?? 0,
+      confirmedEntries: event.confirmedEntries,
+      hasPendingCreds: event.hasPendingCreds ?? false,
+      githubRepos: event.githubRepos ?? context.githubRepos,
+    } : {}),
     assignError: assign({
       error: (_, params: { message: string }) => params.message,
     }),
@@ -196,6 +189,7 @@ export const githubSyncMachine = setup({
       repoStatuses: () => new Map<string, GitHubRepoSyncStatus>(),
       syncTargetUrl: () => null,
       localCredentialCount: () => 0,
+      confirmedEntries: () => undefined,
       hasPendingCreds: () => false,
       error: () => null,
     }),
@@ -222,26 +216,7 @@ export const githubSyncMachine = setup({
       on: {
         DISCOVER: {
           target: "discovering",
-          actions: [
-            {
-              type: "assignLocalCredentialCount",
-              params: ({ event }) => ({
-                localCredentialCount: event.localCredentialCount ?? 0,
-              }),
-            },
-            {
-              type: "assignHasPendingCreds",
-              params: ({ event }) => ({
-                hasPendingCreds: event.hasPendingCreds ?? false,
-              }),
-            },
-            {
-              type: "assignGitHubRepos",
-              params: ({ event, context }) => ({
-                githubRepos: event.githubRepos ?? context.githubRepos,
-              }),
-            },
-          ],
+          actions: "assignDiscovery",
         },
       },
     },
@@ -253,26 +228,7 @@ export const githubSyncMachine = setup({
         DISCOVER: {
           target: "discovering",
           reenter: true,
-          actions: [
-            {
-              type: "assignLocalCredentialCount",
-              params: ({ event }) => ({
-                localCredentialCount: event.localCredentialCount ?? 0,
-              }),
-            },
-            {
-              type: "assignHasPendingCreds",
-              params: ({ event }) => ({
-                hasPendingCreds: event.hasPendingCreds ?? false,
-              }),
-            },
-            {
-              type: "assignGitHubRepos",
-              params: ({ event, context }) => ({
-                githubRepos: event.githubRepos ?? context.githubRepos,
-              }),
-            },
-          ],
+          actions: "assignDiscovery",
         },
       },
       invoke: {
@@ -280,6 +236,7 @@ export const githubSyncMachine = setup({
         input: ({ context }) => ({
           githubRepos: context.githubRepos,
           localCredentialCount: context.localCredentialCount,
+          confirmedEntries: context.confirmedEntries,
           hasPendingCreds: context.hasPendingCreds,
         }),
         onDone: {
@@ -316,26 +273,7 @@ export const githubSyncMachine = setup({
         },
         DISCOVER: {
           target: "discovering",
-          actions: [
-            {
-              type: "assignLocalCredentialCount",
-              params: ({ event }) => ({
-                localCredentialCount: event.localCredentialCount ?? 0,
-              }),
-            },
-            {
-              type: "assignHasPendingCreds",
-              params: ({ event }) => ({
-                hasPendingCreds: event.hasPendingCreds ?? false,
-              }),
-            },
-            {
-              type: "assignGitHubRepos",
-              params: ({ event, context }) => ({
-                githubRepos: event.githubRepos ?? context.githubRepos,
-              }),
-            },
-          ],
+          actions: "assignDiscovery",
         },
       },
     },
@@ -380,26 +318,7 @@ export const githubSyncMachine = setup({
       on: {
         DISCOVER: {
           target: "discovering",
-          actions: [
-            {
-              type: "assignLocalCredentialCount",
-              params: ({ event }) => ({
-                localCredentialCount: event.localCredentialCount ?? 0,
-              }),
-            },
-            {
-              type: "assignHasPendingCreds",
-              params: ({ event }) => ({
-                hasPendingCreds: event.hasPendingCreds ?? false,
-              }),
-            },
-            {
-              type: "assignGitHubRepos",
-              params: ({ event, context }) => ({
-                githubRepos: event.githubRepos ?? context.githubRepos,
-              }),
-            },
-          ],
+          actions: "assignDiscovery",
         },
         SYNC: {
           target: "syncing",
@@ -421,26 +340,7 @@ export const githubSyncMachine = setup({
         RETRY: "syncing",
         DISCOVER: {
           target: "discovering",
-          actions: [
-            {
-              type: "assignLocalCredentialCount",
-              params: ({ event }) => ({
-                localCredentialCount: event.localCredentialCount ?? 0,
-              }),
-            },
-            {
-              type: "assignHasPendingCreds",
-              params: ({ event }) => ({
-                hasPendingCreds: event.hasPendingCreds ?? false,
-              }),
-            },
-            {
-              type: "assignGitHubRepos",
-              params: ({ event, context }) => ({
-                githubRepos: event.githubRepos ?? context.githubRepos,
-              }),
-            },
-          ],
+          actions: "assignDiscovery",
         },
         RESET: {
           target: "idle",

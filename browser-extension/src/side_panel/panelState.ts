@@ -2,7 +2,6 @@ import { createEffect, createMemo, createSignal, onSettled } from "solid-js";
 import { createField, createSelection, createSessionGuard } from "@/components/solidStore";
 import type { View } from "@/components/header";
 import { VIEW } from "@/constants/hookVariables";
-import { DEFAULT_CHAIN_ID, isValidChainId } from "@/constants/chains";
 import type { ActiveSite } from "@/utils/activeSite";
 import { credentialOrigin } from "@/utils/credentialOrigin";
 import { watchCurrentTab } from "@/utils/watchCurrentTab";
@@ -13,11 +12,6 @@ import { modes, type Mode } from "./passkeyModes";
 export function createNavigation() {
   const view = createField<View>(VIEW, "Current Page", "session");
   return { view: view.value, navigate: view.save };
-}
-
-export function createChainId() {
-  const chain = createSelection<number, number>("chainId", DEFAULT_CHAIN_ID, id => isValidChainId(id) ? id : DEFAULT_CHAIN_ID);
-  return () => chain.value() ?? DEFAULT_CHAIN_ID;
 }
 
 export function createPasskeyMode() {

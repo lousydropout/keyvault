@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, it, expect, beforeEach, afterEach, spyOn } from "bun:test";
 
 // ---------------------------------------------------------------------------
@@ -213,10 +214,28 @@ describe("pushEntriesToGitHub", () => {
     { iv: "cccccc", ciphertext: "dddddd" },
   ];
 
+  const directory = (contents: string[]) => contents.map((text, i) => ({
+    type: "file", name: i + ".enc",
+    sha: createHash("sha1").update("blob " + Buffer.byteLength(text) + "\0" + text).digest("hex"),
+  }));
+  const wire = entries.map(entry => entry.iv + entry.ciphertext);
+
+  it("does not skip later confirmed changes after frequent pending snapshots", async () => {
+    const files = directory([wire[0], "pending", "another snapshot"]).reverse();
+    fetchSpy.mockResolvedValueOnce(metadata()).mockResolvedValueOnce(makeResponse(200, files))
+      .mockResolvedValueOnce(metadata()).mockResolvedValueOnce(makeResponse(201, {}));
+    const { pushEntriesToGitHub } = await import("@/utils/github");
+    await pushEntriesToGitHub(repo, entries);
+    const puts = fetchSpy.mock.calls.filter(([, init]: [unknown, RequestInit?]) => init?.method === "PUT");
+    expect(puts).toHaveLength(1);
+    expect(puts[0][0]).toEndWith("/entries/3.enc");
+    expect(atob(JSON.parse(puts[0][1].body).content)).toBe(wire[1]);
+  });
+
   it("pushes only delta entries when repo already has some (fresh count re-fetch)", async () => {
     fetchSpy
       .mockResolvedValueOnce(metadata())
-      .mockResolvedValueOnce(makeResponse(200, [{ name: "0.enc", type: "file" }]))
+      .mockResolvedValueOnce(makeResponse(200, directory(wire.slice(0, 1))))
       .mockResolvedValueOnce(metadata())
       .mockResolvedValueOnce(makeResponse(201, { content: { sha: "abc" } }));
 
@@ -300,7 +319,7 @@ describe("pushEntriesToGitHub", () => {
     fetchSpy.mockResolvedValueOnce(metadata());
     // GET returns 2 files — same count as local entries
     fetchSpy.mockResolvedValueOnce(
-      makeResponse(200, [{ name: "0.enc", type: "file" }, { name: "1.enc", type: "file" }])
+      makeResponse(200, directory(wire))
     );
 
     const { pushEntriesToGitHub } = await import("@/utils/github");

@@ -1,3 +1,4 @@
+import { gitBlobId } from "../github/blob";
 import { wireText } from "../../../shared/wire";
 import { Encrypted } from "@/utils/encryption";
 import { github, legacyFileCount, maxLegacyFiles, maxFileBytes } from "../github/api";
@@ -19,6 +20,7 @@ export type GitHubRepoDiscovery = {
   url: string;
   name: string;
   numEntries: number;
+  missingConfirmed?: number;
 };
 
 /** Sync status for a single GitHub repository relative to local credentials. */
@@ -97,21 +99,10 @@ export const validatePat = (
 // Discovery
 // ---------------------------------------------------------------------------
 
-/**
- * Fetches the number of entries stored in a single GitHub repository.
- *
- * Returns 0 when the `entries/` directory does not exist (HTTP 404).
- * Throws for any other non-OK response.
- *
- * @param owner - Repository owner (user or organisation).
- * @param repo  - Repository name.
- * @param pat   - Personal Access Token for authentication.
- */
-const fetchRepoEntryCount = async (
-  owner: string,
-  repo: string,
-  pat: string
-): Promise<number> => {
+// Pending snapshots can outnumber chain entries and can occur between
+// confirmed batches. Only advance the confirmed prefix on an exact Git
+// blob match in numbered order. Recheck the directory on every Push.
+async function backupStatus(owner: string, repo: string, pat: string, confirmed: Encrypted[] = []) {
   const url = `https://api.github.com/repos/${owner}/${repo}/contents/entries`;
   const response = await fetch(url, {
     redirect: "error", credentials: "omit", cache: "no-store", signal: AbortSignal.timeout(20000),
@@ -122,7 +113,7 @@ const fetchRepoEntryCount = async (
   });
 
   if (response.status === 404) {
-    return 0;
+    return { numEntries: 0, matched: 0 };
   }
 
   if (!response.ok) {
@@ -132,9 +123,22 @@ const fetchRepoEntryCount = async (
     throw new Error(`GitHub API error: ${message}`);
   }
 
-  const items = (await response.json()) as unknown[];
-  return legacyFileCount(items);
-};
+  const items = (await response.json()) as { name: string; sha: string }[];
+  const numEntries = legacyFileCount(items);
+  const files = new Map(items.map(file => [file.name, file.sha]));
+  let matched = 0;
+  let expected = "";
+  for (let i = 0; i < numEntries && matched < confirmed.length; i++) {
+    const sha = files.get(i + ".enc");
+    if (!sha || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha)) throw new Error("Invalid GitHub file ID.");
+    if (expected.length !== sha.length) expected = await gitBlobId(wireText(confirmed[matched]), sha.length);
+    if (expected === sha) {
+      matched++;
+      expected = "";
+    }
+  }
+  return { numEntries, matched };
+}
 
 /**
  * Discovers entry counts for a list of GitHub repositories in parallel.
@@ -147,7 +151,7 @@ const fetchRepoEntryCount = async (
  * @returns Resolved discoveries sorted by URL for stable ordering.
  */
 export const discoverGitHubRepos = async (
-  repos: GitHubRepo[]
+  repos: GitHubRepo[], confirmed?: Encrypted[]
 ): Promise<GitHubRepoDiscovery[]> => {
   const results = await Promise.allSettled(
     repos.map(async (repo) => {
@@ -156,16 +160,12 @@ export const discoverGitHubRepos = async (
         throw new Error(`Invalid GitHub repo URL: ${repo.url}`);
       }
 
-      const numEntries = await fetchRepoEntryCount(
-        parsed.owner,
-        parsed.repo,
-        repo.pat
-      );
-
+      const { numEntries, matched } = await backupStatus(parsed.owner, parsed.repo, repo.pat, confirmed);
       return {
         url: repo.url,
         name: repo.name,
         numEntries,
+        ...(confirmed && { missingConfirmed: confirmed.length - matched }),
       } satisfies GitHubRepoDiscovery;
     })
   );
@@ -204,21 +204,14 @@ const encodeEntryForGitHub = (entry: Encrypted): string =>
 /**
  * Pushes missing encrypted credential entries to a GitHub repository.
  *
- * Always re-fetches the current entry count from GitHub first (no reliance on
- * cached counts), then:
- *   1. Pushes any `confirmedEntries` that GitHub is missing (slice from freshCount).
- *   2. Appends `newEntries` immediately after, starting at freshCount + confirmedDelta.length.
- *
- * Keeping confirmed and new entries separate handles the case where GitHub is
- * ahead of local (e.g. GitHub has 23 entries, local blockchain has 21).  In
- * that case `confirmedDelta` is empty but the new pending entry still gets
- * pushed at `freshCount`.
+ * Compare confirmed entries in order, skipping intervening pending
+ * snapshots. Append the missing chain suffix, then the pending batch.
  *
  * File path format: `entries/{index}.enc`
  * The `sha` field is intentionally omitted — new files only, never overwrite.
  *
  * @param repo             - The target GitHub repository with credentials.
- * @param confirmedEntries - Blockchain-confirmed local entries (index-aligned with GitHub 0…N).
+ * @param confirmedEntries - Blockchain-confirmed entries in chain order.
  * @param newEntries       - Brand-new entries to append after confirmed delta (e.g. encrypted pending creds).
  *
  * @throws `"Repository changed while pushing — please refresh and try again"`
@@ -242,12 +235,8 @@ export const pushEntriesToGitHub = async (
   const api = github(repo.pat, () => session === sessionId());
   const target = await api.inspect(owner, repoName);
 
-  const freshCount = await fetchRepoEntryCount(owner, repoName, repo.pat);
-
-  // Push confirmed entries GitHub is missing, then the new entries.
-  // Using two separate arrays instead of a single pre-sliced array ensures
-  // newEntries go at freshCount even when GitHub is ahead of local.
-  const confirmedDelta = confirmedEntries.slice(freshCount);
+  const { numEntries: freshCount, matched } = await backupStatus(owner, repoName, repo.pat, confirmedEntries);
+  const confirmedDelta = confirmedEntries.slice(matched);
   const delta = [...confirmedDelta, ...newEntries];
 
   if (delta.length === 0) {

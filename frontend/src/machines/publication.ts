@@ -67,6 +67,12 @@ export async function publish({ batch, contractAddress, walletClient, publicClie
     if (saved === null || saved === "refused") {
       if (walletClient.account?.address.toLowerCase() !== wallet || walletClient.chain?.id !== chainId)
         throw new Error("Wallet changed before submission");
+      // The extension checked the prefix before delivery. Another profile
+      // may have appended while this page was waiting for a wallet or retry.
+      const count = await publicClient.readContract({ abi: keyvaultAbi, address: contractAddress,
+        functionName: "numEntries", args: [wallet], blockTag: "latest" });
+      if (count !== BigInt(numEntries))
+        throw new Error("Chain history changed. Stop and refresh the vault before publishing.");
       localStorage.setItem(storageKey, "awaiting-hash");
       try {
         saved = await walletClient.writeContract({ abi: keyvaultAbi, address: contractAddress,

@@ -1,21 +1,19 @@
 /** @jsxImportSource @solidjs/web */
 import { createSignal, onSettled, Show } from "solid-js";
-import type { Hex } from "viem";
 import type { View } from "@/components/header";
 import { createField, createSelection, createWriter } from "@/components/solidStore";
-import { CRED_TO_BE_EDITED, NUM_ENTRIES, PENDING_CREDS, PUBKEY } from "@/constants/hookVariables";
+import { CRED_TO_BE_EDITED, PENDING_CREDS } from "@/constants/hookVariables";
 import type { IconOptions } from "@/side_panel/iconAccess";
 import type { Keys } from "@/sync/browserSync";
 import { currentItems } from "@/utils/cloudItems";
 import { basePasswordCred, type Cred } from "@/utils/credentials";
-import { getNumEntries } from "@/utils/getNumEntries";
 import { openLogin, type LoginSummary } from "@/utils/loginIndex";
 import { watchLoginIndex } from "@/utils/watchLoginIndex";
 import { VaultList } from "./credentials.solid";
 import { LoginForm } from "./loginForm.solid";
 import type { CloudStatus } from "./logout.solid";
 import { Notes } from "./notes.solid";
-import { createChainId, createPasskeyMode, createTab } from "./panelState";
+import { createPasskeyMode, createTab } from "./panelState";
 import { PasskeyControl } from "./PasskeyControl.solid";
 import { Settings } from "./settings.solid";
 import type { WalletOptions } from "./walletSettings.solid";
@@ -26,6 +24,7 @@ type Pages = WalletOptions & {
   logout: () => void;
   keys: Keys | null;
   github?: CloudStatus;
+  refreshWallet?: () => Promise<void>;
   blocked?: boolean;
   icons?: IconOptions;
 };
@@ -46,9 +45,6 @@ export function AutomaticPasskeys() {
 function Logins(props: Pages) {
   const { tab, origin, identity } = createTab(true);
   const { mode } = createPasskeyMode();
-  const chainId = createChainId();
-  const wallet = createSelection(PUBKEY, "", value => value);
-  const count = createWriter(NUM_ENTRIES, -1);
   const edit = createWriter(CRED_TO_BE_EDITED, basePasswordCred, "session");
   const [logins, setLogins] = createSignal<LoginSummary[]>();
   const [error, setError] = createSignal(false);
@@ -56,11 +52,6 @@ function Logins(props: Pages) {
     setLogins(rows);
     setError(!rows);
   }));
-  async function refresh() {
-    const result = await getNumEntries(wallet.value() as Hex, chainId());
-    if (result === undefined) throw new Error("No chain response");
-    await count.save(result);
-  }
   // Hold the sealed index across navigation. Reset search, disclosure and
   // form targets whenever the active document changes.
   return <Show keyed when={identity()}>{identity => identity && <>
@@ -70,7 +61,7 @@ function Logins(props: Pages) {
         await edit.save(await openLogin(cred));
         await props.navigate("Edit Credential");
       }}
-      refresh={props.github || !wallet.value() ? undefined : refresh} />
+      refresh={props.refreshWallet} />
   </>}</Show>;
 }
 

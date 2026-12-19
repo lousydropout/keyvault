@@ -1,7 +1,7 @@
 import { keyvaultAbi as abi } from "@/keyvault.abi";
 import { localKeyvaultAddress } from "@/localKeyvaultAddress.ts";
 import { CHAIN_CONFIGS, getChainConfig as getChainConfigFromMap } from "@/chainConfig";
-import { createPublicClient, Hex, http as clientHttp } from "viem";
+import { createPublicClient, type PublicClient, Hex, http as clientHttp } from "viem";
 import { createConfig, http } from "wagmi";
 import { astar, base, hardhat } from "wagmi/chains";
 
@@ -60,7 +60,7 @@ export const config: import("wagmi").Config = createConfig({
   },
 });
 
-export const client = createPublicClient({ chain: getChainConfigFromMap(chain.id).chain, transport: clientHttp() });
+export const client: PublicClient = createPublicClient({ chain: getChainConfigFromMap(chain.id).chain, transport: clientHttp() });
 
 /**
  * Get contract address for a specific chain ID.
@@ -80,7 +80,7 @@ export const getChainById = (chainId: number) => {
 /**
  * Create a public client for a specific chain ID.
  */
-export const createClientForChain = (chainId: number) => {
+export const createClientForChain = (chainId: number): PublicClient => {
   const chainConfig = getChainConfigFromMap(chainId);
   return createPublicClient({
     chain: chainConfig.chain,

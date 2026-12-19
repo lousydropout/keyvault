@@ -115,7 +115,9 @@ export function MultiChainSync(props: UploadProps & { wallet: string; onRefresh:
   const actor = createActor(multiChainSyncMachine, { input: { enabledChainIds: [] } });
   const { state, transition } = createWorkflow(actor);
   const prep = createPreparation(props);
-  const count = () => props.entries.length + Number(props.pending > 0);
+  // All pending edits share a single batch. Another edit during a push must
+  // not trigger rediscovery that immediately clears its receipt error.
+  const count = createMemo(() => props.entries.length + Number(props.pending > 0));
   function discover() {
     prep.setError("");
     // Chain discovery doesn't accept DISCOVER while looking up an older wallet.
@@ -179,10 +181,10 @@ export function GitHubSync(props: UploadProps) {
   function discover() {
     prep.setError("");
     if (!repos.value()?.length) { transition({ type: "RESET" }); return; }
-    transition({ type: "DISCOVER", localCredentialCount: props.entries.length,
+    transition({ type: "DISCOVER", confirmedEntries: props.entries,
       hasPendingCreds: props.pending > 0, githubRepos: repos.value() ?? [] });
   }
-  watchDiscovery(() => [repos.value(), props.entries.length, props.pending, props.refresh],
+  watchDiscovery(() => [repos.value(), props.entries, props.pending, props.refresh],
     () => state().matches("syncing"), discover);
 
   // A GitHub copy never retires work that still needs chain confirmation.
