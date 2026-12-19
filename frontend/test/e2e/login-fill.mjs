@@ -189,6 +189,50 @@ try {
   await site.goto("https://secondary.example.org/sign-in");
   await button("All sites (8)").click();
   await site.evaluate(() => { document.body.innerHTML = '<input type="password">'; });
+  // Move the intended tab to a second window during discovery. Even a
+  // replacement tab on the same origin must not receive this one-time fill.
+  const substitute = await context.newPage();
+  await substitute.route("**/*", route => route.fulfill({ contentType: "text/html", body: '<input type="password">' }));
+  await substitute.goto("https://secondary.example.org/other");
+  await site.bringToFront();
+  await button("All sites (8)").click();
+  await panel.evaluate(() => {
+    const send = chrome.tabs.sendMessage.bind(chrome.tabs);
+    chrome.tabs.sendMessage = async (...args) => {
+      const result = await send(...args);
+      if (args[1].action === "checkLoginFields" && result === "password") {
+        chrome.tabs.sendMessage = send;
+        await new Promise(resolve => { window.releaseWindowProbe = resolve; });
+      }
+      return result;
+    };
+  });
+  await actions.click();
+  await menu.getByRole("menuitem", { name: /Fill on this site/ }).click();
+  await panel.waitForFunction(() => !!window.releaseWindowProbe);
+  const moved = await panel.evaluate(async () => {
+    const [target] = await chrome.tabs.query({active: true, currentWindow: true});
+    const other = await chrome.windows.create({ tabId: target.id, focused: true });
+    if (other.id === target.windowId) throw Error("Expected a separate window");
+    return { id: target.id, windowId: target.windowId };
+  });
+  await substitute.bringToFront();
+  await panel.evaluate(() => window.releaseWindowProbe());
+  // Changing tabs resets the vault list to This site and unmounts the
+  // previous action. Reopen All sites only after the new tab is selected.
+  await panel.locator('button[aria-pressed="true"]').filter({ hasText: "This site (0)" }).waitFor();
+  await button("All sites (8)").click();
+  await actions.click();
+  await menu.getByText("https://secondary.example.org", { exact: true }).waitFor();
+  await panel.keyboard.press("Escape");
+  assert.equal(await panel.evaluate(() => window.passwordSent.length), sentBefore);
+  assert.equal(await substitute.locator("input").inputValue(), "");
+  assert.equal(await input.inputValue(), "");
+  await panel.evaluate(({id, windowId}) => chrome.tabs.move(id, {windowId, index: -1}), moved);
+  await site.bringToFront();
+  await substitute.close();
+  await button("All sites (8)").click();
+  console.log("PASS D08 moving a tab between windows did not transfer a pending fill");
   await actions.click();
   await menu.getByRole("menuitem", { name: /Fill on this site/ }).click();
   await account.getByText(/Login filled/).waitFor();

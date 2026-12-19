@@ -125,3 +125,7 @@ Both scenarios passed in Chromium and Brave on the extracted 9d12419 package.
 
 - **D04** — Run `node frontend/test/e2e/github-vault.mjs --note-edit`. Delay the simulated GitHub acknowledgement for a note-only change, save another note on the same login and release the reply. Both updates reached the provider. A clean profile restored the second note, original username and password, and the one-time code control.
 - **D12** — Run `node frontend/test/e2e/form-fields.mjs`. Change both the name and ID of the synthetic account field. The stale mapping skipped it while the username filled. Rebind the account field and test all three matches without filling. After saving, Fill used the new target. A new login inherited the updated target without copying the previous account value, username or password.
+
+### D08 · Moving the target tab during Fill
+
+Chromium and Brave passed this case on the extracted 9d12419 package with `node frontend/test/e2e/login-fill.mjs`. Pause field discovery, move the intended tab to another window and activate a different tab on the same origin in the original window. After discovery resumes, neither password field receives a value and the panel sends no password. Move the original tab back and explicitly request Fill again. Only that new request delivers the password.
