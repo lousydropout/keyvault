@@ -2,15 +2,9 @@ import { checkDashboardLoad } from "./dashboard-load.mjs";
 // Test only synthetic accounts in a disposable profile. No live RP or user vault.
 import assert from "node:assert/strict";
 import { createPublicKey, createHash, verify } from "node:crypto";
-import { resolve } from "node:path";
-import { chromium } from "playwright-core";
+import { extensionProfile } from "./extension-profile.mjs";
 
-const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
-const context = await chromium.launchPersistentContext("", {
-  channel: "chromium", headless: true, executablePath: process.env.KEYVAULT_BROWSER,
-  args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
-});
-context.setDefaultTimeout(9000);
+const { ctx: context, extensionId } = await extensionProfile("", 9000);
 const passphrase = "synthetic local passphrase";
 const origin = "https://signin.example.test";
 const button = (page, name) => page.getByRole("button", { name, exact: true });
@@ -19,7 +13,7 @@ const errors = [];
 context.on("weberror", error => errors.push(error.error().message));
 try {
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
-  const url = "chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html";
+  const url = "chrome-extension://" + extensionId + "/side_panel/index.html";
   await worker.evaluate(() => chrome.storage.local.set({step:"3"}));
   const panel = context.pages()[0];
   await panel.goto(url);
@@ -36,7 +30,11 @@ try {
   const site = await context.newPage();
   await site.route("**/*", route => route.fulfill({contentType:"text/html",body:'<button>Continue</button>'}));
   await site.addInitScript(() => {
-    window.before = navigator.credentials.get = async () => { throw new DOMException("Browser", "NativeFallback"); };
+    const nativeGet = navigator.credentials.get.bind(navigator.credentials);
+    window.before = navigator.credentials.get = async options => {
+      if (window.useAuthenticator) return nativeGet(options);
+      throw new DOMException("Browser", "NativeFallback");
+    };
   });
   const connected = () => site.waitForFunction(() => navigator.credentials.get !== window.before);
   await site.goto(origin);
@@ -48,7 +46,7 @@ try {
       window.abort = new AbortController();
       const challenge = new Uint8Array(32).fill(7);
       const publicKey = kind === "create" ? {
-        challenge, rp: { name:"Example", id:"example.test" }, pubKeyCredParams:[{type:"public-key",alg:-7}],
+        challenge, authenticatorSelection: { residentKey: "required" }, rp: { name:"Example", id:"example.test" }, pubKeyCredParams:[{type:"public-key",alg:-7}],
         user:{ id:new Uint8Array([1,2]), name:"alice", displayName:"Alice" },
       } : { challenge, rpId:"example.test", userVerification:"required" };
       window.result = navigator.credentials[kind]({ publicKey, signal:window.abort.signal })
@@ -111,11 +109,17 @@ try {
   await button(sign,"Sign in").click();
   const assertion = await result();
   assert.equal(assertion.id, created.id);
-  const {clientDataJSON, authenticatorData, signature} = assertion.response;
-  assert.equal(JSON.parse(bytes(clientDataJSON)).origin, origin);
-  assert.equal(bytes(authenticatorData)[32] & 5, 5);
-  assert(verify("sha256", Buffer.concat([bytes(authenticatorData), createHash("sha256").update(bytes(clientDataJSON)).digest()]),
-    createPublicKey({key:bytes(created.response.publicKey),format:"der",type:"spki"}), bytes(signature)));
+  function verifyAssertion(registration, response) {
+    const { clientDataJSON, authenticatorData, signature } = response;
+    const client = JSON.parse(bytes(clientDataJSON));
+    assert.equal(client.origin, origin);
+    assert.equal(client.type, "webauthn.get");
+    assert.deepEqual(bytes(client.challenge), Buffer.alloc(32, 7));
+    assert.equal(bytes(authenticatorData)[32] & 5, 5);
+    assert(verify("sha256", Buffer.concat([bytes(authenticatorData), createHash("sha256").update(bytes(clientDataJSON)).digest()]),
+      createPublicKey({key:bytes(registration.response.publicKey),format:"der",type:"spki"}), bytes(signature)));
+  }
+  verifyAssertion(created, assertion.response);
   console.log("PASS registered and signed with fresh verification while the panel stayed closed");
   const denied = await prompt();
   await button(denied,"Deny").click();
@@ -123,6 +127,28 @@ try {
   const fallback = await prompt();
   await button(fallback,"Use browser instead").click();
   assert.equal(await result(),"NativeFallback");
+  // Hand both operations to the browser with a disposable platform authenticator.
+  const protocol = await context.newCDPSession(site);
+  await protocol.send("WebAuthn.enable");
+  const { authenticatorId } = await protocol.send("WebAuthn.addVirtualAuthenticator", {
+    options: { protocol: "ctap2", transport: "internal", hasResidentKey: true,
+      hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+  });
+  await site.evaluate(() => { window.useAuthenticator = true; });
+  const nativeCreate = await prompt("create");
+  await button(nativeCreate, "Use browser instead").click();
+  const native = await result();
+  assert.equal(native.type, "public-key");
+  assert.notEqual(native.id, created.id);
+  const nativeSign = await prompt();
+  await button(nativeSign, "Use browser instead").click();
+  const browserAssertion = await result();
+  assert.equal(browserAssertion.id, native.id);
+  verifyAssertion(native, browserAssertion.response);
+  await protocol.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
+  await protocol.detach();
+  await site.evaluate(() => { window.useAuthenticator = false; });
+  console.log("PASS E10 browser fallback registered and used a distinct virtual platform passkey");
   const closed = await prompt();
   await closed.close();
   assert.equal(await result(),"NotAllowedError");
