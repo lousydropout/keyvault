@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { beforeEach, expect, it, vi } from "vitest";
 import { base, astar } from "viem/chains";
 import { Sync } from "@/side_panel/sync";
-import { ENCRYPTEDS, PUBKEY } from "@/constants/hookVariables";
+import { ENCRYPTEDS, PENDING_CREDS, PUBKEY } from "@/constants/hookVariables";
 import { getDappUrlWithChain } from "@/constants/chains";
 import { generateKey } from "@/utils/encryption";
 import { protect } from "@/utils/localVault";
@@ -333,4 +333,21 @@ it("fails closed when pending data cannot be authenticated", async () => {
   await act(async () => { await storage.local.set({ pendingCreds: "damaged" }); });
   await screen.findByText("Unable to load sync data.");
   expect(screen.queryByText("Push")).toBeNull();
+});
+
+it("keeps a failed receipt visible when another edit arrived during the wallet request", async () => {
+  let reject!: (error: Error) => void;
+  const request = new Promise<void>((_, fail) => { reject = fail; });
+  vi.mocked(publishToBrowser).mockReturnValueOnce(request);
+  await mount({ pending: true, key: await generateKey() });
+  await screen.findByText("2 entries behind");
+  click("Push");
+  await screen.findByText("Pushing...");
+  await secure(PENDING_CREDS, [alice, { ...alice, username: "later", timestamp: 2 }]);
+  await screen.findByText("2 changes awaiting blockchain confirmation");
+  await act(async () => reject(Error("Receipt mismatch")));
+  await waitFor(() => expect(screen.queryByText("Pushing...")).toBeNull());
+  expect(screen.getByRole("alert")).toHaveTextContent("Receipt mismatch");
+  expect(await index.readPending()).toHaveLength(2);
+  expect(publishToBrowser).toHaveBeenCalledTimes(1);
 });

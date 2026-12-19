@@ -18,6 +18,7 @@ const actions = new Set();
 const methods = new Set();
 const address = "0x" + "1".repeat(40);
 let server;
+let listening = false;
 let seen = "";
 const endpoint = "http://127.0.0.1:8787/sync";
 async function preview(page, label) {
@@ -46,8 +47,10 @@ async function startServer() {
   for (let i = 0; i < 50 && !seen.includes("Listening at " + endpoint) && server.exitCode === null; i++)
     await new Promise((r) => setTimeout(r, 100));
   assert(seen.includes("Listening at " + endpoint), "Test server must bind port 8787");
+  listening = true;
 }
 async function stopServer() {
+  listening = false;
   if (server?.exitCode === null && server.signalCode === null) {
     const stopped = once(server, "exit");
     server.kill();
@@ -80,7 +83,8 @@ async function setup(first) {
       }
     }
     if (packaged && req.url() === remote) {
-      if (!server || server.exitCode !== null || server.signalCode !== null) return route.abort();
+      const relay = server;
+      if (!listening || !relay || relay.killed || relay.exitCode !== null || relay.signalCode !== null) return route.abort();
       const headers = await req.allHeaders();
       if (headers.cookie || headers.referer || headers.authorization) violations.push("ambient credentials");
       if (req.method() === "POST") {
@@ -89,10 +93,16 @@ async function setup(first) {
         actions.add(body.action);
       }
       // Relay only to the disposable local service, never to the test hostname.
-      const response = await route.fetch({ url: endpoint, maxRedirects: 0 });
-      return route.fulfill({ response });
+      try {
+        const response = await route.fetch({ url: endpoint, maxRedirects: 0 });
+        return route.fulfill({ response });
+      } catch (error) {
+        // Stopping SQLite can interrupt a read already handed to Playwright.
+        if (!listening || relay !== server || relay.killed || String(error).includes("ECONNREFUSED")) return route.abort();
+        throw error;
+      }
     }
-    if (!packaged && req.url() === endpoint && server?.exitCode === null && server.signalCode === null)
+    if (!packaged && listening && req.url() === endpoint && server?.exitCode === null && server.signalCode === null)
       return route.continue();
     if (["evm.astar.network", "mainnet.base.org", "localhost"].includes(host) && req.method() === "POST") {
       const info = req.postDataJSON(),
@@ -187,14 +197,46 @@ try {
   await expandLogin(b.panel);
   await b.panel.getByText("demo-account").waitFor();
   console.log("PASS two profiles with a fresh test vault and encrypted edit");
+
+  // Disconnect after both browsers have exchanged history. A new login
+  // must survive the outage and reach the other profile on manual retry.
+  await stopServer();
+  await a.click("New login");
+  await a.panel.locator("#URL").fill("https://offline.sync-example.test");
+  await a.panel.locator("#username").fill("demo-account-offline");
+  await a.panel.locator("#password-input").fill("synthetic-sync-password-offline");
+  await a.click("Add credential");
+  await expandLogin(a.panel, "offline.sync-example.test");
+  await a.click("Sync");
+  await a.click("Automatic sync");
+  await a.click("Sync now");
+  await a.panel.getByText(/Server unavailable or access denied/).waitFor();
+  await a.panel.getByText(/2 changes awaiting blockchain confirmation/).waitFor();
+  await startServer();
+  await a.click("Sync now");
+  await a.panel.getByText("On", { exact: true }).waitFor();
+  await b.click("Sync");
+  await b.click("Automatic sync");
+  await b.click("Sync now");
+  await b.panel.getByText(/2 changes awaiting blockchain confirmation/).waitFor();
+  await b.click("Vault");
+  await expandLogin(b.panel, "offline.sync-example.test");
+  await b.panel.getByText("demo-account-offline", { exact: true }).waitFor();
+  await b.click("Sync");
+  await b.click("Automatic sync");
+  console.log("PASS retry after server outage mirrored the offline login and retained both pending changes");
   for (const profile of [a, b]) {
-    await profile.click("Sync");
-    await profile.click("Automatic sync");
     await profile.click("Turn off");
     await profile.panel.getByText("Off", { exact: true }).waitFor();
     await profile.click("Set up automatic sync");
     await profile.panel.getByText(/Reconnect to the same address/).waitFor();
     assert.equal(await profile.panel.getByRole("button", { name: "Existing server" }).count(), 0);
+    await profile.panel.getByText(packaged ? remote : endpoint, { exact: true }).waitFor();
+    await profile.click("Enable sync");
+    await profile.panel.getByText("On", { exact: true }).waitFor();
+    await profile.panel.getByText(/2 changes awaiting blockchain confirmation/).waitFor();
+    await profile.click("Turn off");
+    await profile.panel.getByText("Off", { exact: true }).waitFor();
   }
   if (packaged) {
     assert.deepEqual([...methods].sort(), ["eth_call"]);

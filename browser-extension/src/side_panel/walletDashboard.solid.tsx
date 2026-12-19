@@ -37,28 +37,27 @@ export function WalletDashboard(props: Props) {
     ? filterChainIdsByDevMode(networks.value(), import.meta.env.MODE !== "chrome" && dev.value()) : []);
   createEffect(() => dev.ready() && networks.ready() && !dev.value() && networks.value().includes(hardhat.id),
     remove => { if (remove) void networks.save(current => current.filter(id => id !== hardhat.id)); });
-  const source = createSourceChain(wallet.value, enabled, count.save);
-  const chain = createMemo(() => source.source()?.chainId ?? null);
   const key = createMemo(() => vault.keys()?.key ?? null);
   const ready = createMemo(() => connection.ready() && pending.ready() && history.ready() && !!wallet.value());
   const automatic = createMemo(() => !!connection.value());
 
-  createEffect(() => [ready(), wallet.value(), key(), chain(), count.value(), history.value(), automatic(), retry()] as const,
-    ([ready, wallet, key, chain, count, cached, automatic]) => {
-      if (!ready || !key || !chain || (!cached.length && count < 1)) return;
-      let current = true;
-      const alive = () => current && active();
-      setFailed(false);
-      void loadHistory({ wallet, key, chain, count, cached, automatic }, alive).then(result => {
-        if (alive() && result) setErrors(result.length);
-      }).catch(() => { if (alive()) setFailed(true); });
-      return () => { current = false; };
+  // Discovery and download must use the same enabled network and count.
+  // A saved setup chain may be disabled or may have been empty at startup.
+  const source = createSourceChain(() => ready() && key() ? wallet.value() : "", enabled, count.save,
+    async ({ chainId: chain, numEntries: count }, current) => {
+      const keys = key();
+      if (!keys) return;
+      const result = await loadHistory({ wallet: wallet.value(), key: keys, chain, count,
+        cached: history.value(), automatic: automatic() }, () => current() && key() === keys);
+      if (current() && result) setErrors(result.length);
     });
+  const chain = createMemo(() => source.source()?.chainId ?? null);
 
   // Pending edits can change non-login categories even without a chain read.
   createEffect(() => [ready(), key(), history.value(), pending.value(), automatic(), retry()] as const,
     ([ready, key, entries, , automatic]) => {
       if (!ready || !key || !automatic) return;
+      setFailed(false);
       let current = true;
       const alive = () => current && active();
       void rebuildCategories(key, entries, alive).catch(() => { if (alive()) setFailed(true); });
@@ -79,13 +78,14 @@ export function WalletDashboard(props: Props) {
         refresh={source.refresh} report={setBlocked}/>}
     </Show>
     {view() === "Sync" && connection.ready() && (!automatic() || !blocked()) && <Sync cryptoKey={key()}/>}
-    <Show when={failed() || errors() > 0}>
+    <Show when={source.error() || failed() || errors() > 0}>
       <div role="alert" class="bg-red-900/20 border border-red-500 p-2 rounded-md text-sm text-red-400 mx-4 mt-2">
-        {failed() ? "Could not load wallet history." : errors() + " credential(s) failed to decrypt."}
-        <button class="ml-2 underline hover:text-red-300" onClick={() => setRetry(value => value + 1)}>Retry</button>
+        {source.error() || failed() ? "Could not load wallet history." : errors() + " credential(s) failed to decrypt."}
+        <button class="ml-2 underline hover:text-red-300" onClick={() => { setRetry(value => value + 1); void source.refresh(); }}>Retry</button>
       </div>
     </Show>
     <PanelPages {...props} view={view()} navigate={navigate} keys={vault.keys()}
+      refreshWallet={wallet.value() ? () => source.refresh(true) : undefined}
       canMove={connection.ready() && !connection.error() && !automatic()}/>
   </>;
 }

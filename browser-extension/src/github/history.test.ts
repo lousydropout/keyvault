@@ -111,6 +111,19 @@ it("opens legacy encrypted bundles once and fails the entire import on a corrupt
   await expect(readLegacy(api,repo,k)).rejects.toThrow("failed verification");
 });
 
+it("preserves the chain tie-breaker when the winning edit also appeared in an earlier wallet backup", async () => {
+  const k = await keys(), { api } = server();
+  const winner = { ...first, username: "later-on-chain" };
+  const wires = await Promise.all([winner, first, winner].map(async row => {
+    const entry = await encryptEntries(k.key, [row]);
+    return entry.iv + entry.ciphertext;
+  }));
+  api.legacy = async () => wires;
+  const rows = await readLegacy(api, repo, k);
+  expect(rows).toHaveLength(2);
+  expect(flattenCredsByUrl(getCredsByUrl(rows))).toEqual([winner]);
+});
+
 it("rejects repository path tricks and unexpected identity and branch changes", () => {
   for (const name of ["", "..", "a/b", "a%2fb", "a#b", "owner?token=foo"]) expect(() => checkName(name)).toThrow();
   expect(() => sameRepository(repo,{...repo,id:2})).toThrow();

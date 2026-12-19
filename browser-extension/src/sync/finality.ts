@@ -6,7 +6,8 @@ import { hash } from "../utils/encryption";
 export const prefixDigest = (entries: string[]) => hash(JSON.stringify(entries));
 export type ChainPoint = { count: number; digest: string };
 
-// Never use a remote count to allocate or fetch more than the local history.
+// Bound reads to the local verification range or the exact count requested
+// by wallet discovery. Recheck the block after all pages have arrived.
 async function readHistory(client: PublicClient, target: Destination, limit: number,
   block: { number: bigint; hash: string }, mode: "local" | "exact" | "prefix" = "local") {
   if (!block.hash || block.number == null) throw new Error("Missing finalized block");
@@ -29,18 +30,20 @@ async function readHistory(client: PublicClient, target: Destination, limit: num
   return { count, entries };
 }
 
-export async function finalizedHistory(client: PublicClient, target: Destination, local: string[]) {
+export async function finalizedHistory(client: PublicClient, target: Destination, local: string[], expectedCount?: number) {
   if (await client.getChainId() !== target.chainId) throw new Error("RPC network mismatch");
   const block = await client.getBlock({ blockTag: target.chainId === 31337 ? "latest" : "finalized" });
-  const result = await readHistory(client, target, local.length, block);
-  if (result.entries?.some((entry, i) => local[i] !== entry)) throw new Error("Different chain history");
+  const result = expectedCount === undefined
+    ? await readHistory(client, target, local.length, block)
+    : await readHistory(client, target, expectedCount, block, "exact");
+  if (result.entries?.some((entry, i) => i < local.length && local[i] !== entry)) throw new Error("Different chain history");
   return result;
 }
 
 // Pin both ends. A reset or replacement can already be visible at the head
 // before it reaches finality. Recheck the old prefix at the receipt as well.
 export async function checkPrefix(client: PublicClient, target: Destination, expected: ChainPoint,
-  previous?: ChainPoint, receipt?: { blockNumber: bigint; blockHash: string }) {
+  previous?: ChainPoint, receipt?: { blockNumber: bigint; blockHash: string; appended: number }) {
   if (await client.getChainId() !== target.chainId) throw new Error("RPC network mismatch");
   const finalized = receipt ? { number: receipt.blockNumber, hash: receipt.blockHash } :
     await client.getBlock({ blockTag: target.chainId === 31337 ? "latest" : "finalized" });
@@ -48,6 +51,8 @@ export async function checkPrefix(client: PublicClient, target: Destination, exp
     const limit = expected.count;
     // At the receipt the newly appended range exists too.
     const history = await readHistory(client, target, limit, block, receipt ? "prefix" : "exact");
+    if (receipt && history.count < limit + receipt.appended)
+      throw new Error("Receipt block count does not include the published entries.");
     const entries = history.entries;
     if (!entries || entries.length !== limit || await prefixDigest(entries) !== expected.digest)
       throw new Error("Different chain history. Check the wallet and network before syncing.");

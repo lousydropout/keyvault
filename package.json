@@ -28,6 +28,8 @@
     "test:github-vault": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/github-vault.mjs",
     "test:automatic-sync": "cd browser-extension && bun run local:chrome && cd .. && node frontend/test/e2e/automatic-sync.mjs",
     "test:wallet-backups": "node frontend/test/e2e/publication.mjs --hardhat-github",
+    "test:wallet-networks": "cd browser-extension && bun run build && cd .. && node frontend/test/e2e/wallet-networks.mjs",
+    "test:wallet-recovery": "node frontend/test/e2e/publication.mjs --wallet-recovery",
     "test:wallet-race": "node frontend/test/e2e/publication.mjs --hardhat-race",
     "test:publication": "node frontend/test/e2e/publication.mjs",
     "test:publication:turso": "node frontend/test/e2e/publication.mjs --turso",

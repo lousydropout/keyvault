@@ -40,7 +40,7 @@ function harness() {
 const noSend = async () => { throw new Error("Unexpected wallet request"); };
 
 it("freezes a lost response and retries exactly the original bytes in recovery mode", async () => {
-  const { client, state, store } = harness();
+  const { client, state, store, rpc } = harness();
   await expect(publishFrozen(store, client, async data => {
     expect(state.pending?.entries).toEqual([entry]);
     expect(data.resumeOnly).toBe(false);
@@ -51,6 +51,7 @@ it("freezes a lost response and retries exactly the original bytes in recovery m
     expect(data.resumeOnly).toBe(true);
     expect(data.startIndex).toBe(7);
     expect(data.encrypteds[0].ciphertext).toBe("encoded");
+    rpc.history.push(entry);
     return hash;
   }, structuredClone(state.pending!));
   expect(state.pending).toBeUndefined();
@@ -66,6 +67,7 @@ it("rejects a page-supplied unrelated transaction and keeps the batch through re
   await expect(publishFrozen(store, client, async () => hash, state.pending!)).rejects.toThrow("history changed");
   expect(state.pending?.hash).toBe(hash);
   rpc.stored = [entry];
+  rpc.history.push(entry);
   rpc.canonical = false;
   await expect(publishFrozen(store, client, noSend, state.pending!)).rejects.toThrow("canonical");
   rpc.canonical = true;
@@ -108,6 +110,11 @@ it("resumes a versioned journal intent after restart without contacting the page
   const saved = await fromIntent(restored, intent.id);
   expect(saved).toMatchObject({ hash, startIndex: 9, entries });
   rpc.final = true;
+  // Even a matching getEntries response is insufficient when this block
+  // reports fewer entries than the journal intent would require.
+  await expect(publishFrozen(store, client, noSend, saved, restored)).rejects.toThrow(/count/);
+  expect((await restored.status()).pending).toEqual([row.id]);
+  rpc.history.push(...entries);
   await publishFrozen(store, client, noSend, saved, restored);
   expect((await restored.status()).pending).toEqual([]);
 });
@@ -127,7 +134,7 @@ it("blocks equal-length divergence, resets and unavailable evidence before any w
 
 it("blocks a previously confirmed chain reset even after refreshing to a smaller count", async () => {
   const { client, store, rpc, state } = harness();
-  await publishFrozen(store, client, async () => hash, request);
+  await publishFrozen(store, client, async () => { rpc.history.push(entry); return hash; }, request);
   rpc.history = [];
   await expect(publishFrozen(store, client, noSend, {
     ...request, startIndex: 0, prefix: await prefixDigest([]),
@@ -139,6 +146,7 @@ it("checks the prior prefix again at the receipt even if the appended range matc
   const { client, store, rpc, state } = harness();
   await expect(publishFrozen(store, client, async () => {
     rpc.history[0] = "other";
+    rpc.history.push(entry);
     return hash;
   }, request)).rejects.toThrow("Different chain history");
   expect(state.pending?.hash).toBe(hash);
@@ -158,5 +166,16 @@ it("checks a newer unfinalized head for same-count replacement before requesting
     },
   } as unknown as PublicClient;
   await expect(publishFrozen(store, moving, noSend, request)).rejects.toThrow("Different chain history");
+  expect(state.pending).toBeUndefined();
+});
+
+it("does not close a publication if the receipt block count omits the reported batch", async () => {
+  const { client, state, store, rpc } = harness();
+  // The RPC returns the expected bytes for getEntries, but numEntries
+  // still reports the old length at the very same block.
+  await expect(publishFrozen(store, client, async () => hash, request)).rejects.toThrow(/count/);
+  expect(state.pending?.hash).toBe(hash);
+  rpc.history.push(entry);
+  await publishFrozen(store, client, noSend, state.pending!);
   expect(state.pending).toBeUndefined();
 });

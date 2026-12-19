@@ -1,3 +1,4 @@
+import { gitBlobId } from "./blob";
 import { verify } from "../../../shared/signing";
 import type { Keys } from "../sync/browserSync";
 import { validateCredential } from "../sync/protocol";
@@ -63,15 +64,6 @@ async function decodeIndex(repo: Repository, keys: Keys, text: string, head: Hea
   } catch { throw invalid(); }
 }
 
-// Match a signed checkpoint line to a Git tree entry without fetching each
-// numbered blob. Git's object ID is only a consistency check. The signed
-// SHA-256 range digest and individual GCM tags authenticate the data.
-async function matchesBlob(text: string, id: string) {
-  const data = new TextEncoder().encode("blob " + text.length + "\0" + text);
-  const digest = await crypto.subtle.digest(id.length === 40 ? "SHA-1" : "SHA-256", data);
-  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("") === id;
-}
-
 async function readPart(api: VaultStorage, repo: Repository, head: Head, part: Part, repairs: Map<string, string>, checkOriginals = false) {
   const path = pathOf(part);
   const valid = async (text: string) => text.length === part.size && await hash(text) === part.digest;
@@ -109,7 +101,8 @@ async function readPart(api: VaultStorage, repo: Repository, head: Head, part: P
       const name = numberedPath(part.first + offset);
       if (!part.numbered) repairs.set(name, line); // 0.6.0 kept only the group.
       else {
-        if (!await matchesBlob(line, head.files.get(name)!)) throw invalid();
+        const id = head.files.get(name)!;
+        if (await gitBlobId(line, id.length) !== id) throw invalid();
         // A healthy group can mask a missing object in a remote store.
         if (checkOriginals && fromGroup) {
           const file = await api.read(repo, name, head.sha);

@@ -49,7 +49,7 @@ Create the repository before requesting a token. GitHub can only limit the token
 
 ### Prepare the repository
 
-1. Choose **Use GitHub → New vault**. To move an existing blockchain vault, export it, turn off server sync, then choose **Settings → Move vault to GitHub**.
+1. Choose **Use GitHub → New vault**. To move an existing blockchain vault, export it, turn off server sync, then choose **Settings → Wallet and storage → Move vault to GitHub**.
 2. Enter a name such as **keyvault**. Spaces become hyphens. Choose **Create on GitHub**. On [GitHub](https://github.com/new), select your personal account, **Private** and **Add README**, then **Create repository**. You can also use a dedicated private repo you own.
 3. Return to Keyvault, confirm the name and choose **My private repo is ready**.
 
@@ -522,22 +522,33 @@ Choose this route for wallet-approved publication of encrypted records. You can 
 ### Set up or recover
 
 1. Under **Blockchain**, enter your public wallet address. Choose **Confirm**, verify it and select **Continue**. Never enter a seed phrase or private wallet key.
-2. For a new vault choose **Generate new vault key**, **Download vault backup** and **Done with setup**. For an existing vault choose **Import vault backup** or **Import existing backup**, when offered. Select the original key file. If discovery fails, choose **Retry**. An unavailable network does not mean the wallet is empty. Avoid resetting the account or generating a replacement key while investigating.
-3. Check **Settings → Wallet and storage → Enabled chains**. When several networks are enabled, Keyvault reads from the selected network with the most entries. Select **Vault → All sites** and verify recent entries.
+2. Wait for Keyvault to check the networks. If any are unavailable, choose **Retry** before deciding the wallet is empty. If **Enable Chains** appears, select the networks you use and choose **Continue**.
+3. For an existing vault choose **Import vault backup** or **Import existing backup** and use the original key file. A replacement key cannot open old entries. For a new vault choose **Generate new vault key**, **Download vault backup** and **Done with setup**.
+4. Open **Settings → Wallet and storage → Enabled chains**. Turn on the network you want to use. **Vault → Refresh from chain** checks the enabled networks and reads from the one reporting the most entries. To check a particular network, leave only that one enabled. Check **All sites** for your latest logins. If the history fails to load, keep the original key and profile, verify the network and retry after the latest entries have finalized.
+
+**Updated 0.7.0 source build.** Older encrypted bundles can still contain logins alongside keys, shares and contact records. Keyvault can read these bundles with your original key. Messaging controls are unavailable in this version.
 
 ### Configure a manual GitHub backup
 
-In **Settings → Wallet and storage → GitHub repositories**, choose **Add repository**. Enter the full **Repository URL** and a **Personal access token** limited to that private repository. Follow the [permission steps](#give-access-to-one-repository). Choose **Save repository** or **Cancel**. Under **Sync → Manual uploads**, use **Push** for the GitHub destination. Check the uploaded files before relying on the copy. If the backup would exceed the 999-file restore limit, use a fresh private repository and retain the old copy.
+1. In **Settings → Wallet and storage → GitHub repositories**, choose **Add repository**. Use a dedicated private repository that is not a fork. Enter the full **Repository URL** and a **Personal access token** limited to that repository. Follow the [permission steps](#give-access-to-one-repository). Choose **Save repository**.
+2. In **Sync → Manual uploads → GitHub backups**, choose **Push** for the destination. Repeated pushes can save the same pending revisions more than once. After a blockchain publication, refresh the vault and check for another **Push** to copy newly confirmed entries. The file count can be higher than the chain count.
+3. Check the copy with **Use GitHub → Restore** in a separate profile and compare the logins. If a push would exceed the 999-file restore limit, keep the old copy and use a fresh private repository.
 
-To disconnect, choose **Remove** next to the repository and confirm. Existing files stay on GitHub. To change your primary storage instead, sync first, turn off automatic server sync and use **Settings → Wallet and storage → Move vault to GitHub** or **Move to S3**. Verify the new destination before switching other devices.
+To disconnect, choose **Remove** next to the repository and confirm. Existing files stay on GitHub. To change primary storage, refresh the vault, check the saved and pending logins, then turn off automatic server sync. Choose **Settings → Wallet and storage → Move vault to GitHub** or **Move to S3**. Both moves include pending logins. The old blockchain records remain in place. This profile stops publishing to the wallet. Verify the new destination before switching other devices.
 
 ### Publish pending edits
 
-In **Sync → Manual uploads**, choose **Open** for the target network. Connect the same account on the [wallet site](https://dapp.blockchainkeyvault.com). When you see **Ready for updates**, keep that tab active and choose **Push** in the panel. Review the account, network and fees before approving. Base uses ETH and Astar uses ASTR. Reject the wallet prompt if the account, network or fee is unexpected. Check the pending edits before trying again.
+1. Open **Sync → Manual uploads → Blockchain**. Choose **Open** for the target network. Connect the same account on the [wallet site](https://dapp.blockchainkeyvault.com).
+2. When the site shows **Ready for updates**, keep that tab active and choose **Push** in the panel. Review the account, network and fees in your wallet. Base uses ETH and Astar uses ASTR. Reject an unexpected request.
+3. After confirmation, choose **Vault → Refresh from chain** and check the pending changes in **Sync**. **Refresh status** checks upload destinations. It does not download confirmed edits into the vault. Edits you made after starting the upload can still be pending.
 
-If the response is lost, look for **Saved publication** in Sync. Return to the original wallet and network. Choose **Check confirmation** when a transaction hash is saved. Otherwise choose **Open website** and **Resume**. Check the wallet’s transaction history before approving anything again. If the original transaction is still pending or its outcome is unclear, stop and wait for confirmation.
+**Updated 0.7.0 source build.** Before requesting approval, Keyvault compares the ordered encrypted entries at the finalized block and the current head. If the network has not finalized recent changes, wait and refresh. If the history changed or was reset, keep your backup and check the original wallet and network before continuing. Matching counts or passwords alone cannot establish identical encrypted histories.
 
-**Updated 0.7.0 source build.** Chain counts are estimates of what remains to upload. Before requesting approval, Keyvault compares the ordered encrypted entries at the finalized block and the current head. If the network has not finalized recent changes, wait and refresh. If histories disagree or a reset is detected, keep your backup and compare the original wallet and network before continuing. Matching passwords alone cannot establish identical encrypted histories.
+#### Recover an interrupted publication
+
+- If you rejected the request before broadcast, check the account and network, then use **Retry or check confirmation** on the site. If another device has published, refresh the vault and review the pending edits before proceeding.
+- If the reply was lost, check your wallet’s transaction history. In **Sync → Saved publication**, choose **Check confirmation** if a hash is saved. Otherwise choose **Open website**, reconnect the original account and network, and choose **Resume** in the panel.
+- If the site asks for **Transaction hash from your wallet**, enter the original transaction hash and choose **Verify transaction**. If the outcome is unclear, the transaction is pending, or the panel reports a mismatch, stop before approving another request. Keep the saved publication and pending edits until the original transaction can be verified.
 
 ### Edit a wallet login on two devices
 

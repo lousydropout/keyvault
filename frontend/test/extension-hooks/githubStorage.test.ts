@@ -311,3 +311,32 @@ it("keeps both destinations after concurrent setup and rejects a backup to the p
   expect((await config()).backups?.map(c => c.repo)).toEqual([s3Repo]);
   await expect(backUp(keys, addDrive, alive)).rejects.toThrow(/primary storage/);
 });
+
+it("moves encrypted wallet history and pending logins while leaving the wallet address book local", async () => {
+  local[STEP] = String(DASHBOARD);
+  await seed("jwk", backup);
+  const pair = { version: 1, type: 1 as const, id: 1, timestamp: 2, publicKey: "synthetic-public", privateKey: "synthetic-private" };
+  const share = { version: 1, type: 2 as const, id: 1, timestamp: 3, share: "synthetic-share", for: "demo",
+    secretTitle: "title", additionalInfo: "" };
+  const contact = { version: 1, type: 3 as const, id: 1, timestamp: 4, name: "Synthetic", address: "a".repeat(40),
+    method: "openpgp-v1", additionalInfo: JSON.stringify({
+      certificate: "-----BEGIN PGP PUBLIC KEY BLOCK-----\nsynthetic", trust: "unverified",
+    }) };
+  const addressBook = [{ ...contact, id: 2, name: "Local only" }];
+  const pending = { ...row, timestamp: 5, username: "new name" };
+  const chain = [row, pair, share, contact];
+  const original = JSON.stringify([await encryptEntries(keys.key, chain)]);
+  local.encrypteds = original;
+  await seed("keypairs", [pair]);
+  await seed("secretShares", [share]);
+  await seed("localContactsV1", addressBook);
+  await seed(PENDING_CREDS, [pending]);
+  await install("move", repo, token, backup, alive);
+  expect(local[STEP]).toBe(String(GITHUB_DASHBOARD));
+  expect(local.encrypteds).toBe(original);
+  expect(await decode("localContactsV1")).toEqual(addressBook);
+  const remote = new Map(files);
+  expect((await restore(api, repo, keys)).rows).toEqual([...chain, pending]);
+  expect(files).toEqual(remote);
+  expect(api.publish).toHaveBeenCalledTimes(1);
+});

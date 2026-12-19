@@ -94,6 +94,7 @@ function KeySetup(props: { wallet: string }) {
   const [enabled, setEnabled] = createSignal(new Set<number>());
   const accounts = () => result()?.accounts ?? [];
   const source = createMemo(() => getSourceChainFromAccounts(accounts(), [...enabled()]));
+  const incomplete = () => !!result()?.errors.length && !accounts().length;
   const importing = () => state().matches("restore") || state().matches("import");
 
 
@@ -146,8 +147,9 @@ function KeySetup(props: { wallet: string }) {
       <p role="alert">Could not check your wallet for existing accounts.</p>
       <Button onClick={discover}>Retry</Button>
     </Show>
-    <Show when={result()?.allChains.some(chain => chain.status === "error") && !importing()}>
+    <Show when={result()?.errors.length && !importing() && !state().matches("loading") && !state().matches("failed")}>
       <p role="alert">Some networks were unavailable. Import your existing backup if you already have a vault.</p>
+      <Button disabled={busy()} onClick={discover}>Retry</Button>
     </Show>
     <Show when={state().matches("select")}>
       <h1>Enable Chains</h1>
@@ -172,11 +174,13 @@ function KeySetup(props: { wallet: string }) {
       <Button variant="outline" onClick={() => transition({ type: "RESET" })}>Reset account</Button>
     </Show>
     <Show when={state().matches("fresh") || state().matches("reset")}>
-      <h1>{state().matches("fresh") ? "No account was detected" : "Account reset"}</h1>
+      <Show when={!incomplete()}>
+        <h1>{state().matches("fresh") ? "No account was detected" : "Account reset"}</h1>
+      </Show>
       {state().matches("reset") && <p class="hint">A new key cannot decrypt previous entries. They remain on the blockchain.</p>}
       {backup.error() && <p role="alert">Unable to read your saved key. Reopen the panel to retry.</p>}
       <Show keyed when={backup.value()} fallback={
-        <Button disabled={!backup.ready() || busy()} onClick={() => save("generate")}>Generate new vault key</Button>
+        !incomplete() && <Button disabled={!backup.ready() || busy()} onClick={() => save("generate")}>Generate new vault key</Button>
       }>{key => <>
         <p class="hint">Save this unencrypted backup somewhere safe. Anyone with the file can read your vault and sign sync updates.</p>
         {"format" in key && key.publicKey === freshKey() ?

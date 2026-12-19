@@ -118,11 +118,6 @@ Object.assign(window, { fixture: {
       }
     });
   },
-  async configureBackup(repo: string) {
-    await protectedStore<object[]>("githubRepos", []).update(rows => {
-      rows.push({ name: repo, url: "https://github.com/" + repo, pat: "synthetic-token" });
-    });
-  },
   async summarizeBackup(files: string[]) {
     const { credentials, errors } = await decryptEntries(key, files.map(parseEncryptedText));
     if (errors.length) throw Error("Cannot read test backup");

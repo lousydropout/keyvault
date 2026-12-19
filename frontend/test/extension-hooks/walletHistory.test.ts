@@ -5,12 +5,21 @@ import { DASHBOARD } from "@/constants/steps";
 import { loadHistory } from "@/side_panel/walletHistory";
 import { deletePasswordCred, encryptEntries } from "@/utils/credentials";
 import { generateKey } from "@/utils/encryption";
-import { getEntries } from "@/utils/getEntries";
+import type { Encrypted } from "@/utils/encryption";
 import { protect, reveal } from "@/utils/localVault";
 import { readLatest, readPending } from "@/utils/loginIndex";
 import { alice, bob, startVault } from "./panelFixture";
 
-vi.mock("@/utils/getEntries", () => ({ getEntries: vi.fn() }));
+const getEntries = vi.fn<() => Promise<Encrypted[]>>();
+let count: number;
+vi.mock("@/config", () => ({
+  createChainClient: () => ({
+    getChainId: async () => input.chain,
+    getBlock: async () => ({ number: 123n, hash: "canonical" }),
+    readContract: async ({ functionName }: { functionName: string }) => functionName === "numEntries"
+      ? BigInt(count) : (await getEntries()).map(row => row.iv + row.ciphertext),
+  }),
+}));
 const input = { wallet: "0xabc", chain: 8453, count: 1, automatic: false, cached: [] };
 let key: CryptoKey;
 beforeEach(async () => {
@@ -18,12 +27,13 @@ beforeEach(async () => {
   key = await generateKey();
   local[STEP] = JSON.stringify(DASHBOARD);
   local[PUBKEY] = JSON.stringify(input.wallet);
-  vi.mocked(getEntries).mockReset();
+  count = 1;
+  getEntries.mockReset();
 });
 
 it("keeps a concurrent edit and acknowledges only the revision read from the chain", async () => {
   const entry = await encryptEntries(key, [alice]);
-  vi.mocked(getEntries).mockImplementationOnce(async () => {
+  getEntries.mockImplementationOnce(async () => {
     await storage.local.set({ [PENDING_CREDS]: await protect(PENDING_CREDS, JSON.stringify([alice, bob])) });
     return [entry];
   });
@@ -36,8 +46,8 @@ it("keeps a concurrent edit and acknowledges only the revision read from the cha
 it("rebuilds the displayed logins from cached history without acknowledging pending changes", async () => {
   const cached = [await encryptEntries(key, [alice])];
   local[ENCRYPTEDS] = JSON.stringify(cached);
+  getEntries.mockResolvedValueOnce(cached);
   await loadHistory({ ...input, key, cached }, () => true);
-  expect(getEntries).not.toHaveBeenCalled();
   expect(await readPending()).toEqual([alice]);
   expect(await reveal(CREDS_BY_URL, local[CREDS_BY_URL])).toContain(alice.username);
 });
@@ -45,7 +55,7 @@ it("rebuilds the displayed logins from cached history without acknowledging pend
 it.each(["wallet", "history", "unmount"])("ignores a late read after a change to %s", async change => {
   let active = true;
   const entry = await encryptEntries(key, [alice]);
-  vi.mocked(getEntries).mockImplementationOnce(async () => {
+  getEntries.mockImplementationOnce(async () => {
     if (change === "wallet") local[PUBKEY] = JSON.stringify("0xdef");
     if (change === "history") local[ENCRYPTEDS] = JSON.stringify([entry]);
     if (change === "unmount") active = false;
@@ -76,10 +86,12 @@ it.each([
     const cached = [await encryptEntries(key, [alice, bob])];
     local[ENCRYPTEDS] = JSON.stringify(cached);
     const remote = await encryptEntries(key, [first]);
-    vi.mocked(getEntries).mockResolvedValueOnce([remote]);
+    count = 2;
+    getEntries.mockResolvedValueOnce([...cached, remote]);
     await loadHistory({ ...input, key, count: 2, cached }, () => true);
     expect(await readPending()).toEqual([second, other]);
-    vi.mocked(getEntries).mockResolvedValueOnce([await encryptEntries(key, [second, other])]);
+    count = 3;
+    getEntries.mockResolvedValueOnce([...cached, remote, await encryptEntries(key, [second, other])]);
     await loadHistory({ ...input, key, count: 3, cached: [...cached, remote] }, () => true);
     expect(await readPending()).toEqual([]);
     expect(await readLatest()).toEqual(expect.arrayContaining([deleted ? removal : edit, other]));
@@ -88,8 +100,34 @@ it.each([
 it("keeps edits pending when the matching batch cannot be opened and accepts a separate valid batch", async () => {
   local[PENDING_CREDS] = await protect(PENDING_CREDS, JSON.stringify([alice, bob]));
   const foreign = await encryptEntries(await generateKey(), [alice]);
-  vi.mocked(getEntries).mockResolvedValueOnce([foreign, await encryptEntries(key, [bob])]);
+  count = 2;
+  getEntries.mockResolvedValueOnce([foreign, await encryptEntries(key, [bob])]);
   const errors = await loadHistory({ ...input, key, count: 2 }, () => true);
   expect(errors?.map(error => error.entryIndex)).toEqual([0]);
+  expect(await readPending()).toEqual([alice]);
+});
+
+it("never acknowledges a matching edit from a partial read", async () => {
+  count = 2;
+  getEntries.mockResolvedValueOnce([await encryptEntries(key, [alice])]);
+  await expect(loadHistory({ ...input, key, count: 2 }, () => true)).rejects.toThrow();
+  expect(await readPending()).toEqual([alice]);
+  expect(local[ENCRYPTEDS]).toBeUndefined();
+});
+
+it("keeps the queue and cache intact across a network switch to a different prefix", async () => {
+  const cached = [await encryptEntries(key, [bob])];
+  local[ENCRYPTEDS] = JSON.stringify(cached);
+  count = 2;
+  // Same login encrypted separately is still a different chain prefix.
+  getEntries.mockResolvedValueOnce([await encryptEntries(key, [bob]), await encryptEntries(key, [alice])]);
+  await expect(loadHistory({ ...input, key, cached, count }, () => true)).rejects.toThrow("Different chain history");
+  expect(await readPending()).toEqual([alice]);
+  expect(local[ENCRYPTEDS]).toBe(JSON.stringify(cached));
+});
+
+it("waits for finality before accepting new edits", async () => {
+  await expect(loadHistory({ ...input, key, count: 2 }, () => true)).rejects.toThrow("not finalized");
+  expect(getEntries).not.toHaveBeenCalled();
   expect(await readPending()).toEqual([alice]);
 });

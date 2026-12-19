@@ -59,7 +59,11 @@ export async function readLegacy(api: Api, repo: Repository, keys: Keys) {
       if (!result.success || !result.creds.length) throw new Error();
       for (const row of result.creds) {
         validateCredential(row);
-        rows.set(credentialRevisionKey(row), row);
+        // Pending snapshots can precede the same revisions in chain order.
+        // Keep the last position so equal timestamps resolve as published.
+        const revision = credentialRevisionKey(row);
+        rows.delete(revision);
+        rows.set(revision, row);
       }
     } catch { throw new StorageError("A backup file failed verification. Check your vault backup. Nothing was imported."); }
   }
