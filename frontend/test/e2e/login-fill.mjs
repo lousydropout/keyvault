@@ -61,17 +61,46 @@ try {
   assert.equal(await panel.locator("article h2 button[aria-expanded=true]").count(), 0);
   if (process.env.PANEL_SCREENSHOTS) await panel.screenshot({ path: resolve(process.env.PANEL_SCREENSHOTS, "compact-vault.png"), animations: "disabled" });
   assert.equal(await input.inputValue(), "");
-  await button("Fill").click();
-  await panel.getByText(/Username filled/).waitFor();
+  // Assistive technology needs an existing live region before the first update.
+  const result = first.locator('[role="status"][aria-live="polite"][aria-atomic="true"]');
+  assert.equal(await result.count(), 1, "The Fill announcement region must exist before activation");
+  const region = await result.elementHandle();
+  assert.equal(await region.textContent(), "");
+  await panel.evaluate(() => {
+    const send = chrome.tabs.sendMessage.bind(chrome.tabs);
+    chrome.tabs.sendMessage = async (...args) => {
+      if (args[1].action === "checkLoginFields") {
+        chrome.tabs.sendMessage = send;
+        await new Promise(resolve => { window.resumeFill = resolve; });
+      }
+      return send(...args);
+    };
+  });
+  await button("Fill").press("Enter");
+  await panel.waitForFunction(() => !!window.resumeFill);
+  assert(await button("Fill").isDisabled());
+  assert(await button("Fill").evaluate(node => node === document.activeElement));
+  await panel.keyboard.press("Enter");
+  await panel.evaluate(() => window.resumeFill());
+  await result.filter({ hasText: /Username filled/ }).waitFor();
+  assert(await button("Fill").evaluate(node =>
+    node === document.activeElement && node.ariaDescribedByElements?.[0]?.getAttribute("role") === "status"));
+  assert.equal(await region.textContent(), "Username filled. Continue on the site, then choose Fill again for your password.");
   assert.equal(await input.inputValue(), "alex2@example.org");
   assert.deepEqual(await panel.evaluate(() => window.passwordSent), [false]);
   assert(!await site.evaluate(() => window.didSubmit));
   await site.evaluate(() => { document.querySelector("form").innerHTML = '<input type="password">'; });
   assert.equal(await input.inputValue(), "");
-  await button("Fill").click();
-  await panel.getByText(/Login filled/).waitFor();
-  assert.equal(await input.inputValue(), "synthetic2");
-  assert.deepEqual(await panel.evaluate(() => window.passwordSent), [false, true]);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await input.fill("");
+    await button("Fill").press("Enter");
+    await site.waitForFunction(() => document.querySelector("input").value.length > 0);
+    await result.filter({ hasText: /Login filled/ }).waitFor();
+    assert.equal(await input.inputValue(), "synthetic2");
+    assert.equal(await region.textContent(), "Login filled. Check the fields before signing in.");
+    assert(!await site.evaluate(() => window.didSubmit));
+  }
+  assert.deepEqual(await panel.evaluate(() => window.passwordSent), [false, true, true]);
 
   for (const html of [
     '<input type="email"><input type="email">',
@@ -84,8 +113,11 @@ try {
     await site.evaluate(html => { document.body.innerHTML = html; }, html);
     await button("Fill").click();
     await panel.getByText(/Could not identify a sign-in field/).waitFor();
+    assert.equal(await region.textContent(), "", "Failed Fill retained a previous success");
+    assert(await button("Fill").evaluate(node =>
+      node.ariaDescribedByElements?.[0]?.getAttribute("role") === "alert"));
   }
-  assert.deepEqual(await panel.evaluate(() => window.passwordSent), [false, true]);
+  assert.deepEqual(await panel.evaluate(() => window.passwordSent), [false, true, true]);
   assert.equal(await button("This site (1)").getAttribute("aria-pressed"), "true");
   assert.equal(await panel.getByText("b.example", { exact: true }).count(), 0);
   await expandLogin(panel, "b.example");
@@ -117,7 +149,7 @@ try {
   await fillApple.waitFor({ state: "hidden" });
   await button("This site (0)").waitFor();
   assert.equal(await input.inputValue(), "");
-  assert.deepEqual(await panel.evaluate(() => window.passwordSent), [false, true, false, true]);
+  assert.deepEqual(await panel.evaluate(() => window.passwordSent), [false, true, true, false, true]);
   console.log("PASS ranked logins, email-first fill, password isolation, one-click domain fill and navigation");
 
   // A saved subdomain beats the base domain on deeper descendants.
@@ -138,7 +170,7 @@ try {
   await button("This site (0)").waitFor();
   assert.equal(await button("Fill").count(), 0);
   assert.equal(await input.inputValue(), "");
-  assert.deepEqual(await panel.evaluate(() => window.passwordSent), [false, true, false, true, false]);
+  assert.deepEqual(await panel.evaluate(() => window.passwordSent), [false, true, true, false, true, false]);
   console.log("PASS D07 cross-origin password step does not inherit the previous login");
 
   // The menu permits a single explicit fill on another HTTPS site. Saving
@@ -152,8 +184,10 @@ try {
   await actions.click();
   await menu.getByText("https://secondary.example.org", { exact: true }).waitFor();
   if (process.env.PANEL_SCREENSHOTS) await panel.screenshot({ path: resolve(process.env.PANEL_SCREENSHOTS, "login-actions.png"), animations: "disabled" });
-  await menu.getByRole("menuitem", { name: /Fill on this site/ }).click();
+  await menu.getByRole("menuitem", { name: /Fill on this site/ }).press("Enter");
   await account.getByText(/Username filled/).waitFor();
+  assert(await actions.evaluate(node => node === document.activeElement &&
+    node.ariaDescribedByElements?.[0]?.textContent === "Username filled. Use the same menu on the password step."));
   assert.equal(await input.inputValue(), "alex2@example.org");
   await button("This site (0)").waitFor();
   await site.evaluate(() => { document.body.innerHTML = '<input type="password">'; });
@@ -178,6 +212,10 @@ try {
   await actions.click();
   await menu.getByRole("menuitem", { name: /Fill on this site/ }).click();
   await panel.waitForFunction(() => !!window.releaseProbe);
+  assert(await actions.isDisabled());
+  await panel.keyboard.press("ArrowDown");
+  await panel.keyboard.press("Enter");
+  assert.equal(await menu.count(), 0, "A second activation reopened the menu during a pending Fill");
   await site.goto("https://replacement.example/sign-in");
   await site.evaluate(() => { document.body.innerHTML = '<input type="password">'; });
   await panel.evaluate(() => window.releaseProbe());

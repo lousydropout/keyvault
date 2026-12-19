@@ -91,6 +91,9 @@ function CredentialCard(props: { cred: LoginSummary; group: GroupProps; account?
   const actionKey = () => `${props.cred.timestamp}:${props.group.tab?.id}:${destination()}`;
   const busy = () => !flow().matches("ready");
   const [status, setStatus] = createSignal("");
+  const [filling, setFilling] = createSignal<"fill" | "once" | "username">();
+  const statusId = createUniqueId(), errorId = createUniqueId();
+  const feedback = () => error() ? errorId : status() ? statusId : undefined;
 
   // Never carry a pending deletion over to a different login revision.
   const revision = createMemo(actionKey);
@@ -124,6 +127,7 @@ function CredentialCard(props: { cred: LoginSummary; group: GroupProps; account?
     const allowed = usernameOnly ? canFillUsername() : cred.hasPassword && (action === "once" || match !== "none");
     if (!transition(action === "link" ? { type: "LINK", allowed: canAdd } : { type: "FILL", allowed, usernameOnly })) return;
     const session = sessionId();
+    if (action !== "link") setFilling(action);
     setError("");
     setStatus("");
     async function stillActive() {
@@ -180,6 +184,7 @@ function CredentialCard(props: { cred: LoginSummary; group: GroupProps; account?
         "Could not fill this page. Reload the site and try again.");
     } finally {
       transition({ type: "DONE" });
+      setFilling(undefined);
     }
   }
 
@@ -202,7 +207,8 @@ function CredentialCard(props: { cred: LoginSummary; group: GroupProps; account?
       </Heading>
       {props.account && expanded() && props.cred.username && <CopyButton value={props.cred.username} label="Copy username" />}
       {(props.cred.hasPassword || passkeyOnly()) && <Show keyed when={actionKey()}>
-        {key => <LoginActions target={destination()} busy={busy()} hasPassword={props.cred.hasPassword} passkeySite={eligibility().passkeySite}
+        {key => <LoginActions target={destination()} busy={busy()} filling={filling() === "once"} feedback={feedback()}
+          hasPassword={props.cred.hasPassword} passkeySite={eligibility().passkeySite}
           canAdd={eligibility().canAdd} linked={eligibility().linked} run={(action, button) => { if (key === actionKey()) void runSiteAction(action, button); }}/>}
       </Show>}
     </div>
@@ -218,19 +224,24 @@ function CredentialCard(props: { cred: LoginSummary; group: GroupProps; account?
         <CopyButton value={async () => (await openLogin(props.cred)).password} label="Copy password" />
       </div>}
     </div>}
-    {eligibility().passwordMatch !== "none" && destination() && <button type="button" disabled={busy()} onClick={event => runSiteAction("fill", event.currentTarget)}
+    {/* Keep the invoking control focused while Fill runs. runSiteAction and the
+        workflow both reject a second activation until the operation finishes. */}
+    {eligibility().passwordMatch !== "none" && destination() && <button type="button" disabled={busy() && filling() !== "fill"}
+      aria-disabled={busy() ? "true" : undefined} aria-describedby={feedback()} onClick={event => runSiteAction("fill", event.currentTarget)}
       title={"Fill on " + destination()}
       class="flex items-center justify-center w-full mt-2 py-1 min-h-9 rounded-lg bg-violet-400/20 text-violet-100 hover:bg-violet-400/30 text-[13px] font-semibold">
       <Icon name="left" size={18} />
       {eligibility().linked || eligibility().passwordMatch === "host" ? <span>Fill on <bdi dir="ltr">{new URL(destination()!).host}</bdi></span> : canFillUsername() ? "Fill login" : "Fill"}
     </button>}
-    {canFillUsername() && <button type="button" disabled={busy()}
+    {canFillUsername() && <button type="button" disabled={busy() && filling() !== "username"}
+      aria-disabled={busy() ? "true" : undefined} aria-describedby={feedback()}
       onClick={event => runSiteAction("username", event.currentTarget)}
       class="flex items-center justify-center w-full mt-2 py-1 min-h-9 rounded-lg bg-violet-400/20 text-violet-100 hover:bg-violet-400/30 text-[13px] font-semibold">
       <Icon name="left" size={18} />Fill username
     </button>}
     {eligibility().passkeySite && !status() && !error() && <p class="hint mt-2">Start passkey sign-in on the site, then approve the request.</p>}
-    {status() && <p role="status" class="hint mt-2">{status()}</p>}
+    {/* Update an existing live region so keyboard Fill announces the next step. */}
+    <p id={statusId} role="status" aria-live="polite" aria-atomic="true" class={status() ? "hint mt-2" : ""}>{status()}</p>
     {expanded() && <>
       {props.cred.hasFields && <ExtraFields cred={props.cred}/>}
       {props.cred.passkeys?.map(key => <div class="flex gap-2 items-center text-violet-200 text-[13px] py-1">
@@ -272,7 +283,7 @@ function CredentialCard(props: { cred: LoginSummary; group: GroupProps; account?
         </div>
       </div>}
     </>}
-    {error() && <p role="alert">{error()}</p>}
+    {error() && <p id={errorId} role="alert">{error()}</p>}
   </article>;
 }
 

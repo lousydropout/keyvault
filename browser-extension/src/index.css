@@ -41,7 +41,7 @@
   #root { @apply mx-auto min-h-screen max-w-lg pb-6; }
   button, input, select, textarea { min-width: 0; accent-color: hsl(var(--primary)); }
   :read-write { caret-color: auto; }
-  button:disabled { @apply cursor-not-allowed opacity-50; }
+  button:disabled, button[aria-disabled="true"] { @apply cursor-not-allowed opacity-50; }
   :focus-visible { @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background; }
   svg { flex-shrink: 0; }
   h1 { @apply text-[22px] leading-7 tracking-tight font-semibold; }
