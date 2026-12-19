@@ -309,3 +309,7 @@ Passed in Linux Chromium and Brave on extracted 9d12419 with `node frontend/test
 ## B15 destination identity during reconnect
 
 Passed on Linux Chromium and Brave with extracted 9d12419. The extended `github-vault.mjs --expired-token` test used simulated replies for a different owner, a same-name repository with a different numeric ID, a fork, a changed default branch and an archived repository. All five reconnect attempts stopped with a visible explanation. The encrypted primary configuration and pending queue remained byte-for-byte unchanged. No new remote commit was made until the original destination returned. The queued login then synced once. No live repository settings were changed.
+
+## B12 interrupted migration
+
+Passed in Chromium and Brave on Linux with extracted 9d12419 and `node frontend/test/e2e/github-vault.mjs --interrupt-migration`. Start with the signed, empty 0.5.0 test snapshot. Reset the simulated GitHub connection before applying the branch update. Sync paused and the original snapshot remained at the branch tip. On retry, apply the update but drop its response. Sync paused again. A further sync verified the new format. Closing the source profile and restoring with the original key confirmed exactly one published migration commit across all attempts. This counts branch updates, not unpublished Git objects. Live interruption remains untested.

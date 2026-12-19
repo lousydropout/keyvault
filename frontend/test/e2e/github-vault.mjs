@@ -18,7 +18,7 @@ const profiles = [],
   writes = [];
 const device = process.env.GITHUB_TEST_DEVICE === "1";
 let polls = 0, codes = 0;
-let heldReply;
+let heldReply, interruptRef = false;
 const setupToken = "synthetic-one-time";
 const initialToken = "synthetic-repo-token";
 let repoToken = initialToken;
@@ -177,6 +177,10 @@ async function routeGitHub(route) {
   }
   if (action === "PATCH " + base + "/git/refs/heads/main") {
     assert.deepEqual(request.postDataJSON(), { sha: commit, force: false });
+    if (interruptRef) {
+      interruptRef = false;
+      return route.abort("connectionreset");
+    }
     file = staged.file;
     parts = staged.parts;
     staged = undefined;
@@ -766,7 +770,49 @@ async function checkConnections(a, mount, objects, secondary, state) {
   console.log("PASS encrypted connections export, clean profile restore, existing profile import, no remote writes");
 }
 
+async function publishedSnapshot() {
+  exists = true;
+  const vector = JSON.parse(await readFile("browser-extension/src/github/__tests__/publishedSnapshot.json", "utf8"));
+  repo.id = vector.repositoryId;
+  parts.clear();
+  file = blob(snapshotPath, JSON.stringify(vector.snapshot));
+  const originalKey = join(temp, "published-key.json");
+  await writeFile(originalKey, JSON.stringify(vector.backup));
+  return originalKey;
+}
+
+async function interruptedMigration() {
+  const originalKey = await publishedSnapshot();
+  const snapshot = file;
+  interruptRef = true;
+  const p = await restore(originalKey);
+  await p.click("Sync");
+  await p.visible("Sync paused");
+  assert.equal(interruptRef, false);
+  assert.equal(writes.length, 0);
+  assert.equal(file, snapshot);
+  assert.equal(parts.size, 0);
+  // The retry updates the branch, but its acknowledgement is lost.
+  heldReply = Promise.resolve(false);
+  await p.click("Sync now");
+  await waitForWrites(1);
+  await p.visible("Sync paused");
+  heldReply = undefined;
+  assert.equal(file.path, path);
+  assert.equal(JSON.parse(writes[0]).format, "keyvault-github-v2");
+  await p.click("Sync now");
+  await p.visible("Verified on GitHub");
+  await p.panel.context().close();
+  const fresh = await restore(originalKey);
+  await fresh.click("Sync");
+  await fresh.visible("Verified on GitHub");
+  assert.equal(writes.length, 1);
+  assert.deepEqual(errors, []);
+  console.log("PASS B12 0.5.0 migration survived interrupted branch update and lost reply with one published commit");
+}
+
 async function runVaultScenario() {
+  if (process.argv.includes("--interrupt-migration")) return interruptedMigration();
   const persistent = process.argv.includes("--scheduled") ? join(temp, "weekly-profile") : "";
   const a = await profile(false, false, persistent);
   await preview(a.panel, "github-new");
@@ -1646,12 +1692,7 @@ async function runVaultScenario() {
 
   // The published 0.5.0 test vector contains an empty signed vault. There is
   // no user edit and no button click to trigger its first synchronization.
-  const vector = JSON.parse(await readFile("browser-extension/src/github/__tests__/publishedSnapshot.json", "utf8"));
-  repo.id = vector.repositoryId;
-  parts.clear();
-  file = blob(snapshotPath, JSON.stringify(vector.snapshot));
-  const originalKey = join(temp, "published-key.json");
-  await writeFile(originalKey, JSON.stringify(vector.backup));
+  const originalKey = await publishedSnapshot();
   const migrated = await restore(originalKey);
   await waitForWrites(9);
   assert.equal(file.path, path);
