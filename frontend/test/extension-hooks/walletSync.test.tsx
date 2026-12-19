@@ -15,7 +15,10 @@ import { discoverGitHubRepos, pushEntriesToGitHub } from "@/utils/github";
 import { publishToBrowser } from "@/sync/browserPublication";
 
 vi.mock("@/utils/discoverAccounts", () => ({ discoverAccounts: vi.fn() }));
-vi.mock("@/utils/github", () => ({ discoverGitHubRepos: vi.fn(), pushEntriesToGitHub: vi.fn() }));
+vi.mock("@/utils/github", async importOriginal => ({
+  parseGitHubRepoUrl: (await importOriginal<typeof import("@/utils/github")>()).parseGitHubRepoUrl,
+  discoverGitHubRepos: vi.fn(), pushEntriesToGitHub: vi.fn(),
+}));
 vi.mock("@/sync/browserPublication", () => ({ publishToBrowser: vi.fn() }));
 
 const wallet = "0x" + "b".repeat(40);
@@ -29,7 +32,7 @@ const result = (numEntries: number) => ({
 });
 const chain = (id: number = base.id) => within(document.querySelector<HTMLElement>('[data-chain-id="' + id + '"]')!);
 const repo = (url = first.url) => within(document.querySelector<HTMLElement>('[data-repo-url="' + url + '"]')!);
-const push = { name: "Push" };
+const push = { name: /^Push to / };
 async function write(key: string, value: unknown) {
   await act(async () => { await storage.local.set({ [key]: JSON.stringify(value) }); });
 }
@@ -86,8 +89,8 @@ it("marks a count match unverified and disables Open and Push", async () => {
   vi.mocked(discoverAccounts).mockResolvedValue(result(1));
   await mount();
   await screen.findByText("Count only · unverified");
-  expect(button("Open")).toBeDisabled();
-  expect(button("Push")).toBeDisabled();
+  expect(button("Open wallet website for Base")).toBeDisabled();
+  expect(button("Push to Base")).toBeDisabled();
 });
 
 it("isolates network failures from a reachable chain", async () => {
@@ -105,7 +108,7 @@ it("opens the selected wallet page without publishing", async () => {
   vi.stubGlobal("chrome", { ...chrome, tabs: { create } });
   await mount();
   await screen.findByText("1 entry behind");
-  click("Open");
+  click("Open wallet website for Base");
   expect(create).toHaveBeenCalledExactlyOnceWith({ url: getDappUrlWithChain(base.id) });
   expect(publishToBrowser).not.toHaveBeenCalled();
 });
@@ -116,8 +119,8 @@ it("publishes only the missing suffix and disables duplicate pushes", async () =
   vi.mocked(publishToBrowser).mockImplementation(() => new Promise(() => {}));
   await mount();
   await screen.findByText("1 entry behind");
-  click("Push");
-  expect(await screen.findByRole("button", { name: "Pushing..." })).toBeDisabled();
+  click("Push to Base");
+  expect(await screen.findByRole("button", { name: "Pushing to Base" })).toBeDisabled();
   expect(button("Refresh status")).toBeDisabled();
   await waitFor(() => expect(publishToBrowser).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ wallet, chainId: base.id, startIndex: 1, entries: ["anotherpiece"] })));
@@ -154,7 +157,7 @@ it("discards an old lookup when the wallet changes during discovery", async () =
   await screen.findByText("1 entry behind");
   await act(async () => resolve(result(1)));
   expect(discoverAccounts).toHaveBeenLastCalledWith(other, [base.id]);
-  expect(button("Push")).toBeEnabled();
+  expect(button("Push to Base")).toBeEnabled();
 });
 
 it("refreshes both groups even with GitHub collapsed", async () => {
@@ -174,9 +177,9 @@ it("shows one row per backup with a file count and no wallet action", async () =
   await screen.findByText("1 file on GitHub");
   expect(repo().getByText(first.name)).toBeVisible();
   expect(repo().getByText("0 files on GitHub")).toBeVisible();
-  expect(repo().getByRole("button", push)).toBeEnabled();
-  expect(repo().queryByRole("button", { name: "Open" })).toBeNull();
-  expect(repo(second.url).getByRole("button", push)).toBeDisabled();
+  expect(repo().getByRole("button", { name: "Push to GitHub backup Personal (owner/one)" })).toBeEnabled();
+  expect(repo().queryByRole("button", { name: /^Open wallet website/ })).toBeNull();
+  expect(repo(second.url).getByRole("button", { name: "Push to GitHub backup Archive (owner/two)" })).toBeDisabled();
   expect(document.body.textContent).not.toContain(first.pat);
 });
 
@@ -220,7 +223,7 @@ it("keeps other pushes disabled while the selected repository is being written",
   click("GitHub backups");
   await screen.findByText("0 files on GitHub");
   fireEvent.click(repo().getByRole("button", push));
-  expect(await screen.findByRole("button", { name: "Pushing..." })).toBeDisabled();
+  expect(await screen.findByRole("button", { name: "Pushing to GitHub backup Personal (owner/one)" })).toBeDisabled();
   expect(repo(second.url).getByRole("button", push)).toBeDisabled();
 });
 
@@ -320,7 +323,7 @@ it("does not publish to a different wallet after encryption starts", async () =>
   vi.spyOn(index, "preparePending").mockImplementationOnce(() => new Promise(done => { finish = done; }));
   await mount();
   await screen.findByText("1 entry behind");
-  click("Push");
+  click("Push to Base");
   await write(PUBKEY, other);
   await waitFor(() => expect(discoverAccounts).toHaveBeenLastCalledWith(other, [base.id]));
   await act(async () => finish([entry]));
@@ -341,7 +344,7 @@ it("keeps a failed receipt visible when another edit arrived during the wallet r
   vi.mocked(publishToBrowser).mockReturnValueOnce(request);
   await mount({ pending: true, key: await generateKey() });
   await screen.findByText("2 entries behind");
-  click("Push");
+  click("Push to Base");
   await screen.findByText("Pushing...");
   await secure(PENDING_CREDS, [alice, { ...alice, username: "later", timestamp: 2 }]);
   await screen.findByText("2 changes awaiting blockchain confirmation");
