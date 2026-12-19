@@ -95,6 +95,13 @@ export function ProtectionSettings() {
     return interval === "device" ? "No passphrase. Anyone using this profile can open the vault." : "Passphrase · " + intervals[interval];
   };
   const rotating = () => !adding() && !!code();
+  function edit(rotate = false) {
+    if (!transition({ type: "EDIT" })) return;
+    window.dispatchEvent(new Event("keyvault-protection-edit"));
+    setError("");
+    setValue(adding() ? "idle" : current());
+    setCode(adding() || rotate ? newRecoveryCode() : "");
+  }
   async function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
     event.preventDefault();
     if (busy() || (!rotating() && current() === value())) return;
@@ -126,12 +133,8 @@ export function ProtectionSettings() {
     <h2 class="flex items-center gap-2"><Icon name="shield" size={16} class="text-violet-300" />Browser protection</h2>
     {!editing() ? <>
       <p class="hint">{label()}</p>
-      <Button variant="secondary" class="w-full" onClick={() => {
-        setError(""); setValue(adding() ? "idle" : current()); setCode(adding() ? newRecoveryCode() : ""); transition({ type: "EDIT" });
-      }}>{adding() ? "Add passphrase" : "Change protection"}</Button>
-      {!adding() && <Button variant="outline" class="w-full" onClick={() => {
-        setError(""); setValue(current()); setCode(newRecoveryCode()); transition({ type: "EDIT" });
-      }}>Rotate recovery code</Button>}
+      <Button variant="secondary" class="w-full" onClick={() => edit()}>{adding() ? "Add passphrase" : "Change protection"}</Button>
+      {!adding() && <Button variant="outline" class="w-full" onClick={() => edit(true)}>Rotate recovery code</Button>}
     </> : <form class="space-y-3" onSubmit={submit}>
       {rotating() ? <RecoveryCode replacing code={code()} busy={busy()} /> :
         <ProtectionChoice value={value()} change={v => { setValue(v); setError(""); }} disabled={busy()} adding={adding()} />}
@@ -142,7 +145,7 @@ export function ProtectionSettings() {
       </>}
       {error() && <p class="text-red-300 text-sm" role="alert">{error()}</p>}
       <Button class="w-full" type="submit" disabled={busy() || (!rotating() && value() === current())}>{busy() ? "Saving…" : rotating() ? "Save new recovery code" : value() === "device" ? "Remove passphrase" : "Save protection"}</Button>
-      <Button class="w-full" type="button" variant="ghost" disabled={busy()} onClick={() => { setCode(""); transition({ type: "CANCEL" }); }}>Cancel</Button>
+      <Button class="w-full scroll-mb-2" type="button" variant="ghost" disabled={busy()} onClick={() => { setCode(""); transition({ type: "CANCEL" }); }}>Cancel</Button>
     </form>}
   </section>;
 }

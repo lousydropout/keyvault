@@ -99,6 +99,24 @@ it("remounts after protection changes and cancels the notice timer on lock", () 
   stop();
 });
 
+it("dismisses a stale success on the next protection edit without remounting the form", () => {
+  const { clock, send, state, stop } = start();
+  send({ type: "RESUMED" });
+  send({ type: "PROTECTION_CHANGED" });
+  const generation = state().context.generation;
+  clock.increment(1000);
+  expect(state().matches({ open: "updated" })).toBe(true);
+  send({ type: "EDIT_PROTECTION" });
+  expect(state().matches({ open: "ready" })).toBe(true);
+  expect(state().context.generation).toBe(generation);
+  send({ type: "PROTECTION_CHANGED" });
+  clock.increment(3000);
+  expect(state().matches({ open: "updated" })).toBe(true);
+  clock.increment(1000);
+  expect(state().matches({ open: "ready" })).toBe(true);
+  stop();
+});
+
 it("keeps the dashboard unmounted until storage clears and ignores late failures", () => {
   const { state, send, stop } = start();
   send({ type: "RESUMED" });

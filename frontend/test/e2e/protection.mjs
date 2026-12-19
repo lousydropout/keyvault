@@ -277,6 +277,34 @@ try {
   await text("Browser protection updated.");
   await text("Passphrase · Hourly");
   const firstHeader = await header();
+  await panel.setViewportSize({ width: 320, height: 410 });
+  await btn("Change protection").press("Enter");
+  await frequency().waitFor();
+  const notice = () => panel.getByText("Browser protection updated.", { exact: true });
+  assert.equal(await notice().count(), 0, "Previous success overlaps a new protection edit");
+  await frequency().selectOption("screen");
+  await enter();
+  await panel.evaluate(() => {
+    const request = chrome.permissions.request;
+    chrome.permissions.request = async () => {
+      chrome.permissions.request = request;
+      return false;
+    };
+  });
+  await btn("Save protection").press("Enter");
+  await text("Allow computer lock detection or choose a different interval.");
+  assert.equal(await notice().count(), 0);
+  await panel.keyboard.press("Tab");
+  assert(await btn("Cancel").evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    return button === document.activeElement && rect.bottom + 4 <= innerHeight &&
+      rect.top - 4 >= document.querySelector('nav[aria-label="Main"]').getBoundingClientRect().bottom;
+  }), "Tab should expose the entire Cancel focus ring after denial");
+  await panel.keyboard.press("Enter");
+  await text("Passphrase · Hourly");
+  assert.deepEqual(await header(), firstHeader);
+  await panel.setViewportSize({ width: 360, height: 900 });
+  console.log("PASS A08 new protection edit clears the last success before permission denial");
   await click("Change protection");
   await click("No passphrase");
   await panel.getByRole("checkbox").check();
@@ -568,7 +596,10 @@ try {
   await panel.getByRole("checkbox").check();
   await click("Save protection");
   await btn("Change protection").waitFor();
+  await text("Browser protection updated.");
   await click("Rotate recovery code");
+  await btn("Save new recovery code").waitFor();
+  assert.equal(await notice().count(), 0, "Previous success overlaps recovery code rotation");
   await click("Show recovery code");
   const rotated = await panel.locator("section code").innerText();
   await enter();
