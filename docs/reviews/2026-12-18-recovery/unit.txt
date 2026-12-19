@@ -1,0 +1,26 @@
+(pass) aborts initial publication before uploading any vault data if the destination fails its checks
+(pass) reuses encrypted batches, groups five, and restores with an independent checkpoint
+(pass) refuses a wrong key, moved manifest, altered object, or a second unrelated initialization
+(pass) blocks rollback both during normal sync and when checking a restore receipt
+(pass) leaves the last manifest intact if the panel closes during an upload
+(pass) refuses a stale publish and preserves both sides of a concurrent edit
+(pass) backs up new revisions only, including after an acknowledgement is lost
+(pass) never merges a different or newer backup into the source or overwrites it
+(pass) stops on a vanished manifest or rollback to a valid shorter backup
+(pass) rechecks previously cached batches on manual backup
+(pass) matches botocore S3SigV4Auth for a GET and conditional PUT with a session token and port
+(pass) rejects unsafe or ambiguous endpoint http://s3.test
+(pass) rejects unsafe or ambiguous endpoint https://owner@bucket.test
+(pass) rejects unsafe or ambiguous endpoint https://example/a/../b
+(pass) rejects unsafe or ambiguous endpoint https://example/%2f
+(pass) rejects unsafe or ambiguous endpoint https://example?token=value
+(pass) rejects unsafe or ambiguous endpoint https://example#fragment
+(pass) rejects unsafe or ambiguous endpoint https://example//key
+(pass) explains denied If-Match checks and only caches a fully successful preflight
+(pass) requires ETags and conditional writes and fails closed on access denial
+(pass) checks Drive identity, token expiry and incomplete or ambiguous listings
+(pass) publishes to the reserved next ID and surfaces a Drive collision without overwriting
+(pass) limits downloaded bytes independently of the content length header
+(pass) does not publish a vault to an S3 clone that silently ignores conditions
+ 24 pass
+ 0 fail

@@ -88,6 +88,12 @@ try {
     await click("Restore from " + name);
     await expandLogin(panel);
     await visible("demo-login");
+    if (process.env.PANEL_SCREENSHOTS) {
+      await panel.screenshot({
+        path: join(process.env.PANEL_SCREENSHOTS, name === "S3" ? "primary-s3.png" : "primary-drive.png"),
+        fullPage: true, animations: "disabled"
+      });
+    }
     await contacts.restored();
     await checkItems(profile, name === "Google Drive");
     if (name === "S3") {

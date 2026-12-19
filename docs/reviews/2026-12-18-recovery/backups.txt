@@ -1,0 +1,7 @@
+PASS normalized spaces while typing, kept the caret, and used the same name for GitHub
+PASS private repo first, name carried over, no prefilled token permissions
+PASS visible manual instructions and copyable links after rejected and invisible tabs
+PASS browser-only quick, scheduled and manual deep checks without remote writes
+PASS fresh profile restored from S3 alone with GitHub offline and no writes
+PASS fresh profile restored from Google Drive alone with GitHub offline and no writes
+PASS GitHub primary with S3 and Drive backups, isolated failure, retry, removal and independent restore

@@ -27,3 +27,17 @@ The GitHub index and numbered entry and all six S3 objects contained no literal 
 ## Remaining release checks
 
 Repeat against the packaged candidate, including live Drive and real permission prompts in Chrome and Brave. Test richer records and combined wallet flows on isolated live providers. The [wallet race tests](../../browser-extension/README.md) use local Hardhat and a simulated GitHub service. This rehearsal covers storage recovery, with threshold recovery and further OpenPGP work deferred beyond 0.7.0.
+
+## Recorded rerun before CLI separation
+
+[Watch the simulated Drive outage, retry and verification](2026-12-18-recovery/retry.mp4). The clip starts after setup. The test pauses at each result and the recording omits transient viewport resizes.
+
+| Test | Evidence |
+| --- | --- |
+| Live GitHub and S3 | [Backup](2026-12-18-recovery/live-github-to-s3.png) · [GitHub restore](2026-12-18-recovery/live-restored-github.png) · [S3 backup restore](2026-12-18-recovery/live-restored-s3.png) · [Standalone S3 restore](2026-12-18-recovery/live-primary-s3.png) |
+| Simulated GitHub | [Sync](2026-12-18-recovery/github-sync.png) · [Conflict](2026-12-18-recovery/github-review.png) · [After logout](2026-12-18-recovery/github-logged-out.png) · [Results](2026-12-18-recovery/github.txt) |
+| Simulated primary restores | [S3](2026-12-18-recovery/primary-s3.png) · [Drive](2026-12-18-recovery/primary-drive.png) · [Results](2026-12-18-recovery/cloud.txt) |
+| Simulated backup failure | [Outage](2026-12-18-recovery/additional-backups.png) · [Retry](2026-12-18-recovery/backups-retried.png) · [Quick check](2026-12-18-recovery/verification-quick.png) · [Deep check](2026-12-18-recovery/verification.png) |
+| Independent restores with GitHub offline | [S3](2026-12-18-recovery/restored-s3.png) · [Drive](2026-12-18-recovery/restored-drive.png) · [Results](2026-12-18-recovery/backups.txt) · [Storage unit tests](2026-12-18-recovery/unit.txt) |
+
+The live rerun read the retained test repository with its key and checkpoint, backed up revision 1 to a new temporary bucket and checked both S3 recovery paths. The GitHub screenshot shows the recovered login during a background refresh. The test verified password equality separately. The second bucket was also removed. The images show the development build before removal of native integrations. No live Drive account was used.

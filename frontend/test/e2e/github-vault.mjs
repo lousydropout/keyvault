@@ -753,6 +753,7 @@ async function runVaultScenario() {
     state.driveOffline = false;
     await action("Google Drive", "Back up now");
     await copy("Google Drive").getByText(/Revision 1/).waitFor();
+    await preview(panel, "backups-retried");
     if (transfer) return checkConnections(a, mount, state, objects, drive);
     const beforeChecks = JSON.stringify([...objects, ...drive]);
     await click("Additional backups");
@@ -763,6 +764,7 @@ async function runVaultScenario() {
     await click("Sync now");
     await report.getByText(/Quick check ·/).waitFor();
     await report.getByText("All backups match").waitFor();
+    await preview(panel, "verification-quick");
     await schedule.selectOption("weekly");
     await panel.locator("select:has(option[value=weekly]:checked)").waitFor();
     await click("Sync now");
@@ -822,6 +824,7 @@ async function runVaultScenario() {
       await fresh.click("Restore from " + name);
       await expandLogin(fresh.panel, "demo.test");
       await fresh.visible("demo-login");
+      await preview(fresh.panel, name === "S3" ? "restored-s3" : "restored-drive");
       await fresh.click("Edit login");
       assert.equal(await fresh.panel.locator("#password-input").inputValue(), "synthetic-password");
       const host = name === "S3" ? "objects.example.test" : "www.googleapis.com";

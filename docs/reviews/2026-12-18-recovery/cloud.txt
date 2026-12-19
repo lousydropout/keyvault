@@ -1,0 +1,8 @@
+PASS restored signed messaging identity and verified contacts on S3
+PASS restored edited note and normalized site icon
+PASS restored edited note and normalized site icon
+PASS primary storage switch left S3 unchanged
+PASS S3 create, automatic sync, checkpoint, disconnect, reconnect, logout and verified restore
+PASS restored signed messaging identity and verified contacts on Google Drive
+PASS restored edited note and normalized site icon, deletion and initial fallback
+PASS Google Drive create, automatic sync, checkpoint, disconnect, reconnect, logout and verified restore

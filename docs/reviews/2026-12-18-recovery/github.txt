@@ -1,0 +1,19 @@
+PASS normalized spaces while typing, kept the caret, and used the same name for GitHub
+PASS private repo first, name carried over, no prefilled token permissions
+PASS visible manual instructions and copyable links after rejected and invisible tabs
+PASS automatic passkey prompt from the GitHub vault
+PASS created a private repository, signed and uploaded a login and OTP without a wallet
+PASS cancelled, logged out across panels, cleared both stores and restored in place without remote writes
+PASS rejected a tampered restore before saving the key, token or credentials
+PASS restored into another profile, synced back and reopened the local vault
+PASS separate key and CSV confirmations with fresh passphrase
+PASS separate key and CSV confirmations with device warning
+PASS changed local protection and reopened the same GitHub vault and token
+PASS kept both concurrent changes until manual resolution and converged
+PASS propagated deletion and blocked offline, public and rolled-back repository states
+PASS cancelled, logged out across panels, cleared both stores and restored in place without remote writes
+PASS linked websites survived GitHub vault migration and restore
+PASS moved and restored both existing and pending credentials. Zero blockchain requests.
+PASS imported an older numbered backup at a pinned commit without touching the originals
+PASS upgraded a signed 0.5.0 vault on first sync with no edits or manual approval
+PASS preview and cancel did not write, confirmed CSV synced encrypted and restored on another profile
