@@ -7,13 +7,14 @@ import { buttonVariants } from "./ui/buttonVariants";
 import type { VariantProps } from "class-variance-authority";
 
 type ButtonProps = VariantProps<typeof buttonVariants> & {
+  "aria-describedby"?: string;
   ref?: (element: HTMLButtonElement) => void;
   id?: string; "aria-label"?: string; "aria-pressed"?: boolean; class?: string; disabled?: boolean; type?: "button" | "submit";
   onClick?: JSX.EventHandler<HTMLButtonElement, MouseEvent>; children: JSX.Element;
 };
 export function Button(props: ButtonProps) {
   return <button id={props.id} aria-label={props["aria-label"]} aria-pressed={props["aria-pressed"] === undefined ? undefined : props["aria-pressed"] ? "true" : "false"} type={props.type ?? "button"} disabled={props.disabled}
-    ref={node => props.ref?.(node)}
+    ref={node => props.ref?.(node)} aria-describedby={props["aria-describedby"]}
     class={cn(buttonVariants({ variant: props.variant, size: props.size }), props.class)}
     onClick={event => props.onClick?.(event)}>{props.children}</button>;
 }
@@ -103,6 +104,7 @@ export function createVisibility(label: string, disabled: () => boolean) {
 
 export function SecretInput(props: {
   id: string; label: string; name?: string; required?: boolean; disabled?: boolean; class?: string;
+  "aria-describedby"?: string;
   externalLabel?: boolean; value?: string; maxlength?: number; children?: JSX.Element;
   onInput?: JSX.EventHandler<HTMLInputElement, InputEvent>;
   autoFocus?: boolean; minLength?: number; placeholder?: string; autoComplete?: "new-password" | "current-password";
@@ -119,7 +121,7 @@ export function SecretInput(props: {
     <div class="relative">
       <input ref={node => { input = node; }} onInput={props.onInput} maxlength={props.maxlength}
         autofocus={props.autoFocus} id={props.id} name={props.name} required={props.required} disabled={props.disabled}
-        placeholder={props.placeholder} minlength={props.minLength} autocomplete={props.autoComplete ?? "off"}
+        aria-describedby={props["aria-describedby"]} placeholder={props.placeholder} minlength={props.minLength} autocomplete={props.autoComplete ?? "off"}
         autocapitalize="none" spellcheck={false} type={visible() ? "text" : "password"}
         class={cn(inputClass, props.children ? "pr-[76px]" : "pr-11", props.class)} />
       <div class="absolute flex right-1 top-1">{toggle}{props.children}</div>

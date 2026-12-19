@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import { createSignal, createMemo, createEffect, onCleanup, onSettled, Show } from "solid-js";
+import { createSignal, createMemo, createEffect, createUniqueId, onCleanup, onSettled, Show } from "solid-js";
 import { createOperation } from "@/components/solidActor";
 import { SecretInput, Icon, inputClass } from "@/components/controls.solid";
 import { QrScanner } from "@/components/QrScanner.solid";
@@ -40,6 +40,7 @@ export function createOtpEditor(original?: Otp) {
     </div>}
     {!removed() && <>
       <SecretInput id="otp-key" label="Authenticator setup key" externalLabel
+        aria-describedby={parsed().error ? "otp-error" : undefined}
         class="bg-card" placeholder={original ? "Replace key or otpauth:// link" : "Base32 key or otpauth:// link"}
         value={input()} onInput={event => setInput(event.currentTarget.value)} />
       <button type="button" class="text-action self-start" onClick={() => { setScan(!scan()); setScanError(""); }}>
@@ -55,17 +56,17 @@ export function createOtpEditor(original?: Otp) {
         } catch { setScanError("Scan a website setup QR. For Google transfers, use Settings → Import and export → Transfer authenticators."); }
       }} />}
       {scan() && scanError() && <p role="alert">{scanError()}</p>}
-      {!parsed().link && input() && <div class="flex items-end gap-3">
+      {!parsed().link && input() && <div class="flex flex-wrap items-end gap-3">
         <select aria-label="Code type" class="shrink-0 bg-card border border-input h-10 px-2 rounded-lg" value={type()}
           onChange={event => setType(event.currentTarget.value as Otp["type"])}>
           <option value="totp">Time (TOTP)</option>
           <option value="hotp">Counter (HOTP)</option>
         </select>
-        {type() === "hotp" && <label class="min-w-0 flex-1 text-sm">Next counter
-          <input class={inputClass} inputmode="numeric" value={counter()}
+        {type() === "hotp" && <label class="min-w-0 flex-auto basis-52 field">Next counter
+          <input class={inputClass} inputmode="numeric" value={counter()} aria-describedby={parsed().error ? "otp-error" : undefined}
             onInput={event => setCounter(event.currentTarget.value)} /></label>}
       </div>}
-      {parsed().error ? <p class="text-red-300 text-sm" role="alert">{parsed().error}</p> :
+      {parsed().error ? <p id="otp-error" class="text-red-300 text-sm" role="alert">{parsed().error}</p> :
         <Show keyed when={parsed().value}>{value => <>
           <p class="hint">{value.type.toUpperCase()} · {value.algorithm} · {value.digits} digits · {value.type === "hotp"
             ? "Next counter " + value.counter : value.period + " seconds"}</p>
@@ -78,13 +79,15 @@ export function createOtpEditor(original?: Otp) {
 
 function Code({ code, copy }: { code: string; copy: () => Promise<string> }) {
   const [status, setStatus] = createSignal("");
+  const statusId = createUniqueId();
   createEffect(status, value => {
     if (!value) return;
     const timer = setTimeout(() => setStatus(""), 1500);
     return () => clearTimeout(timer);
   });
   return <>
-    <button type="button" aria-label="Copy one-time code" title="Copy one-time code" class="flex gap-3 items-center p-1 hover:text-white"
+    <button type="button" aria-label="Copy one-time code" title="Copy one-time code" aria-describedby={statusId}
+      class="flex gap-3 items-center p-1 hover:text-white"
       onClick={async event => {
         const button = event.currentTarget;
         const session = sessionId();
@@ -98,7 +101,7 @@ function Code({ code, copy }: { code: string; copy: () => Promise<string> }) {
       <span class="text-lg font-mono tracking-wider">{status() || code}</span>
       <Icon name="copy" size={16} />
     </button>
-    <span role="status" class="sr-only">{status() && status() + " · One-time code"}</span>
+    <span id={statusId} role="status" aria-live="polite" aria-atomic="true" class="sr-only">{status() && status() + " · One-time code"}</span>
   </>;
 }
 

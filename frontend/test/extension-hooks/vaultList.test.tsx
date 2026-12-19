@@ -8,6 +8,7 @@ import { useCurrentTab } from "@/hooks/useCurrentTab";
 import { getNumEntries } from "@/utils/getNumEntries";
 import { CRED_TO_BE_EDITED, NUM_ENTRIES, PUBKEY, VIEW } from "@/constants/hookVariables";
 import { withCurrentLogins } from "@/utils/loginStore";
+import * as loginIndex from "@/utils/loginIndex";
 import { updatePasswordCred, type PasswordAdditionCred } from "@/utils/credentials";
 
 vi.mock("@/side_panel/pageMessages", () => ({ Detection: () => null }));
@@ -104,8 +105,11 @@ it("matches private notes without displaying their contents and clears the filte
   await mount([alice, { ...bob, description: "separate" }]);
   click("All sites (2)");
   change("Search credentials", "PRIVATE MEMO");
+  expect(screen.getByRole("status")).not.toHaveTextContent("0 matching logins");
+  expect(screen.queryByText("No matching logins")).toBeNull();
   await screen.findByRole("button", { name: "example.test" });
   expect(screen.getByRole("status")).toHaveTextContent("1 matching login");
+  expect(screen.getByLabelText("Search credentials")).toHaveAccessibleDescription("1 matching login");
   expect(screen.queryByText("work.test")).toBeNull();
   expect(screen.queryByText("private memo")).toBeNull();
   change("Search credentials", "zebra");
@@ -115,6 +119,27 @@ it("matches private notes without displaying their contents and clears the filte
   click("Clear search");
   expect(screen.getByLabelText("Search credentials")).toHaveFocus();
   expect(button("work.test")).toBeVisible();
+});
+
+it("keeps site matches available and reports an incomplete note search without private details", async () => {
+  await mount();
+  const notes = vi.spyOn(loginIndex, "matchingNotes").mockRejectedValue(Error("sensitive note detail"));
+  try {
+    change("Search credentials", "example");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Results may be incomplete");
+    expect(screen.queryByText(/sensitive note detail/)).toBeNull();
+    expect(button("example.test")).toBeVisible();
+    expect(screen.getByLabelText("Search credentials")).toHaveAccessibleDescription(/1 matching login.*Results may be incomplete/);
+    change("Search credentials", "unmatched");
+    expect(await screen.findByText("No matches outside notes")).toBeVisible();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    expect(screen.getByLabelText("Search credentials")).toHaveAccessibleDescription(/Could not search login notes/);
+    click("Clear search");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  } finally {
+    notes.mockRestore();
+  }
 });
 
 it("resets filters and expanded rows when switching tabs", async () => {
@@ -183,6 +208,8 @@ it("warns before removing a passkey and discards confirmation on collapse", asyn
   expect(screen.queryByText("Confirm delete")).toBeNull();
   click("Delete login");
   expect(screen.getByText(/also removes saved passkeys for this login/)).toBeVisible();
+  expect(button("Cancel")).toHaveAccessibleDescription(/also removes saved passkeys/);
+  expect(button("Confirm delete")).toHaveAccessibleDescription(/another way to sign in/);
   click(/example.test/);
   click(/example.test/);
   expect(screen.queryByText("Confirm delete")).toBeNull();

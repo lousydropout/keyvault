@@ -222,12 +222,13 @@ export function VaultGate(props: { dashboard: (logout: () => Promise<void>) => J
       </> : <>
         {mode === "recover" && <SecretInput id="recovery-code" label="Local recovery code" name="code" required disabled={busy()} />}
         <SecretInput id="vault-password" label={changing ? "New passphrase" : "Passphrase"}
+          aria-describedby={!changing && state().context.error ? "vault-access-error" : undefined}
           name="password" required disabled={busy()} minLength={changing ? 15 : 1}
           placeholder={changing ? "At least 15 characters" : ""} autoComplete={changing ? "new-password" : "current-password"} />
         {changing && <SecretInput id="vault-confirm" label="Confirm passphrase" name="confirm" required disabled={busy()} autoComplete="new-password" />}
         {mode === "recover" && <RecoveryCode replacing code={code()} busy={busy()} />}
       </>}
-      {state().context.error && <p role="alert" ref={message => {
+      {state().context.error && <p id="vault-access-error" role="alert" ref={message => {
         // Submission briefly disables the field. Restore the retry point only
         // while this same unlock form still owns the error.
         if (!changing) queueMicrotask(() => {

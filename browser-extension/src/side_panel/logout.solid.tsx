@@ -37,11 +37,12 @@ function LogoutReview(props: Props) {
         dialog.close?.();
       };
     });
-    return <dialog role="alertdialog" aria-modal="true" aria-labelledby="logout-title" aria-describedby="logout-info"
+    return <dialog role="alertdialog" aria-modal="true" aria-labelledby="logout-title"
+      aria-describedby={props.pending > 0 ? "logout-pending logout-info" : "logout-info"}
       ref={node => { dialog = node; }}
       class="review-dialog">
       <div class="review-body" tabindex={0} role="region" aria-label="Logout details">
-        <h2 id="logout-title" class="text-lg font-semibold">Log out of this browser?</h2>
+        <h2 id="logout-title" tabindex={-1} class="text-lg font-semibold">Log out of this browser?</h2>
         <p id="logout-info" class="hint">
           This clears logins, authenticator keys, passkeys, vault keys, tokens and settings from this browser profile. It also clears contacts, message keys and received secrets from earlier versions. Remote copies stay in place.
           {!props.github && " Any wallet contacts saved in earlier versions exist only here. Logging out permanently removes this address book."}
@@ -51,7 +52,7 @@ function LogoutReview(props: Props) {
             <p class="font-medium break-all">{cloud().repo}</p>
             <p class="hint">{cloud().provider ?? "GitHub"} · {cloud().status}</p>
           </div>}</Show>
-          {props.pending > 0 && <p class="text-amber-200">
+          {props.pending > 0 && <p id="logout-pending" class="text-amber-200">
             {props.pending === 1 ? "1 pending change" : props.pending + " pending changes"}. Cancel and sync first to keep your latest edits.
           </p>}
           <p class="hint">{props.github
@@ -61,13 +62,14 @@ function LogoutReview(props: Props) {
         </div>
         <label class="flex items-start gap-2 cursor-pointer">
           <input type="checkbox" class="w-4 h-4 mt-0.5 shrink-0" checked={accepted()}
+            aria-describedby={props.pending > 0 ? "logout-pending" : undefined}
             onChange={event => setAccepted(event.currentTarget.checked)} />
           I understand that unsynced changes will be lost.
         </label>
         <Button class="w-full" variant="destructive" disabled={!accepted()} onClick={() => { if (accepted()) props.logout(); }}>Log out and clear local vault</Button>
       </div>
       <div class="review-actions">
-        <button type="button" ref={node => { cancel = node; }} class="rounded-lg w-full border border-input h-10 hover:bg-secondary" onClick={close}>Cancel</button>
+        <button type="button" autofocus ref={node => { cancel = node; }} class="rounded-lg w-full border border-input h-10 hover:bg-secondary" onClick={close}>Cancel</button>
       </div>
     </dialog>;
   }
