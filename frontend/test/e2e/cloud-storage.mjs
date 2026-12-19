@@ -42,7 +42,7 @@ try {
     await click(name);
     await (await promise).saveAs(file);
   }
-  {
+  async function scenario() {
     const name = "S3";
     const checkpoint = join(temp, name + ".json");
     const status = "Verified on " + name;
@@ -57,6 +57,54 @@ try {
     await click("Add credential");
     await click("Sync");
     await visible(status);
+    if (process.argv.includes("--s3-backup")) {
+      await click("Additional backups");
+      await click("Add S3 backup");
+      await access("Second S3");
+      await click("Save and back up");
+      await visible("Up to date");
+      const firstCopy = new Map(secondary);
+      await click("Vault");
+      await expandLogin(panel, "demo.test");
+      await click("Edit login");
+      await panel.getByPlaceholder("Optional notes").fill("saved after backup setup");
+      await click("Update credential");
+      await click("Sync");
+      await visible(status);
+      await click("Additional backups");
+      await visible("Up to date");
+      assert.notDeepEqual(secondary, firstCopy);
+      await panel.getByText("Manage backup").click();
+      await download("Download backup checkpoint", checkpoint);
+      await click("Settings");
+      await click("Log out");
+      await click("Review logout");
+      await panel.getByRole("alertdialog").getByRole("checkbox").check();
+      await click("Log out and clear local vault");
+      await visible("Protect this browser");
+      const prior = [new Map(objects), new Map(secondary)];
+      const requests = [];
+      await panel.route("https://objects.example.test/**", route => route.abort());
+      ctx.on("request", request => {
+        if (request.url().startsWith("https://")) requests.push([request.method(), new URL(request.url()).hostname]);
+      });
+      await setup();
+      await click("Restore");
+      await panel.getByLabel("Vault backup", { exact: true }).setInputFiles(backup);
+      await panel.getByLabel("Signed checkpoint (optional)").setInputFiles(checkpoint);
+      await access("Second S3");
+      await click("Restore from S3");
+      await expandLogin(panel, "demo.test");
+      await visible("demo-login");
+      await click("Edit login");
+      assert.equal(await panel.locator("#password-input").inputValue(), "synthetic-password");
+      assert.equal(await panel.getByPlaceholder("Optional notes").inputValue(), "saved after backup setup");
+      assert(requests.length > 0);
+      for (const request of requests) assert.deepEqual(request, ["GET", "secondary.example.test"]);
+      assert.deepEqual([objects, secondary], prior);
+      console.log("PASS C02 C14 S3 backup restored after logout with S3 primary unavailable and no remote writes");
+      return;
+    }
     const profile = { panel, button, click, visible };
     const earlier = new Map(objects);
     await createItems(profile);
@@ -198,6 +246,7 @@ try {
     await visible("Protect this browser");
     console.log("PASS", name, "create, automatic sync, checkpoint, disconnect, reconnect, logout and verified restore");
   }
+  await scenario();
   assert.deepEqual(errors, []);
 } catch (error) {
   console.log(errors);
