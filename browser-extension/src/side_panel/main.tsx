@@ -8,9 +8,10 @@ import { Contacts } from "./contacts";
 import { GitHubSetup } from "../github/Setup";
 import { GitHubDashboard } from "../github/Dashboard";
 import { GITHUB_DASHBOARD } from "../constants/steps";
-import { AutomaticSync } from "../components/AutomaticSync";
+import { mountAutomaticSync } from "../components/AutomaticSync.solid";
 import { cacheField, type Connection } from "../sync/browserSync";
-import { Header, View } from "@/components/header";
+import type { View } from "@/components/header";
+import { mountHeader } from "@/components/header.solid";
 import {
   CREDS_BY_URL,
   ENCRYPTEDS,
@@ -27,12 +28,12 @@ import { useBrowserStore, useBrowserStoreLocal, useStoreWriter, useStoreSelectio
 import { useCryptoKeyManager } from "@/hooks/useCryptoKey";
 import { useEnabledChains } from "@/hooks/useEnabledChains";
 import { useSourceChain } from "@/hooks/useSourceChain";
-import { PubkeyRequest } from "@/side_panel/PubkeyRequest";
+import { SolidScreen } from "@/components/SolidScreen";
 import { AddCred, EditCred } from "@/side_panel/loginForm";
 import { AutomaticPasskeys } from "./passkeys";
 import { Credentials } from "@/side_panel/credentials";
 import { EncryptDecrypt } from "@/side_panel/encryptDecrypt";
-import { EncryptionKeySetup } from "@/side_panel/encryptionKeySetup";
+import { mountWalletSetup } from "./walletSetup.solid";
 import { GenerateKeypair } from "@/side_panel/generateKeypair";
 import { Settings } from "@/side_panel/settings";
 import { Sync } from "@/side_panel/sync";
@@ -64,7 +65,12 @@ export const Root = () => {
   if (provider.matches("cloud")) return <CloudSetup moving={step === DASHBOARD} cancel={() => choose({ type: "BACK" })} />;
   if (provider.matches("github")) return <GitHubSetup moving={step === DASHBOARD} cancel={() => choose({ type: "BACK" })} />;
   if (provider.matches("connections")) return <RestoreConnections close={() => choose({ type: "BACK" })} />;
-  return <WalletRoot onRestore={() => choose({ type: "CONNECTIONS" })} onCloud={() => choose({ type: "CLOUD" })} onGitHub={() => choose({ type: "GITHUB" })} />;
+  const onCloud = () => choose({ type: "CLOUD" });
+  const onGitHub = () => choose({ type: "GITHUB" });
+  if (step === DASHBOARD) return <WalletRoot onCloud={onCloud} onGitHub={onGitHub} />;
+  if (step !== WELCOME && step !== SETUP_ENCRYPTION_KEY) return <p role="alert">Unknown vault setup step.</p>;
+  return <SolidScreen key={step} mount={mountWalletSetup}
+    props={{ step, onCloud, onGitHub, onRestore: () => choose({ type: "CONNECTIONS" }) }} />;
 };
 
 // A new object signals automatic sync even on a same-count change.
@@ -72,9 +78,8 @@ const pendingSignal = (rows: Cred[]) => ({ count: rows.length });
 const rebuild = async (key: CryptoKey, entries: Encrypted[]) =>
   decryptAndCategorizeEntries(key, entries, await readPending());
 
-const WalletRoot = ({ onGitHub, onCloud, onRestore }: { onCloud: () => void; onGitHub: () => void; onRestore: () => void }) => {
-  const [step, setStep, stepLoaded] = useBrowserStoreLocal<number>(STEP, WELCOME);
-  const [view] = useBrowserStore<View>(VIEW, "Current Page");
+const WalletRoot = ({ onGitHub, onCloud }: { onCloud: () => void; onGitHub: () => void }) => {
+  const [view, setView] = useBrowserStore<View>(VIEW, "Current Page");
   const [pubkey] = useBrowserStoreLocal<string>(PUBKEY, "");
   const [, , cryptoKey, , , keys] = useCryptoKeyManager();
   const [numOnChain] = useBrowserStoreLocal<number>(NUM_ENTRIES, -1);
@@ -93,8 +98,9 @@ const WalletRoot = ({ onGitHub, onCloud, onRestore }: { onCloud: () => void; onG
   const [devMode] = useBrowserStoreLocal<boolean>("devMode", false);
   const { enabledChainIds, removeChain, hasLoaded: chainsLoaded } = useEnabledChains();
   const [connection, , cacheLoaded, cacheFailure] = useBrowserStoreLocal<Connection | null>(cacheField, null);
+  const saveConnection = useStoreWriter<Connection | null>(cacheField, null);
   const [blocked, setBlocked] = useState(true);
-  const { sourceChainId, discoverSourceChain } = useSourceChain({ step });
+  const { sourceChainId, discoverSourceChain } = useSourceChain({ step: DASHBOARD });
 
   // Sync: remove localhost from enabledChainIds when devMode is off
   useEffect(() => {
@@ -106,7 +112,7 @@ const WalletRoot = ({ onGitHub, onCloud, onRestore }: { onCloud: () => void; onG
 
   // Cache-only changes also need to update the non-password views.
   useEffect(() => {
-    if (!connection || !cryptoKey || !pendingCredsLoaded || !encryptedsLoaded || step !== DASHBOARD) return;
+    if (!connection || !cryptoKey || !pendingCredsLoaded || !encryptedsLoaded) return;
     let active = true;
     void rebuild(cryptoKey, encrypteds).then(result => {
       if (!active || result.errors.length) return;
@@ -114,7 +120,7 @@ const WalletRoot = ({ onGitHub, onCloud, onRestore }: { onCloud: () => void; onG
       void setSecretShares(result.secretShares);
     });
     return () => { active = false; };
-  }, [connection, cryptoKey, pendingCredsLoaded, encryptedsLoaded, step, encrypteds, pending, setKeypairs, setSecretShares]);
+  }, [connection, cryptoKey, pendingCredsLoaded, encryptedsLoaded, encrypteds, pending, setKeypairs, setSecretShares]);
 
   // Retry failed decryptions
   const retryFailed = async () => {
@@ -166,7 +172,7 @@ const WalletRoot = ({ onGitHub, onCloud, onRestore }: { onCloud: () => void; onG
 
   // query and convert on-chain entries to creds automatically
   useEffect(() => {
-    if (!cryptoKey || step !== DASHBOARD) return;
+    if (!cryptoKey) return;
     // Wait for pendingCreds to load from storage before running
     // to avoid overwriting stored values with empty array
     if (!cacheLoaded || !pendingCredsLoaded || !encryptedsLoaded || !pubkey) return;
@@ -236,55 +242,42 @@ const WalletRoot = ({ onGitHub, onCloud, onRestore }: { onCloud: () => void; onG
         });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cacheLoaded, connection, numOnChain, encrypteds.length, cryptoKey, step, pendingCredsLoaded, encryptedsLoaded, pubkey, sourceChainId]);
+  }, [cacheLoaded, connection, numOnChain, encrypteds.length, cryptoKey, pendingCredsLoaded, encryptedsLoaded, pubkey, sourceChainId]);
 
   return (
     <>
-      {/* 1. Enter pubkey */}
-      {stepLoaded && step === WELCOME && <PubkeyRequest onRestore={onRestore} setStep={setStep} onGitHub={onGitHub} onCloud={onCloud} />}
-
-      {/* 2. Setup encryption key */}
-      {step === SETUP_ENCRYPTION_KEY && (
-        <EncryptionKeySetup setStep={setStep} />
+      <SolidScreen mount={mountHeader} props={{ view, setView }} />
+      <AutomaticPasskeys />
+      {cacheFailure && <p role="alert">Unable to open automatic sync settings.</p>}
+      {view === "Sync" && <div className="px-4 pt-5 pb-4 space-y-1">
+        <h1>Sync</h1>
+        <p className="hint">Your edits save locally first.</p>
+      </div>}
+      {cacheLoaded && keys && pubkey && pendingCredsLoaded && encryptedsLoaded &&
+        <SolidScreen key={pubkey + keys.scope.vault} mount={mountAutomaticSync} props={{ keys, wallet: pubkey, chainId: sourceChainId,
+          history: encrypteds, pending, connection, visible: view === "Sync", save: saveConnection,
+          refresh: discoverSourceChain, report: setBlocked }} />}
+      {view === "Sync" && cacheLoaded && (!connection || !blocked) && <Sync cryptoKey={cryptoKey} />}
+      {decryptionErrors.length > 0 && (
+        <div className="bg-red-900/20 border border-red-500 p-2 rounded-md text-sm text-red-400 mx-4 mt-2">
+          {decryptionErrors.length} credential(s) failed to decrypt.
+          <button
+            onClick={retryFailed}
+            className="ml-2 underline hover:text-red-300"
+          >
+            Retry
+          </button>
+        </div>
       )}
-
-      {/* 3. Dashboard */}
-      {step === DASHBOARD && (
-        <>
-          <Header />
-          <AutomaticPasskeys />
-          {cacheFailure && <p role="alert">Unable to open automatic sync settings.</p>}
-          {view === "Sync" && <div className="px-4 pt-5 pb-4 space-y-1">
-            <h1>Sync</h1>
-            <p className="hint">Your edits save locally first.</p>
-          </div>}
-          {cacheLoaded && keys && pubkey && pendingCredsLoaded && encryptedsLoaded &&
-            <AutomaticSync keys={keys} wallet={pubkey} chainId={sourceChainId} history={encrypteds}
-              pending={pending} connection={connection} visible={view === "Sync"}
-              refresh={discoverSourceChain} report={setBlocked} />}
-          {view === "Sync" && cacheLoaded && (!connection || !blocked) && <Sync cryptoKey={cryptoKey} />}
-          {decryptionErrors.length > 0 && (
-            <div className="bg-red-900/20 border border-red-500 p-2 rounded-md text-sm text-red-400 mx-4 mt-2">
-              {decryptionErrors.length} credential(s) failed to decrypt.
-              <button
-                onClick={retryFailed}
-                className="ml-2 underline hover:text-red-300"
-              >
-                Retry
-              </button>
-            </div>
-          )}
-          {view === "All Credentials" && <Credentials />}
-          {view === "Current Page" && <Credentials />}
-          {view === "Settings" && <Settings onGitHub={onGitHub} onCloud={onCloud} canMove={cacheLoaded && !cacheFailure && !connection} />}
-          {view === "New Credential" && <AddCred />}
-          {view === "Edit Credential" && <EditCred />}
-          {view === "Page messages" && <PageMessages />}
-          {view === "Contacts" && <Contacts />}
-          {view === "Generate Keypair" && <GenerateKeypair />}
-          {view === "Encrypt message" && <EncryptDecrypt />}
-        </>
-      )}
+      {view === "All Credentials" && <Credentials />}
+      {view === "Current Page" && <Credentials />}
+      {view === "Settings" && <Settings onGitHub={onGitHub} onCloud={onCloud} canMove={cacheLoaded && !cacheFailure && !connection} />}
+      {view === "New Credential" && <AddCred />}
+      {view === "Edit Credential" && <EditCred />}
+      {view === "Page messages" && <PageMessages />}
+      {view === "Contacts" && <Contacts />}
+      {view === "Generate Keypair" && <GenerateKeypair />}
+      {view === "Encrypt message" && <EncryptDecrypt />}
     </>
   );
 };

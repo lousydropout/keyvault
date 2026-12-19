@@ -15,7 +15,8 @@ import { Contacts } from "../side_panel/contacts";
 import { GenerateKeypair } from "../side_panel/generateKeypair";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Cloud, Github } from "lucide-react";
-import { Header, type View } from "../components/header";
+import type { View } from "../components/header";
+import { mountHeader } from "../components/header.solid";
 import { PENDING_CREDS, VIEW } from "../constants/hookVariables";
 import { useBrowserStore, useBrowserStoreLocal, useStoreSelection } from "../hooks/useBrowserStore";
 import { useCryptoKeyManager } from "../hooks/useCryptoKey";
@@ -153,7 +154,7 @@ export function GitHubDashboard() {
   }
 
   return <>
-    <Header github />
+    <SolidScreen mount={mountHeader} props={{ github: true, view, setView }} />
     <AutomaticPasskeys />
     {view !== "Sync" && <button className="flex items-center px-4 pt-3 gap-2 text-xs text-muted-foreground hover:text-violet-200"
       onClick={() => setView("Sync")}>

@@ -1,19 +1,9 @@
-import { describe, it, expect, mock } from "bun:test";
-import {
-  chainSelectionHelpers,
-  ChainSelectionItem,
-} from "../ChainSelectionScreen";
+import { describe, it, expect } from "bun:test";
+import { chainSelectionHelpers } from "../../utils/chainSelection";
+import { getSourceChainFromAccounts } from "../../utils/sourceChainUtils";
 import { ChainAccountInfo } from "@/utils/discoverAccounts";
 import { astar, base, hardhat } from "viem/chains";
 
-/**
- * Tests for ChainSelectionScreen component and its helper functions.
- *
- * Following the codebase patterns:
- * - Pure helper functions are tested directly
- * - Presentational components without hooks can be called directly
- * - Tests focus on user-visible behavior and logic correctness
- */
 describe("chainSelectionHelpers", () => {
   const multipleChains: ChainAccountInfo[] = [
     { chainId: astar.id, chainName: "Astar", numEntries: 5 },
@@ -103,81 +93,16 @@ describe("chainSelectionHelpers", () => {
       expect(result).toBe("0 of 3 chains selected");
     });
   });
-});
 
-describe("ChainSelectionItem", () => {
-  const mockChain: ChainAccountInfo = {
-    chainId: astar.id,
-    chainName: "Astar",
-    numEntries: 5,
-  };
-
-  it("renders chain with correct name", () => {
-    const mockToggle = mock(() => {});
-    const result = ChainSelectionItem({
-      chain: mockChain,
-      isSelected: true,
-      onToggle: mockToggle,
+  describe("source for the selection", () => {
+    it.each([
+      [[astar.id, base.id, hardhat.id], base.id],
+      [[astar.id, hardhat.id], astar.id],
+      [[hardhat.id], hardhat.id],
+      [[], undefined],
+      [[999999], undefined],
+    ] as [number[], number | undefined][])("uses only enabled accounts in %j", (ids, expected) => {
+      expect(getSourceChainFromAccounts(multipleChains, ids)?.chainId).toBe(expected);
     });
-
-    expect(result).not.toBeNull();
-    expect(result?.props).toBeDefined();
-  });
-
-  it("renders with selected styling when isSelected is true", () => {
-    const mockToggle = mock(() => {});
-    const result = ChainSelectionItem({
-      chain: mockChain,
-      isSelected: true,
-      onToggle: mockToggle,
-    });
-
-    // Check that the selected class is applied
-    const className = result?.props?.className || "";
-    expect(className.includes("border-green-500")).toBe(true);
-  });
-
-  it("renders with unselected styling when isSelected is false", () => {
-    const mockToggle = mock(() => {});
-    const result = ChainSelectionItem({
-      chain: mockChain,
-      isSelected: false,
-      onToggle: mockToggle,
-    });
-
-    const className = result?.props?.className || "";
-    expect(className.includes("border-slate-600")).toBe(true);
-  });
-
-  it("displays correct number of credentials", () => {
-    const chainWithMany: ChainAccountInfo = {
-      chainId: base.id,
-      chainName: "Base",
-      numEntries: 10,
-    };
-    const mockToggle = mock(() => {});
-    const result = ChainSelectionItem({
-      chain: chainWithMany,
-      isSelected: true,
-      onToggle: mockToggle,
-    });
-
-    expect(result).not.toBeNull();
-  });
-
-  it("handles single credential with correct grammar", () => {
-    const chainWithOne: ChainAccountInfo = {
-      chainId: base.id,
-      chainName: "Base",
-      numEntries: 1,
-    };
-    const mockToggle = mock(() => {});
-    const result = ChainSelectionItem({
-      chain: chainWithOne,
-      isSelected: false,
-      onToggle: mockToggle,
-    });
-
-    expect(result).not.toBeNull();
   });
 });

@@ -129,7 +129,11 @@ Keep passphrases, recovery codes, private keys, storage tokens, and imported pas
 
 The [panel entry point](src/side_panel/index.solid.tsx) runs in Solid 2. The [vault gate](src/side_panel/VaultGate.solid.tsx) handles setup, unlock, recovery, lock and logout. The [passkey popup](src/side_panel/PasskeyPopup.solid.tsx) uses the same gate and approval dialog as the panel. It never loads the dashboard.
 
-Once the vault opens, the panel loads the [React dashboard](src/side_panel/dashboard.ts) for that session. Locking or changing protection disposes that root and its subscriptions. React still connects the Vault tab to browser storage and tab events, hosts Settings, schedules primary sync and renders wallet onboarding and automatic sync settings. Solid handles passkey requests, browser protection, sensitive exports, authenticator transfers and QR scanning, secure notes and browser password import. Both renderers use XState 5.
+Once the vault opens, the panel loads the [React dashboard](src/side_panel/dashboard.ts) for that session. Locking or changing protection disposes that root and its subscriptions. React still connects the Vault tab to browser storage and tab events, hosts Settings and schedules primary cloud sync. Solid handles passkey requests, browser protection, sensitive exports, authenticator transfers and QR scanning, secure notes and browser password import. Both renderers use XState 5.
+
+The [navigation bar](src/components/header.solid.tsx) uses the dashboard’s current view. Tools and login actions share a [keyboard-accessible menu](src/components/MenuButton.solid.tsx).
+
+[Wallet setup](src/side_panel/walletSetup.solid.tsx) runs before the wallet dashboard mounts. When several networks have entries, Keyvault reads from the selected network with the most entries. It saves the network choice when setup finishes. [Automatic sync](src/components/AutomaticSync.solid.tsx) runs across tab changes while the panel stays open and unlocked. Closing its setup form discards unfinished connection checks. Turning sync off stops polling and retains the previous destination for reconnecting.
 
 [GitHub setup](src/github/Setup.solid.tsx) and [S3 and Google Drive setup](src/storage/CloudSetup.solid.tsx) run in Solid. Changing providers or switching between creation and restore starts a fresh access form. [Session checks](src/components/solidStore.ts) prevent a late response from continuing setup after the form closes or the vault locks. The Chrome release build excludes the optional GitHub device sign-in module.
 

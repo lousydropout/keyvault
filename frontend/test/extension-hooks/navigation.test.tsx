@@ -1,0 +1,37 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import "./vaultFixture";
+import "./solidFixture";
+import { SolidScreen } from "@/components/SolidScreen";
+import { mountHeader } from "@/components/header.solid";
+
+it("navigates the tools menu with the keyboard and restores focus on Escape", () => {
+  const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  const props = { view: "Current Page" as const, setView: vi.fn() };
+  const { rerender } = render(<SolidScreen mount={mountHeader} props={props} />);
+  const tools = screen.getByRole("button", { name: "Tools" });
+  expect(screen.getByText("Vault")).toHaveAttribute("aria-current", "page");
+  fireEvent.keyDown(tools, { key: "ArrowUp" });
+  const last = screen.getByRole("menuitem", { name: "Encrypt / decrypt" });
+  expect(last).toHaveFocus();
+  expect(screen.queryByText("Secure notes")).toBeNull();
+  fireEvent.keyDown(last, { key: "Home" });
+  const first = screen.getByRole("menuitem", { name: "New login" });
+  expect(first).toHaveFocus();
+  fireEvent.keyDown(first, { key: "Escape" });
+  expect(tools).toHaveFocus();
+  expect(screen.queryByRole("menu")).toBeNull();
+  fireEvent.click(tools);
+  fireEvent.click(screen.getByText("Contacts"));
+  expect(props.setView).toHaveBeenCalledWith("Contacts");
+  rerender(<SolidScreen mount={mountHeader} props={{ ...props, view: "Contacts", github: true }} />);
+  expect(tools).toHaveAttribute("aria-current", "page");
+  fireEvent.click(tools);
+  expect(screen.queryByText("Encrypt / decrypt")).toBeNull();
+  fireEvent.click(screen.getByText("Secure notes"));
+  expect(props.setView).toHaveBeenCalledWith("Secure notes");
+  fireEvent.click(screen.getByText("Vault"));
+  expect(props.setView).toHaveBeenCalledWith("Current Page");
+  expect(scroll).toHaveBeenCalledTimes(2);
+  scroll.mockRestore();
+});

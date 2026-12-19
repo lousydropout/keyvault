@@ -31,7 +31,7 @@ export const walletSetupMachine = setup({
     },
     failed: {},
     select: { on: { CONTINUE: "account" } },
-    single: { on: { CONTINUE: "account", RESET: "reset" } },
+    single: { on: { CONTINUE: "account", IMPORT: "restore", RESET: "reset" } },
     account: { on: { IMPORT: "restore", RESET: "reset" } },
     restore: { on: { BACK: "account" } },
     fresh: { on: { IMPORT: "import" } },

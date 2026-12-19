@@ -20,6 +20,9 @@ export const inputClass = "flex h-10 w-full min-w-0 rounded-lg border border-inp
 export const textareaClass = "block w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 
 const paths = {
+  settings: "M9 5l1-3h4l1 3 2 1 3-.5 2 3.5-2 2v2l2 2-2 3.5-3-.5-2 1-1 3h-4l-1-3-2-1-3 .5L2 15l2-2v-2L2 9l2-3.5 3 .5ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  tools: "M20 11a6 6 0 0 1-6 2L6 21a2 2 0 0 1-3-3l8-8a6 6 0 0 1 7-8l-4 4 4 4 4-4a6 6 0 0 1-2 5Z",
+  users: "M2 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 3a4 4 0 0 1 0 8M19 15q3 1 3 4v2",
   mail: "M2 4h20v16H2ZM2 5l10 8 10-8",
   untrusted: "M2 2l20 20M4 5v6q0 6 8 10l4-3M8 4l4-2 8 3v6l-1 3",
   cloud: "M7 19a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8Z",

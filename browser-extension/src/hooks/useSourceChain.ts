@@ -29,7 +29,7 @@ export type UseSourceChainOptions = {
  * This chain is used as the source for reading credentials.
  *
  * @param options.step - Current app step. Discovery is skipped during setup
- *   because encryptionKeySetup.tsx already handles discovery for all chains.
+ *   because walletSetup.solid.tsx already handles discovery for all chains.
  */
 export const useSourceChain = (options: UseSourceChainOptions = {}) => {
   const { step } = options;
