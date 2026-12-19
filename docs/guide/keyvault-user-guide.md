@@ -100,13 +100,15 @@ For example, keep GitHub as the place where devices exchange changes and store e
 4. For each destination, open **Manage backup → Download backup checkpoint** after syncing important changes. Keep the latest checkpoint for each location and your original vault key file outside the remote storage. The key works across these copies. A checkpoint is specific to its location.
 5. Test a restore in a fresh browser profile. Choose **Use S3 → Restore**, then supply your key file, the matching checkpoint and storage access. The restored copy becomes that profile’s primary. Pause other writers before continuing there so the histories stay together.
 
-**If a backup fails**, the primary and other destinations continue independently. Automatic retries follow successful primary sync. **Back up now** verifies the remote batches and retries from the last confirmed primary state. For expired credentials choose **Manage backup → Update access**. If the remote history went backwards or contains different or newer changes, Keyvault stops that backup. Check the remote copy separately before choosing a fresh destination.
+**If a backup fails**, the primary and other destinations continue independently. Automatic retries follow successful primary sync. **Back up now** verifies the remote batches and retries from the last confirmed primary state. For expired credentials choose **Manage backup → Update access**, enter the replacement credentials and select **Verify and save**. Check for **Up to date** on that destination. If the remote history went backwards or contains different or newer changes, Keyvault stops that backup. Check the remote copy separately before choosing a fresh destination.
 
-**Manage backup → Remove backup → Stop backing up** forgets the destination and access in this browser. Existing remote files remain. Backup settings are local to the profile. After logout or restore, connect the destinations again. Use a single browser for initial setup. Backups add redundancy and share the same vault key. Protect that key separately.
+**Manage backup → Remove backup → Stop backing up** forgets the destination and access in this browser. Choose **Cancel** before confirming to keep the backup active. Existing remote files remain after removal. Backup settings are local to the profile. After logout or restore, connect the destinations again. Use a single browser for initial setup. Backups add redundancy and share the same vault key. Protect that key separately.
 
 ### Verify backups in the extension
 
-In the development build, unlock a GitHub or S3 vault and open **Sync → Verify backups**. Choose a check and click **Run**. Keep the panel open until the report appears.
+In 0.7.0, unlock a GitHub or S3 vault and open **Sync → Verify backups**. Use **Check type** to choose a check. Select **Run quick check** or **Run deep verification** and keep the panel open until the report appears.
+
+For **Recovery rehearsal**, select the original **Vault key file** and the matching **Encrypted sync connections** file, then choose **Run recovery rehearsal**. Changing check type clears the selected files. If a file is missing or rejected, confirm both came from the same vault and select them again. Keep your working profile intact.
 
 Under **Scheduled deep verification**, choose **Daily**, **Weekly** or **Every 30 days**. When a deep check is due, it runs after sync while the panel is open and unlocked. Storage reads may cost money. **Off** stops future scheduled deep checks. An automatic check already in progress finishes, and quick checks continue after sync. During a manual check, wait for the report before changing the schedule.
 
@@ -133,8 +135,8 @@ Checks read from your storage providers and may incur charges. The extension sav
 ### Switch, reconnect or restore
 
 - **Switch** from GitHub or another cloud destination via **Sync → Change primary storage → Move to S3**. From a wallet, disable automatic server sync and open **Settings → Wallet and storage**. Sync first and stop editing on other devices. Moving copies this browser’s history, including earlier revisions, into a new destination. Wallet-only contacts stay local. The previous primary receives no further writes from this browser unless you explicitly configure it as a backup. Other configured backups continue. Other browsers still use the old location until you restore them from the new one. Download a fresh checkpoint for the new destination.
-- **Reconnect** via **Sync → Disconnect or update access**. Disconnect, enter fresh credentials for the original location, then choose **Reconnect**. Pending edits stay in the browser. Revoke old credentials with the provider.
-- **Restore** in a fresh profile via **Use S3 → Restore**. Choose the original vault key file and the latest checkpoint from this location. If you skip the checkpoint, a valid older history can pass verification. Supply the same storage settings and authorize access. Verify your newest entries before clearing any working installation.
+- **Reconnect** via **Sync → Disconnect or update access**. Choose **Disconnect S3**, enter fresh credentials for the original location, then choose **Reconnect S3**. Wait for **Verified on S3**. Pending edits stay in the browser. Revoke old credentials with the provider.
+- **Restore** in a fresh profile via **Use S3 → Restore**. Choose the original vault key file and the latest checkpoint from this location. If you skip the checkpoint, a valid older history can pass verification. Supply the same bucket URL, prefix and signing region. Select **Restore from S3** and allow access to that host. If the browser denies access, review its site permissions and retry. If the checkpoint fails, stop and verify the destination and history before proceeding. Verify your newest entries before clearing any working installation.
 
 Disconnecting a storage account can leave browser site access in place. To restrict it in Chrome or Brave, open **Extensions → Keyvault → Details → Site access** and select **On click**. This affects other websites too. You may need to grant access again for sync or Fill.
 
@@ -150,7 +152,7 @@ Open the sign-in page and verify the address before working with a password. The
 
 1. Open **Vault → New login**. Check **Website**, including the HTTPS address and exact sign-in hostname. Enter the username.
 2. For an existing account, replace the generated password with the current one. For a new account, use the same generated password on the website and in Keyvault. Expand **Generator options** to adjust length and characters.
-3. Add notes or an authenticator if desired. Choose **Add credential** and check **Vault → All sites**.
+3. Add notes or an authenticator if desired. Choose **Add credential** and check **Vault → All sites**. If the button stays disabled, check the website, username and password. Choose **Cancel** to discard the draft. If you already changed the password on the website, make sure you have the new value before canceling.
 
 **Generate** changes the masked password in the form. It leaves your clipboard alone. Use **Copy password** to copy the current value. If you generate again, the clipboard still holds the previous copy. Check that you use the same password on the site and in the saved login.
 
@@ -168,21 +170,21 @@ You can save up to 16 mappings per login. For a dropdown, enter the option's HTM
 
 Save the login and choose **Fill**. Keyvault fills matching visible fields in the top-level page and leaves submission to you. It skips unclear targets. If the page changes, check the results and edit the mappings or copy individual values.
 
-Mappings apply only to the primary HTTPS hostname and port. Other subdomains, added sites and one-time fills use the usual username and password rules. When you add another login for the same origin, **Use site mapping** copies the latest mapped login's labels, types and targets. Enter the new account's values separately. Each login retains its own copy. Removing the last mapped login also removes the template.
+Mappings apply only to the primary HTTPS hostname and port. Other subdomains, added sites and one-time fills use the usual username and password rules. When you add another login for the same origin, **Use site mapping** copies the latest mapped login's labels, types and targets. Enter the new account's values separately. Run **Test fields** again before saving. If the site has changed, use **Pick on page** to correct the draft. If two fields still match, leave the mapping out and enter that value manually. Each login retains its own copy. Removing the last mapped login also removes the template.
 
 ### Fill or edit a login
 
 The development build skips ambiguous password fields, plain-text password inputs and password creation fields. If Fill cannot identify a sign-in field, check the HTTPS site and sign-in form. Only copy a password manually if you trust that site. Locking Keyvault leaves copied values on the system clipboard. Clear the clipboard and any clipboard history after pasting a password or recovery code.
 
-The development build opens **Vault** on **This site**. When you switch tabs or reload the page, Keyvault clears the search and returns to **This site**. If Keyvault cannot identify the page, your list stays hidden. Choose **All sites** to browse the full vault, with matches first.
+The development build opens **Vault** on **This site**. When you switch tabs or reload the page, Keyvault clears the search and returns to **This site**. If Keyvault cannot identify the page, your list stays hidden. Choose **All sites** to browse the full vault, with matches first. Use **Clear search** beside the query to reset the results.
 
 **Vault** groups accounts saved for the same site. A badge such as **3 logins** counts the accounts in the current results. Select the site to see the accounts. Groups with a match for the current tab open automatically. Only matching accounts show their usernames and **Fill** buttons by default.
 
 Select an account, or the site for a single login, to see copy buttons, authenticator codes, passkey details, **Edit** and **Delete**. Select it again to hide the details.
 
-1. Open **Vault**. **This site** shows only matches for the active HTTPS tab. Check the address and account, then click **‹ Fill** or **‹ Fill on …**. One click fills the visible sign-in step. For email-first sign-ins, continue on the site and click **Fill** again when the password appears. Keyvault never submits the form. The site can read filled values immediately.
-2. To find any login, select **All sites** and search by site, username or notes. Expand the website and, if grouped, the account. Choose **Edit**, make your changes and select **Update credential**. Editing the vault does not change the password on the site.
-3. Expand the website and, if grouped, the account. Select **Delete → Confirm delete** to remove a login and its saved sign-in methods. Check that you can still sign in first.
+1. Open **Vault**. **This site** shows only matches for the active HTTPS tab. Check the address and account, then click **‹ Fill** or **‹ Fill on …**. One click fills the visible sign-in step. For email-first sign-ins, continue on the site, recheck the destination and click **Fill** again when the password appears. Keyvault never submits the form. The site can read filled values immediately.
+2. To find any login, select **All sites** and search by site, username or notes. Expand the website and, if grouped, the account. Choose **Edit**, make your changes and select **Update credential**. Choose **Cancel** to leave the saved login unchanged. If another panel changed the login, reopen the latest version and review it before editing again. Editing the vault does not change the password on the site.
+3. Expand the website and, if grouped, the account. Select **Delete → Confirm delete** to remove a login and its saved sign-in methods. Check that you can still sign in first. Choose **Cancel** at the confirmation to keep the login. After deletion, check **Sync** before switching devices.
 
 In the development build, a saved password login also appears on HTTPS subdomains of its primary website. Keyvault shows exact and explicitly linked addresses first, followed by the closest matching hosts. On `us-east-1.console.aws.amazon.com`, a login for `aws.amazon.com` appears above `amazon.com`. A login for `signin.aws.amazon.com` does not match the console because it belongs to a different branch.
 
@@ -192,7 +194,7 @@ Check the destination on the Fill button. Another party may operate a subdomain.
 
 ### Use one login on another website
 
-In the development build, open the sign-in page, choose **Vault → All sites**, find your password login and select **⋯**. Check the HTTPS address shown at the top of the menu. The page can read the information you fill immediately.
+In the development build, open the sign-in page, choose **Vault → All sites**, find your password login and select **⋯**. Check the HTTPS address shown at the top of the menu. If it is unexpected, dismiss the menu before choosing an action. The page can read the information you fill immediately.
 
 - **Fill on this site** fills the current step once. It saves no association. If the site asks for the password on a second page, check the address and repeat the action there.
 - **Add this site** saves the current HTTPS address alongside the original website. It does not fill the page. Keyvault will suggest the same login when you visit that exact host and port again. For example, a login for `outlook.com` can also appear on `https://login.live.com`. One entry holds the password for both.
@@ -296,7 +298,7 @@ For an existing device-bound passkey, add another passkey on the site.
 
 **Development build with GitHub or S3 as primary storage.** Update every device before adding notes or icons. Earlier clients may reject these new records during sync. Wallet-only vaults do not offer these features.
 
-- **Tools → Secure notes → New note** saves a title and plain text separately from logins. Search by title and open a note to read, edit or delete it. Save before navigating away. Locking clears the form. A note can list your primary and backup destinations. Keep independent recovery instructions and keys outside this vault.
+- **Tools → Secure notes → New note** saves a title and plain text separately from logins. Enter **Title** and **Note**, then choose **Save note**. Use **Search note titles** to reopen it. Choose **Save note** after editing or **All notes** to leave without saving. To remove a note, choose **Delete note → Confirm delete**. Choose **Cancel** to return to editing. Locking clears the form. A note can list your primary and backup destinations. Keep independent recovery instructions and keys outside this vault.
 
 ### Choose a site icon
 
@@ -448,8 +450,8 @@ Use the updated extension on both devices. The connection file carries the prima
 
 1. On the source, open **Sync**. Finish any pending edits, check the primary and backups, and reconnect expired credentials.
 2. Choose **Settings → Import and export → Sync connections → Export sync connections**. Check **Included connections** and confirm the download. Transfer `keyvault_connections.encrypted.json` privately. The login JSON, CSV and vault key downloads all omit these connections.
-3. On an **existing profile** using the same cloud vault, open **Settings → Import and export → Import sync connections**. Choose the file. Review the destinations and choose **Verify and apply**.
-4. On a **new profile**, complete local browser protection. Under **Choose your storage**, select **Restore from connections file**. Choose the original vault key file from **Settings → Vault backup** and the separate encrypted connections file. Select **Review connections**, check the destinations, then **Verify and restore**. The extension downloads the encrypted records from primary storage. You need network access.
+3. On an **existing profile** using the same cloud vault, open **Settings → Import and export → Import sync connections**. Choose the file. Review the destinations and choose **Verify and apply**. If the list is wrong, select **Discard connections** to keep the existing settings.
+4. On a **new profile**, complete local browser protection. Under **Choose your storage**, select **Restore from connections file**. Choose the original vault key file from **Settings → Vault backup** and the separate encrypted connections file. Select **Review connections**, check the destinations, then choose **Verify and restore**. Choose **Cancel** instead if the primary or backups are unexpected. The extension downloads the encrypted records from primary storage. You need network access.
 5. Allow the requested hosts. Check **Sync** and verify recent logins.
 
 Keyvault checks every included destination before saving the group. Existing profiles keep unrelated backups. A switch to a different primary requires explicit approval. If access fails or the histories differ, the existing connections stay in place. Check access and finish syncing on both devices before retrying. To replace an outdated import, discard the pending connections and export again.
@@ -476,7 +478,7 @@ Choose **Save protection** and check for **Browser protection updated.** Verify 
 
 The default locks after five minutes of inactivity or when you close the panel. **Hourly**, **Daily**, **Weekly** and **Monthly (30 days)** count from your last unlock. A key stays on disk across restarts. Anyone using this profile can open the vault until it locks.
 
-**After browser restart** locks when Chrome fully exits or the extension reloads. **On screen lock or browser restart** also locks on a screensaver or screen lock. Allow Chrome’s optional idle permission for that choice. If you decline, the existing setting stays in place. Save again to grant access or choose another interval. Revoking this permission while using screen lock locks open panels. Ordinary computer inactivity alone does not trigger this option.
+**After browser restart** locks when Chrome fully exits or the extension reloads. **On screen lock or browser restart** also locks on a screensaver or screen lock. Allow Chrome’s optional idle permission for that choice. If you decline, the existing setting stays in place. Save again to grant access or choose another interval. If you revoke this permission while screen-lock protection is active, open panels lock. Ordinary computer inactivity alone does not trigger this option.
 
 ### Clear this browser
 

@@ -224,3 +224,11 @@ On Linux with extracted 9d12419, run `node frontend/test/e2e/github-vault.mjs --
 Both offline profiles displayed the same first code. One advanced again. After reconnecting, the first writer synced and the second stopped for review without writing. In each run we deliberately chose the lower counter, once locally and once remotely. The warning identified two as the highest known next counter. A fresh restore generated the code for counter two in all four runs.
 
 Conflict resolution preserves the highest verified counter for the same factor. It cannot prevent two offline profiles from issuing the same code. The [guide](../guide/keyvault-user-guide.md) explains this limitation. The [physical handoff](../releases/chrome-0.7.0-hands-on.md) remains open.
+
+## Illustrated guide review · first pass
+
+Compared the [journey inventory](../guide/flows.md) with the [guide](../guide/keyvault-user-guide.md), extension control labels and packaged test scripts. This is a text review. It does not establish that screenshots, PDFs or physical handoffs are current.
+
+- A01–A12. Checked setup, protection, recovery, logout and restricted tabs against protection and login-fill. Added the profile ID check, cancellation, permission denial and wrong-passphrase retry.
+- B01–B05, B07–B15 and C01–C16. Checked provider setup, conflict choices, checkpoints, backup verification, reconnect and connections files against github-vault and cloud-storage. Added exact verification controls, cancellation and guidance for failed access and changed histories. B06 remains excluded.
+- D01–D15. Checked login and note controls, site actions and field mappings against the panel components, login-fill and form-fields. Clarified search reset, destination checks between steps, stale edits, mapping repair and note deletion.
