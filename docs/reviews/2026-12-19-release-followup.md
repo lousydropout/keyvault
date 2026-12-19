@@ -560,3 +560,18 @@ See the [clean ZIP and initial checks](2026-12-19-candidate.md#replacement-build
 Both Chromium provider rehearsals passed on the extracted replacement with simulated GitHub and S3, using the commands in the provider report. The [UX report](0.7.0-ux-final.md) records the four scoped fixes, native zoom reruns and remaining limitations. Full journey coverage stays open.
 
 The public GitHub raw files pinned to `e0fdb58` matched the local README, privacy policy, browser guide, release notes and PDF byte for byte. The first raw main check returned different bytes for all except README. Recheck the branch URLs after cache refresh.
+
+**Passed on f09d390.** All three browser runs of each of the following eight commands produced test output and returned zero. Use the [replacement ZIP](2026-12-19-candidate.md#replacement-build-f09d390) extracted into KEYVAULT_DIST with the [browser environment settings](0.7.0-security-final.md) from the repository root. The third command exercises the cloud items helper through the simulated GitHub route. This establishes 24 completed runs independently of the three longer authenticator suites.
+
+```sh
+node frontend/test/e2e/installation.mjs
+node frontend/test/e2e/panel.mjs
+node frontend/test/e2e/github-vault.mjs --cloud-items
+node frontend/test/e2e/hotp-panels.mjs
+node frontend/test/e2e/passkey-popup.mjs
+node frontend/test/e2e/otp-transfer.mjs
+node frontend/test/e2e/authenticator-upgrade.mjs
+node frontend/test/e2e/login-fill.mjs
+```
+
+All five public raw main URLs returned the expected bytes with the cache-busting query `?rev=e0fdb58`. At the same check the plain branch URLs still returned older content for four files. Use the commit-pinned copies for reproducible review.
