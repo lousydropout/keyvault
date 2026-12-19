@@ -38,3 +38,12 @@ test("accounts for failures, skips and incomplete runs", () => {
   assert.match(report, /No report/);
   assert.doesNotMatch(report, /build failed/);
 });
+
+test("shows the CI ZIP digest only after a successful package comparison", () => {
+  const hash = "a1".repeat(32);
+  const report = (digest, step) => summary({ chromium: { status: "failure", steps: [step], digest } });
+  assert.ok(report(hash, "success").includes(hash));
+  assert.ok(!report(hash, "failure").includes(hash));
+  assert.ok(!report(hash + "\n# private log", "success").includes(hash));
+  assert.doesNotMatch(report(undefined, "success"), /SHA-256|messaging/);
+});

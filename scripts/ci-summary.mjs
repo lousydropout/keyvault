@@ -12,7 +12,7 @@ const suites = {
   chromium: "Chromium end to end",
 };
 
-// Only publish numeric results. Never interpolate test output into the summary.
+// Only publish numeric results and validated package digests. Never interpolate test output into the summary.
 export function results(suite, output, status) {
   const log = stripVTControlCharacters(output).replaceAll("\r", "");
   const row = { status, passed: 0, failed: 0, skipped: 0 };
@@ -72,9 +72,13 @@ export function summary(reports) {
   for (const [i, name] of [
     "ZIP extraction and comparison of all packaged runtime files with the build",
     "Installation, isolation, locking, fill and passkey approval",
-    "Sync privacy, CSV imports, exports, messaging and recovery with local or simulated services",
+    "Sync privacy, CSV imports, exports, panel navigation and recovery with local or simulated services",
     "Independent edits, device authorization and authenticator enrollment",
   ].entries()) lines.push(`- ${label(reports.chromium?.steps?.[i])} · ${name}`);
+  const digest = reports.chromium?.digest;
+  if (reports.chromium?.steps?.[0] === "success" && typeof digest === "string" && /^[a-f0-9]{64}$/.test(digest)) {
+    lines.push("", "**CI-built extension ZIP SHA-256**", "", "`" + digest + "`");
+  }
   const unit = reports["browser-extension"], ui = reports["extension-hooks"];
   const percent = value => Number.isFinite(value) ? value + "%" : "unavailable";
   lines.push("", "### Extension coverage", "",
@@ -96,7 +100,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       catch (error) { if (error.code !== "ENOENT") throw error; return ""; }
     };
     const row = SUITE === "chromium"
-      ? { status: STATUS, steps: process.env.BROWSER_STEPS.split(" ") }
+      ? { status: STATUS, steps: process.env.BROWSER_STEPS.split(" "),
+          digest: read(RUNNER_TEMP + "/keyvault.sha256").match(/^([a-f0-9]{64})  /)?.[1] }
       : results(SUITE, read(RUNNER_TEMP + "/suite.log"), STATUS);
     if (SUITE === "extension-hooks") {
       const coverage = read("browser-extension/coverage/hooks/coverage-summary.json");
