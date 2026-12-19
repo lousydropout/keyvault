@@ -6,7 +6,7 @@
 
 This order groups the open checks below. Run independent work in parallel and keep the results tied to the exact package tested.
 
-1. **Prove recovery on the integrated build.** Run GitHub and S3 as primary with zero, one and two backups. Verify recovery with the primary unavailable, record contents and read-only behavior. Use isolated simulated providers. The release owner deferred [live GitHub and S3 checks](../reviews/0.7.0-storage-final.md#coverage-and-skipped-live-configurations) for 0.7.0.
+1. **Recovery passed on the [afd6998 ZIP](../reviews/2026-12-19-release-followup.md#replacement-zip-afd6998).** All six simulated GitHub and S3 matrix runs passed with zero, one and two backups. The release owner deferred [live GitHub and S3 checks](../reviews/0.7.0-storage-final.md#coverage-and-skipped-live-configurations) for 0.7.0.
 2. **Finish browser and CI checks.** Complete protection, fill, import, authentication and upgrade runs in Chrome, Brave and Chromium. Resolve failing or interrupted checks and preserve regression evidence. Check public CI on the selected commit.
 3. **Review the integrated extension.** Repeat the internal review, reconcile open journey variants and verify that each confirmed fix has passing evidence. Record blockers explicitly.
 4. **Finish UX and Store review.** Repeat affected Chrome and Brave walkthroughs. Compare the guide, screenshots, permissions and disclosures with the final build and check public URLs.
