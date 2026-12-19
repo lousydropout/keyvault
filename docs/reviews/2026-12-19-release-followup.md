@@ -581,3 +581,18 @@ All five public raw main URLs returned the expected bytes with the cache-busting
 The release owner explicitly skipped the six live GitHub and S3 configurations for 0.7.0 in the storage session. This supersedes earlier pending live checks. The [owner’s separate live check](0.7.0-storage-final.md) passed for automatic GitHub sync across browsers and S3 quick verification. The installed build was not identified. Deep verification and recovery during a primary outage remain unverified on live providers.
 
 **Passed on f09d390.** In the three browser environments above, both `node frontend/test/e2e/github-vault.mjs --storage-matrix` and the same command with `--s3-primary` exited successfully. The six isolated runs used simulated providers. They exercised recovery and switching back from a backup. The release owner deferred the outstanding compatibility and migration checks, including running an older client after migration. These exclusions do not apply to the ongoing Chrome and Brave usability walkthroughs.
+
+### Replacement accessibility scans in Chrome and Brave
+
+**Passed on f09d390.** On Linux the extracted [replacement ZIP](2026-12-19-candidate.md#replacement-build-f09d390) completed 212 axe-core 4.10.3 scans across 12 successful script runs. Chrome and Brave each returned the same 106 label and width combinations including repeats, covering 31 distinct labels. Each browser ran 43 scans at 320 CSS pixels, 33 at 360 and 30 at 480. No sampled WCAG A or AA rule through 2.2 reported a violation or incomplete result. The scans cover rendered states. They do not establish screen reader announcements or complete journey coverage.
+
+Use the [isolated scanner setup](#backup-accessibility-follow-up), synthetic test data and simulated providers. Run each command from the repository root with both browser configurations.
+
+| Command | Chrome scans | Brave scans |
+| --- | ---: | ---: |
+| `node frontend/test/e2e/browser-import.mjs` | 4 | 4 |
+| `node frontend/test/e2e/otp-transfer.mjs` | 3 | 3 |
+| `node frontend/test/e2e/github-vault.mjs --backups` | 54 | 54 |
+| `node frontend/test/e2e/github-vault.mjs --connections` | 39 | 39 |
+| `node frontend/test/e2e/cloud-storage.mjs --s3-backup` | 1 | 1 |
+| `node frontend/test/e2e/cloud-storage.mjs` | 5 | 5 |
