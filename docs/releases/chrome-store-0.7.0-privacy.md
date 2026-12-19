@@ -1,6 +1,6 @@
 # Chrome Web Store materials for Keyvault 0.7.0
 
-Draft for the [existing Store item](https://chromewebstore.google.com/detail/keyvault-password-manager/mgdcnfdccekpbegddnhalbibogjohfoo) and [Chrome manifest](../../browser-extension/manifests/manifest.chrome.json). **Hold submission.** The [package review](../reviews/0.7.0-docs-final.md) matched all 23 files in the signed `f09d390` CRX to the tested ZIP. The [remaining checks](../reviews/0.7.0-docs-final.md#remaining-checks) cover the protection settings issue, any replacement build and publisher approval. No dashboard changes or certifications have been made.
+Draft for the [existing Store item](https://chromewebstore.google.com/detail/keyvault-password-manager/mgdcnfdccekpbegddnhalbibogjohfoo) and [Chrome manifest](../../browser-extension/manifests/manifest.chrome.json). **Hold submission.** The signed `f09d390` package predates the keyboard fixes and numbered backup cards shown in screenshot 03. Use the [review record](../reviews/0.7.0-docs-final.md) to compare the next verified package with these materials. Complete the [remaining checks](../reviews/0.7.0-docs-final.md#remaining-checks) before submission. No dashboard changes or certifications have been made.
 
 ## Listing
 
@@ -76,7 +76,7 @@ Draft selections include local handling. Review them against the actual [privacy
 
 ## Publisher checks before certification
 
-The public 0.5.0 item declares seven categories, including personal communications for its wallet message tool. Keep the 0.5.0 disclosure accurate while that version is served. The draft above also flags IP addresses under Location. The [public links](../reviews/0.7.0-docs-final.md#signed-out-links) passed signed-out checks on `e0fdb58`.
+The public 0.5.0 item declares seven categories, including personal communications for its wallet message tool. Keep the 0.5.0 disclosure accurate while that version is served. The draft above also flags IP addresses under Location. The [public links](../reviews/0.7.0-docs-final.md#signed-out-links) passed signed-out checks on `e0fdb58`. After the updated materials reach public main, confirm the numbered backup cards on page 7 of the browser guide and in screenshot 03.
 
 In the dashboard, compare the item ID, Verified CRX Uploads setting, listing preview, support link and policy URL with this worksheet. Review the permission fields and data categories against the package selected for submission. Confirm how the dashboard treats IP addresses, retained encrypted records and free-text notes. Check service operators, retention, subprocessors, IP logging and transfers against the policy. Confirm that data use is limited to the stated features, with no sale, unrelated transfer, advertising use or credit decisions. Only the publisher can certify these practices. Recheck the manifest, copy and screenshots if the package changes.
 

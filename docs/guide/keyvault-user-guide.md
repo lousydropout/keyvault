@@ -108,17 +108,17 @@ The service must support Signature V4, strong ETags and [conditional writes](htt
 
 For example, keep GitHub as the place where devices exchange changes and store extra encrypted copies on separate S3 destinations.
 
-![Two S3 destinations reporting the same revision](images/backups.png)
+![S3 Backup 1 and S3 Backup 2 both show revision 1 and Up to date](images/backups.png)
 
 1. Open **Sync**, check that the primary has finished syncing, then expand **Additional backups**. **Move to S3** switches the primary, so leave that button alone for this setup.
 2. Choose **Add S3 backup**. Enter a separate bucket or prefix and credentials as described above. Select **Save and back up**. For another backup, repeat with a different bucket or prefix.
-3. Check each destination’s revision and time. **Up to date** means the copy matches the last verified primary history. Pending local edits and unresolved conflicts wait for successful primary sync. This browser sends new revisions while the panel is open and unlocked. Each copy includes encrypted history, including deletions.
+3. With multiple copies, match **S3 Backup 1**, **S3 Backup 2** and so on to their URLs. Check the revision and time. **Up to date** means the copy matches the last verified primary history, including deletions. Keep the panel open and unlocked. Pending edits and conflicts must sync to the primary first.
 4. For each destination, open **Manage backup → Download backup checkpoint** after syncing important changes. Keep the latest checkpoint for each location and your original vault key file outside the remote storage. The key works across these copies. A checkpoint is specific to its location.
 5. Test a restore in a fresh browser profile. Choose **Use S3 → Restore**, then supply your key file, the matching checkpoint and storage access. The restored copy becomes that profile’s primary. Pause other writers before continuing there so the histories stay together.
 
 **If a backup fails**, the primary and other destinations continue independently. Automatic retries follow successful primary sync. **Back up now** checks the numbered originals even if a group is readable. A missing or damaged original stops the update. Preserve all copies and recover the original before retrying. Automatic backups can reuse previously verified data. For expired credentials choose **Manage backup → Update access**, enter the replacement credentials and select **Verify and save**. Check for **Up to date** on that destination. If the remote history went backwards or contains different or newer changes, Keyvault stops that backup. Check the remote copy separately before choosing a fresh destination.
 
-**Manage backup → Remove backup → Stop backing up** forgets the destination and access in this browser. Choose **Cancel** before confirming to keep the backup active. Existing remote files remain after removal. Backup settings are local to the profile. After a single-provider restore, reconnect backups or [import the connections file](#move-sync-connections-to-another-device). Use a single browser for initial setup. Backups add redundancy and share the same vault key. Protect that key separately.
+Under **Manage backup → Remove backup**, focus starts on **Cancel**. Press Escape to return to **Remove backup** without changing anything. **Stop backing up** forgets the connection in this profile. Remote files remain. Recheck the URL before your next action because the remaining copies can be renumbered. After a single-provider restore, reconnect backups or [import the connections file](#move-sync-connections-to-another-device). Use a single browser for initial setup. Backups add redundancy and share the same vault key. Protect that key separately.
 
 ### Verify backups in the extension
 
@@ -204,7 +204,7 @@ Wait for **Searching login notes…** to finish. If you see **Could not search l
 
 Select an account, or the site for a single login, to see copy buttons, authenticator codes, passkey details, **Edit** and **Delete**. Select it again to hide the details.
 
-1. Open **Vault**. **This site** shows only matches for the active HTTPS tab. Check the address and account, then click **Fill** or **Fill on** followed by the hostname. One click fills the visible sign-in step. For email-first sign-ins, continue on the site, recheck the destination and click **Fill** again when the password appears. Keyvault never submits the form. The site can read filled values immediately.
+1. Open **Vault**. **This site** shows only matches for the active HTTPS tab. Check the address and account, then choose **Fill** or **Fill on** followed by the hostname. With the keyboard, press Enter. Focus stays on the button while Keyvault fills the current step. If you see **Username filled**, continue on the site, recheck the address and choose **Fill** again at the password step. Keyvault never submits the form. The site can read filled values immediately.
 2. To find any login, select **All sites** and search by site, username or notes. Expand the website and, if grouped, the account. Choose **Edit**, make your changes and select **Update credential**. Choose **Cancel** to leave the saved login unchanged. If another panel changed the login, reopen the latest version and review it before editing again. Editing the vault does not change the password on the site.
 3. Expand the website and, if grouped, the account. Select **Delete → Confirm delete** to remove a login and its saved sign-in methods. Check which authenticators or passkeys are attached and make sure you can still sign in. Focus starts on **Cancel**. Press Escape to keep the login and return to **Delete**. After deletion, check **Sync** before switching devices.
 
@@ -362,7 +362,7 @@ Keep the key and the records separately. A new browser needs the original key fi
 
 Expand **Settings → Vault backup**. Choose **Download vault backup**. Check that the download completed. Save **keyvault_backup.json** or the older **encryption_key.json** in protected storage outside the vault repository. This file contains unencrypted key material. Anyone with it and the encrypted records can read the vault. A current master backup also permits signing sync updates. Changing your local passphrase or recovery code cannot revoke a copied key.
 
-Enter this browser’s local passphrase and select **Confirm download** each time you download an existing key. This includes the logout dialog, moving to GitHub and resuming wallet setup. The first download during new key creation stays available immediately. Use **Cancel export** before confirming. Once the browser opens a Save dialog, locking Keyvault leaves it open. Choose **Cancel** in that dialog to prevent saving.
+For an existing key, enter this browser’s **Local vault passphrase** and select **Confirm download**. This includes logout, moving to GitHub and resuming wallet setup. If the passphrase is wrong, re-enter it in the cleared field. New keys can be downloaded immediately. Choose **Cancel export** before confirming. If the browser’s Save dialog is already open, cancel it there. Locking Keyvault leaves it open.
 
 If you chose **No passphrase**, read the warning and select **Confirm download** on a trusted device. Anyone who can open your profile can do this. The same rules apply to **Export unencrypted CSV → Download CSV**.
 
@@ -507,7 +507,7 @@ The old code stops working with the updated local data. Rotation cannot revoke p
 
 In **Settings → Browser protection**, choose **Change protection**, set a new interval under **Ask for passphrase** and enter your current passphrase. To replace the passphrase itself, [reset it with your recovery code](#restore-access). If this profile opens automatically, choose **Add passphrase**, select the interval, enter a passphrase twice and save the recovery code. To remove protection, select **No passphrase**, acknowledge the warning, enter the current passphrase and choose **Remove passphrase**. This cancels the local recovery code and leaves the profile able to open the vault automatically.
 
-For a newly added passphrase or changed interval, choose **Save protection** and check for **Browser protection updated.** Verify the interval under **Browser protection**. Choose **Cancel** before saving to keep the previous settings.
+Choose **Save protection** for a new passphrase or interval. Check for **Browser protection updated.** Starting another edit clears this notice. Verify the saved interval under **Browser protection**. Choose **Cancel** before saving to keep the previous settings.
 
 The default locks after five minutes of inactivity or when you close the panel. Time asleep counts. Unlock again if the deadline passed or the clock moved behind your last activity. Check the clock before using time-based codes. **Hourly**, **Daily**, **Weekly** and **Monthly (30 days)** count from your last unlock. A key stays on disk across restarts. Anyone using this profile can open the vault until it locks.
 
@@ -563,7 +563,7 @@ Choose this route for wallet-approved publication of encrypted records. You can 
 
 1. Under **Blockchain**, enter your public wallet address. Choose **Confirm**, verify it and select **Continue**. Never enter a seed phrase or private wallet key.
 2. Wait for Keyvault to check the networks. If any are unavailable, choose **Retry** before deciding the wallet is empty. If **Enable Chains** appears, select the networks you use and choose **Continue**.
-3. For an existing vault choose **Import vault backup** or **Import existing backup** and use the original key file. A replacement key cannot open old entries. For a new vault choose **Generate new vault key**, **Download vault backup** and **Done with setup**.
+3. For an existing vault choose **Import vault backup** or **Import existing backup** and use the original key file. **Back** returns focus to the import button. A replacement key cannot open old entries. For a new vault choose **Generate new vault key**, **Download vault backup** and **Done with setup**.
 4. Open **Settings → Wallet and storage → Enabled chains**. Turn on the network you want to use. **Vault → Refresh from chain** checks the enabled networks and reads from the one reporting the most entries. To check a particular network, leave only that one enabled. Check **All sites** for your latest logins. If the history fails to load, keep the original key and profile, verify the network and retry after the latest entries have finalized.
 
 Older encrypted bundles can still contain logins alongside keys, shares and contact records. Keyvault can read these bundles with your original key. Messaging controls are unavailable in this version.
