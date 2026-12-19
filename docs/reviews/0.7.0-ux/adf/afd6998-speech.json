@@ -1,0 +1,250 @@
+{
+  "package": "afd6998d65d8f74787585ea5fa2cfbe8238bd848",
+  "sha256": "514d5c06fd4c924e9bd43f98fb0d8a4f91ecde11178481644c3a172e90ece554",
+  "platform": "Linux, Orca 49.4, Speech Dispatcher and eSpeak NG",
+  "browsers": {
+    "Chrome": "159.0.8154.112",
+    "Brave": "159.1.101.66"
+  },
+  "unit": "Number of matching Orca SPEECH OUTPUT events in each action window, in execution order",
+  "scenarios": {
+    "Panel walkthrough": {
+      "setup": {
+        "phrase": "Passphrases do not match.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "save": {
+        "phrase": "Browser protection updated.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "denied": {
+        "phrase": "Allow computer lock detection or choose a different interval.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "malformed320": {
+        "phrase": "Check the quotation marks in the record starting on line 2.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "malformed240": {
+        "phrase": "Check the quotation marks in the record starting on line 2.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "preview": {
+        "phrase": "Preview logins",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota1": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota2": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota3": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "retry": {
+        "phrase": "Import complete",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "warn-CSV": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 0,
+        "Brave": 0
+      },
+      "confirm-CSV": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "wrong-CSV": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "Brave": 0
+      },
+      "warn-backup": {
+        "phrase": "Anyone with this key file and your encrypted records can read your vault.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "confirm-backup": {
+        "phrase": "Anyone with this key file and your encrypted records can read your vault.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "wrong-backup": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      }
+    },
+    "Export with display keyboard": {
+      "open1": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 0,
+        "Brave": 0
+      },
+      "confirmation1": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "rejection1": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "open2": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "confirmation2": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "rejection2": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "open3": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "confirmation3": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "rejection3": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      }
+    },
+    "Import with display keyboard confirmation": {
+      "quoted1": {
+        "phrase": "Check the quotation marks in the record starting on line 2.",
+        "Chrome": 2,
+        "Brave": 1
+      },
+      "quoted2": {
+        "phrase": "Check the quotation marks in the record starting on line 2.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quoted3": {
+        "phrase": "Check the quotation marks in the record starting on line 2.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota1": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota2": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota3": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota4": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 0,
+        "Brave": 1
+      },
+      "retry": {
+        "phrase": "Import complete",
+        "Chrome": 1,
+        "Brave": 1
+      }
+    },
+    "Native docked panel": {
+      "username": {
+        "phrase": "Username filled. Continue on the site, then choose Fill again for your password.",
+        "Chrome": 1,
+        "inputEventsPerBrowser": 1,
+        "submissionsPerBrowser": 0,
+        "Brave": 1
+      },
+      "repeat": {
+        "phrase": "Username filled. Continue on the site, then choose Fill again for your password.",
+        "Chrome": 1,
+        "inputEventsPerBrowser": 1,
+        "submissionsPerBrowser": 0,
+        "Brave": 1
+      },
+      "password": {
+        "phrase": "Login filled. Check the fields before signing in.",
+        "Chrome": 1,
+        "inputEventsPerBrowser": 1,
+        "submissionsPerBrowser": 0,
+        "Brave": 1
+      },
+      "combined": {
+        "phrase": "Login filled. Check the fields before signing in.",
+        "Chrome": 1,
+        "inputEventsPerBrowser": 2,
+        "submissionsPerBrowser": 0,
+        "Brave": 1
+      },
+      "ambiguous1": {
+        "phrase": "Could not identify a sign-in field. Check the site and copy manually if the form is embedded.",
+        "Chrome": 2,
+        "inputEventsPerBrowser": 0,
+        "submissionsPerBrowser": 0,
+        "Brave": 2
+      },
+      "ambiguous2": {
+        "phrase": "Could not identify a sign-in field. Check the site and copy manually if the form is embedded.",
+        "Chrome": 2,
+        "inputEventsPerBrowser": 0,
+        "submissionsPerBrowser": 0,
+        "Brave": 2
+      },
+      "recover": {
+        "phrase": "Username filled. Continue on the site, then choose Fill again for your password.",
+        "Chrome": 1,
+        "inputEventsPerBrowser": 1,
+        "submissionsPerBrowser": 0,
+        "Brave": 1
+      },
+      "one-time": {
+        "phrase": "Username filled. Use the same menu on the password step.",
+        "Chrome": 1,
+        "inputEventsPerBrowser": 1,
+        "submissionsPerBrowser": 0,
+        "Brave": 1
+      }
+    }
+  },
+  "preliminaryChrome": {
+    "scope": "Separate profile without a backup key, partially completed. Counts from the full speech log.",
+    "quotationErrors": 3,
+    "quotationAttempts": 2,
+    "quotaError": 0,
+    "quotaAttempts": 1,
+    "quotaInLiveRegionLog": true,
+    "importComplete": 1
+  }
+}
