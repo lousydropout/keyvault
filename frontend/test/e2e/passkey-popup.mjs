@@ -1,3 +1,4 @@
+import { checkDashboardLoad } from "./dashboard-load.mjs";
 // Test only synthetic accounts in a disposable profile. No live RP or user vault.
 import assert from "node:assert/strict";
 import { createPublicKey, createHash, verify } from "node:crypto";
@@ -93,6 +94,7 @@ try {
   await button(creation,"Unlock").click();
   await creation.getByRole("alert").waitFor();
   await unlock(creation);
+  await checkDashboardLoad(creation, false);
   await button(creation,"Save passkey").click();
   const created = await result();
   assert.equal(created.type,"public-key");

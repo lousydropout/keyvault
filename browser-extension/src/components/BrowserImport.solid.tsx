@@ -1,6 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
-import { render } from "@solidjs/web";
+import { mountSolid } from "./mountSolid";
 import { createActor } from "xstate";
 import { createActorSnapshot } from "./solidActor";
 import { browserImportMachine } from "@/machines/browserImport.machine";
@@ -320,8 +320,4 @@ function Wizard(props: ImportProps) {
   </main>;
 }
 
-export function mountBrowserImport(host: HTMLElement, initial: ImportProps) {
-  const [props, update] = createSignal(initial);
-  const dispose = render(() => <Wizard logins={props().logins} github={props().github} close={() => props().close()} />, host);
-  return { update, dispose };
-}
+export const mountBrowserImport = mountSolid<ImportProps>(props => <Wizard {...props()} />);

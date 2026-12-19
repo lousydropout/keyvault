@@ -3,6 +3,11 @@
   "compilerOptions": {
     "target": "ES2022",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "paths": {
+      "@/*": ["./src/*"],
+      "solid-js": ["./node_modules/solid-js"],
+      "@solidjs/web": ["./node_modules/@solidjs/web"]
+    },
     "typeRoots": ["../browser-extension/node_modules/@types", "./node_modules/@types", "../node_modules/@types"],
     "types": ["chrome", "node"]
   },

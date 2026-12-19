@@ -1,8 +1,11 @@
+import { flush } from "solid-js";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { alice, bob, button, change, click, origin, passkey, startVault } from "./panelFixture";
 import { local, storage } from "./vaultFixture";
-import { ManualPasskeys, PasskeyDialog, PasskeySettings } from "@/side_panel/passkeys";
+import { renderSolid } from "./solidFixture";
+import { PasskeyDialog } from "@/side_panel/PasskeyDialog.solid";
+import { ManualPasskeys, PasskeySettings } from "@/side_panel/passkeys";
 import { type PasskeyRequest } from "@/utils/passkeys";
 
 const get: PasskeyRequest = { kind: "get", origin, rpId: passkey.rpId, challenge: "A".repeat(43), ids: [] };
@@ -16,7 +19,7 @@ beforeEach(() => {
 });
 
 function prompt(request: PasskeyRequest) {
-  return render(<PasskeyDialog request={request} approve={approve} cancel={cancel} />);
+  return renderSolid(() => PasskeyDialog({ request, approve, cancel }));
 }
 
 it("only suggests same-origin logins for registration and preselects a matching name", async () => {
@@ -148,11 +151,12 @@ async function connectPanel(active = vi.fn().mockResolvedValue(origin)) {
   click("Use passkeys on this tab");
   expect(connect).toHaveBeenCalledWith(7, { name: "keyvault-passkeys", frameId: 0 });
   const message = addListener.mock.calls[0][0];
-  act(() => message({ type: "ready", origin: bob.url }));
+  const send = (payload: object) => act(() => { message(payload); flush(); });
+  send({ type: "ready", origin: bob.url });
   expect(screen.getByText("Connecting…")).toBeVisible();
-  act(() => message({ type: "ready", origin }));
+  send({ type: "ready", origin });
   expect(screen.getByText(/Ready\. Create/)).toBeVisible();
-  return { postMessage, disconnect, send: (payload: object) => act(() => message(payload)) };
+  return { postMessage, disconnect, send };
 }
 
 it("manual mode requires a click, validates the ready origin and disconnects on Stop", async () => {

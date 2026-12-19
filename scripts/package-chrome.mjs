@@ -20,7 +20,10 @@ for (const script of manifest.content_scripts) {
   assert.deepEqual(script.matches, ["https://*/*"]);
   assert(!script.all_frames);
 }
-const panel = readFileSync("dist/assets/side_panel.js", "utf8");
+// The unlocked dashboard and secondary screens load on demand. Check every
+// packaged module, including code unreachable from the locked panel.
+const panel = readdirSync("dist/assets").filter(name => name.endsWith(".js"))
+  .map(name => readFileSync("dist/assets/" + name, "utf8")).join("\n");
 assert(!/http:\/\/localhost:5173|http:\/\/127\.0\.0\.1:8787|Sign in with a GitHub device code/.test(panel));
 assert(panel.includes("https://github.com/lousydropout/keyvault/blob/main/PRIVACY.md"));
 assert(manifest.icons["128"]);

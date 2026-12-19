@@ -1,7 +1,7 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { local, permission, storage } from "./vaultFixture";
-import { VaultGate } from "@/side_panel/VaultGate";
+import { renderGate } from "./solidFixture";
 import { HEADER } from "@/utils/localVault";
 
 it("discards a screen lock permission grant that arrives after setup was interrupted", async () => {
@@ -9,7 +9,7 @@ it("discards a screen lock permission grant that arrives after setup was interru
   const request = vi.fn(() => new Promise<boolean>(resolve => { finish = resolve; }));
   vi.stubGlobal("chrome", { ...chrome, permissions: { contains: permission, request, remove: vi.fn() }, storage });
   vi.stubGlobal("BroadcastChannel", class { close() {} postMessage() {} });
-  render(<VaultGate><p>Open dashboard</p></VaultGate>);
+  renderGate("Open dashboard");
   await screen.findByRole("heading", { name: "Protect this browser" });
   fireEvent.change(screen.getByLabelText("Ask for passphrase"), { target: { value: "screen" } });
   for (const label of ["New passphrase", "Confirm passphrase"]) {

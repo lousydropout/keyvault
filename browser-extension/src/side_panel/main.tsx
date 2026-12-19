@@ -10,8 +10,6 @@ import { GitHubDashboard } from "../github/Dashboard";
 import { GITHUB_DASHBOARD } from "../constants/steps";
 import { AutomaticSync } from "../components/AutomaticSync";
 import { cacheField, type Connection } from "../sync/browserSync";
-import { PasskeyPopup } from "./PasskeyPopup";
-import { VaultGate } from "./VaultGate";
 import { Header, View } from "@/components/header";
 import {
   CREDS_BY_URL,
@@ -29,7 +27,6 @@ import { useBrowserStore, useBrowserStoreLocal, useStoreWriter, useStoreSelectio
 import { useCryptoKeyManager } from "@/hooks/useCryptoKey";
 import { useEnabledChains } from "@/hooks/useEnabledChains";
 import { useSourceChain } from "@/hooks/useSourceChain";
-import "@/index.css";
 import { PubkeyRequest } from "@/side_panel/PubkeyRequest";
 import { AddCred, EditCred } from "@/side_panel/loginForm";
 import { AutomaticPasskeys } from "./passkeys";
@@ -55,7 +52,6 @@ import { Encrypted } from "@/utils/encryption";
 import { getEntries } from "@/utils/getEntries";
 import { logger } from "@/utils/logger";
 import { useEffect, useState } from "react";
-import ReactDOM from "react-dom";
 import { Hex } from "viem";
 import { hardhat } from "viem/chains";
 
@@ -292,6 +288,3 @@ const WalletRoot = ({ onGitHub, onCloud, onRestore }: { onCloud: () => void; onG
     </>
   );
 };
-
-ReactDOM.render(location.hash === "#passkey-approval" ? <PasskeyPopup /> : <VaultGate><Root /></VaultGate>,
-  document.getElementById("root"));

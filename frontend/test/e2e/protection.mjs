@@ -1,3 +1,4 @@
+import { checkDashboardLoad } from "./dashboard-load.mjs";
 import { expandLogin } from "./login-card.mjs";
 // Test the production Chrome extension in a temporary browser profile.
 // No network, user vault, real password or real screen-lock action is used.
@@ -186,6 +187,7 @@ try {
   ]) }));
   await panel.goto(address);
   assert.equal(await frequency().inputValue(), "idle");
+  await checkDashboardLoad(panel, false);
   await snapshot("protect");
   await click("No passphrase");
   await snapshot("device");
@@ -195,6 +197,7 @@ try {
   await click("Continue without passphrase");
   await expandLogin(panel);
   await text("alex@studio.example");
+  await checkDashboardLoad(panel, true);
   assert.equal(await btn("Lock vault").count(), 0);
   assert.equal((await header()).version, 2);
   assert.equal((await header()).password, undefined);

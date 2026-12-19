@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { button, change, click, startVault } from "./panelFixture";
+import { button, click, startVault } from "./panelFixture";
 import { local, storage } from "./vaultFixture";
+import "./solidFixture";
 import { Notes } from "@/side_panel/notes";
 import { closeVault } from "@/utils/localVault";
 import { readPending } from "@/utils/loginIndex";
@@ -12,6 +13,10 @@ import { protectedStore } from "@/sync/browserJournal";
 
 const note: CloudItem = { id: 1, version: 1, type: 4, timestamp: 1, isDeleted: false,
   title: "Backups", body: "secret location" };
+
+function change(label: string, value: string) {
+  fireEvent.input(screen.getByLabelText(label), { target: { value } });
+}
 
 async function edit() {
   await startVault([note]);

@@ -16,3 +16,16 @@ export function createActorSnapshot<T extends AnyActorRef>(actor: T) {
   });
   return snapshot;
 }
+
+// Check the live snapshot before side effects. Signals may still reflect the
+// previous render when several events arrive in one browser task.
+export function createWorkflow<T extends AnyActorRef>(actor: T) {
+  const state = createActorSnapshot(actor);
+  function transition(event: import("xstate").EventFrom<T>) {
+    const snapshot = actor.getSnapshot();
+    if (snapshot.status !== "active" || !snapshot.can(event)) return false;
+    actor.send(event);
+    return true;
+  }
+  return { state, transition };
+}

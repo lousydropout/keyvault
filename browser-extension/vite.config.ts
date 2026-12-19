@@ -200,6 +200,8 @@ export default defineConfig(({ mode }) => ({
           return `assets/[name].js`;
         },
         manualChunks(id) {
+          // Shared ESM interop must not pull React into the locked panel or popup.
+          if (id.includes("commonjsHelpers.js")) return "interop";
           if (id.includes("/node_modules/@msgpack/msgpack/")) return "msgpack";
           if (/\/node_modules\/tldts(-core)?\//.test(id)) return "domains";
           if (id.includes("/node_modules/qr/")) return "qr";

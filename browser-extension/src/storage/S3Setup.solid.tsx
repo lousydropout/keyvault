@@ -1,7 +1,7 @@
 /** @jsxImportSource @solidjs/web */
 import { createSignal, onSettled, Show } from "solid-js";
 import browser from "webextension-polyfill";
-import { render } from "@solidjs/web";
+import { mountSolid } from "../components/mountSolid";
 import { createActor } from "xstate";
 import { awsUrl, newSetup, type S3Offer } from "../../../shared/s3Setup";
 import { hostName } from "../../../shared/browserTransfer";
@@ -244,8 +244,4 @@ function S3Setup(props: () => S3SetupProps) {
   </section>;
 }
 
-export function mountS3Setup(host: HTMLElement, initial: S3SetupProps) {
-  const [props, update] = createSignal(initial);
-  const dispose = render(() => S3Setup(props), host);
-  return { update, dispose };
-}
+export const mountS3Setup = mountSolid<S3SetupProps>(S3Setup);

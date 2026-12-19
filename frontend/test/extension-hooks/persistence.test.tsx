@@ -1,5 +1,5 @@
 import { indexLogin } from "@/utils/loginIndex";
-import { VaultGate } from "../../../browser-extension/src/side_panel/VaultGate";
+import { renderGate } from "./solidFixture";
 import { closeVault, logoutVault, saveVaultData, unlockVault, protect, reveal, newRecoveryCode, HEADER } from "../../../browser-extension/src/utils/localVault";
 import { webcrypto } from "node:crypto";
 import { act, fireEvent, render, renderHook, waitFor } from "@testing-library/react";
@@ -370,7 +370,7 @@ describe("log out", () => {
 
 describe("vault screen", () => {
   it("reveals each field separately and hides secrets again when the panel loses focus", async () => {
-    const view = render(createElement(VaultGate, { children: "Private dashboard" }));
+    const view = renderGate("Private dashboard");
     const password = await view.findByLabelText("New passphrase");
     const confirmation = view.getByLabelText("Confirm passphrase");
     fireEvent.change(password, { target: { value: passphrase } });
@@ -389,7 +389,7 @@ describe("vault screen", () => {
   });
 
   it("gates the panel during setup, lock and subsequent unlock", async () => {
-    const view = render(createElement(VaultGate, { children: "Private dashboard" }));
+    const view = renderGate("Private dashboard");
     expect(view.queryByText("Private dashboard")).toBeNull();
     const password = await view.findByLabelText(/New passphrase/);
     fireEvent.change(password, { target: { value: passphrase } });

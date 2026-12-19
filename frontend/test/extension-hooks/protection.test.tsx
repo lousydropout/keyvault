@@ -1,13 +1,22 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { local, permission } from "./vaultFixture";
-import { ProtectionChoice, ProtectionSettings, releaseLockAccess, requestLockAccess } from "@/components/Protection";
+import { renderSolid } from "./solidFixture";
+import { createSignal, flush } from "solid-js";
+import { ProtectionSettings } from "@/components/Protection";
+import { ProtectionChoice, type ChoiceProps, releaseLockAccess, requestLockAccess } from "@/components/Protection.solid";
 import { HEADER, newRecoveryCode, unlockVault, vaultFrequency } from "@/utils/localVault";
 import { intervals } from "@/utils/unlockPolicy";
 
 const button = (name: string) => screen.getByRole("button", { name });
 const change = (name: string, value: string) => fireEvent.change(screen.getByLabelText(name), { target: { value } });
 const password = "test vault passphrase";
+function renderChoice(initial: ChoiceProps["value"], change: ChoiceProps["change"]) {
+  const [value, update] = createSignal(initial);
+  renderSolid(() => ProtectionChoice({ get value() { return value(); }, change, disabled: false }));
+  return (next: ChoiceProps["value"]) => { update(next); flush(); };
+}
+
 function permissions() {
   const request = vi.fn(async () => false);
   const remove = vi.fn(async () => true);
@@ -19,19 +28,19 @@ function permissions() {
 
 it("offers every supported interval in Chrome and explains persistence before opting in", () => {
   const onChange = vi.fn();
-  const view = render(<ProtectionChoice value="idle" change={onChange} disabled={false} />);
+  const view = renderChoice("idle", onChange);
   expect(screen.getByLabelText("Ask for passphrase")).toHaveValue("idle");
   expect(screen.getAllByRole("option").map(option => option.textContent)).toEqual(Object.values(intervals));
   change("Ask for passphrase", "month");
   expect(onChange).toHaveBeenCalledWith("month");
-  view.rerender(<ProtectionChoice value="month" change={onChange} disabled={false} />);
+  view("month");
   expect(screen.getByText(/saves a key on disk/)).toBeInTheDocument();
-  view.rerender(<ProtectionChoice value="screen" change={onChange} disabled={false} />);
+  view("screen");
   expect(screen.getByText(/idle permission/)).toBeInTheDocument();
 });
 
 it("requires explicit acknowledgment for automatically opening a vault", () => {
-  render(<ProtectionChoice value="device" change={vi.fn()} disabled={false} />);
+  renderChoice("device", vi.fn());
   expect(screen.getByText(/Anyone using this browser profile/)).toBeInTheDocument();
   expect(screen.queryByRole("combobox")).toBeNull();
   const check = screen.getByRole("checkbox");
@@ -110,11 +119,30 @@ it("validates matching passphrases and lets a device-only profile add protection
 
 it("returns to idle locking after leaving automatic access and preserves an active choice", () => {
   const change = vi.fn();
-  const view = render(<ProtectionChoice value="device" change={change} disabled={false} />);
+  const view = renderChoice("device", change);
   fireEvent.click(button("Passphrase"));
   expect(change).toHaveBeenCalledWith("idle");
-  view.rerender(<ProtectionChoice value="week" change={change} disabled={false} />);
+  view("week");
   fireEvent.click(button("Passphrase"));
   expect(change).toHaveBeenCalledTimes(1);
   expect(screen.getByLabelText("Ask for passphrase")).toHaveValue("week");
+});
+
+it("ignores a lock permission grant after leaving the protection form", async () => {
+  const { request, remove } = permissions();
+  let grant!: () => void;
+  request.mockImplementationOnce(() => new Promise<boolean>(resolve => { grant = () => resolve(true); }));
+  await unlockVault("create", password, newRecoveryCode(), "browser");
+  const previous = structuredClone(local);
+  const view = render(<ProtectionSettings />);
+  fireEvent.click(button("Change protection"));
+  change("Ask for passphrase", "screen");
+  change("Current passphrase", password);
+  fireEvent.click(button("Save protection"));
+  expect(request).toHaveBeenCalledOnce();
+  view.unmount();
+  grant();
+  await waitFor(() => expect(remove).toHaveBeenCalledWith({ permissions: ["idle"] }));
+  expect(vaultFrequency()).toBe("browser");
+  expect(local).toEqual(previous);
 });

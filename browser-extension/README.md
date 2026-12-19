@@ -127,11 +127,14 @@ Keep passphrases, recovery codes, private keys, storage tokens, and imported pas
 
 ### Solid 2 migration
 
-The [Chrome and Brave password import wizard](src/components/BrowserImport.solid.tsx) and [S3 owner setup](src/storage/S3Setup.solid.tsx) use Solid 2. Both load on demand. The rest of the panel still uses React. Both renderers use XState 5.
+The [panel entry point](src/side_panel/index.solid.tsx) runs in Solid 2. The [vault gate](src/side_panel/VaultGate.solid.tsx) handles setup, unlock, recovery, lock and logout. The [passkey popup](src/side_panel/PasskeyPopup.solid.tsx) uses the same gate and approval dialog as the panel. It never loads the dashboard.
+
+Once the vault opens, the panel loads the [React dashboard](src/side_panel/dashboard.ts) for that session. Locking or changing protection disposes that root and its subscriptions. The credential list and login editor, most settings, storage dashboards and messaging still use React. Solid handles passkey requests, browser protection, sensitive exports, authenticator transfers and QR scanning, secure notes, browser password import and S3 setup. Both renderers use XState 5.
 
 - Use `.solid.tsx` and `/** @jsxImportSource @solidjs/web */` for Solid views. Vite and Vitest use the same [compiler configuration](solid-plugin.ts). Other TSX files continue to use React.
-- Keep machines independent of the view. [createActorSnapshot](src/components/solidActor.ts) subscribes to an XState actor when the Solid component mounts, then unsubscribes and stops it on disposal. Check the actor directly before starting a write because signal updates can arrive after the event handler returns.
-- The [React wrapper](src/components/BrowserImport.tsx) forwards new vault data without restarting the wizard. Verify that updates preserve choices, closing cancels pending reads, and locking clears the preview. Run `bun run test:extension-hooks` and `bun run test:browser-import` from the repository root.
+- Keep machines independent of the view. [createActorSnapshot](src/components/solidActor.ts) starts an actor on mount and stops it on disposal. Use `createWorkflow` to check the live actor before starting a write. Keep secrets and browser handles outside actor state.
+- Use [mountSolid](src/components/mountSolid.ts) and [SolidScreen](src/components/SolidScreen.tsx) for a Solid view inside React. A prop update preserves the form and actor. Change the host key when the tab or origin changes so an old request cannot carry over.
+- Run `bun run test:extension-hooks` and `bun run test:browser-extension` from the repository root. After a production Chrome build, run `node frontend/test/e2e/protection.mjs` and `node frontend/test/e2e/passkey-popup.mjs` to check when Chromium loads the dashboard.
 
 ## Credential storage
 

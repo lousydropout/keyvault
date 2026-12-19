@@ -1,31 +1,14 @@
 import { useEffect, useState } from "react";
-import browser from "webextension-polyfill";
-import { CREDS_BY_URL, PENDING_CREDS } from "../constants/hookVariables";
-import { buildIndex, matchingNotes, type LoginSummary } from "../utils/loginIndex";
-import { sessionId } from "../utils/localVault";
+import { matchingNotes, type LoginSummary } from "../utils/loginIndex";
+import { watchLoginIndex } from "../utils/watchLoginIndex";
 
 export function useLoginIndex() {
   const [logins, setLogins] = useState<LoginSummary[]>();
   const [error, setError] = useState(false);
-  useEffect(() => {
-    const session = sessionId();
-    let revision = 0;
-    function refresh() {
-      const next = ++revision;
-      const current = () => session === sessionId() && next === revision;
-      void buildIndex(current).then(rows => {
-        if (current()) { setLogins(rows); setError(false); }
-      }).catch(() => {
-        if (current()) { setLogins(undefined); setError(true); }
-      });
-    }
-    function changed(changes: Record<string, unknown>, area: string) {
-      if (area === "local" && (CREDS_BY_URL in changes || PENDING_CREDS in changes)) refresh();
-    }
-    browser.storage.onChanged.addListener(changed);
-    refresh();
-    return () => { revision++; browser.storage.onChanged.removeListener(changed); };
-  }, []);
+  useEffect(() => watchLoginIndex(rows => {
+    setLogins(rows);
+    setError(!rows);
+  }), []);
   return { logins, error };
 }
 
