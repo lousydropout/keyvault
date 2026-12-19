@@ -688,7 +688,7 @@ The UX session reported successful Orca announcements for keyboard Fill on ec530
 
 **Protection, Fill and upgrade passed.** With the same extraction and isolated profiles, run the following scripts with Node under `frontend/test/e2e` in each browser.
 
-- `protection.mjs` passed all 26 groups per browser. Starting another edit cleared the preceding success before the simulated permission denial. Removing idle permission locked both panels. On restart Chrome required a new idle grant, while Brave and Chromium retained the grant. All three lost screen access as expected.
+- `protection.mjs` passed all 26 groups per browser. Closing the panel while a protection save was queued preserved the previous policy and header. Starting another edit cleared the preceding success before the simulated permission denial. Removing idle permission locked both panels. On restart Chrome required a new idle grant, while Brave and Chromium retained the grant. All three lost screen access as expected.
 - `login-fill.mjs` passed 14 groups per browser. Revoking access prevented Fill both before and after reload. Adding and removing a linked site preserved the original website.
 - `installation.mjs` and `unpacked-upgrade.mjs` passed in all three browsers. An encrypted pending login survived the same-path upgrade from 0.5.0, cancellation followed by export recovered the original key, and a different path isolated storage. The Store-managed update remains a post-publication check.
 
