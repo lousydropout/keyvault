@@ -1,24 +1,26 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { local, storage } from "./vaultFixture";
 import { indexLogin } from "@/utils/loginIndex";
-import { AuthenticatorCode, useOtpEditor } from "@/side_panel/otp";
+import { renderSolid, changeField as change } from "./solidFixture";
+import { AuthenticatorCode } from "@/side_panel/otp.solid";
+import { Editor } from "./otpFixture.solid";
+import { createSignal, flush } from "solid-js";
 import { basePasswordCred, type PasswordAdditionCred } from "@/utils/credentials";
 import { closeVault, reveal, unlockVault } from "@/utils/localVault";
-import { parseOtp, type Otp } from "@/utils/otp";
+import { parseOtp } from "@/utils/otp";
 
 const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 const login = { ...basePasswordCred, id: 1, timestamp: 1, username: "demo", otp: parseOtp(secret, "hotp") };
 const button = (name: string) => screen.getByRole("button", { name });
-const change = (name: string, value: string) => fireEvent.change(screen.getByLabelText(name), { target: { value } });
-
-function Editor({ original }: { original?: Otp }) {
-  const { field, valid, value } = useOtpEditor(original);
-  return <>{field}<button disabled={!valid}>{value ? "Save code" : "Save without code"}</button></>;
+function showCode(initial: Awaited<ReturnType<typeof indexLogin>>) {
+  const [cred, setCred] = createSignal(initial);
+  const view = renderSolid(() => AuthenticatorCode({ get cred() { return cred(); } }));
+  return { ...view, update(next: typeof initial) { setCred(next); flush(); } };
 }
 
 it("keeps a saved setup key out of the form and supports removal and undo", () => {
-  const view = render(<Editor original={login.otp} />);
+  const view = renderSolid(() => Editor(login.otp));
   expect(view.container.innerHTML).not.toContain(secret);
   expect(screen.getByLabelText("Authenticator")).toHaveValue("");
   fireEvent.click(button("Remove"));
@@ -30,7 +32,7 @@ it("keeps a saved setup key out of the form and supports removal and undo", () =
 });
 
 it("rejects invalid replacement keys without exposing them and restores the original on clear", () => {
-  render(<Editor original={login.otp} />);
+  renderSolid(() => Editor(login.otp));
   change("Authenticator", "invalid!");
   expect(screen.getByRole("alert")).not.toHaveTextContent("invalid!");
   expect(button("Save code")).toBeDisabled();
@@ -40,7 +42,7 @@ it("rejects invalid replacement keys without exposing them and restores the orig
 });
 
 it("validates HOTP counters and switches to the URI settings for pasted links", () => {
-  render(<Editor />);
+  renderSolid(() => Editor());
   change("Authenticator", secret);
   change("Code type", "hotp");
   change("Next counter", "-1");
@@ -58,7 +60,7 @@ it("copies the current TOTP at the step boundary even before the next display ti
   const writeText = vi.fn().mockResolvedValue(undefined);
   Object.assign(navigator, { clipboard: { writeText } });
   await unlockVault("create", "", "", "device");
-  render(<AuthenticatorCode cred={await indexLogin({ ...login, otp: parseOtp(secret) })} />);
+  showCode(await indexLogin({ ...login, otp: parseOtp(secret) }));
   expect(await screen.findByText("755224")).toBeVisible();
   expect(screen.getByText("TOTP · 1s")).toBeVisible();
   now.mockReturnValue(30_000);
@@ -74,7 +76,7 @@ it("does not show an HOTP if reserving its next counter fails", async () => {
   local.pendingCreds = JSON.stringify([login]);
   await unlockVault("create", "", "", "device");
   vi.spyOn(storage.local, "set").mockRejectedValueOnce(new Error("quota"));
-  render(<AuthenticatorCode cred={await indexLogin(login)} />);
+  showCode(await indexLogin(login));
   fireEvent.click(button("Generate code"));
   expect(await screen.findByRole("alert")).toHaveTextContent("Could not advance");
   expect(screen.queryByLabelText("Copy one-time code")).toBeNull();
@@ -86,7 +88,7 @@ it("shows an issued HOTP only for its saved revision and never advances on copy"
   await unlockVault("create", "", "", "device");
   const writeText = vi.fn().mockRejectedValueOnce(new Error("clipboard denied")).mockResolvedValue(undefined);
   Object.assign(navigator, { clipboard: { writeText } });
-  const view = render(<AuthenticatorCode cred={await indexLogin(login)} />);
+  const view = showCode(await indexLogin(login));
   fireEvent.click(button("Generate code"));
   expect(button("Saving…")).toBeDisabled();
   await screen.findByRole("button", { name: "Generate code" });
@@ -95,7 +97,7 @@ it("shows an issued HOTP only for its saved revision and never advances on copy"
   expect(rows).toHaveLength(2);
   expect(rows[1].otp).toMatchObject({ counter: "1" });
   expect(screen.queryByLabelText("Copy one-time code")).toBeNull();
-  view.rerender(<AuthenticatorCode cred={await indexLogin(rows[1])} />);
+  view.update(await indexLogin(rows[1]));
   expect(screen.getByText("755224")).toBeVisible();
   fireEvent.click(button("Copy one-time code"));
   await screen.findByText("Copy failed");
@@ -103,14 +105,14 @@ it("shows an issued HOTP only for its saved revision and never advances on copy"
   await screen.findByText("Copied");
   expect(writeText).toHaveBeenLastCalledWith("755224");
   expect(local.pendingCreds).toEqual(saved);
-  view.rerender(<AuthenticatorCode cred={await indexLogin({ ...rows[1], timestamp: rows[1].timestamp + 1 })} />);
+  view.update(await indexLogin({ ...rows[1], timestamp: rows[1].timestamp + 1 }));
   expect(screen.queryByLabelText("Copy one-time code")).toBeNull();
 });
 
 it("removes the previous TOTP when generation fails and retries at the next interval", async () => {
   const now = vi.spyOn(Date, "now").mockReturnValue(29_999);
   await unlockVault("create", "", "", "device");
-  render(<AuthenticatorCode cred={await indexLogin({ ...login, otp: parseOtp(secret) })} />);
+  showCode(await indexLogin({ ...login, otp: parseOtp(secret) }));
   expect(await screen.findByText("755224")).toBeVisible();
   vi.spyOn(crypto.subtle, "sign").mockRejectedValueOnce(new Error("unavailable"));
   now.mockReturnValue(30_000);
@@ -128,7 +130,7 @@ it.each(["lock", "unmount"])("cancels a delayed code copy after %s", async actio
   const writeText = vi.fn();
   Object.assign(navigator, { clipboard: { writeText } });
   await unlockVault("create", "", "", "device");
-  const view = render(<AuthenticatorCode cred={await indexLogin({ ...login, otp: parseOtp(secret) })} />);
+  const view = showCode(await indexLogin({ ...login, otp: parseOtp(secret) }));
   const copy = await screen.findByRole("button", { name: "Copy one-time code" });
   let signal!: () => void;
   let finish!: (signature: ArrayBuffer) => void;

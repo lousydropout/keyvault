@@ -6,6 +6,7 @@
     "paths": {
       "@/*": ["./src/*"],
       "solid-js": ["./node_modules/solid-js"],
+      "@solidjs/web/jsx-runtime": ["./node_modules/@solidjs/web/types/jsx.d.ts"],
       "@solidjs/web": ["./node_modules/@solidjs/web"]
     },
     "typeRoots": ["../browser-extension/node_modules/@types", "./node_modules/@types", "../node_modules/@types"],

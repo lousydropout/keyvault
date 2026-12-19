@@ -1,5 +1,4 @@
 /** @jsxImportSource @solidjs/web */
-import { mountSolid } from "./mountSolid";
 import { createSignal, onCleanup } from "solid-js";
 import { createActor } from "xstate";
 import { createWorkflow } from "./solidActor";
@@ -125,5 +124,3 @@ export function QrScanner(props: Props) {
     {error() && <p role="alert">{error()}</p>}
   </div>;
 }
-
-export const mountQrScanner = mountSolid<Props>(props => <QrScanner {...props()} />);

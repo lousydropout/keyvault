@@ -3,7 +3,7 @@ import { useWorkflow } from "../hooks/useWorkflow";
 import { primaryMachine, syncScheduleMachine } from "../machines/primary.machine";
 import { replicate } from "../storage/replicate";
 import { siteIcons } from "../utils/cloudItems";
-import { SiteIcons, useIconAccess } from "../side_panel/siteIcons";
+import { SiteIcons, useIconAccess } from "@/hooks/useSiteIcons";
 import { Notes } from "../side_panel/notes";
 import { PageMessages } from "../side_panel/pageMessages";
 import { SettingsGroup } from "../components/SettingsGroup";

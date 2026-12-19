@@ -1,9 +1,9 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { button, click, startVault } from "./panelFixture";
-import "./solidFixture";
+import { renderSolid } from "./solidFixture";
 import { SensitiveExport } from "@/components/SensitiveExport";
-import { QrScanner } from "@/components/QrScanner";
+import { QrScanner } from "@/components/QrScanner.solid";
 
 it.each(["cancel", "unmount"])("discards a prepared download after %s", async action => {
   await startVault();
@@ -45,7 +45,7 @@ it.each(["cancel", "unmount"])("stops a camera stream granted after %s", async a
   const original = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
   Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
   try {
-    const view = render(<QrScanner onRead={onRead} />);
+    const view = renderSolid(() => QrScanner({ onRead }));
     click("Camera");
     expect(getUserMedia).toHaveBeenCalledOnce();
     if (action === "cancel") click("Cancel scan");

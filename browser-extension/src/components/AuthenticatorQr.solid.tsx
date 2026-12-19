@@ -1,5 +1,4 @@
 /** @jsxImportSource @solidjs/web */
-import { mountSolid } from "./mountSolid";
 import { createSignal, createEffect, Show } from "solid-js";
 import encode from "qr";
 import { openOtp, type LoginSummary } from "@/utils/loginIndex";
@@ -60,5 +59,3 @@ export function AuthenticatorQr(props: Props) {
     </div>
   </Show>;
 }
-
-export const mountAuthenticatorQr = mountSolid<Props>(props => <AuthenticatorQr {...props()} />);

@@ -15,7 +15,23 @@ export function Button(props: ButtonProps) {
     onClick={event => props.onClick?.(event)}>{props.children}</button>;
 }
 
+export const inputClass = "flex h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
+
 const paths = {
+  down: "M6 9l6 6 6-6",
+  left: "M15 6l-6 6 6 6",
+  close: "M6 6l12 12M6 18 18 6",
+  refresh: "M21 3v6h-6M3 21v-6h6M21 9a9 9 0 0 0-17-1M3 15a9 9 0 0 0 17 1",
+  pick: "M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v6m0 10v6M1 12h6m10 0h6",
+  scan: "M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M4 12h16",
+  sliders: "M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7ZM13 15h4v4h-4Z",
+  search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6",
+  user: "M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 8 0 0 1 16 0",
+  timer: "M20 14a8 8 0 1 1-16 0 8 8 0 1 1 16 0M10 2h4M12 14l3-3",
+  edit: "M3 21l1-5L17 3l4 4L8 20ZM14 6l4 4",
+  trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
+  more: "M5 12h.1M12 12h.1M19 12h.1",
+  link: "M10 14l4-4M8 11l-3 3a4 4 0 0 0 6 6l3-3M16 13l3-3a4 4 0 0 0-6-6l-3 3",
   monitor: "M2 4h20v13H2ZM12 17v4M7 21h10",
   camera: "M2 7h5l2-3h6l2 3h5v13H2ZM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
   image: "M3 3h18v18H3ZM3 18l6-6 4 4 3-3 5 5M8 7h.1",
@@ -37,8 +53,8 @@ const paths = {
   download: "M12 3v13m-5-5 5 5 5-5M3 16v5h18v-5",
   qr: "M3 3h7v7H3ZM14 3h7v7h-7ZM3 14h7v7H3ZM14 14h3v3h4m-7 4h2m5 0h.1m0-7h.1",
 };
-export function Icon(props: { name: keyof typeof paths; size?: number; class?: string }) {
-  return <svg aria-hidden="true" width={props.size ?? 16} height={props.size ?? 16}
+export function Icon(props: { name: keyof typeof paths; size?: number; class?: string; "aria-label"?: string }) {
+  return <svg aria-hidden={props["aria-label"] ? undefined : "true"} aria-label={props["aria-label"]} width={props.size ?? 16} height={props.size ?? 16}
     class={props.class} viewBox="0 0 24 24" stroke="currentColor" fill="none"
     stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d={paths[props.name]}/></svg>;
 }
@@ -66,23 +82,32 @@ export function createVisibility(label: string, disabled: () => boolean) {
 }
 
 export function SecretInput(props: {
-  id: string; label: string; name: string; required?: boolean; disabled?: boolean; class?: string;
+  id: string; label: string; name?: string; required?: boolean; disabled?: boolean; class?: string;
+  externalLabel?: boolean; value?: string; maxlength?: number; children?: JSX.Element;
+  onInput?: JSX.EventHandler<HTMLInputElement, InputEvent>;
   autoFocus?: boolean; minLength?: number; placeholder?: string; autoComplete?: "new-password" | "current-password";
 }) {
   const { visible, toggle } = createVisibility(props.label, () => !!props.disabled);
+  // Unlock forms keep their passphrases in the DOM. Only synchronize values
+  // supplied by an editor, so changing type never clears an uncontrolled field.
+  let input!: HTMLInputElement;
+  createEffect(() => props.value, value => {
+    if (value !== undefined && input.value !== value) input.value = value;
+  });
   return <div class="field">
-    <label for={props.id}>{props.label}</label>
+    {!props.externalLabel && <label for={props.id}>{props.label}</label>}
     <div class="relative">
-      <input autofocus={props.autoFocus} id={props.id} name={props.name} required={props.required} disabled={props.disabled}
+      <input ref={node => { input = node; }} onInput={props.onInput} maxlength={props.maxlength}
+        autofocus={props.autoFocus} id={props.id} name={props.name} required={props.required} disabled={props.disabled}
         placeholder={props.placeholder} minlength={props.minLength} autocomplete={props.autoComplete ?? "off"}
         autocapitalize="none" spellcheck={false} type={visible() ? "text" : "password"}
-        class={cn("flex h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 pr-11 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50", props.class)} />
-      <div class="absolute flex right-1 top-1">{toggle}</div>
+        class={cn(inputClass, props.children ? "pr-[76px]" : "pr-11", props.class)} />
+      <div class="absolute flex right-1 top-1">{toggle}{props.children}</div>
     </div>
   </div>;
 }
 
-export function CopyButton(props: { value: string; label: string }) {
+export function CopyButton(props: { value: string | (() => Promise<string>); label: string }) {
   const [message, setMessage] = createSignal("");
   createEffect(message, text => {
     if (!text) return;
@@ -90,8 +115,15 @@ export function CopyButton(props: { value: string; label: string }) {
     return () => clearTimeout(timer);
   });
   return <button type="button" class="icon-button relative" aria-label={props.label} title={props.label}
-    disabled={!props.value} onClick={async () => {
-      try { await navigator.clipboard.writeText(props.value); setMessage("Copied"); }
+    disabled={!props.value} onClick={async event => {
+      const button = event.currentTarget;
+      const source = props.value;
+      try {
+        const text = typeof source === "string" ? source : await source();
+        if (!button.isConnected) return;
+        await navigator.clipboard.writeText(text);
+        setMessage("Copied");
+      }
       catch { setMessage("Copy failed"); }
     }}>
     <Icon name={message() === "Copied" ? "check" : message() ? "error" : "copy"}/>

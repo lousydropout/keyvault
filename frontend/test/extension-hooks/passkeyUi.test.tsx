@@ -5,7 +5,8 @@ import { alice, bob, button, change, click, origin, passkey, startVault } from "
 import { local, storage } from "./vaultFixture";
 import { renderSolid } from "./solidFixture";
 import { PasskeyDialog } from "@/side_panel/PasskeyDialog.solid";
-import { ManualPasskeys, PasskeySettings } from "@/side_panel/passkeys";
+import { PasskeyControl } from "@/side_panel/PasskeyControl.solid";
+import { PasskeySettings } from "@/side_panel/passkeys";
 import { type PasskeyRequest } from "@/utils/passkeys";
 
 const get: PasskeyRequest = { kind: "get", origin, rpId: passkey.rpId, challenge: "A".repeat(43), ids: [] };
@@ -145,7 +146,7 @@ async function connectPanel(active = vi.fn().mockResolvedValue(origin)) {
   const postMessage = vi.fn();
   const connect = vi.fn(() => ({ postMessage, onMessage: { addListener }, onDisconnect: { addListener: vi.fn() }, disconnect }));
   vi.stubGlobal("chrome", { ...chrome, tabs: { connect, query: async () => [{ id: 7 }], sendMessage: active } });
-  render(<ManualPasskeys tabId={7} origin={origin} />);
+  renderSolid(() => PasskeyControl({ tabId: 7, origin, automatic: false }));
   await screen.findByText("Use passkeys on this tab");
   expect(connect).not.toHaveBeenCalled();
   click("Use passkeys on this tab");

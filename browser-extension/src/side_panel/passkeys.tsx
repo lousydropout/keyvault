@@ -1,3 +1,4 @@
+import { modes, usePasskeyMode, type Mode } from "@/hooks/usePasskeyMode";
 import { mountPasskeyControl } from "./PasskeyControl.solid";
 import { SettingsGroup } from "@/components/SettingsGroup";
 import { Fingerprint } from "lucide-react";
@@ -7,20 +8,6 @@ import { useBrowserStoreLocal } from "@/hooks/useBrowserStore";
 import { useCurrentTab } from "@/hooks/useCurrentTab";
 
 type Props = { tabId: number; origin: string };
-
-const modes = {
-  automatic: "When the panel is open and unlocked, requests from the active HTTPS tab appear here.",
-  manual: "Choose Vault → This site → Use passkeys on this tab before starting a request. Switching tabs or leaving This site disconnects it.",
-  disabled: "Your browser handles passkeys. Saved passkeys stay in your vault.",
-};
-type Mode = keyof typeof modes;
-
-function usePasskeyMode() {
-  const [mode, save, loaded, error] = useBrowserStoreLocal<Mode>("passkeyMode", "automatic");
-  // Don't attach while loading or if the profile contains an unknown setting.
-  const valid = Object.hasOwn(modes, mode);
-  return { mode: loaded && valid ? mode : undefined, save, error: error || !valid };
-}
 
 export function PasskeySettings() {
   const { mode, save, error } = usePasskeyMode();
@@ -65,11 +52,6 @@ function ActiveTabPasskeys() {
   const [tab, origin] = useCurrentTab();
   return origin && tab?.id !== undefined
     ? <PasskeyControl key={tab.id + origin} tabId={tab.id} origin={origin} automatic /> : null;
-}
-
-export function ManualPasskeys(props: Props) {
-  const { mode } = usePasskeyMode();
-  return mode === "manual" ? <PasskeyControl {...props} automatic={false} /> : null;
 }
 
 function PasskeyControl(props: Props & { automatic: boolean }) {

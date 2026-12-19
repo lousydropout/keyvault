@@ -1,12 +1,14 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { alice, bob, button, change, click, origin, passkey, startVault } from "./panelFixture";
+import { alice, bob, button, click, origin, passkey, startVault } from "./panelFixture";
 import { local, session, storage } from "./vaultFixture";
+import { changeField as change } from "./solidFixture";
 import { Credentials } from "@/side_panel/credentials";
 import { useCurrentTab } from "@/hooks/useCurrentTab";
 import { getNumEntries } from "@/utils/getNumEntries";
 import { CRED_TO_BE_EDITED, NUM_ENTRIES, PUBKEY, VIEW } from "@/constants/hookVariables";
-import { type PasswordAdditionCred } from "@/utils/credentials";
+import { withCurrentLogins } from "@/utils/loginStore";
+import { updatePasswordCred, type PasswordAdditionCred } from "@/utils/credentials";
 
 vi.mock("@/side_panel/pageMessages", () => ({ Detection: () => null }));
 vi.mock("@/hooks/useCurrentTab", () => ({ useCurrentTab: vi.fn() }));
@@ -270,4 +272,67 @@ it("keeps a disconnected HTTPS tab visible in All sites and blocks passkey linki
   expect(button("Refresh page")).toBeEnabled();
   expect(screen.queryByText("Add this site")).toBeNull();
   expect(screen.queryByText("Fill username")).toBeNull();
+});
+
+it("keeps the expanded group but cancels deletion when another panel updates the login", async () => {
+  await mount();
+  click("example.test");
+  click("Delete login");
+  expect(button("Confirm delete")).toBeEnabled();
+  await act(async () => {
+    await withCurrentLogins((_, append) => append(updatePasswordCred(alice, { username: "changed" }), alice));
+  });
+  await screen.findByText("changed");
+  expect(button("example.test")).toHaveAttribute("aria-expanded", "true");
+  expect(screen.queryByText("Confirm delete")).toBeNull();
+});
+
+it("stops a pending username fill when another panel changes the account", async () => {
+  await mount();
+  let finish!: (fields: string) => void;
+  sendMessage.mockImplementation(async (_, { action }) => {
+    if (action === "readOrigin") return origin;
+    if (action === "checkLoginFields") return new Promise(resolve => { finish = resolve; });
+    throw Error("Unexpected message");
+  });
+  click("Fill");
+  await waitFor(() => expect(finish).toBeDefined());
+  await act(async () => {
+    await withCurrentLogins((_, append) => append(updatePasswordCred(alice, { username: "changed" }), alice));
+  });
+  await screen.findByText("changed");
+  finish("username");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Could not fill");
+  expect(fills()).toHaveLength(0);
+});
+
+it("navigates the site action menu by keyboard and returns focus to its trigger", async () => {
+  await mount([bob]);
+  click("All sites (1)");
+  const trigger = button("Login actions");
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  const items = screen.getAllByRole("menuitem");
+  expect(items[0]).toHaveFocus();
+  fireEvent.keyDown(items[0], { key: "ArrowDown" });
+  expect(items[1]).toHaveFocus();
+  fireEvent.keyDown(items[1], { key: "Escape" });
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(trigger).toHaveFocus();
+});
+
+it("disconnects manual passkeys when leaving This site", async () => {
+  local.passkeyMode = JSON.stringify("manual");
+  const disconnect = vi.fn();
+  const connect = vi.fn(() => ({ disconnect, postMessage: vi.fn(),
+    onMessage: { addListener: vi.fn() }, onDisconnect: { addListener: vi.fn() } }));
+  vi.stubGlobal("chrome", { ...chrome, tabs: { query, sendMessage, connect } });
+  await mount();
+  await screen.findByText("Use passkeys on this tab");
+  click("Use passkeys on this tab");
+  expect(connect).toHaveBeenCalledTimes(1);
+  click("All sites (1)");
+  expect(disconnect).toHaveBeenCalledTimes(1);
+  click("This site (1)");
+  expect(button("Use passkeys on this tab")).toBeEnabled();
+  expect(connect).toHaveBeenCalledTimes(1);
 });

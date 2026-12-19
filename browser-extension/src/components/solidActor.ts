@@ -1,3 +1,5 @@
+import { createActor } from "xstate";
+import { operationMachine } from "../machines/operation.machine";
 import { createSignal, onSettled } from "solid-js";
 import type { AnyActorRef, SnapshotFrom } from "xstate";
 
@@ -28,4 +30,15 @@ export function createWorkflow<T extends AnyActorRef>(actor: T) {
     return true;
   }
   return { state, transition };
+}
+
+export function createOperation() {
+  const { state, transition } = createWorkflow(createActor(operationMachine));
+  return {
+    busy: () => state().matches("working"),
+    failed: () => state().matches("failed"),
+    begin: () => transition({ type: "BEGIN" }),
+    done: () => transition({ type: "DONE" }),
+    fail: () => transition({ type: "FAILED" }),
+  };
 }

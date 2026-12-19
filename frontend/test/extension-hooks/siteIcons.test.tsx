@@ -1,9 +1,10 @@
-import { fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { webcrypto } from "node:crypto";
-import { SiteIcons, SiteIconSettings, useLoginIcon } from "@/side_panel/siteIcons";
+import { SiteIconSettings } from "@/side_panel/siteIcons";
 import { iconId } from "@/utils/cloudItems";
-import type { ReactNode } from "react";
+import { renderSolid } from "./solidFixture";
+import { createLoginIcon } from "@/side_panel/loginIcon.solid";
 
 vi.mock("webextension-polyfill", () => ({ default: {} }));
 vi.mock("@/hooks/useBrowserStore", async () => {
@@ -28,14 +29,9 @@ function browserAccess() {
 afterEach(() => vi.unstubAllGlobals());
 
 const site = "https://example.test";
-function EditIcon({ active = site, url = site }: { active?: string; url?: string }) {
-  return useLoginIcon(url, false, active).editor;
-}
-
 function editIcon(active = site, url = site) {
-  return render(<SiteIcons.Provider value={{ icons: new Map(), auto: false, removed: new Set() }}>
-    <EditIcon active={active} url={url} />
-  </SiteIcons.Provider>);
+  const options = { icons: new Map(), auto: false, removed: new Set<number>() };
+  return renderSolid(() => createLoginIcon(() => url, false, () => active, () => options).editor());
 }
 
 it("offers a manual cache action without expanding Site icon or requesting permission on open", async () => {
@@ -74,9 +70,12 @@ it.each(["https://aws.amazon.com", "https://evilaws.amazon.com", "https://aws.am
 
 function editor(creating: boolean, active = site, removed = new Set<number>()) {
   const value = { icons: new Map(), auto: true, removed };
-  return renderHook(() => useLoginIcon(site, creating, active), {
-    wrapper: ({ children }: { children: ReactNode }) => <SiteIcons.Provider value={value}>{children}</SiteIcons.Provider>,
+  let icon!: ReturnType<typeof createLoginIcon>;
+  renderSolid(() => {
+    icon = createLoginIcon(() => site, creating, () => active, () => value);
+    return icon.editor();
   });
+  return icon;
 }
 
 it("starts with saved icons only and handles denied access without changing modes", async () => {
@@ -114,7 +113,7 @@ it("stops collection when icons are hidden and keeps it off after showing them a
 it.each([[false, site], [true, "https://sub.example.test"], [true, ""]] as const)(
   "skips automatic capture when creating=%s on %s", async (creating, active) => {
     const { contains, fetch } = browserAccess();
-    expect(await editor(creating, active).result.current.prepare()).toBeUndefined();
+    expect(await editor(creating, active).prepare()).toBeUndefined();
     expect(contains).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -122,15 +121,15 @@ it.each([[false, site], [true, "https://sub.example.test"], [true, ""]] as const
 it("keeps a removed icon absent when creating another login for the same site", async () => {
   const { fetch } = browserAccess();
   const removed = new Set([await iconId("host:example.test")]);
-  expect(await editor(true, site, removed).result.current.prepare()).toBeUndefined();
+  expect(await editor(true, site, removed).prepare()).toBeUndefined();
   expect(fetch).not.toHaveBeenCalled();
 });
 
 it("only looks up cached icons on submission and tolerates a failed cache", async () => {
   const { request, fetch } = browserAccess();
-  const { result } = editor(true);
+  const result = editor(true);
   expect(fetch).not.toHaveBeenCalled();
-  expect(await result.current.prepare()).toBeUndefined();
+  expect(await result.prepare()).toBeUndefined();
   expect(request).not.toHaveBeenCalled();
   expect(fetch).toHaveBeenCalledTimes(2);
   expect(fetch).toHaveBeenCalledWith(expect.objectContaining({

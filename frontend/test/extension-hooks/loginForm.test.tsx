@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { alice, bob, button, change, click, origin, passkey, startVault } from "./panelFixture";
+import { alice, bob, button, click, origin, passkey, startVault } from "./panelFixture";
 import { local, session, storage } from "./vaultFixture";
+import { changeField as change } from "./solidFixture";
 import { AddCred, EditCred } from "@/side_panel/loginForm";
 import { useCurrentTab } from "@/hooks/useCurrentTab";
 import { CRED_TO_BE_EDITED, VIEW } from "@/constants/hookVariables";
@@ -43,7 +44,7 @@ it("honors length and selected character sets and disables invalid generator con
   await startVault();
   render(<AddCred />);
   click(/Generator options/);
-  fireEvent.change(screen.getByRole("slider"), { target: { value: "24" } });
+  fireEvent.input(screen.getByRole("slider"), { target: { value: "24" } });
   change("Allowed symbols", "");
   expect(button("Generate")).toBeDisabled();
   for (const name of ["Lowercase", "Uppercase", "Symbols"]) fireEvent.click(screen.getByLabelText(name));
@@ -230,4 +231,50 @@ it("explains why an unrelated site cannot be added for a passkey", async () => {
   await edit({ ...bob, password: "", passkeys: [{ ...passkey, rpId: "work.test" }] });
   expect(screen.queryByText("Add this site")).toBeNull();
   expect(screen.getByText(/outside the passkey’s domain/)).toBeVisible();
+});
+
+it("keeps a draft tied to its original revision if the edit session changes", async () => {
+  const newer = { ...alice, timestamp: 2, username: "other-panel" };
+  await edit(alice, newer);
+  change("Username", "draft");
+  await act(async () => {
+    await storage.session.set({ [CRED_TO_BE_EDITED]: await protect(CRED_TO_BE_EDITED, JSON.stringify(newer)) });
+  });
+  expect(screen.getByLabelText("Username")).toHaveValue("draft");
+  click("Update credential");
+  expect(await screen.findByRole("alert")).toHaveTextContent(/newer changes/);
+  expect(await readPending()).toEqual([newer]);
+});
+
+it("does not expose a second masked value after removing a revealed field", async () => {
+  await edit({ ...alice, formFields: [
+    { role: "hidden", label: "First", value: "first-value", target: {}, fill: false },
+    { role: "hidden", label: "Second", value: "second-value", target: {}, fill: false },
+  ] });
+  click(/Additional fields/);
+  fireEvent.click(screen.getAllByRole("button", { name: "Show field value" })[0]);
+  expect(screen.getAllByLabelText("Field value")[0]).toHaveAttribute("type", "text");
+  click("Remove First");
+  expect(screen.getByLabelText("Field value")).toHaveAttribute("type", "password");
+  expect(screen.getByLabelText("Field value")).toHaveValue("second-value");
+});
+
+it("preserves a field preview across dashboard updates but drops it on tab changes", async () => {
+  await startVault();
+  vi.stubGlobal("chrome", { ...chrome, tabs: {
+    query: async () => [{ id: 7, url: origin }],
+    sendMessage: async (_: number, { action }: { action: string }) =>
+      action === "readOrigin" ? origin : [{ role: "text", label: "Tenant", target: { id: "tenant" } }],
+  } });
+  const view = render(<AddCred />);
+  change("Username", "draft");
+  click("Additional fields");
+  click("Detect fields on this page");
+  await screen.findByText("Choose additional fields");
+  view.rerender(<AddCred />);
+  expect(screen.getByText("Choose additional fields")).toBeVisible();
+  vi.mocked(useCurrentTab).mockReturnValue([{ id: 8, origin }, origin]);
+  view.rerender(<AddCred />);
+  expect(screen.queryByText("Choose additional fields")).toBeNull();
+  expect(screen.getByLabelText("Username")).toHaveValue("draft");
 });

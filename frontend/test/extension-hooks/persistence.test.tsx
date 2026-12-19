@@ -1,5 +1,5 @@
 import { indexLogin } from "@/utils/loginIndex";
-import { renderGate } from "./solidFixture";
+import { renderGate, renderSolid } from "./solidFixture";
 import { closeVault, logoutVault, saveVaultData, unlockVault, protect, reveal, newRecoveryCode, HEADER } from "../../../browser-extension/src/utils/localVault";
 import { webcrypto } from "node:crypto";
 import { act, fireEvent, render, renderHook, waitFor } from "@testing-library/react";
@@ -9,7 +9,7 @@ import { useBrowserStoreLocal } from "../../../browser-extension/src/hooks/useBr
 import { useCryptoKeyManager } from "../../../browser-extension/src/hooks/useCryptoKey";
 import { Sync } from "../../../browser-extension/src/side_panel/sync";
 import { ENCRYPTEDS, PENDING_CREDS } from "../../../browser-extension/src/constants/hookVariables";
-import { CredentialGroup } from "../../../browser-extension/src/side_panel/credentialCard";
+import { CredentialGroup } from "../../../browser-extension/src/side_panel/credentialCard.solid";
 import { withCurrentLogins } from "../../../browser-extension/src/utils/loginStore";
 import { advanceHotp, parseOtp } from "../../../browser-extension/src/utils/otp";
 import { updatePasswordCred, PasswordAdditionCred } from "../../../browser-extension/src/utils/credentials";
@@ -234,7 +234,10 @@ describe("mounted extension persistence", () => {
     };
     storage.values[PENDING_CREDS] = JSON.stringify([edit]);
     await migrate();
-    const { getByRole } = render(createElement(CredentialGroup, { site: "example.com", accounts: [await indexLogin(edit)], tab: undefined, autoOpen: false }));
+    const accounts = [await indexLogin(edit)];
+    const { getByRole } = renderSolid(() => CredentialGroup({
+      site: "example.com", accounts, tab: undefined, autoOpen: false, edit: vi.fn(),
+    }));
     fireEvent.click(getByRole("button", { name: "example.com" }));
     const button = getByRole("button", { name: "Delete login" });
     await waitFor(() => expect(button).not.toBeDisabled());

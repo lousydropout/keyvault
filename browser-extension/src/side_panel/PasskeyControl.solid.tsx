@@ -15,7 +15,7 @@ type Prompt = { id: string; request: PasskeyRequest };
 type ControlProps = { tabId: number; origin: string; automatic: boolean };
 
 // Each tab, origin or mode change creates a new keyed host and a fresh port.
-function PasskeyControl({ tabId, origin, automatic }: ControlProps) {
+export function PasskeyControl({ tabId, origin, automatic }: ControlProps) {
   const actor = createActor(passkeyPanelMachine, { input: { automatic } });
   const state = createActorSnapshot(actor);
   const send = actor.send.bind(actor);
