@@ -555,4 +555,8 @@ In an isolated archive combining main at `8ea4163` with the test changes from `1
 
 ### Replacement f09d390
 
-See the [clean ZIP and initial checks](2026-12-19-candidate.md#replacement-build-f09d390). The first local test runner exited with signal 15 during the three authenticator runs. No exit statuses were captured for those suites. Keep the 12 completed checks and rerun all 15 outstanding checks, including authenticators. The [security workflow](https://github.com/lousydropout/keyvault/actions/runs/50549562444) passed. The [provider report](0.7.0-storage-final.md) separates simulated authorization and recovery from the six live configurations still awaiting direct evidence.
+See the [clean ZIP and initial checks](2026-12-19-candidate.md#replacement-build-f09d390). The first local test runner exited with signal 15 during the three authenticator runs. No exit statuses were captured for those suites. Nine initial checks ran assertions. Three invocations of the cloud items helper exited without exercising the tests. Rerun those with `github-vault.mjs --cloud-items` and repeat all 15 interrupted or outstanding checks. The [security workflow](https://github.com/lousydropout/keyvault/actions/runs/50549562444) passed. The [provider report](0.7.0-storage-final.md) separates simulated authorization and recovery from the six live configurations still awaiting direct evidence.
+
+Both Chromium provider rehearsals passed on the extracted replacement with simulated GitHub and S3, using the commands in the provider report. The [UX report](0.7.0-ux-final.md) records the four scoped fixes, native zoom reruns and remaining limitations. Full journey coverage stays open.
+
+The public GitHub raw files pinned to `e0fdb58` matched the local README, privacy policy, browser guide, release notes and PDF byte for byte. The first raw main check returned different bytes for all except README. Recheck the branch URLs after cache refresh.
