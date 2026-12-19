@@ -706,3 +706,11 @@ The UX session reported successful Orca announcements for keyboard Fill on ec530
 **Wallet functional checks passed, accessibility partially verified.** On the afd6998 extraction, build the same commit's frontend with `bun run vite build`, point KEYVAULT_UX_SITE to its output and follow the [simulated wallet procedure](0.7.0-wallet-ux-final.md#reproduce-locally) with axe enabled. Chrome and Brave each completed `node frontend/test/e2e/wallet-ux.mjs` with passing functional assertions. This brings the packaged total to 47 passing functional runs, separate from the six provider matrices.
 
 In each browser axe flagged seven targets at the initial scroll positions across delete review (3), pinned endpoint (1), repository save (1) and destinations (2). All seven rescans were clean with the respective target centered. Import and invalid JSON contrast remained incomplete after centering. The wallet site also had incomplete contrast and aria-hidden-focus checks. These results do not establish accessibility conformance.
+
+### CSV speech replacement 7551aeb
+
+**Local builds passed.** Two independent Linux extractions of `git archive 7551aeb` with fresh `bun install --frozen-lockfile` and `bun run package:chrome` in browser-extension produced byte-identical ZIPs, including a second build with `TZ=Pacific/Auckland`. SHA-256 was `1fd926c5df70fdc1e6e98892b7703068f28c030ebd8222b340655ca57eb704f7`. All 23 files matched the extraction. The manifest and icons were unchanged from afd6998. The scoped UX branch at 619d575 lacked the integrated Manage backup line-height fix. Use 7551aeb for the packaged speech check.
+
+**Automated CSV regression passed.** With KEYVAULT_DIST pointing to that extraction, run `node frontend/test/e2e/browser-import.mjs` with the [same isolated setup](#replacement-zip-afd6998). Chrome, Brave and Chromium each passed all nine groups, including retry focus, interrupted downloads, stale imports and quota failure. This does not establish what Orca spoke.
+
+**Packaged speech partially failed.** In the Chrome walkthrough after import, one wrong CSV passphrase correctly cleared and focused the field but Orca spoke “leaving form” without the correction. Keep this sequence open for repeat testing. Initial CSV warning, backup export, malformed input, quota, setup and protection feedback were heard in that walkthrough.
