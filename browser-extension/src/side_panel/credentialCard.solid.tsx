@@ -266,7 +266,7 @@ function CredentialCard(props: { cred: LoginSummary; group: GroupProps; account?
             !!props.cred.passkeys?.length && "saved passkeys",
           ].filter(Boolean).join(" and ")} for this login. Make sure you have another way to sign in.
         </p>}
-        <div class="flex justify-end gap-2">
+        <div class="flex justify-end gap-2 max-[280px]:flex-col">
           <Button ref={node => { cancelButton = node; }} aria-describedby={warning()} variant="ghost" size="sm" disabled={deleting()} onClick={cancelDelete}>Cancel</Button>
           <Button aria-describedby={warning()} variant="destructive" size="sm" disabled={deleting()} onClick={remove}>Confirm delete</Button>
         </div>

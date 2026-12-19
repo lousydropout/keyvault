@@ -1,3 +1,4 @@
+import { checkDeleteReview } from "./accessibility.mjs";
 import { expandLogin } from "./login-card.mjs";
 // Smoke-test a Chrome upgrade in a temporary profile with synthetic data.
 // Use PANEL_SCREENSHOTS to save optional previews. All remote services are mocked.
@@ -132,6 +133,7 @@ try {
   assert.notEqual(await caret(panel.getByLabel("Search credentials")), hiddenCaret);
   await button("Copy username").waitFor();
   await button("Copy password").waitFor();
+  await checkDeleteReview(panel, "Delete login");
   await button("Delete login").click();
   await toggle.press("Space");
   assert.equal(await panel.getByText(name).count(), 0);

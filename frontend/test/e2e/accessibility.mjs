@@ -42,3 +42,22 @@ export async function checkReviewAction(panel, label) {
       action.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
   }), label + " must stay readable and reachable at " + panel.viewportSize().width + " CSS px");
 }
+
+export async function checkDeleteReview(panel, label) {
+  const previous = panel.viewportSize();
+  const trigger = panel.getByRole("button", { name: label, exact: true });
+  const cancel = panel.getByRole("button", { name: "Cancel", exact: true });
+  for (const width of [240, 320]) {
+    await panel.setViewportSize({ width, height: 410 });
+    await trigger.press("Enter");
+    await cancel.waitFor();
+    assert(await cancel.evaluate(el => document.activeElement === el), "Focus Cancel before deletion");
+    await checkReviewAction(panel, "Cancel");
+    await checkReviewAction(panel, "Confirm delete");
+    if (width === 240) await panel.keyboard.press("Escape");
+    else await cancel.press("Enter");
+    assert(await trigger.evaluate(el => document.activeElement === el), "Restore focus after cancelling " + label);
+    assert.equal(await cancel.count(), 0);
+  }
+  await panel.setViewportSize(previous);
+}
