@@ -74,6 +74,19 @@ async function rejectUnlock(suffix) {
   assert.equal(await panel.getByText("alex@studio.example").count(), 0);
   assert.equal(await btn("Lock vault").count(), 0);
 }
+// Hold the storage lock until the fixture page closes.
+async function holdVaultLock(page) {
+  await page.evaluate(() => new Promise(acquired => {
+    navigator.locks.request("keyvault:local-vault", () => {
+      acquired();
+      return new Promise(() => {});
+    });
+  }));
+}
+async function waitForQueuedWriter(page) {
+  await page.waitForFunction(async () =>
+    (await navigator.locks.query()).pending.some(item => item.name === "keyvault:local-vault"));
+}
 async function update(value) {
   await click("Change protection");
   await frequency().selectOption(value);
@@ -300,14 +313,9 @@ try {
   await click("Change protection");
   await frequency().selectOption("week");
   await enter();
-  await panel.evaluate(() => new Promise(ready => {
-    navigator.locks.request("keyvault:local-vault", () => {
-      ready();
-      return new Promise(() => {});
-    });
-  }));
+  await holdVaultLock(panel);
   await click("Save protection");
-  await panel.waitForFunction(async () => (await navigator.locks.query()).pending.some(item => item.name === "keyvault:local-vault"));
+  await waitForQueuedWriter(panel);
   await panel.close();
   panel = await context.newPage();
   await panel.goto(address);
@@ -374,19 +382,32 @@ try {
   await expandLogin(panel);
   console.log("PASS A10 locking during edit discarded the draft and kept the saved login");
   await checkCredentialBoundary();
-  await panel.evaluate(() => {
-    const now = Date.now();
-    Date.now = () => now + 3_600_001;
-    window.dispatchEvent(new Event("focus"));
-  });
+  // Interrupt expiry cleanup with a reload. The new document must enforce
+  // the hourly deadline even if the old document never finished cleanup.
+  const blocker = await context.newPage();
+  await blocker.goto(new URL("/manifest.json", address).href);
+  await holdVaultLock(blocker);
+  // A document-local Date.now override disappears on reload. Keep the
+  // post-wake time in effect for every document in this browser context.
+  const wakeTime = await panel.evaluate(() => Date.now() + 3_600_001);
+  await panel.clock.setFixedTime(new Date(wakeTime));
+  await panel.evaluate(() => window.dispatchEvent(new Event("focus")));
   await text("Unlock Keyvault");
+  await waitForQueuedWriter(blocker);
   await panel.reload();
+  await blocker.close();
+  assert.equal(await panel.evaluate(() => Date.now()), wakeTime);
   await text("Unlock Keyvault");
   for (const suffix of ["-one", "-two"]) {
     await rejectUnlock(suffix);
     await panel.reload();
     await text("Unlock Keyvault");
   }
+  // Return to the real clock before creating another timed grant.
+  await context.close();
+  await start();
+  await panel.goto(address);
+  await text("Unlock Keyvault");
   await unlock();
   console.log("PASS A05 repeated failed unlocks after simulated wake stay locked across reloads");
   // Restart with the same profile and advance only the test document's clock.
@@ -428,12 +449,7 @@ try {
   await another.getByRole("button", { name: "Lock vault" }).waitFor();
   // Hold the storage lock so the locking panel is destroyed before its
   // IndexedDB cleanup can run. A reload must still require authentication.
-  await another.evaluate(() => new Promise(acquired => {
-    navigator.locks.request("keyvault:local-vault", () => {
-      acquired();
-      return new Promise(() => {});
-    });
-  }));
+  await holdVaultLock(another);
   await click("Lock vault");
   await another.getByText("Unlock Keyvault").waitFor();
   await panel.reload();
