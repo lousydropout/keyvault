@@ -28,6 +28,10 @@ Use a new, empty profile for each row. Complete local protection first. Keep com
 | C05, C15 | In another empty profile try a key from an unrelated synthetic vault, then a receipt from a different destination. | No import or remote change. The correct pair still works. |
 | D13, E01–E12, H02–H04 | Search for each restored login. Check any seeded notes, mapped fields, icons, contact trust and authenticator settings. Test a passkey only on its original test site. | No unrelated account appears or signs. Compare TOTP with synchronized clocks. Test HOTP sequentially to avoid advancing two copies together. |
 
+## E06 · Switch computers after sync
+
+After the read-only restore checks, use a disposable HOTP entry with no real service attached. On A, check **Next counter** in Edit, cancel, generate once and wait for **Verified on GitHub**. Close A. On B, choose **Sync now** and confirm that **Next counter** advanced by one before generating again. Sync and close B. Reopen A, sync and confirm the total increase is two. Record only the counters and revisions. Stop if either computer shows a conflict or stale counter.
+
 ## Browser and clipboard checks
 
 - **E10 · Brave fallback.** In a spare profile use an HTTPS test site you control. Start a sign-in for a fictional account that has a Keyvault passkey. Choose **Use browser instead**. Verify Brave takes over and Keyvault closes its approval prompt. Cancel the native request. Record whether the site stays signed out.

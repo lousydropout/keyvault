@@ -1110,7 +1110,10 @@ async function runVaultScenario() {
   await a.panel.locator("#URL").fill("https://demo.test");
   await a.panel.locator("#username").fill("demo-login");
   await a.panel.locator("#password-input").fill("synthetic-password");
-  await a.panel.getByLabel("Authenticator", { exact: true }).fill(otp);
+  const hotpRace = process.argv.includes("--hotp-race");
+  await a.panel.getByLabel("Authenticator", { exact: true }).fill(
+    hotpRace ? "otpauth://hotp/demo?secret=" + otp + "&counter=0" : otp,
+  );
   await a.click("Add credential");
   await waitForWrites(2);
   await a.click("Sync");
@@ -1129,6 +1132,46 @@ async function runVaultScenario() {
     assert(![...writes, ...[...parts.values()].map(part => Buffer.from(part.content, "base64").toString())].join("").includes(secret));
   assert.deepEqual([...parts.keys()], [dir + "/1.enc"]);
   console.log("PASS created a private repository, signed and uploaded a login and OTP without a wallet");
+  if (hotpRace) {
+    const b = await restore(backup);
+    offline = true;
+    // Two isolated local stores can issue the same code before either syncs.
+    await a.click("Vault");
+    await Promise.all([a, b].map(async p => {
+      await expandLogin(p.panel, "demo.test");
+      await p.click("Generate code");
+      await p.visible("755224");
+    }));
+    const keepRemote = process.argv.includes("--keep-remote");
+    const advanced = keepRemote ? a : b;
+    await advanced.click("Next code");
+    await advanced.visible("287082");
+    for (const p of [a, b]) {
+      await p.click("Sync");
+      await p.visible("Sync paused");
+    }
+    assert.equal(writes.length, 2);
+    offline = false;
+    await b.click("Sync now");
+    await b.visible("Verified on GitHub");
+    await a.click("Sync now");
+    await a.visible("Needs review");
+    assert.equal(writes.length, 3);
+    await a.click(keepRemote ? "Keep GitHub version" : "Keep this device");
+    await a.panel.getByText(/highest known next counter \(2\)/).waitFor();
+    await a.click("Resolve and sync");
+    await a.visible("Verified on GitHub");
+    const fresh = await restore(backup);
+    await expandLogin(fresh.panel, "demo.test");
+    await fresh.click("Generate code");
+    await fresh.visible("359152");
+    await fresh.click("Sync");
+    await fresh.visible("Verified on GitHub");
+    assert.deepEqual(errors, []);
+    console.log("PASS E06 offline duplicate reproduced, preserved highest counter after restore despite choosing older",
+      keepRemote ? "GitHub version" : "local version");
+    return;
+  }
   if (process.argv.includes("--import-during-sync")) {
     await a.click("Vault");
     await expandLogin(a.panel, "demo.test");

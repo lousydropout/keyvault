@@ -216,3 +216,11 @@ Both [Google Chrome at 360 × 711](2026-12-19-recovery/docked-chrome.png) and [B
 Ran `node frontend/test/e2e/hotp-panels.mjs` against extracted 9d12419 in Chromium and Brave. Both passed the initial corrected run and three repeats each. Two extension pages generated a synthetic code from the same starting counter. The test paused each calculation before persistence, let one panel finish, then resumed the stale request. Only the first panel displayed the code. The other reported that it could not advance the counter. After closing both panels and unlocking again, the next code matched counter one.
 
 This exercises shared local storage. Two disconnected devices can independently use the same counter. Keep the separate device check open and sync before switching devices.
+
+## E06 · Independent offline profiles
+
+On Linux with extracted 9d12419, run `node frontend/test/e2e/github-vault.mjs --hotp-race --keep-local` and repeat with `--keep-remote` instead. Both variants passed in Chromium and Brave against simulated GitHub storage.
+
+Both offline profiles displayed the same first code. One advanced again. After reconnecting, the first writer synced and the second stopped for review without writing. In each run we deliberately chose the lower counter, once locally and once remotely. The warning identified two as the highest known next counter. A fresh restore generated the code for counter two in all four runs.
+
+Conflict resolution preserves the highest verified counter for the same factor. It cannot prevent two offline profiles from issuing the same code. The [guide](../guide/keyvault-user-guide.md) explains this limitation. The [physical handoff](../releases/chrome-0.7.0-hands-on.md) remains open.

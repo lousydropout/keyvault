@@ -116,6 +116,8 @@ jobs:
         if: matrix.suite == 'chromium'
         run: |
           node frontend/test/e2e/github-vault.mjs --independent
+          node frontend/test/e2e/github-vault.mjs --hotp-race --keep-local
+          node frontend/test/e2e/github-vault.mjs --hotp-race --keep-remote
           node frontend/test/e2e/github-vault.mjs --note-edit
           node frontend/test/e2e/github-vault.mjs --import-during-sync
           for order in --delete-first --edit-first; do
