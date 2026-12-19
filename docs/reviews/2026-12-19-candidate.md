@@ -6,7 +6,9 @@
 
 The replacement includes HOTP target spacing, an intact Deny label and stacked login and note deletion actions below 280 CSS pixels. On Linux, a clean Git archive with a fresh frozen Bun install produced ZIP SHA-256 `deeb171fca6a7263621cf162220939bb2a7cae943acf7edd78b318218245d0d5`. The extracted directory matched the build output except for the intentionally excluded favicon.ico and vite.svg. The manifest and packaged icons matched f9aafa5 byte for byte. Hosted comparison and signing are pending.
 
-On the extracted ZIP, installation, panel and HOTP multi-panel tests passed in Chrome, Brave and Chromium. These nine checks used isolated profiles and synthetic data.
+A second clean archive of f09d390 with a fresh frozen install and `TZ=Pacific/Auckland bun run package:chrome` in browser-extension produced the same ZIP byte for byte. All 23 extracted files matched the first build.
+
+The [replacement runs](2026-12-19-release-followup.md#replacement-f09d390) passed 27 browser checks, six additional OTP interruption and unpacked upgrade checks, and six simulated storage matrix runs. The [accessibility report](2026-12-19-release-followup.md#replacement-accessibility-scans-in-chrome-and-brave) records 212 automated scans. These checks used isolated profiles and synthetic data.
 
 ## Integrated build f9aafa5
 
