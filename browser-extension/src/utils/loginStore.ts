@@ -13,7 +13,7 @@ import {
 // deletion or sync can arrive while the user is reviewing a passkey or OTP.
 export function withCurrentLogins<T>(action: (
   logins: PasswordAdditionCred[], append: (next: PasswordCred, base?: PasswordAdditionCred, icon?: IconChange) => void
-) => T) {
+) => T, current?: () => boolean) {
   const queue = protectedStore<Cred[]>(PENDING_CREDS, []);
   return navigator.locks.request("keyvault:storage:local:" + CREDS_BY_URL, async () => {
     const stored = await browser.storage.local.get([CREDS_BY_URL]);
@@ -33,6 +33,6 @@ export function withCurrentLogins<T>(action: (
           applyIconChange(pending, icon);
         }
       });
-    });
+    }, current);
   });
 }

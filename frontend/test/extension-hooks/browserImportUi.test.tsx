@@ -15,7 +15,7 @@ function upload(text: string) {
 }
 
 it("preserves the selected update across sync changes and back navigation", async () => {
-  const props = { logins: [alice], close: vi.fn() };
+  const props = { readLogins: async () => [alice], close: vi.fn() };
   const view = render(<StrictMode><BrowserImport {...props} /></StrictMode>);
   upload("url,username,password\nhttps://example.test,alice,new-value");
   const action = await screen.findByLabelText("Action for line 2");
@@ -37,7 +37,7 @@ it("preserves the selected update across sync changes and back navigation", asyn
 });
 
 it("filters and deselects only matching rows across pages", async () => {
-  render(<BrowserImport logins={[]} close={vi.fn()} />);
+  render(<BrowserImport readLogins={async () => []} close={vi.fn()} />);
   const rows = Array.from({ length: 12 }, (_, i) => "https://test.example,user" + i + ",fake");
   upload(["url,username,password", ...rows].join("\n"));
   await screen.findByText("1 / 2");
@@ -54,16 +54,15 @@ it("filters and deselects only matching rows across pages", async () => {
 });
 
 it("stops before comparing logins when a pending file read finishes after unmount", async () => {
-  const logins = [alice];
-  const read = vi.spyOn(logins, Symbol.iterator);
-  const view = render(<BrowserImport logins={logins} close={vi.fn()} />);
+  const read = vi.fn(async () => [alice]);
+  const view = render(<BrowserImport readLogins={read} close={vi.fn()} />);
   let finish!: (data: ArrayBuffer) => void;
   const pending = new Promise<ArrayBuffer>(resolve => { finish = resolve; });
   const file = { size: 90, arrayBuffer: () => pending };
   fireEvent.change(screen.getByLabelText("Browser password CSV"), { target: { files: [file] } });
   await screen.findByText("Reading…");
   view.unmount();
-  read.mockClear();
+  expect(read).not.toHaveBeenCalled();
   const csv = new TextEncoder().encode("url,username,password\nhttps://example.test,alice,late");
   finish(csv.buffer);
   await new Promise(resolve => setTimeout(resolve, 0));

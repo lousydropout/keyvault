@@ -1,5 +1,5 @@
 import { clearRememberedKeys, remember, forget, recall } from "./rememberedKey";
-import { duration, intervals, sessionField, validGrant, type Frequency } from "./unlockPolicy";
+import { duration, idleTimeout, intervals, sessionField, validGrant, type Frequency } from "./unlockPolicy";
 import { advanceSession, sessionId } from "./vaultSession";
 export { sessionId };
 import browser from "webextension-polyfill";
@@ -35,9 +35,27 @@ const policy = (header: Header): Frequency => header.frequency ?? "idle";
 // an expired session cannot authorize a renewal interrupted between writes.
 const timedAccess = (header: Header, start: number) => identity(header) + "/" + start;
 export const vaultFrequency = () => active ? policy(active.header) : "idle";
-export const sessionExpired = () => !!active && !!duration(policy(active.header)) &&
-  !validGrant(policy(active.header), active.start);
-export const remainingTime = () => active ? active.start + duration(policy(active.header)) - Date.now() : 0;
+// Idle time belongs to this open panel only. A suspended document may receive
+// input or finish a pending operation before its timeout callback can run.
+function activate(key: CryptoKey, header: Header, start: number) {
+  active = { key, header, start: policy(header) === "idle" ? Date.now() : start };
+  advanceSession();
+}
+export function remainingTime() {
+  if (!active) return 0;
+  const frequency = policy(active.header);
+  return active.start + (frequency === "idle" ? idleTimeout : duration(frequency)) - Date.now();
+}
+export function sessionExpired(now = Date.now()) {
+  if (!active) return false;
+  const frequency = policy(active.header);
+  if (frequency === "idle") return now < active.start || now - active.start >= idleTimeout;
+  return !!duration(frequency) && !validGrant(frequency, active.start, now);
+}
+export function recordActivity() {
+  const now = Date.now();
+  if (active && policy(active.header) === "idle" && !sessionExpired(now)) active.start = now;
+}
 export const sameVault = (candidate: unknown) => !!active && !!candidate &&
   active.header.version === (candidate as Header).version && policy(active.header) === policy(candidate as Header) &&
   identity(active.header) === identity(candidate as Header) &&
@@ -73,7 +91,11 @@ export async function protect(field: string, value: unknown) {
 }
 export async function reveal(field: string, value: unknown) {
   if (!active || sessionExpired()) throw new Error("Vault locked");
-  return value === undefined ? undefined : open(active.key, field, value);
+  if (value === undefined) return;
+  const session = sessionId();
+  const result = await open(active.key, field, value);
+  if (session !== sessionId() || sessionExpired()) throw new Error("Vault session ended");
+  return result;
 }
 
 export async function hasVault() {
@@ -90,11 +112,13 @@ async function checkSession(session: number) {
     throw new Error("Vault session ended");
 }
 
-export function saveVaultData(area: "local" | "session", values: Record<string, unknown>) {
+export function saveVaultData(area: "local" | "session", values: Record<string, unknown>, current?: () => boolean) {
   const session = sessionId();
   const updates = { ...values };
   return navigator.locks.request(vaultLock, async () => {
     await checkSession(session);
+    // An import can be abandoned while sealing the batch or waiting for this lock.
+    if (current && !current()) throw new Error("Operation cancelled");
     for (const [field, value] of Object.entries(updates)) {
       if (protectedField(field)) {
         const record = prepared.get(value as Box);
@@ -147,10 +171,10 @@ async function checkData(stored: Values, key: CryptoKey, header: Header) {
 }
 
 async function storeHeader(header: Header, key: CryptoKey, changes: Values, started: number) {
-  if (sessionId() !== started) throw new Error("Unlock cancelled");
+  if (sessionId() !== started || sessionExpired()) throw new Error("Unlock cancelled");
   const start = await remember(identity(header), policy(header), key);
   try {
-    if (sessionId() !== started) throw new Error("Unlock cancelled");
+    if (sessionId() !== started || sessionExpired()) throw new Error("Unlock cancelled");
     const access = duration(policy(header)) ? { [TIMED_ACCESS]: timedAccess(header, start) } : {};
     await browser.storage.local.set({ ...changes, ...access, [HEADER]: header });
   } catch (error) {
@@ -161,8 +185,7 @@ async function storeHeader(header: Header, key: CryptoKey, changes: Values, star
     if (policy(header) !== "device") await forget(identity(header), policy(header));
     throw new Error("Unlock cancelled");
   }
-  active = { key, header, start };
-  advanceSession();
+  activate(key, header, start);
 }
 
 function validateProtection(frequency: Frequency, password: string, code: string) {
@@ -212,8 +235,7 @@ export async function resumeVault(): Promise<"create" | "unlock" | "open"> {
       }
       await checkData(stored, grant.key, header);
       if (sessionId() !== started) throw new Error("Unlock cancelled");
-      active = { header, ...grant };
-      advanceSession();
+      activate(grant.key, header, grant.start);
       return "open";
     } catch (error) {
       if (header.version === 2) throw error;
@@ -268,8 +290,7 @@ export async function unlockVault(mode: "create" | "unlock" | "recover",
       await forget(identity(header), policy(header));
       throw error;
     }
-    active = { key, header, start };
-    advanceSession();
+    activate(key, header, start);
   });
 }
 

@@ -10,7 +10,7 @@ import { generateKey, parseEncryptedText } from "@/utils/encryption";
 import { basePasswordCred, decryptEntry } from "@/utils/credentials";
 import { browserJournal, journalField } from "@/sync/browserJournal";
 import { SyncProtocol, serialize } from "@/sync/protocol";
-import { browserGrant, screenGrant, duration, type Frequency } from "@/utils/unlockPolicy";
+import { browserGrant, screenGrant, duration, idleTimeout, type Frequency } from "@/utils/unlockPolicy";
 
 const password = "example local passphrase";
 const header = () => local[HEADER] as { id: string; password: string; recovery: string; frequency: Frequency };
@@ -138,6 +138,45 @@ it("reopens until the exact deadline and prevents reads, writes and verification
   await expect(verifyPassphrase(password)).rejects.toThrow("locked");
   await lockVault(true);
   expect(await resumeVault()).toBe("unlock");
+});
+
+it("enforces the idle deadline during delayed timer delivery, including prepared downloads", async () => {
+  const now = vi.spyOn(Date, "now").mockReturnValue(1000);
+  local.pendingCreds = "synthetic login";
+  await create("idle");
+  now.mockReturnValue(1000 + idleTimeout - 1);
+  expect(await reveal("pendingCreds", local.pendingCreds)).toBe("synthetic login");
+  const release = vi.fn();
+  const prepare = vi.fn(async () => {
+    now.mockReturnValue(1000 + idleTimeout);
+    return release;
+  });
+  await expect(exportSensitive(sessionId(), { password }, vi.fn(), prepare)).rejects.toThrow("session ended");
+  expect(prepare).toHaveBeenCalledOnce();
+  expect(release).not.toHaveBeenCalled();
+  expect(sessionExpired()).toBe(true);
+  await expect(reveal("pendingCreds", local.pendingCreds)).rejects.toThrow("locked");
+  await expect(saveVaultData("local", { step: "3" })).rejects.toThrow("ended");
+  await expect(verifyPassphrase(password)).rejects.toThrow("locked");
+});
+
+it("discards an in-flight protected read when the same profile reopens", async () => {
+  local.pendingCreds = "synthetic login";
+  await create("device");
+  const decrypt = crypto.subtle.decrypt.bind(crypto.subtle);
+  let resume!: () => void;
+  const held = new Promise<void>(resolve => { resume = resolve; });
+  vi.spyOn(crypto.subtle, "decrypt").mockImplementationOnce(async (...args) => {
+    const result = await decrypt(...args);
+    await held;
+    return result;
+  });
+  const pending = reveal("pendingCreds", local.pendingCreds);
+  closeVault();
+  expect(await resumeVault()).toBe("open");
+  resume();
+  await expect(pending).rejects.toThrow("session ended");
+  expect(await reveal("pendingCreds", local.pendingCreds)).toBe("synthetic login");
 });
 
 it("honors a manual lock even if key cleanup was interrupted by panel closure", async () => {

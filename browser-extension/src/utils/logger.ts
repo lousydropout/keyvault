@@ -14,11 +14,18 @@ const isProd = import.meta.env.PROD;
  * @param input - The value to sanitize
  * @returns Sanitized value with sensitive fields redacted
  */
-const sensitive = /^(?:password|username|encrypted|privateKey|passphrase|secret|otp|passkeys|token|pat|authorization|recoveryCode|description|ciphertext|jwk|userHandle|certificate|fingerprint|note|seed)$/i;
+const sensitive = /^(?:password|username|encrypted|privateKey|passphrase|secret|otp|passkeys|token|pat|authorization|recoveryCode|description|ciphertext|jwk|userHandle|certificate|fingerprint|note|seed|url|linkedSites|formFields|value|values|raw|keyvaultBrowserUnlock|keyvaultScreenUnlock)$/i;
 
 export function sanitize(input: any): any {
   if (typeof input === "string") {
-    return input.replace(/"(\w+)"\s*:\s*"(?:[^"\\]|\\.)*"/g, (match, key: string) => {
+    // Redact whole containers (including arrays of mapped values) before
+    // applying the existing string filter to individual fields or fragments.
+    let message = input;
+    if (/^\s*[\[{]/.test(input)) {
+      try { message = JSON.stringify(sanitize(JSON.parse(input))); }
+      catch { /* A text fragment may still contain individual JSON fields. */ }
+    }
+    return message.replace(/"(\w+)"\s*:\s*"(?:[^"\\]|\\.)*"/g, (match, key: string) => {
       if (!sensitive.test(key)) return match;
       const name = key.toLowerCase() === "privatekey" ? "privateKey" : key.toLowerCase();
       return '"' + name + '":"[REDACTED]"';

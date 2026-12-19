@@ -16,7 +16,7 @@ export function protectedStore<State>(field: string, initial: State) {
     if (session !== sessionId()) throw new Error("Vault session ended");
   }
   return {
-    async update<T>(change: (journal: State) => T) {
+    async update<T>(change: (journal: State) => T, current?: () => boolean) {
       return navigator.locks.request("keyvault:storage:local:" + field, async () => {
         assertActive();
         const stored = await browser.storage.local.get([field]);
@@ -29,7 +29,7 @@ export function protectedStore<State>(field: string, initial: State) {
         if (original !== next) {
           const box = await protect(field, next);
           assertActive();
-          await saveVaultData("local", { [field]: box });
+          await saveVaultData("local", { [field]: box }, current);
         }
         assertActive();
         return result;

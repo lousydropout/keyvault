@@ -1,6 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 import { startPage } from "@/components/panelFocus";
-import { createSignal, createMemo, untrack } from "solid-js";
+import { createSignal, createMemo, onCleanup, untrack } from "solid-js";
 import { createActor } from "xstate";
 import { createWorkflow } from "@/components/solidActor";
 import { mountSolid } from "@/components/mountSolid";
@@ -29,7 +29,7 @@ export type EditorProps = {
 
 export function LoginForm(props: EditorProps) {
   // Keep the exact revision that supplied this draft for the optimistic write.
-  const original = untrack(() => props.original);
+  let original = untrack(() => props.original);
   const [url, setUrl] = createSignal(original?.url ?? untrack(() => props.defaultUrl));
   // A dashboard update replaces the props object. Only reset the picker and
   // preview when the actual tab, page origin or mapped site changes.
@@ -43,6 +43,18 @@ export function LoginForm(props: EditorProps) {
   const [username, setUsername] = createSignal(original?.username ?? "");
   const [password, setPassword] = createSignal(original?.password ?? generatePassword(16, Object.values(groups)));
   const [description, setDescription] = createSignal(original?.description ?? "");
+  // Native form handlers can outlive the detached editor. Release both the
+  // saved revision and draft values without mutating the stored login.
+  onCleanup(() => {
+    original = undefined;
+    queueMicrotask(() => {
+      setUrl("");
+      setUsername("");
+      setPassword("");
+      setDescription("");
+      setLinkedSites([]);
+    });
+  });
   const [length, setLength] = createSignal(16);
   const [symbols, setSymbols] = createSignal(groups.Symbols);
   const [enabled, setEnabled] = createSignal(Object.keys(groups));
@@ -66,6 +78,7 @@ export function LoginForm(props: EditorProps) {
     event.preventDefault();
     if (!transition({ type: "SAVE", valid: valid() })) return;
     const form = event.currentTarget;
+    const base = original;
     setError("");
     const data = { url: url().trim(), username: username(), password: password(), description: description(), otp: otp.value, passkeys: passkeys(), formFields: mappings.fields,
       linkedSites: linkedSites().filter(site => site !== credentialOrigin(url().trim())) };
@@ -74,8 +87,8 @@ export function LoginForm(props: EditorProps) {
       const change = await icon.prepare();
       if (!form.isConnected || sessionId() !== session || sessionExpired()) throw new Error();
       if (!transition({ type: "PREPARED" })) return;
-      await withCurrentLogins((_, append) => append(original
-        ? updatePasswordCred(original, data) : createNewPasswordCred(data), original, change));
+      await withCurrentLogins((_, append) => append(base
+        ? updatePasswordCred(base, data) : createNewPasswordCred(data), base, change), () => form.isConnected);
     } catch {
       transition({ type: "FAILED" });
       setError("Could not save. Check for newer changes or storage errors.");

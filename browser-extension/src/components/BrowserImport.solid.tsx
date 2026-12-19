@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { mountSolid } from "./mountSolid";
 import { createActor } from "xstate";
 import { createActorSnapshot } from "./solidActor";
@@ -15,7 +15,7 @@ import { withCurrentLogins } from "@/utils/loginStore";
 import { sessionExpired, sessionId } from "@/utils/localVault";
 
 export type ImportProps = {
-  logins: Login[];
+  readLogins: () => Promise<Login[]>;
   github?: { provider?: string; repo: string; status: string };
   close: () => void;
 };
@@ -83,6 +83,15 @@ function Choose(props: { load: (file: File) => void; busy: boolean }) {
   </>;
 }
 
+// These labels are immutable. Avoid a reactive text cache holding account
+// metadata after the preview closes while the browser releases detached controls.
+function previewLabel(value: string) {
+  const label = document.createElement("bdi");
+  label.textContent = value;
+  onCleanup(() => { label.textContent = ""; });
+  return label;
+}
+
 function Secret(props: { label: string; password: string; note: string }) {
   const [visible, reveal] = createSignal(false);
   const action = () => (visible() ? "Hide " : "Show ") + props.label.toLowerCase() + " details";
@@ -121,11 +130,14 @@ function RecordCard(props: {
     <h2>Line {row.line}</h2><p class="hint">{row.reason}</p>
   </article>;
   const matches = row.matches.filter(saved => canUpdate(row, saved));
+  // Detached controls may outlive this card. Their getters use indices so
+  // cleanup can drop every reference without changing the wizard's matches.
+  onCleanup(() => { matches.length = 0; });
   return <article class="surface space-y-2">
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
-        <h2><bdi>{row.url}</bdi></h2>
-        <bdi>{row.username || "No username"}</bdi>
+        <h2>{previewLabel(row.url)}</h2>
+        {previewLabel(row.username || "No username")}
       </div>
       <span class="hint shrink-0">Line {row.line}</span>
     </div>
@@ -137,7 +149,7 @@ function RecordCard(props: {
       Import line {row.line}
     </label>}
     {row.kind === "conflict" && <>
-      {matches.map((saved, i) => <Secret password={saved.password} note={saved.description}
+      {matches.map((_, i) => <Secret password={matches[i].password} note={matches[i].description}
         label={matches.length === 1 ? "Saved" : "Saved " + (i + 1)} />)}
       <label class="field">Action for line {row.line}
         <select value={String(props.choice)} class="rounded-lg border border-input bg-background p-2 h-10"
@@ -146,8 +158,8 @@ function RecordCard(props: {
             props.choose(value === "add" || value === "skip" ? value : Number(value));
           }}>
           <option value="skip">{row.matches.length ? "Keep saved login" : "Skip this row"}</option>
-          {matches.map((saved, i) => <option value={saved.id}
-            disabled={props.targets.has(saved.id) && saved.id !== props.choice}>
+          {matches.map(({ id }, i) => <option value={id}
+            disabled={props.targets.has(id) && id !== props.choice}>
             {matches.length === 1 ? "Update saved login" : "Update saved login " + (i + 1)}
           </option>)}
           <option value="add">{row.matches.length ? "Keep both as separate logins" : "Import as new login"}</option>
@@ -240,6 +252,16 @@ export function Wizard(props: ImportProps) {
   const [choices, setChoices] = createSignal<Decisions>(new Map());
   const session = sessionId();
   let rows: PreviewRow[] = [];
+  function discardPreview() {
+    for (const row of rows) {
+      if (row.kind === "skipped") continue;
+      row.matches = [];
+      row.password = row.note = row.name = "";
+      row.username = row.url = row.href = row.account = "";
+    }
+    rows = [];
+  }
+  onCleanup(discardPreview);
   let heading!: HTMLHeadingElement;
   const active = () => actor.getSnapshot().status === "active" && sessionId() === session && !sessionExpired();
   createEffect(step, () => {
@@ -250,14 +272,23 @@ export function Wizard(props: ImportProps) {
   async function load(file: File) {
     if (!active() || !actor.getSnapshot().matches("choose")) return;
     send({ type: "LOAD" });
+    let input;
     try {
-      const input = await readBrowserCsv(file);
-      if (!active()) return;
-      rows = previewBrowserImport(input, props.logins);
-      send({ type: "PARSED" });
+      input = await readBrowserCsv(file);
     } catch (cause) {
       if (active()) send({ type: "INVALID", message: cause instanceof CsvError ? cause.message :
         "Could not read this file. Select a browser password CSV." });
+      return;
+    }
+    if (!active()) return;
+    try {
+      // Only keep matches in the preview. Recheck their revisions at commit.
+      const logins = await props.readLogins();
+      if (!active()) return;
+      rows = previewBrowserImport(input, logins);
+      send({ type: "PARSED" });
+    } catch {
+      if (active()) send({ type: "INVALID", message: "Cannot read saved logins. Reopen the vault." });
     }
   }
 
@@ -269,15 +300,15 @@ export function Wizard(props: ImportProps) {
         if (!active()) throw new ImportChanged();
         const changes = planBrowserImport(rows, choices(), current);
         for (const change of changes) append(change.next, change.base);
-      });
+      }, active);
       if (!active()) return;
       send({ type: "SAVED" });
-      rows = [];
+      discardPreview();
       setChoices(new Map());
     } catch (cause) {
       if (!active()) return;
       if (cause instanceof ImportChanged) {
-        rows = [];
+        discardPreview();
         setChoices(new Map());
         send({ type: "STALE" });
       } else send({ type: "FAILED" });

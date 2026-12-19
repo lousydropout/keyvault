@@ -7,9 +7,9 @@ import { createActorSnapshot } from "@/components/solidActor";
 import { Button, Icon, SecretInput } from "@/components/controls.solid";
 import { vaultAccessMachine } from "@/machines/vaultAccess.machine";
 import browser from "webextension-polyfill";
-import { closeVault, HEADER, TIMED_ACCESS, lockVault, logoutVault, newRecoveryCode, remainingTime, resumeVault, sameVault, sessionExpired, sessionId, unlockVault, vaultFrequency } from "@/utils/localVault";
+import { closeVault, HEADER, TIMED_ACCESS, lockVault, logoutVault, newRecoveryCode, recordActivity, remainingTime, resumeVault, sameVault, sessionExpired, sessionId, unlockVault, vaultFrequency } from "@/utils/localVault";
 import { NewProtection, RecoveryCode, ProtectionChoice, releaseLockAccess, requestLockAccess } from "@/components/Protection.solid";
-import { duration, idleTimeout, sessionField } from "@/utils/unlockPolicy";
+import { duration, sessionField } from "@/utils/unlockPolicy";
 import { PrivacyNotice } from "@/components/PrivacyNotice.solid";
 
 type Approval = { origin: string; unlock: () => void; cancel: (native: boolean) => void };
@@ -51,14 +51,14 @@ export function VaultGate(props: { dashboard: (logout: () => Promise<void>) => J
       clearTimeout(timer);
       if (!actor.getSnapshot().matches("open")) return;
       const policy = vaultFrequency();
-      if (policy === "idle") timer = setTimeout(() => lock(true), idleTimeout);
-      else if (duration(policy)) {
+      if (policy === "idle" || duration(policy)) {
         if (sessionExpired()) return lock(true);
         // Check wall time on wake and avoid the browser's ~24 day timer limit.
         timer = setTimeout(schedule, Math.min(remainingTime(), 86_400_000));
       }
     }
     function activity() {
+      recordActivity();
       if (vaultFrequency() === "idle" || sessionExpired()) schedule();
     }
     function wake() { if (sessionExpired()) schedule(); }

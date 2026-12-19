@@ -1,5 +1,5 @@
 /** @jsxImportSource @solidjs/web */
-import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { createActor } from "xstate";
 import { createActorSnapshot } from "@/components/solidActor";
 import { Button, Icon, SecretInput, inputClass } from "@/components/controls.solid";
@@ -23,6 +23,7 @@ export function createFormFields(url: () => string, tabId: () => number | undefi
   // Recreate input rows after removal so a revealed mask cannot move between secrets.
   const [generation, resetInputs] = createSignal(1);
   const [rows, setRows] = createSignal(initial ?? []);
+  onCleanup(() => queueMicrotask(() => setRows([])));
   const [suggestion, suggest] = createSignal<FormField[]>([]);
   const actor = createActor(fieldMappingMachine);
   const state = createActorSnapshot(actor);
@@ -77,11 +78,16 @@ export function createFormFields(url: () => string, tabId: () => number | undefi
     cancel();
     setRows([...rows(), { role, target: {}, fill: true, value: "", label: builtin(role) ? kinds[role] : "" }]);
   }
-  const draft = createMemo(() => {
+  // Don't cache a second copy of the filled rows in the preview. The editor
+  // only needs descriptors and labels to check the page.
+  const draft = () => {
     const fields = preview();
     return fields ? applyDetected(rows(), fields.filter(item => item.selected)) : rows();
+  };
+  const plan = createMemo(() => {
+    const { specs, labels } = mappingPlan(draft());
+    return { specs, labels };
   });
-  const plan = createMemo(() => mappingPlan(draft()));
   const canTest = () => available() && draft().some(row => row.fill) && draft().every(row => !row.fill || validTarget(row.target));
 
   async function inspect(index: number | "test" | "detect") {

@@ -436,6 +436,28 @@ My Site Name,https://mysite.com,myuser,mypass,`;
   });
 
   describe("encrypted CSV detection and decryption", () => {
+    it("rejects unknown or incomplete structured backups even with readable compatibility CSV", async () => {
+      const key = await generateKey();
+      const login = createPasswordCred({ linkedSites: ["https://linked.example"] });
+      const csv = credentialsToCSV([login]);
+      for (const payload of [
+        { format: "keyvault-logins-v2", logins: [login], csv },
+        { logins: [login], csv },
+        { format: "keyvault-logins-v1", logins: [{ ...login, linkedSites: ["http://invalid.example"] }], csv },
+      ]) {
+        const file = JSON.stringify(await encrypt(key, payload));
+        const result = await decryptAndParseCSV(key, file);
+        expect(result.success).toBe(false);
+        expect(result).not.toHaveProperty("credentials");
+      }
+    });
+
+    it("does not echo file contents or parser diagnostics in a failed import", async () => {
+      const key = await generateKey();
+      const result = await decryptAndParseCSV(key, "private-file-marker");
+      expect(result).toEqual({ success: false, error: "Decryption failed. Check the vault key and file." });
+    });
+
     it("should detect encrypted CSV content", () => {
       const encrypted = JSON.stringify({
         iv: "abc123",

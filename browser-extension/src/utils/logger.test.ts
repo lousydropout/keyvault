@@ -2,6 +2,20 @@ import { describe, it, expect } from "bun:test";
 
 import { sanitize } from "./logger";
 
+it("redacts mapped values, site links and session grants in object and JSON logs", () => {
+  const record = {
+    formFields: [{ role: "hidden", label: "private-label", value: "private-field" }],
+    values: ["private-fill", null], linkedSites: ["https://private-site.example"],
+    keyvaultBrowserUnlock: { id: "session", raw: "private-key" },
+    url: "https://example.test/?ticket=private-query", status: "pending",
+  };
+  for (const input of [record, JSON.stringify(record), JSON.stringify(record, null, 2)]) {
+    const output = JSON.stringify(sanitize(input));
+    expect(output.includes("private-")).toBe(false);
+    expect(output).toContain("pending");
+  }
+});
+
 it("redacts login factors in structured and serialized messages", () => {
   const login = { otp: { secret: "MY" }, passkeys: [{ privateKey: "sensitive" }] };
   expect(sanitize(login)).toEqual({ otp: "[REDACTED]", passkeys: "[REDACTED]" });

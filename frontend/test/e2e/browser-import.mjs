@@ -2,6 +2,7 @@ import { checkAccessibility } from "./accessibility.mjs";
 import { expandLogin } from "./login-card.mjs";
 // Synthetic CSV and local vault only. Block external requests.
 import { extensionProfile } from "./extension-profile.mjs";
+import { leaveDuringImport } from "./import-interruption.mjs";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 
@@ -36,6 +37,68 @@ try {
   await click("Encrypt local vault");
   await click("Settings");
   await click("Import and export");
+  // Never put a plaintext file on disk. Count the handoff to the browser,
+  // including any delayed attempt after cancellation or navigation.
+  await panel.evaluate(() => {
+    window.csvDownloads = 0;
+    const click = HTMLAnchorElement.prototype.click;
+    HTMLAnchorElement.prototype.click = function () {
+      if (this.download.endsWith(".csv")) { window.csvDownloads++; return; }
+      return click.call(this);
+    };
+  });
+  const summary = panel.getByText("Export unencrypted CSV", { exact: true });
+  const proof = panel.getByLabel("Local vault passphrase", { exact: true });
+  await summary.click();
+  await click("Download CSV");
+  await proof.fill(pass);
+  await summary.click();
+  await proof.waitFor({ state: "detached" });
+  await summary.click();
+  assert.equal(await proof.count(), 0, "Collapsed CSV prompt retained a passphrase");
+  for (const action of ["Cancel export", "collapse", "Vault", "Lock vault"]) {
+    await click("Download CSV");
+    await proof.fill(pass);
+    await panel.evaluate(() => {
+      const decrypt = crypto.subtle.decrypt.bind(crypto.subtle);
+      crypto.subtle.decrypt = async (...args) => {
+        const data = await decrypt(...args);
+        if (new TextDecoder().decode(args[0].additionalData) === "keyvault/local/v1/pendingCreds") {
+          crypto.subtle.decrypt = decrypt;
+          await new Promise(resolve => { window.resumeCSV = resolve; });
+        }
+        return data;
+      };
+    });
+    await click("Confirm download");
+    await panel.waitForFunction(() => !!window.resumeCSV);
+    if (action === "collapse") await summary.click();
+    else await click(action);
+    await proof.waitFor({ state: "detached" });
+    await panel.evaluate(async () => {
+      window.resumeCSV();
+      delete window.resumeCSV;
+      await new Promise(resolve => setTimeout(resolve, 0));
+      await navigator.locks.request("keyvault:local-vault", () => {});
+    });
+    assert.equal(await panel.evaluate(() => window.csvDownloads), 0);
+    if (action === "Cancel export") continue;
+    if (action === "collapse") { await summary.click(); continue; }
+    if (action === "Lock vault") {
+      await panel.locator("[name=password]").fill(pass);
+      await click("Unlock");
+    }
+    await click("Settings");
+    await click("Import and export");
+    await summary.click();
+  }
+  await click("Download CSV");
+  await proof.fill(pass);
+  await click("Confirm download");
+  await button("Download CSV").waitFor();
+  assert.equal(await panel.evaluate(() => window.csvDownloads), 1);
+  await summary.click();
+  console.log("PASS F03 collapsed prompt cleared, interrupted CSV exports cancelled, one fresh handoff");
   const csv = "\uFEFFurl,username,password,note\r\n" +
     'https://mail.example.test/,alex,new-test-password,"New note"\r\n' +
     'https://shop.example.test,mira,"test,password","First line\r\nSecond line"\r\n' +
@@ -84,6 +147,12 @@ try {
   assert.equal(await panel.getByText("Preview logins").count(), 0);
   assert.deepEqual(await queue(), before);
   console.log("PASS preview, masking, malformed CSV, opt-out, cancel and lock without changes");
+  await start();
+  await choose(csv);
+  await action.selectOption({label: "Update saved login"});
+  await click("Review changes");
+  await leaveDuringImport(panel, () => click("Confirm import"));
+  console.log("PASS F01/F02 navigation before the final write cancelled the entire confirmed batch");
   await start();
   await choose(csv);
   await action.selectOption({label: "Update saved login"});
