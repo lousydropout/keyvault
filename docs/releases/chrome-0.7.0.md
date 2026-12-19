@@ -44,6 +44,12 @@ The extension workflows now use XState 5 and both dashboards run on Solid 2. The
 - [ ] Verify existing logins, codes, notes, icons and contacts across supported storage modes. Cover GitHub, Hardhat, S3-compatible storage, Google Drive and combined backup and restore scenarios. Include isolated live checks for each cloud provider. Record fixture runs separately.
 - [ ] Audit the final candidate, remediate findings and rerun affected tests before tagging.
 
+## Public verification
+
+- [ ] Confirm the [six CI jobs](../../.github/workflows/tests.yml) pass on GitHub and require them before merging. Keep public pull requests isolated from credentials.
+- [ ] Prioritize pull request dependency review and CodeQL scanning, followed by isolated Chromium restore and permission checks. Keep live service rehearsals separate.
+- [ ] For tagged releases, publish the exact tested ZIP, SHA-256 digest and a build provenance attestation. Document how to verify the artifact. Keep publication approval separate from testing.
+
 ## Landing site and release materials
 
 - [ ] Prepare the landing site for 0.7.0 after UI fixes. Refresh the feature overview, storage choices, messaging and recovery explanations, screenshots, installation links and upgrade steps. Distinguish preview availability from the version actually in the store.

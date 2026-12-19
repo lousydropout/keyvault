@@ -1,0 +1,49 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [cache, browser-extension, extension-hooks, frontend, contract, mobile]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.11.0'
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        if: matrix.suite != 'mobile'
+        with:
+          bun-version: '1.4.5'
+      - name: Install workspace dependencies
+        if: matrix.suite != 'mobile'
+        run: bun install --frozen-lockfile
+      - name: Check extension and UI test types
+        if: matrix.suite == 'extension-hooks'
+        run: bun run typecheck:extension
+      - name: Run workspace suite
+        if: matrix.suite != 'mobile'
+        run: bun run test:${{ matrix.suite }}
+      - name: Test mobile and check types
+        if: matrix.suite == 'mobile'
+        working-directory: mobile
+        run: |
+          npm ci
+          npm test
+          npm run typecheck

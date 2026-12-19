@@ -1,5 +1,7 @@
 # Keyvault
 
+[![Tests on main](https://github.com/lousydropout/keyvault/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/lousydropout/keyvault/actions/workflows/tests.yml?query=branch%3Amain)
+
 Keyvault is an open-source password manager. Save logins, generate one-time codes and use passkeys from the browser side panel. Keep your own vault key and choose where to store encrypted records.
 
 [Interactive demo](https://www.blockchainkeyvault.com/how-it-works) · [Website](https://www.blockchainkeyvault.com/home) · [Chrome Web Store](https://chromewebstore.google.com/detail/keyvault-password-manager/mgdcnfdccekpbegddnhalbibogjohfoo) · [Chrome 0.5.0 ZIP](https://github.com/lousydropout/keyvault/releases/download/v0.5.0/keyvault-chrome-0.5.0.zip) · [Privacy](PRIVACY.md)
@@ -163,6 +165,12 @@ Choose **Sync → Automatic sync → Set up automatic sync**. In the developer b
 The server operator chooses the storage backend. A hosted service can use Turso. Only the operator needs database credentials. Do not paste a database token, repository URL or wallet website into the server field. **Turn off** stops future checks in this profile and leaves existing server copies in place.
 
 See the [automatic sync guide](docs/reviews/2026-12-13-automatic-sync.md) for hosted staging, conflict resolution and confirmation, and [signed cache access](docs/reviews/2026-12-13-vault-secret.md) for authentication details.
+
+## What the tests cover
+
+The [Tests workflow](.github/workflows/tests.yml) runs on pushes and pull requests to `main`. Each run lists six results for extension logic, mounted UI, wallet frontend, local contracts, cache and mobile. It uses synthetic inputs and requires no personal vault or cloud credentials.
+
+See the [user journeys and remaining manual checks](docs/guide/flows.md) and [recorded recovery tests](docs/reviews/2026-12-18-storage-rehearsal.md). A green badge means those automated suites passed on that commit. Live provider access, real browser permission prompts and independent security review require separate evidence.
 
 ## Internal review
 
