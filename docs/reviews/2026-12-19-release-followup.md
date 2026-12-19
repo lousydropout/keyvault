@@ -604,3 +604,20 @@ Use the [isolated scanner setup](#backup-accessibility-follow-up), synthetic tes
 ### F03 keyboard export review on f09d390
 
 **Failed · screen reader and focus.** In Chrome and Brave, tabbing through Download CSV and Download vault backup did not announce the inline exposure warning. A wrong phrase left focus on the document, with Cancel next in tab order. Verify warning association and focus recovery after correction. The [documentation review](0.7.0-docs-final.md) separately confirmed the public guide links and 53 distinct section targets. Store dashboard entries and publisher certifications remain unverified.
+
+## Release evidence index
+
+The [flow inventory](../guide/flows.md) and [development results](2026-12-18-journeys.md) have the same 99 distinct IDs, each listed once in each table. Compare the first cells matching `^\| ([A-Z][0-9]{2}) \|` in both files. Of these, 86 are browser journeys, seven are deferred messaging journeys and six are companion mobile preview journeys. The counts measure inventory alignment. A historical pass does not cover every variation or establish a pass on the latest ZIP.
+
+| IDs | Evidence to check first | Scope and remaining gaps |
+| --- | --- | --- |
+| A01–A12 | [Installation and upgrades](#replacement-f09d390), [protection](#integrated-protection-and-fill-on-f9aafa5) | Unpacked upgrade passed. [Rapid repeat edits](#rapid-repeat-protection-change-on-f09d390) failed visually. Store delivery awaits publication. |
+| B01–B15, C01–C16 | [Provider checks](0.7.0-storage-final.md), [failure and retry cases](#integrated-failure-and-retry-matrix-on-f9aafa5) | Simulated recovery passed. The owner verified one live sync and quick check. Full live rehearsals were deferred. |
+| D01–D15 | [Fill and clipboard](0.7.0-security-final.md), [notes and icons](0.7.0-wallet-final.md) | Check the specific build and destination on each row. Additional older-client compatibility checks were deferred. |
+| E01–E12 | [Authentication](0.7.0-authentication-final.md), [replacement reruns](#replacement-f09d390) | Synthetic enrollment and recovery passed. Physical tests were deferred. |
+| F01–F05 | [File interruption](#a10-and-f04-interrupted-file-operations), [mobile files](0.7.0-wallet-final.md) | [Export warning and focus](#f03-keyboard-export-review-on-f09d390) failed in both browsers. |
+| G01–G11 | [Local chain](#local-blockchain-reruns--g01g11), [wallet fixtures](0.7.0-wallet-final.md) | Local and simulated tests only. Live transactions were deferred. |
+| H01–H07 | [Release scope](#release-scope-change-and-tools-menu) | Deferred. Preserve existing encrypted records. Earlier messaging tests do not describe shipped controls. |
+| M01–M06 | [Mobile emulator](2026-12-18-journeys.md#follow-up-on-the-nine-gaps) | Companion preview only. Physical devices were deferred. |
+
+[Automated scans](#replacement-accessibility-scans-in-chrome-and-brave) and [targeted walkthroughs](0.7.0-ux-final.md) are separate from functional results. Keep the all-journey accessibility check open while browser-specific reports are reconciled.
