@@ -10,6 +10,12 @@ export async function cloudFixture(ctx, panel, errors, { sameHost = false } = {}
   const third = "https://primary.example.test/bucket/vault";
   const stores = new Map([[s3, objects], [backupUrl, secondary], [third, new Map()]]);
   function credentials(location) {
+    if (state.reader) return {
+      kind: "s3", id: location === third ? "session-reader" : "reader", secret: "synthetic-test-secret-read",
+      ...(location === third && { session: "synthetic-reader-session" }),
+    };
+    if (location === third && state.sessionRenewed)
+      return { kind: "s3", id: "replacement", secret: "synthetic-test-secret-new", session: "synthetic-new-session" };
     const id = location === s3 ? "demo" : location === third ? "primary" : state.renewed ? "renewed" : "secondary";
     return { kind: "s3", id, secret: "synthetic-test-secret-" + id,
       ...(location === third && { session: "synthetic-session" }) };
@@ -27,12 +33,12 @@ export async function cloudFixture(ctx, panel, errors, { sameHost = false } = {}
       assert.equal(outgoing.cookie, undefined);
       assert.equal(outgoing.referer, undefined);
       const payload = [req.url(), data, ...Object.values(outgoing)].join("\n");
-      for (const marker of ["synthetic-repo-token", "synthetic-one-time", "synthetic-test-secret", "demo-login", "synthetic-password", "demo.test", "synthetic passphrase for tests"])
+      for (const marker of ["synthetic-repo-token", "synthetic-recovery-reader", "synthetic-one-time", "synthetic-test-secret", "demo-login", "synthetic-password", "demo.test", "synthetic passphrase for tests"])
         assert(!payload.includes(marker), "Unexpected plaintext in cloud request");
       const store = stores.get(location);
       if (store) {
         if (location === third) {
-          assert.equal(headers["x-amz-security-token"], "synthetic-session");
+          assert.equal(headers["x-amz-security-token"], credentials(location).session);
           if (!headers.authorization.includes("/us-east-1/s3/")) return route.fulfill({ status: 403 });
         } else assert.equal(headers["x-amz-security-token"], undefined);
         const etag = tags.get(location);

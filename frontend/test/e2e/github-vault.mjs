@@ -1833,7 +1833,17 @@ async function runVaultScenario() {
 }
 
 try {
-  await runVaultScenario();
+  if (process.argv.includes("--provider-rehearsal")) {
+    const { providerRehearsal } = await import("./provider-rehearsal.mjs");
+    exists = true; // A private, initialized fixture repository, no creation grant.
+    await providerRehearsal({
+      fresh: () => profile(false, true), key: backup, temp, errors,
+      github: !process.argv.includes("--s3-primary"), publications: () => writes.length,
+      confirm: panel => confirmExport(panel, passphrase),
+      reader: enabled => { repoToken = enabled ? "synthetic-recovery-reader" : initialToken; },
+    });
+    assert.deepEqual(errors, []);
+  } else await runVaultScenario();
 } catch (error) {
   for (const ctx of profiles) {
     const panel = ctx.pages()[0];
