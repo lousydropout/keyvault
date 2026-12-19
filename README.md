@@ -12,7 +12,7 @@ Check the version in **Extensions → Manage extensions → Keyvault → Details
 
 | Product | What you can do | Guide |
 | --- | --- | --- |
-| Chrome 0.7.0 preview | Sync with GitHub, S3-compatible storage, or publish with a wallet | [Cloud setup and restore](docs/guide/keyvault-user-guide.md#use-s3) |
+| Chrome / Brave 0.7.0 preview | Sync with GitHub, S3-compatible storage, or publish with a wallet | [Release notes](docs/releases/chrome-0.7.0-notes.md) · [Illustrated guide](docs/guide/keyvault-user-guide.md) · [PDF](output/pdf/keyvault-user-guide.pdf) |
 | Chrome / Brave 0.5.0 preview | Choose GitHub or wallet storage, save passwords, OTPs and passkeys | [Illustrated guide](docs/guide/keyvault-user-guide.md) · [PDF](output/pdf/keyvault-user-guide.pdf) |
 | Chrome / Brave 0.2.0 | Use a wallet and save a key before upgrading | [Desktop guide](https://www.blockchainkeyvault.com/docs) |
 | Mobile preview | Save and fill passwords offline, transfer encrypted files | [Mobile guide](mobile/docs/user-guide.md) · [PDF](output/pdf/keyvault-mobile-user-guide.pdf) |
@@ -75,7 +75,7 @@ In the **updated 0.7.0 source build**, downloading an existing key or exporting 
 
 ### Upgrading an unpacked extension
 
-Save both files first. Back up the current extension folder, then replace its build files at the same path and click **Reload** on the existing extension. Keep the original profile and installation. A separate installation may have a different ID and empty storage. Check **Vault → All sites** (**All** in earlier builds) and **Sync** before retiring the old copy. Avoid downgrading encrypted profile data.
+Before loading 0.7.0, finish syncing every device and save both files. The first connected GitHub sync can upgrade the repository as soon as you unlock. Version 0.5.0 cannot read the upgraded history. Back up the current extension folder, then replace its build files at the same path and click **Reload** on the existing extension. Keep the original profile and installation. A separate installation may have a different ID and empty storage. Check **Vault → All sites** (**All** in earlier builds) and **Sync** before retiring the old copy. Avoid downgrading encrypted profile data.
 
 ## GitHub vault
 

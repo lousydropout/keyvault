@@ -4,7 +4,7 @@ Privacy
 
 Keyvault encrypts your vault on your device. We don’t receive your plaintext passwords, vault key or browsing history. There’s no Keyvault account and no advertising or analytics in the extension.
 
-You choose where encrypted records go. Your storage provider can see metadata such as file sizes and update times. Blockchain transactions are public and may be permanent. When you fill a form, the page can read the values you enter.
+You choose where encrypted records go. Your storage provider can see metadata such as file sizes and update times. Blockchain transactions are public and may be permanent. When you fill a form, the page can read the values you enter. If you enable encrypted message detection for a site, Keyvault checks visible text locally. You choose which message to open inside the extension.
 
 Sign in
 
@@ -16,7 +16,8 @@ Sign in
 Choose your storage
 
 • Sync with a private GitHub repository or an S3-compatible bucket.
-• Add separate S3 backups and check them against your primary vault.
+• Add separate S3 backups and check them against your primary vault. Storage and verification requests may incur charges.
+• Save secure notes in GitHub or S3 vaults. Keep an independent backup because the login export leaves out secure notes.
 • Use a wallet on supported networks if you prefer blockchain storage. Publishing can incur network fees.
 
 Protect your vault
@@ -25,6 +26,6 @@ Use a passphrase and choose when to unlock again. With no passphrase, anyone who
 
 Upgrading from 0.5.0
 
-Sync every device and save your vault key and a fresh encrypted export before upgrading. The first GitHub sync upgrades the repository automatically. Update every browser that shares it. Version 0.5.0 cannot read the upgraded repository.
+Sync every device and save your vault key and a fresh encrypted export before upgrading. The first GitHub sync upgrades the repository automatically, even without new edits. Update every browser that shares it. Version 0.5.0 cannot read the upgraded repository.
 
 Keyvault is free and open source.

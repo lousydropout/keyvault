@@ -243,3 +243,9 @@ Compared the [journey inventory](../guide/flows.md) with the [guide](../guide/ke
 Refreshed 12 PNGs using disposable Chromium profiles on extracted 9d12419. Capture runs for browser-import, otp-transfer, github-vault (default, HOTP conflict and two simulated S3 backups), automatic-sync --packaged and authenticators exited successfully. Temporary capture hooks recorded the login draft before authenticator entry, the locked panel, a synthetic TOTP, import settings and the empty restore file selectors. Storage selection and passkey approval matched the existing illustrations.
 
 Rendered the [Chrome guide](../../output/pdf/keyvault-user-guide.pdf) and [mobile guide](../../output/pdf/keyvault-mobile-user-guide.pdf) and reviewed page contact sheets. Kept the import comparison table together and enlarged panel images. Confirmed all 15 Chrome and seven mobile section titles in extracted text. Validated 35 internal links across 31 Chrome pages and 52 across seven mobile pages. Mobile images remain preview examples. These PDF checks do not establish physical device behavior or external link availability.
+
+## Candidate disclosures and upgrade instructions
+
+Compared the README, upgrade steps, privacy policy, release notes and store draft with the packaged 0.7.0 manifest. Both CRX and ZIP passed `sha256sum -c keyvault-chrome-0.7.0.sha256`. The ZIP declares four required permissions (storage, sidePanel, activeTab and scripting), two optional permissions (idle and favicon), GitHub API host access, optional HTTPS host access and three top-frame HTTPS scripts. Each permission has a draft justification. The host explanation now includes opt-in local page message detection. The policy distinguishes immediate encrypted login import from CSV review.
+
+Checked 205 local references including the release checklist. The documentation check covers repository drafts. It does not confirm the contents of a live store form or authorize publication.
