@@ -508,15 +508,14 @@ async function restore(fileName) {
   return b;
 }
 
-async function checkConnections(a, mount, objects, drive) {
-  const original = JSON.stringify([...objects, ...drive]);
+async function checkConnections(a, mount, objects, secondary) {
+  const original = JSON.stringify([...objects, ...secondary]);
   const saved = p => p.worker.evaluate(() => chrome.storage.local.get("githubPrimaryV1"));
   async function verify(p) {
     await checkDisk(p);
     await p.click("Sync");
     await p.visible("Verified on GitHub");
-    await p.visible("S3 · Up to date");
-    await p.visible("Google Drive · Up to date");
+    await p.visible("S3 (2) · Up to date");
     assert(await p.panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
   await a.click("Settings");
@@ -537,7 +536,7 @@ async function checkConnections(a, mount, objects, drive) {
   await a.click("Run recovery rehearsal");
   await a.panel.getByRole("region", { name: "Verification results" }).getByText(/Recovery rehearsal ·/).waitFor();
   assert.equal(await a.panel.getByLabel("Vault key file").inputValue(), "");
-  assert.equal(JSON.stringify([...objects, ...drive]), original);
+  assert.equal(JSON.stringify([...objects, ...secondary]), original);
   console.log("PASS browser recovery rehearsal from both exported files");
   // C16: destroy the source browser and its temporary storage before recovery.
   await a.panel.context().close();
@@ -565,7 +564,7 @@ async function checkConnections(a, mount, objects, drive) {
   await c.panel.getByText(/Connections applied/).waitFor();
   await verify(c);
   assert.equal(writes.length, 2);
-  assert.equal(JSON.stringify([...objects, ...drive]), original);
+  assert.equal(JSON.stringify([...objects, ...secondary]), original);
   assert.deepEqual(errors, []);
   console.log("PASS encrypted connections export, clean profile restore, existing profile import, no remote writes");
 }
@@ -642,8 +641,8 @@ async function runVaultScenario() {
   if (process.argv.includes("--connections") || process.argv.includes("--backups")) {
     const { cloudFixture } = await import("./cloud-fixture.mjs");
     const { panel, click, visible } = a;
-    const { state, objects, drive, access, mount } = await cloudFixture(panel.context(), panel, errors);
-    const copy = name => panel.getByRole("article", { name: name + " backup" });
+    const { state, objects, secondary, access, mount } = await cloudFixture(panel.context(), panel, errors);
+    const copy = name => panel.getByRole("article", { name: "S3 backup" }).filter({ hasText: name === "S3" ? "objects.example.test" : "secondary.example.test" });
     const action = (name, label) => copy(name).getByRole("button", { name: label, exact: true }).click();
     // Opening Sync on a long-lived panel must not fetch an obsolete storage
     // chunk after the unpacked build has been replaced on disk.
@@ -653,14 +652,14 @@ async function runVaultScenario() {
     for (const label of ["Additional backups", "Restore on another device", "Change primary storage"])
       assert.equal(await a.button(label).getAttribute("aria-expanded"), "false");
     await visible("S3 · Off");
-    await visible("Google Drive · Off");
+    assert.equal(await panel.getByText(/Google Drive/).count(), 0);
     await preview(panel, "sync-primary");
     await click("GitHub vault");
     assert.equal(await a.button("Sync now").count(), 0);
     await click("GitHub vault");
     await click("Additional backups");
-    for (const name of ["S3", "Google Drive"]) {
-      await click("Add " + name + " backup");
+    for (const name of ["S3", "Second S3"]) {
+      await click("Add S3 backup");
       await access(name);
       await click("Save and back up");
       await copy(name).getByText("Up to date").waitFor();
@@ -670,7 +669,7 @@ async function runVaultScenario() {
       .map(entry => entry.name).filter(url => url.startsWith(location.origin + "/assets/") && url.endsWith(".js"))), []);
     assert.equal(writes.length, 1);
     await click("Vault");
-    state.driveOffline = true;
+    state.secondaryOffline = true;
     await click("New login");
     await panel.locator("#URL").fill("https://demo.test");
     await panel.locator("#username").fill("demo-login");
@@ -678,21 +677,20 @@ async function runVaultScenario() {
     await click("Add credential");
     await waitForWrites(2);
     await click("Sync");
-    await visible("Google Drive · Needs attention");
-    await visible("S3 · Up to date");
+    await visible("S3 (2) · Needs attention");
     assert.equal(await a.button("Additional backups").getAttribute("aria-expanded"), "false");
     await preview(panel, "sync-backup-status");
     await click("Additional backups");
-    await copy("Google Drive").getByText("Needs attention").waitFor();
+    await copy("Second S3").getByText("Needs attention").waitFor();
     await copy("S3").getByText(/Revision 1/).waitFor();
     await visible("Verified on GitHub");
     await preview(panel, "additional-backups");
-    state.driveOffline = false;
-    await action("Google Drive", "Back up now");
-    await copy("Google Drive").getByText(/Revision 1/).waitFor();
+    state.secondaryOffline = false;
+    await action("Second S3", "Back up now");
+    await copy("Second S3").getByText(/Revision 1/).waitFor();
     await preview(panel, "backups-retried");
-    if (process.argv.includes("--connections")) return checkConnections(a, mount, objects, drive);
-    const beforeChecks = JSON.stringify([...objects, ...drive]);
+    if (process.argv.includes("--connections")) return checkConnections(a, mount, objects, secondary);
+    const beforeChecks = JSON.stringify([...objects, ...secondary]);
     await click("Additional backups");
     await click("Verify backups");
     const report = panel.getByRole("region", { name: "Verification results" });
@@ -717,25 +715,25 @@ async function runVaultScenario() {
     await schedule.selectOption("off");
     await click("Verify backups");
     await click("Additional backups");
-    assert.equal(JSON.stringify([...objects, ...drive]), beforeChecks);
+    assert.equal(JSON.stringify([...objects, ...secondary]), beforeChecks);
     assert.equal(writes.length, 2);
     console.log("PASS browser-only quick, scheduled and manual deep checks without remote writes");
     const proof = name => join(temp, name + "-proof.json");
-    for (const name of ["S3", "Google Drive"]) {
+    for (const name of ["S3", "Second S3"]) {
       await copy(name).getByText("Manage backup").click();
       const download = panel.waitForEvent("download");
       await action(name, "Download backup checkpoint");
       await (await download).saveAs(proof(name));
     }
-    const remote = JSON.stringify([...objects, ...drive]);
+    const remote = JSON.stringify([...objects, ...secondary]);
     for (const text of [remote, JSON.stringify(await panel.evaluate(() => chrome.storage.local.get(null)))])
       for (const secret of ["demo-login", "synthetic-password", "synthetic-test-token", "synthetic-test-secret", repoToken])
         assert(!text.includes(secret));
-    if (!await copy("Google Drive").getByText("Remove backup").isVisible())
-      await copy("Google Drive").getByText("Manage backup").click();
-    await action("Google Drive", "Remove backup");
-    await action("Google Drive", "Stop backing up");
-    await copy("Google Drive").waitFor({ state: "detached" });
+    if (!await copy("Second S3").getByText("Remove backup").isVisible())
+      await copy("Second S3").getByText("Manage backup").click();
+    await action("Second S3", "Remove backup");
+    await action("Second S3", "Stop backing up");
+    await copy("Second S3").waitFor({ state: "detached" });
     await click("Settings");
     await click("Log out");
     await click("Review logout");
@@ -745,7 +743,7 @@ async function runVaultScenario() {
     await panel.context().close();
     // A lost device cannot supply cached logins or access to the primary.
     offline = true;
-    for (const name of ["S3", "Google Drive"]) {
+    for (const name of ["S3", "Second S3"]) {
       const fresh = await profile(false, true);
       const ctx = fresh.panel.context();
       await mount(ctx, fresh.panel);
@@ -753,34 +751,33 @@ async function runVaultScenario() {
       ctx.on("request", req => {
         if (req.url().startsWith("https://")) requests.push([req.method(), new URL(req.url()).hostname]);
       });
-      await fresh.click("Use S3 or Google Drive");
-      if (name === "Google Drive") await fresh.click(name);
+      await fresh.click("Use S3");
       await fresh.click("Restore");
       await fresh.panel.getByLabel("Vault backup", { exact: true }).setInputFiles(backup);
       const receipt = fresh.panel.getByLabel("Signed checkpoint (optional)");
-      await receipt.setInputFiles(proof(name === "S3" ? "Google Drive" : "S3"));
+      await receipt.setInputFiles(proof(name === "S3" ? "Second S3" : "S3"));
       await access(name, false, fresh.panel);
-      await fresh.click("Restore from " + name);
+      await fresh.click("Restore from S3");
       await fresh.panel.getByText(/Checkpoint mismatch/).waitFor();
       assert.deepEqual(await fresh.worker.evaluate(() =>
         chrome.storage.local.get(["jwk", "githubPrimaryV1", "pendingCreds"])), {});
       console.log("PASS C05 rejected another destination's valid checkpoint on", name);
       await receipt.setInputFiles(proof(name));
-      await fresh.click("Restore from " + name);
+      await fresh.click("Restore from S3");
       await expandLogin(fresh.panel, "demo.test");
       await fresh.visible("demo-login");
-      await preview(fresh.panel, name === "S3" ? "restored-s3" : "restored-drive");
+      await preview(fresh.panel, name === "S3" ? "restored-s3" : "restored-secondary");
       await fresh.click("Edit login");
       assert.equal(await fresh.panel.locator("#password-input").inputValue(), "synthetic-password");
-      const host = name === "S3" ? "objects.example.test" : "www.googleapis.com";
+      const host = name === "S3" ? "objects.example.test" : "secondary.example.test";
       assert(requests.length > 0);
       for (const request of requests) assert.deepEqual(request, ["GET", host]);
       console.log("PASS fresh profile restored from", name, "alone with GitHub offline and no writes");
     }
     assert.equal(writes.length, 2);
-    assert.equal(JSON.stringify([...objects, ...drive]), remote);
+    assert.equal(JSON.stringify([...objects, ...secondary]), remote);
     assert.deepEqual(errors, []);
-    console.log("PASS GitHub primary with S3 and Drive backups, isolated failure, retry, removal and independent restore");
+    console.log("PASS GitHub primary with two S3 backups, isolated failure, retry, removal and independent restore");
     return;
   }
   if (process.argv.includes("--hardhat")) {

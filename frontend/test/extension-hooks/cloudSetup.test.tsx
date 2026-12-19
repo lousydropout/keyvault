@@ -83,17 +83,14 @@ it("requires a valid key and a checkpoint decision before GitHub restore", async
     expect.objectContaining({ name: "keyvault" }), "repo-token", key, expect.any(Function), "proof"));
 });
 
-it("clears secrets when changing cloud provider or switching between create and restore", () => {
+it("clears secrets when switching between create and restore", () => {
   render(<CloudSetup moving={false} cancel={cancel}/>);
   changeField("Secret access key", "secret");
   click("Restore");
   expect(screen.getByLabelText("Secret access key")).toHaveValue("");
   expect(button("Restore from S3")).toBeDisabled();
-  click("Google Drive");
-  changeField("Drive access token", "token");
-  click("S3 compatible");
-  click("Google Drive");
-  expect(screen.getByLabelText("Drive access token")).toHaveValue("");
+  expect(screen.queryByText("Google Drive")).toBeNull();
+  expect(screen.queryByLabelText("Drive access token")).toBeNull();
   expect(request).not.toHaveBeenCalled();
 });
 
@@ -109,7 +106,7 @@ async function prepareS3() {
   return view;
 }
 
-it.each(["switch provider", "close", "lock", "change checkpoint"])(
+it.each(["close", "lock", "change checkpoint"])(
   "drops the pending S3 request if the user chooses to %s during the host permission prompt", async action => {
     const location = vi.spyOn(objects, "location");
     let resolve!: (granted: boolean) => void;
@@ -118,7 +115,6 @@ it.each(["switch provider", "close", "lock", "change checkpoint"])(
     const view = await prepareS3();
     click("Restore from S3");
     expect(request).toHaveBeenCalledOnce();
-    if (action === "switch provider") click("Google Drive");
     if (action === "close") view.unmount();
     if (action === "lock") closeVault();
     if (action === "change checkpoint") selectFile(/Signed checkpoint/, "new proof");

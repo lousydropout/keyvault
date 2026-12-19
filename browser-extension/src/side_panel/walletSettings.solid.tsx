@@ -74,7 +74,7 @@ function WalletStorage(props: Props) {
       <p class="hint">Choose a new location for sync and restore. This profile will stop checking blockchains. Existing backups stay in place.</p>
       {!props.canMove && <p class="hint text-amber-200">Check Sync and turn off automatic server sync before switching.</p>}
       <Button class="w-full" variant="secondary" disabled={!props.canMove} onClick={() => props.onGitHub?.()}>Move vault to GitHub</Button>
-      <Show when={props.onCloud}><Button class="w-full" variant="secondary" disabled={!props.canMove} onClick={() => props.onCloud?.()}>Move to S3 or Google Drive</Button></Show>
+      <Show when={props.onCloud}><Button class="w-full" variant="secondary" disabled={!props.canMove} onClick={() => props.onCloud?.()}>Move to S3</Button></Show>
     </section></Show>
   </>;
 }

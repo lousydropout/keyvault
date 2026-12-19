@@ -37,18 +37,19 @@ function Copy(props: { flagged: boolean; copy: BackupCopy; keys: Keys; current: 
   return <article aria-label={name() + " backup"} class="rounded-lg bg-background p-3 space-y-2">
     <div class="row">
       <h3 class="font-medium">{name()}</h3>
-      <span role="status" class={props.current && !props.copy.error && !props.flagged ? "text-xs text-emerald-300" : "text-xs text-amber-300"}>
-        {action() === "working" ? "Working…" : props.copy.error || props.flagged ? "Needs attention" : props.current ? "Up to date" : "Waiting"}
+      <span role="status" class={target().kind === "s3" && props.current && !props.copy.error && !props.flagged ? "text-xs text-emerald-300" : "text-xs text-amber-300"}>
+        {target().kind === "drive" ? "Unavailable" : action() === "working" ? "Working…" : props.copy.error || props.flagged ? "Needs attention" : props.current ? "Up to date" : "Waiting"}
       </span>
     </div>
     <p class="hint break-all">{props.copy.repo.name}</p>
     <p class="hint">Revision {props.copy.point.count} · {new Date(props.copy.checked).toLocaleString()}</p>
     {props.flagged && !props.copy.error && <p class="hint text-amber-300">Open Verify backups to review this copy.</p>}
     {(error() || props.copy.error) && <p role="alert">{error() || props.copy.error}</p>}
-    {props.copy.error && !action() && <p class="hint">For expired credentials, choose Manage backup → Update access.</p>}
+    {target().kind === "drive" && <p class="hint">This preview backup has stopped. Verify another copy before removing this connection. Remote files stay in place.</p>}
+    {target().kind === "s3" && props.copy.error && !action() && <p class="hint">For expired credentials, choose Manage backup → Update access.</p>}
     {!action() && <>
-      <Button variant="secondary" class="w-full" onClick={() => run("COPY", active =>
-        backUp(props.keys, { kind: "manual", id: id() }, active))}>Back up now</Button>
+      {target().kind === "s3" && <Button variant="secondary" class="w-full" onClick={() => run("COPY", active =>
+        backUp(props.keys, { kind: "manual", id: id() }, active))}>Back up now</Button>}
       <details class="hint space-y-2">
         <summary class="text-action">Manage backup</summary>
         <Button variant="outline" class="w-full" disabled={!props.copy.point.count} onClick={() => run("CHECKPOINT", async active => {
@@ -58,7 +59,7 @@ function Copy(props: { flagged: boolean; copy: BackupCopy; keys: Keys; current: 
           const receipt = await createReceipt(copy.repo, keys, rows, copy.point);
           if (active()) download(receipt, "keyvault-" + copy.repo.destination!.kind + "-" + copy.repo.branch.slice(0, 8) + "-" + copy.point.count + ".json");
         })}>Download backup checkpoint</Button>
-        <Button variant="ghost" class="w-full" onClick={() => transition({ type: "RENEW" })}>Update access</Button>
+        {target().kind === "s3" && <Button variant="ghost" class="w-full" onClick={() => transition({ type: "RENEW" })}>Update access</Button>}
         <Button variant="ghost" class="w-full text-rose-300" onClick={() => transition({ type: "REMOVE" })}>Remove backup</Button>
       </details>
     </>}
@@ -84,9 +85,9 @@ export default function Backups(props: { flagged: Set<string>; config: Primary; 
       <Copy copy={copy()} keys={props.keys} flagged={props.flagged.has(copy().repo.branch)}
         current={copy().point.digest === props.config.point.digest}/>}
     </For>
-    {props.config.backups?.length ? <p class="hint">Keep your vault key and each backup’s checkpoint separately. To recover, choose Use S3 or Google Drive → Restore in a new profile.</p> : null}
+    {props.config.backups?.length ? <p class="hint">Keep your vault key and each backup’s checkpoint separately. To recover, choose Use S3 → Restore in a new profile.</p> : null}
     <Show keyed when={kind()}>{provider => <>
-      <h3 class="font-medium">{provider === "s3" ? "Add S3 backup" : "Add Google Drive backup"}</h3>
+      <h3 class="font-medium">Add S3 backup</h3>
       <p class="hint">Use a separate location for this encrypted history, including deleted records. Keep the original vault key file.</p>
       <CloudAccessForm kind={provider} label="Save and back up" disabled={!props.ready}
         onConnect={async (target, access, active) => {
@@ -97,7 +98,6 @@ export default function Backups(props: { flagged: Set<string>; config: Primary; 
     </>}</Show>
     <Show when={!kind()}>
       <Button class="w-full" variant="secondary" disabled={!props.ready} onClick={() => setKind("s3")}>Add S3 backup</Button>
-      <Button class="w-full" variant="secondary" disabled={!props.ready} onClick={() => setKind("drive")}>Add Google Drive backup</Button>
     </Show>
     {!props.ready && <p class="hint">Finish syncing the primary vault before adding a backup.</p>}
   </>;

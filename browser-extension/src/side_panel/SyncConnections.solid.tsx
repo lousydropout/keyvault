@@ -12,7 +12,6 @@ import { failure } from "@/github/api";
 import { applyConnections, primaryField, restoreConnections, type Primary } from "@/github/storage";
 import { fileLimit, openFile, sealFile } from "@/storage/connectionFile";
 import { connectionId, describe, discardConnections, readConnections, review, listConnections, type ConnectionDraft, stageConnections } from "@/storage/connectionTransfer";
-import { driveToken } from "@/storage/drive";
 import { grant } from "@/storage/provider";
 import { StorageError, providerName } from "@/storage/types";
 import type { Keys } from "@/sync/browserSync";
@@ -30,15 +29,14 @@ export function ConnectionList(props: { rows: Rows }) {
     <ul class="text-sm space-y-1">{props.rows.map(row => <li class="break-all">
       <strong class="text-violet-200">{row.role === "primary" ? "Primary" : "Backup"}</strong> · {row.name}
     </li>)}</ul>
-    {props.rows.some(row => row.signIn) && <p class="hint">Sign in to the same Google account on the receiving device.</p>}
   </div>;
 }
 
 async function permissions(rows: Rows, active: () => boolean) {
-  const origins = [...new Set(rows.flatMap(r => r.url || r.drive ? grant(r.url).origins : []))];
+  if (rows.some(row => row.drive)) throw new StorageError("This file includes an unsupported preview provider. No changes were made.");
+  const origins = [...new Set(rows.flatMap(r => r.url ? grant(r.url).origins : []))];
   if (origins.length && !await chrome.permissions.request({ origins }))
     throw new StorageError("Allow access to the listed storage hosts, then try again.");
-  if (active() && rows.some(row => row.signIn)) await driveToken(true);
   if (!active()) throw new StorageError("Reopen the vault and try again.");
 }
 
@@ -137,7 +135,7 @@ export function ConnectionFiles(props: { keys: Keys; download: Download }) {
       </details>
       <SensitiveExport connections prepare={prepare} disabled={busy()}/>
     </> :
-      <p class="hint">Reconnect and sync all destinations to export them together.</p>}
+      <p class="hint">{options()?.rows.some(row => row.drive) ? "A preview connection is unavailable. Keep your old connection file. Verify a replacement before removing the unavailable connection." : "Reconnect and sync all destinations to export them together."}</p>}
     {message() && <p role="status">{message()}</p>}
     {error() && <p role="alert">Could not read pending settings.</p>}
       <Show keyed when={draft()} fallback={

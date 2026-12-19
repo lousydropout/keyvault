@@ -31,8 +31,8 @@ async function connections(): Promise<ConnectionTransfer> {
     role: "backup", repo: await location({ kind: "s3", region: "us-east-1", url: "https://s3.example.test/demo" }),
     count: 0, digest: primary.digest, access: { kind: "s3", id: "test-key", secret: "example-secret" },
   }, {
-    role: "backup", repo: await location({ kind: "drive", account: "123" }), count: 0, digest: primary.digest,
-    access: { kind: "drive" },
+    role: "backup", repo: await location({ kind: "s3", region: "us-west-2", url: "https://second.example.test/vault" }), count: 0, digest: primary.digest,
+    access: { kind: "s3", id: "other", secret: "example-other" },
   }] };
 }
 
@@ -40,7 +40,7 @@ it("encrypts all destinations and tokens into a separate file usable only with t
   const data = await connections();
   const file = await sealFile(key, data);
   const text = JSON.stringify(file);
-  expect(text).not.toMatch(/example-|alice|123\/drive|s3.example|test-key|test-private/);
+  expect(text).not.toMatch(/example-|alice|second.example|s3.example|test-key|test-private/);
   expect((await sealFile(key, data)).iv).not.toBe(file.iv);
   expect(await openFile(other, text)).toEqual(data);
   const wrong = await openVaultKeys(await createVaultBackup());
@@ -54,9 +54,9 @@ it("encrypts all destinations and tokens into a separate file usable only with t
 });
 
 it("validates provider, endpoint and role before saving a transferred connection", async () => {
-  const [, s3, drive] = (await connections()).connections;
-  for (const rows of [[], [primary, primary], [s3, s3], [drive, primary], [{ ...primary, role: "backup" }],
-    [{ ...s3, access: drive.access }], [{ ...s3, count: -1 }], [{ ...s3, digest: "bad" }],
+  const [, s3, alternate] = (await connections()).connections;
+  for (const rows of [[], [primary, primary], [s3, s3], [alternate, primary], [{ ...primary, role: "backup" }],
+    [{ ...s3, access: { kind: "drive" } }], [{ ...s3, count: -1 }], [{ ...s3, digest: "bad" }],
     [{ ...s3, repo: { ...s3.repo, destination: { ...s3.repo.destination, url: "http://example.test" } } }]]) {
     expect(() => validateConnections({ kind: "sync-v1", connections: rows })).toThrow();
   }
@@ -65,14 +65,19 @@ it("validates provider, endpoint and role before saving a transferred connection
 });
 
 it("exports all connections and rejects an incomplete or changed selection", async () => {
-  const [, s3, drive] = (await connections()).connections;
+  const [, s3, alternate] = (await connections()).connections;
   const point = { count: 0, digest: primary.digest, verified: {} };
   const config = { vault: "vault", repo: primary.repo, token: primary.access, checked: 0, point,
-    backups: [s3, drive].map(row => ({ repo: row.repo, access: row.access as CloudAccess, point, checked: 0 })) };
+    backups: [s3, alternate].map(row => ({ repo: row.repo, access: row.access as CloudAccess, point, checked: 0 })) };
   const { rows, complete } = listConnections(config);
   expect(complete).toBe(true);
   expect(rows.map(r => r.role)).toEqual(["primary", "backup", "backup"]);
-  expect(rows[2].signIn).toBe(true);
+  const legacy = { ...config.backups[0], repo: await location({ kind: "drive", account: "123" }),
+    access: { kind: "drive", token: "legacy-token" } as const };
+  const preview = listConnections({ ...config, backups: [legacy] });
+  expect(preview.complete).toBe(false);
+  expect(JSON.stringify(preview)).not.toContain("legacy-token");
+  expect(rows[2].url).toBe("https://second.example.test/vault");
   expect(JSON.stringify(rows)).not.toMatch(/example-token|example-secret|test-key/);
   local[primaryField] = await protect(primaryField, JSON.stringify(config));
   expect((await readConnections(primaryField, "vault", rows)).connections).toHaveLength(3);
@@ -97,14 +102,14 @@ it("keeps pending imports encrypted until explicitly applied or discarded", asyn
   expect(await incomingConnections().update(d => d.pending)).toBeUndefined();
 });
 
-it.each(["s3", "drive"])("requires approval before switching to a transferred %s primary and leaves settings alone if permission is denied", async kind => {
+it.each(["s3", "alternate"])("requires approval before switching to a transferred %s primary and leaves settings alone if permission is denied", async kind => {
   const keys = await openVaultKeys(await createVaultBackup());
   const point = { count: 0, digest: primary.digest, verified: {} };
   const original = local[primaryField] = await protect(primaryField, JSON.stringify({
     repo: primary.repo, token: primary.access, checked: 0, point, vault: keys.scope.vault,
   }));
-  const [, s3, drive] = (await connections()).connections;
-  const [first, second] = kind === "s3" ? [s3, drive] : [drive, s3];
+  const [, s3, alternate] = (await connections()).connections;
+  const [first, second] = kind === "s3" ? [s3, alternate] : [alternate, s3];
   const data: ConnectionTransfer = { kind: "sync-v1", connections: [{ ...first, role: "primary" }, second] };
   const restored = await openFile(keys.key, JSON.stringify(await sealFile(keys.key, data)));
   expect(restored).toEqual(data);
@@ -118,7 +123,7 @@ it.each(["s3", "drive"])("requires approval before switching to a transferred %s
   click("Verify and apply");
   await screen.findByText(/Allow access to the listed storage hosts/);
   expect(permission).toHaveBeenCalledWith({ origins: expect.arrayContaining([
-    "https://s3.example.test/*", "https://www.googleapis.com/*",
+    "https://s3.example.test/*", "https://second.example.test/*",
   ]) });
   expect(local[primaryField]).toEqual(original);
   expect(await incomingConnections().update(d => d.pending?.item)).toEqual(data);

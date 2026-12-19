@@ -1,8 +1,8 @@
 import { maxFileBytes, requireActive, StorageError } from "./types";
 
-export const grant = (url = "https://www.googleapis.com") => ({ origins: [new URL(url).origin + "/*"] });
+export const grant = (url: string) => ({ origins: [new URL(url).origin + "/*"] });
 
-export async function requireHostAccess(url?: string) {
+export async function requireHostAccess(url: string) {
   if (!await chrome.permissions.contains(grant(url)))
     throw new StorageError("Storage permission is missing. Disconnect and reconnect to grant access.");
 }

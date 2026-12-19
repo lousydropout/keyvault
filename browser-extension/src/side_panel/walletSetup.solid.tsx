@@ -53,8 +53,8 @@ function Welcome(props: Props & { wallet: string }) {
       </section>
       <section class="surface space-y-3">
         <h2 class="flex gap-2 items-center"><Icon name="cloud" size={18} class="text-violet-300" />Cloud storage</h2>
-        <p class="hint">Use a private bucket or Google Drive app data. Bring your own access credentials.</p>
-        <Button class="w-full" variant="secondary" onClick={() => props.onCloud()}>Use S3 or Google Drive</Button>
+        <p class="hint">Use a private S3-compatible bucket with your own access keys.</p>
+        <Button class="w-full" variant="secondary" onClick={() => props.onCloud()}>Use S3</Button>
       </section>
       <form class="surface space-y-3" onSubmit={event => {
         event.preventDefault();

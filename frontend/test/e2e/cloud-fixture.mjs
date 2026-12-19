@@ -2,15 +2,16 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 
 export async function cloudFixture(ctx, panel, errors) {
-  const objects = new Map(), drive = new Map();
-  const state = { driveOffline: false };
-  let etag, next = 0;
+  const objects = new Map(), secondary = new Map();
+  const state = { secondaryOffline: false };
+  const tags = new Map();
+  let next = 0;
   const s3 = "https://objects.example.test";
-  const google = "https://www.googleapis.com";
+  const other = "https://secondary.example.test";
   const handler = async route => {
     const req = route.request(), url = new URL(req.url()), headers = req.headers();
     if (url.origin === "https://api.github.com") return route.fallback();
-    if (url.origin === google && state.driveOffline) return route.fulfill({ status: 401 });
+    if (url.origin === other && state.secondaryOffline) return route.fulfill({ status: 401 });
     const data = req.postData();
     try {
       if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: {
@@ -22,63 +23,34 @@ export async function cloudFixture(ctx, panel, errors) {
       const payload = [req.url(), data, ...Object.values(outgoing)].join("\n");
       for (const marker of ["synthetic-test-secret", "demo-login", "synthetic-password", "demo.test", "synthetic passphrase for tests"])
         assert(!payload.includes(marker), "Unexpected plaintext in cloud request");
-      if (url.origin === s3) {
+      if (url.origin === s3 || url.origin === other) {
+        const store = url.origin === s3 ? objects : secondary;
+        const etag = tags.get(url.origin);
         assert.match(url.pathname, /^\/bucket\/vault\/keyvault-v1\//);
         assert.match(headers.authorization, /^AWS4-HMAC-SHA256 Credential=demo\//);
         if (req.method() === "PUT") {
-          if (objects.has(url.pathname) && url.pathname.includes("/checks/")) {
+          if (store.has(url.pathname) && url.pathname.includes("/checks/")) {
             assert(headers["if-none-match"] || headers["if-match"]);
             return route.fulfill({ status: 412 });
           }
-          if (objects.has(url.pathname)) assert.equal(headers["if-match"], etag);
+          if (store.has(url.pathname)) assert.equal(headers["if-match"], etag);
           else assert.equal(headers["if-none-match"], "*");
-          objects.set(url.pathname, data);
-          if (url.pathname.endsWith("/manifest.enc")) etag = '"' + (++next) + '"';
+          store.set(url.pathname, data);
+          if (url.pathname.endsWith("/manifest.enc")) tags.set(url.origin, '"' + (++next) + '"');
         }
-        const body = objects.get(url.pathname);
-        return route.fulfill({ status: body ? 200 : 404, body: body || "", headers: { etag: etag ?? '"empty"' } });
+        const body = store.get(url.pathname);
+        return route.fulfill({ status: body ? 200 : 404, body: body || "", headers: { etag: tags.get(url.origin) ?? '"empty"' } });
       }
-      assert.equal(url.origin, google);
-      assert.equal(headers.authorization, "Bearer synthetic-test-token");
-      if (url.pathname === "/drive/v3/about") return route.fulfill({ json: { user: { permissionId: "123" } } });
-      if (url.pathname.endsWith("generateIds")) {
-        assert.equal(url.searchParams.get("space"), "appDataFolder");
-        return route.fulfill({ json: { ids: ["reserved" + ++next] } });
-      }
-      if (url.pathname === "/drive/v3/files") {
-        assert.equal(url.searchParams.get("spaces"), "appDataFolder");
-        const prefix = url.searchParams.get("q").split("'")[1];
-        const files = [...drive.values()].map(f => f.meta).filter(f => f.name.startsWith(prefix));
-        return route.fulfill({ json: { files: files.reverse().slice(0, 2) } });
-      }
-      if (url.pathname === "/upload/drive/v3/files") {
-        const lines = data.split("\r\n");
-        const meta = JSON.parse(lines[3]);
-        assert.deepEqual(meta.parents, ["appDataFolder"]);
-        meta.id ??= "file" + ++next;
-        if (drive.has(meta.id)) return route.fulfill({ status: 409 });
-        drive.set(meta.id, { meta, body: lines.slice(7, -2).join("\r\n") });
-        return route.fulfill({ json: { id: meta.id } });
-      }
-      return route.fulfill({ body: drive.get(url.pathname.split("/").pop()).body });
+      throw Error("Unexpected provider origin");
     } catch (err) { errors.push(err.message); await route.abort(); }
   };
   async function mount(ctx, panel) {
     await ctx.route("https://**/*", handler);
     await panel.evaluate(() => {
       const allowed = new Set();
-      if (chrome.runtime.getManifest().oauth2) {
-        let approved = false;
-        chrome.identity.getAuthToken = async ({ interactive, scopes }) => {
-          if (scopes.join() !== "https://www.googleapis.com/auth/drive.appdata") throw Error("Unexpected scope");
-          if (interactive) approved = true;
-          if (!approved) throw Error("Silent grant");
-          return { token: "synthetic-test-token" };
-        };
-      }
       chrome.permissions.request = async grant => {
         for (const origin of grant.origins) {
-          if (!["https://objects.example.test/*", "https://www.googleapis.com/*"].includes(origin)) throw Error("Wrong grant");
+          if (!["https://objects.example.test/*", "https://secondary.example.test/*"].includes(origin)) throw Error("Wrong grant");
           allowed.add(origin);
         }
         return true;
@@ -90,13 +62,10 @@ export async function cloudFixture(ctx, panel, errors) {
 
   async function access(name, reconnect = false, target = panel) {
     await target.locator("form").filter({ hasText: "Access settings are protected locally" }).waitFor();
-    if (name === "S3") {
-      if (!reconnect) await target.getByLabel("Bucket URL", { exact: false }).fill(s3 + "/bucket/vault");
-      await target.locator("#cloud-id").fill("demo");
-      await target.locator("#cloud-secret").fill("synthetic-test-secret");
-    } else if (await target.locator("#cloud-token").count()) {
-      await target.locator("#cloud-token").fill("synthetic-test-token");
-    }
+    const host = name === "S3" ? s3 : other;
+    if (!reconnect) await target.getByLabel("Bucket URL", { exact: false }).fill(host + "/bucket/vault");
+    await target.locator("#cloud-id").fill("demo");
+    await target.locator("#cloud-secret").fill("synthetic-test-secret");
     assert(await target.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (process.env.PANEL_SCREENSHOTS) await target.screenshot({
       path: join(process.env.PANEL_SCREENSHOTS, name + (reconnect ? "-renew" : "") + ".png"), fullPage: true
@@ -104,5 +73,5 @@ export async function cloudFixture(ctx, panel, errors) {
   }
 
 
-  return { state, objects, drive, access, mount };
+  return { state, objects, secondary, access, mount };
 }

@@ -34,7 +34,7 @@ it("offers each storage path, validates a wallet and supports canceling confirma
   const { props } = await setup(WELCOME);
   await screen.findByText("Choose your storage");
   click("Use GitHub");
-  click("Use S3 or Google Drive");
+  click("Use S3");
   click("Restore from connections file");
   for (const action of [props.onCloud, props.onGitHub, props.onRestore]) expect(action).toHaveBeenCalledOnce();
   changeField("Wallet address", "bad");

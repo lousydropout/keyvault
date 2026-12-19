@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Keyvault Password Manager",
-  "version": "0.6.1",
-  "description": "Manage passwords, codes and passkeys. Sync your encrypted vault with GitHub, S3-compatible storage, Google Drive or a blockchain.",
+  "version": "0.7.0",
+  "description": "Manage passwords, codes and passkeys. Sync your encrypted vault with GitHub, S3-compatible storage or a blockchain.",
   "permissions": ["storage", "activeTab", "tabs", "browserSettings"],
   "optional_host_permissions": ["https://*/*"],
   "host_permissions": [

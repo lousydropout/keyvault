@@ -20,10 +20,8 @@ const hash = data => createHash("sha256").update(data).digest();
 try {
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
   const manifest = await worker.evaluate(() => chrome.runtime.getManifest());
-  if (manifest.oauth2) {
-    assert.deepEqual(manifest.permissions.sort(), ["activeTab", "identity", "scripting", "sidePanel", "storage"]);
-    assert.deepEqual(manifest.oauth2.scopes, ["https://www.googleapis.com/auth/drive.appdata"]);
-  } else assert.deepEqual(manifest.permissions.sort(), ["activeTab", "scripting", "sidePanel", "storage"]);
+  assert.equal(manifest.oauth2, undefined);
+  assert.deepEqual(manifest.permissions.sort(), ["activeTab", "scripting", "sidePanel", "storage"]);
   assert.deepEqual(manifest.optional_host_permissions, ["https://*/*"]);
   assert.deepEqual(manifest.host_permissions, ["https://api.github.com/*"]);
   assert.equal(manifest.externally_connectable, undefined);

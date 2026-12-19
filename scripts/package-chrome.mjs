@@ -6,10 +6,7 @@ import { lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "
 const json = file => JSON.parse(readFileSync(file, "utf8"));
 const manifest = json("dist/manifest.json");
 const expected = json("manifests/manifest.chrome.json");
-if (process.env.KEYVAULT_GOOGLE_CLIENT_ID) {
-  expected.permissions.push("identity");
-  expected.oauth2 = { client_id: process.env.KEYVAULT_GOOGLE_CLIENT_ID, scopes: ["https://www.googleapis.com/auth/drive.appdata"] };
-}
+assert(!manifest.oauth2 && !manifest.permissions.includes("identity"));
 assert.deepEqual(manifest, expected, "Expected the Chrome release manifest");
 assert.equal(manifest.version, json("package.json").version);
 assert.deepEqual(manifest.optional_host_permissions, ["https://*/*"]);
@@ -26,6 +23,7 @@ const panel = readdirSync("dist/assets").filter(name => name.endsWith(".js"))
   .map(name => readFileSync("dist/assets/" + name, "utf8")).join("\n");
 assert(!/http:\/\/localhost:5173|http:\/\/127\.0\.0\.1:8787|Sign in with a GitHub device code/.test(panel));
 assert(panel.includes("https://github.com/lousydropout/keyvault/blob/main/PRIVACY.md"));
+assert(!/www\.googleapis\.com|drive\.appdata|Drive access token|Add Google Drive/.test(panel));
 assert(manifest.icons["128"]);
 for (const icons of [manifest.icons, manifest.action.default_icon]) {
   for (const [size, file] of Object.entries(icons)) {

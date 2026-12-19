@@ -19,7 +19,7 @@
     },
     "browser-extension": {
       "name": "keyvault-extension",
-      "version": "0.6.1",
+      "version": "0.7.0",
       "dependencies": {
         "@msgpack/msgpack": "^3.0.0-beta2",
         "@scure/base": "1.2.6",

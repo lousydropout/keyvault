@@ -58,12 +58,12 @@ export function validateConnections(value: unknown): ConnectionTransfer {
   return { kind: "sync-v1", connections };
 }
 
-export function describe({ role, repo, access }: Pick<Connection, "role" | "repo" | "access">) {
+export function describe({ role, repo }: Pick<Connection, "role" | "repo" | "access">) {
   const dest = repo.destination;
   const name = !dest ? "GitHub · " + repo.owner + "/" + repo.name : dest.kind === "drive"
     ? "Google Drive · " + dest.account : "S3 · " + dest.url + " · " + dest.region;
   return { role, name, id: connectionId(repo), url: dest?.kind === "s3" ? dest.url : undefined,
-    drive: dest?.kind === "drive", signIn: typeof access !== "string" && access.kind === "drive" && !access.token };
+    drive: dest?.kind === "drive" };
 }
 function available(config: Primary) {
   const rows: Connection[] = [];
@@ -84,7 +84,7 @@ export function review(draft: ConnectionDraft) {
 
 export function listConnections(config: Primary | null) {
   const rows = choices(config);
-  return { rows, complete: !!config && rows.length === 1 + (config.backups?.length ?? 0) };
+  return { rows, complete: !!config && !rows.some(row => row.drive) && rows.length === 1 + (config.backups?.length ?? 0) };
 }
 
 export async function readConnections(field: string, vault: string, selected: ReturnType<typeof choices>) {

@@ -173,10 +173,10 @@ it("keeps move actions disabled until the current vault can switch", async () =>
   const callbacks = { onGitHub: vi.fn(), onCloud: vi.fn() };
   const view = await open(callbacks);
   expect(button("Move vault to GitHub")).toBeDisabled();
-  expect(button("Move to S3 or Google Drive")).toBeDisabled();
+  expect(button("Move to S3")).toBeDisabled();
   view.rerender(<Settings {...callbacks} canMove />);
   click("Move vault to GitHub");
-  click("Move to S3 or Google Drive");
+  click("Move to S3");
   expect(callbacks.onGitHub).toHaveBeenCalledTimes(1);
   expect(callbacks.onCloud).toHaveBeenCalledTimes(1);
 });

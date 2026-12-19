@@ -27,7 +27,7 @@ try {
   const visible = text => panel.getByText(text, { exact: true }).first().waitFor();
   await panel.setViewportSize({ width: 320, height: 760 });
   await panel.goto("chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html");
-  const { access, objects, drive } = await cloudFixture(ctx, panel, errors);
+  const { access, objects, secondary } = await cloudFixture(ctx, panel, errors);
   const pass = "synthetic passphrase for tests";
   const backup = join(temp, "backup.json");
   async function setup() {
@@ -35,18 +35,18 @@ try {
     await panel.locator("[name=password]").fill(pass);
     await panel.locator("[name=confirm]").fill(pass);
     await click("Encrypt local vault");
-    await click("Use S3 or Google Drive");
+    await click("Use S3");
   }
   async function download(name, file) {
     const promise = panel.waitForEvent("download");
     await click(name);
     await (await promise).saveAs(file);
   }
-  for (const name of ["S3", "Google Drive"]) {
+  {
+    const name = "S3";
     const checkpoint = join(temp, name + ".json");
     const status = "Verified on " + name;
     await setup();
-    if (name !== "S3") await click(name);
     await download("Download vault backup", backup);
     await access(name);
     await click("Create " + name + " vault");
@@ -70,7 +70,7 @@ try {
     await click("Reconnect " + name);
     await visible(status);
     const raw = JSON.stringify(await worker.evaluate(() => chrome.storage.local.get(null)));
-    for (const text of [raw, JSON.stringify([...objects, ...drive])])
+    for (const text of [raw, JSON.stringify([...objects, ...secondary])])
       for (const secret of ["synthetic-test-token", "synthetic-test-secret", "demo-login", "synthetic-password", "demo.test", pass, ...contacts.markers, ...markers])
         assert(!text.includes(secret));
     await click("Settings");
@@ -80,7 +80,6 @@ try {
     await click("Log out and clear local vault");
     await visible("Protect this browser");
     await setup();
-    if (name !== "S3") await click(name);
     await click("Restore");
     await panel.getByLabel("Vault backup", { exact: true }).setInputFiles(backup);
     await panel.getByLabel("Signed checkpoint (optional)").setInputFiles(checkpoint);
@@ -90,30 +89,29 @@ try {
     await visible("demo-login");
     if (process.env.PANEL_SCREENSHOTS) {
       await panel.screenshot({
-        path: join(process.env.PANEL_SCREENSHOTS, name === "S3" ? "primary-s3.png" : "primary-drive.png"),
+        path: join(process.env.PANEL_SCREENSHOTS, "primary-s3.png"),
         fullPage: true, animations: "disabled"
       });
     }
     await contacts.restored();
-    await checkItems(profile, name === "Google Drive");
-    if (name === "S3") {
+    await checkItems(profile, false);
+    {
       const before = JSON.stringify([...objects]);
       await click("Sync");
       await click("Change primary storage");
-      await click("Move to S3 or Google Drive");
-      await click("Google Drive");
+      await click("Move to S3");
       await click("Download vault backup");
       await panel.getByLabel("Local vault passphrase", { exact: true }).fill(pass);
       await download("Confirm download", join(temp, "moved.json"));
-      await access("Google Drive");
-      await click("Move to Google Drive");
-      await visible("Verified on Google Drive");
+      await access("Second S3");
+      await click("Move to S3");
+      await visible("Verified on S3");
       await click("Vault");
       await expandLogin(panel);
       await visible("demo-login");
-      await checkItems(profile);
+      await checkItems(profile, true);
       assert.equal(JSON.stringify([...objects]), before);
-      console.log("PASS primary storage switch left S3 unchanged");
+      console.log("PASS primary storage switch left the original S3 location unchanged");
     }
     await click("Settings");
     await click("Log out");

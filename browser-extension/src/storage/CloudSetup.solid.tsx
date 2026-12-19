@@ -12,7 +12,6 @@ import { failure } from "../github/api";
 import { install } from "../github/storage";
 import { createVaultBackup, type VaultBackup } from "../sync/vaultKeys";
 import { download } from "../utils/utility";
-import { driveScope, driveToken, google, hasDriveClient } from "./drive";
 import { location } from "./objects";
 import { grant } from "./provider";
 import { bucket } from "./s3";
@@ -28,7 +27,7 @@ export function CloudAccessForm(props: AccessProps) {
   const target = untrack(() => props.target);
   const [url, setUrl] = createSignal(target?.kind === "s3" ? target.url : "");
   const [region, setRegion] = createSignal(target?.kind === "s3" ? target.region : "us-east-1");
-  const [manual, setManual] = createSignal(!s3 && !hasDriveClient());
+  if (!s3) return <p role="alert">This preview provider is unavailable. Your remote files remain in place.</p>;
   const { busy, begin, done } = createOperation();
   const [error, setError] = createSignal("");
   const alive = createSessionGuard();
@@ -44,25 +43,16 @@ export function CloudAccessForm(props: AccessProps) {
     // Capture the setup revision before yielding to the browser permission prompt.
     const connect = props.onConnect;
     try {
-      const endpoint = s3 ? bucket(url().trim(), region().trim()) : undefined;
-      if (!await chrome.permissions.request(grant(endpoint?.url)))
+      const endpoint = bucket(url().trim(), region().trim());
+      if (!await chrome.permissions.request(grant(endpoint.url)))
         throw new StorageError("Allow access to this storage host to continue.");
       if (!active()) return;
-      if (endpoint) {
-        await connect(endpoint, { kind: "s3", id: field("id"), secret: field("secret"), session: field("session") }, active);
-      } else {
-        const access = { kind: "drive" as const, token: manual() ? field("token") : undefined };
-        if (!manual()) await driveToken(true);
-        if (!active()) return;
-        const destination = target ?? { kind: "drive", account: await google(access, active).account() };
-        if (active()) await connect(destination, access, active);
-      }
+      await connect(endpoint, { kind: "s3", id: field("id"), secret: field("secret"), session: field("session") }, active);
     } catch (reason) { if (active()) setError(failure(reason)); }
     finally { done(); }
   }
 
   return <form class="space-y-3" onSubmit={submit}>
-    {s3 ? <>
       <p class="hint">Use a private bucket. Use a dedicated path and keys limited to it.</p>
       <details class="hint space-y-2"><summary class="text-action">Required permissions</summary>
         <p>Allow GetObject and PutObject under keyvault-v1/ in that path. S3 may need ListBucket to recognize a new vault. The service must enforce If-Match and If-None-Match and return ETags.</p>
@@ -78,21 +68,6 @@ export function CloudAccessForm(props: AccessProps) {
       <SecretInput required id="cloud-id" name="id" label="Access key ID" disabled={busy()}/>
       <SecretInput required id="cloud-secret" name="secret" label="Secret access key" disabled={busy()}/>
       <SecretInput id="cloud-session" name="session" label="Session token (temporary keys only)" disabled={busy()}/>
-    </> : <>
-      <p class="hint">Keyvault stores encrypted files in hidden Drive app data. Restore needs the same Google account and Google Cloud project.</p>
-      {hasDriveClient() && <label class="hint flex items-center gap-2">
-        <input type="checkbox" checked={manual()} disabled={busy()} onChange={e => setManual(e.currentTarget.checked)}/>Use a temporary token</label>}
-      {manual() ? <>
-        <p class="hint">Use a temporary OAuth access token from your Drive project. When it expires, reconnect in Sync.</p>
-        <details class="hint space-y-2">
-          <summary class="text-action">How to get a token</summary>
-          <p>Enable the Drive API in Google Cloud. Create a Desktop OAuth client and use it with Google’s OAuth tools to request only the scope below. Paste the access token here. Keep the client file and refresh token private.</p>
-          <p>For automatic renewal, build Keyvault with a Chrome Extension OAuth client ID. See the user guide for setup.</p>
-        </details>
-        <code class="text-xs break-all">{driveScope}</code>
-        <SecretInput required id="cloud-token" name="token" label="Drive access token" disabled={busy()}/>
-      </> : <p class="hint">Continue to Google to allow access to Keyvault’s app data.</p>}
-    </>}
     <p class="hint">Access settings are protected locally. Your provider can see file sizes and update times.</p>
     {error() && <p role="alert">{error()}</p>}
     <Button class="w-full" type="submit" disabled={busy() || props.disabled}>{busy() ? "Checking storage…" : props.label}</Button>
@@ -109,7 +84,7 @@ export function CloudSetup(props: SetupProps) {
   const busy = () => !state().matches("editing");
   const [candidate, setCandidate] = createSignal<VaultBackup>();
   const [receipt, setReceipt] = createSignal<File>();
-  const name = () => kind() === "s3" ? "S3" : "Google Drive";
+  const name = () => "S3";
   const backup = createSetupBackup(moving, candidate);
 
   function save(key: VaultBackup) {
@@ -154,10 +129,7 @@ export function CloudSetup(props: SetupProps) {
   });
   return <main class="page mx-auto max-w-md">
     <button class="text-action flex gap-1 items-center" disabled={busy()} onClick={props.cancel}><Icon name="back" size={15}/>Back</button>
-    <h1 class="flex gap-2 items-center"><Icon name="cloud" size={22}/>{moving ? "Move vault" : "Cloud storage"}</h1>
-    <div class="grid grid-cols-2 gap-2">{(["s3","drive"] as const).map(option =>
-      <Button disabled={busy()} aria-pressed={option === kind()} variant={option === kind() ? "default" : "secondary"}
-        onClick={() => { if (kind() !== option) { setReceipt(undefined); transition({ type: "PROVIDER", kind: option }); } }}>{option === "s3" ? "S3 compatible" : "Google Drive"}</Button>)}</div>
+    <h1 class="flex gap-2 items-center"><Icon name="cloud" size={22}/>{moving ? "Move vault" : "S3-compatible storage"}</h1>
     <section class="surface space-y-3">
       {moving ? <p class="hint">Copy this browser’s history to a new location. Sync here will switch to {name()}. Other devices and old copies stay in place. Wallet-only contacts stay local.</p> :
         <div class="grid grid-cols-2 gap-2">{[false,true].map(value =>

@@ -92,11 +92,11 @@ function Conflicts(props: Props) {
 function BackupSummary(props: Props) {
   return <>{(["s3", "drive"] as const).map(kind => {
     const copies = props.config.backups?.filter(copy => copy.repo.destination?.kind === kind) ?? [];
-    if (!copies.length && props.config.repo.destination?.kind === kind) return null;
+    if (!copies.length && (kind === "drive" || props.config.repo.destination?.kind === kind)) return null;
     const name = kind === "s3" ? "S3" : "Google Drive";
-    const problems = copies.some(copy => copy.error || props.flagged.has(copy.repo.branch));
+    const problems = kind === "drive" || copies.some(copy => copy.error || props.flagged.has(copy.repo.branch));
     const pending = copies.some(copy => copy.point.digest !== props.config.point.digest);
-    const state = !copies.length ? "Off" : problems ? "Needs attention" : !props.connected ? "Paused" : pending ? "Pending" : "Up to date";
+    const state = kind === "drive" ? "Unavailable" : !copies.length ? "Off" : problems ? "Needs attention" : !props.connected ? "Paused" : pending ? "Pending" : "Up to date";
     return <SyncStatus tone={!copies.length ? "off" : problems || !props.connected || pending ? "warning" : "active"}>
       {name}{copies.length > 1 && " (" + copies.length + ")"} · {state}
     </SyncStatus>;
@@ -121,7 +121,7 @@ export function CloudSync(props: Props) {
           "Last verified " + new Date(props.checked || props.config.checked).toLocaleString()}</p>
       </div>
       {props.error && <p role="alert">{props.error}</p>}
-      {props.connected ? <>
+      {target()?.kind === "drive" ? <p role="alert">Drive sync is unavailable in this version. Save your vault key and a local export before moving to S3. Keep the original browser profile.</p> : props.connected ? <>
         <p class="hint">{props.needsUpgrade
           ? "The first sync automatically converts older GitHub vaults to numbered batches. Use Keyvault 0.6.1 or later on every device."
           : "Your encrypted vault syncs after edits and checks for changes every minute while this panel is open and unlocked."}</p>
@@ -152,13 +152,13 @@ export function CloudSync(props: Props) {
       <p class="hint">Keep a signed checkpoint outside {props.provider}. On restore it detects missing or changed history through the saved revision. Save a new one after syncing important edits.</p>
       <Button variant="secondary" class="w-full" disabled={!canUpdate() || !props.config.point.count}
         onClick={props.saveReceipt}>Download checkpoint</Button>
-      {target() ? <p class="hint">Keep your vault backup separately. Choose Use S3 or Google Drive → Restore with the original {target()?.kind === "s3" ? "bucket URL and region" : "Google account and app"}.</p> :
+      {target() ? <p class="hint">{target()?.kind === "s3" ? "Keep your vault backup separately. Choose Use S3 → Restore with the original bucket URL and region." : "This preview provider is unavailable. Keep your original vault key and checkpoint."}</p> :
       <p class="hint">Download your private vault backup in Settings and keep it outside GitHub. In a new browser profile, choose Use GitHub → Restore and select this repository and the backup file.</p>}
     </SettingsGroup>
-    <SettingsGroup title="Change primary storage" icon="swap" detail="Move to S3 or Google Drive">
+    <SettingsGroup title="Change primary storage" icon="swap" detail="Move to S3">
       <p class="hint">Sync first. Moving copies local history to a new destination. Other devices will keep using the old one.</p>
       <Button class="w-full" variant="secondary" disabled={props.busy || !!props.review || !!props.pending || props.needsUpgrade}
-        onClick={() => props.transition({ type: "MOVE" })}>Move to S3 or Google Drive</Button>
+        onClick={() => props.transition({ type: "MOVE" })}>Move to S3</Button>
     </SettingsGroup>
   </main>;
 }
