@@ -44,7 +44,7 @@ try {
   const site = await context.newPage();
   await site.route("**/*", route => route.fulfill({ contentType: "text/html",
     body: '<form onsubmit="window.didSubmit=true;return false">' +
-      (route.request().url().includes("account.apple.com")
+      (new URL(route.request().url()).origin === "https://account.apple.com"
         ? '<input type="text" placeholder="Email or Phone Number">'
         : '<label>Email<input type="email"></label>') + '<button>Continue</button></form>',
   }));

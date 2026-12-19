@@ -43,8 +43,8 @@ try {
   const strings = JSON.parse(chunks.join("")).strings;
   const count = key => rows.filter(row => strings.some(value => value.includes(row[key]))).length;
   const result = { usernames: count("username"), passwords: count("password"), notes: count("description") };
-  console.log("Synthetic markers in the idle credential list after GC", result);
   assert.deepEqual(result, { usernames: rows.length, passwords: 0, notes: 0 });
+  console.log("PASS idle list retained usernames and cleared synthetic password and note markers after GC");
 } finally {
   await context?.close();
   await rm(directory, { recursive: true, force: true });
