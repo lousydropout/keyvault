@@ -24,8 +24,8 @@ const equal = (actual, expected, label) => assert(isDeepStrictEqual(actual, expe
 
 // Open only the test profile's boxes, using its known synthetic passphrase.
 // Compare every revision, including tombstones, without printing record data.
-async function inspect(p, passphrase, fixture, credentials, hosts, expected) {
-  const data = await saved(p);
+export async function openTestFields(p, passphrase, data) {
+  data ??= await saved(p);
   const header = await p.panel.evaluate(async () => (await chrome.storage.local.get("localVaultV1")).localVaultV1);
   const key = await unwrapKey(header.password, passphrase);
   async function read(field) {
@@ -36,6 +36,11 @@ async function inspect(p, passphrase, fixture, credentials, hosts, expected) {
     }, key, Buffer.from(box.data, "base64"));
     return JSON.parse(JSON.parse(new TextDecoder().decode(bytes)));
   }
+  return read;
+}
+
+async function inspect(p, passphrase, fixture, credentials, hosts, expected) {
+  const read = await openTestFields(p, passphrase);
   equal(await read("jwk"), fixture.backup, "Original vault key changed");
   const rows = await read("pendingCreds");
   equal(rows.slice(0, fixture.rows.length), fixture.rows, "Migration changed the original revisions");
