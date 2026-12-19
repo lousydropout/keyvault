@@ -686,11 +686,39 @@ async function checkConnections(a, mount, objects, secondary, state) {
   const c = await profile(false, true);
   await mount(c.panel.context(), c.panel);
   await c.click("Restore from connections file");
-  await c.panel.getByLabel("Vault key file").setInputFiles(backup);
-  await c.panel.getByLabel("Encrypted connections file").setInputFiles(filename);
+  const keyInput = c.panel.getByLabel("Vault key file");
+  const fileInput = c.panel.getByLabel("Encrypted connections file");
+  const requests = [];
+  const track = request => { if (request.url().startsWith("https:")) requests.push(request.method()); };
+  c.panel.context().on("request", track);
+  const json = (name, data) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(data)) });
+  const wrong = await c.panel.evaluate(async () => {
+    const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+    return crypto.subtle.exportKey("jwk", key);
+  });
+  const damaged = { ...contents, ciphertext: (contents.ciphertext[0] === "A" ? "B" : "A") + contents.ciphertext.slice(1) };
+  const rejectFiles = async () => {
+    await c.click("Review connections");
+    await c.visible("Choose a matching Keyvault backup and encrypted sync connections file.");
+    assert.equal(await c.button("Verify and restore").count(), 0);
+    assert.deepEqual(await saved(c), {});
+  };
+  await keyInput.setInputFiles(json("other-key.json", wrong));
+  await fileInput.setInputFiles(filename);
+  await rejectFiles();
+  await keyInput.setInputFiles(backup);
+  await c.click("Review connections");
+  await c.button("Verify and restore").waitFor();
+  // Changing the file after review must clear the old approval.
+  await fileInput.setInputFiles(json("damaged.json", damaged));
+  await rejectFiles();
+  await fileInput.setInputFiles(filename);
   await c.click("Review connections");
   await c.button("Verify and restore").waitFor();
   assert.deepEqual(await saved(c), {});
+  c.panel.context().off("request", track);
+  assert.deepEqual(requests, []);
+  console.log("PASS C15 wrong vault key and changed connections file blocked before any provider request");
   await c.click("Verify and restore");
   await c.visible("Credentials");
   await expandLogin(c.panel, "demo.test");
