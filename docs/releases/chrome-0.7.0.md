@@ -1,6 +1,6 @@
 # Keyvault 0.7.0 release checklist
 
-**Superseded candidate f94237b · Do not upload.** [Package identity and verification](../reviews/2026-12-19-candidate.md). This excludes messaging. Its reused dependency tree produced different runtime chunks from the fresh CI install. Rebuild after branch integration.
+**Hold upload.** The [integrated build f9aafa5](../reviews/2026-12-19-candidate.md#integrated-build-f9aafa5) is unsigned. The earlier signed candidate f94237b is superseded. Do not use it for the Store draft.
 
 ## Remaining priorities in release order
 

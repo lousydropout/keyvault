@@ -1,5 +1,15 @@
 # Chrome 0.7.0 candidate checks · December 19, 2026
 
+## Integrated build f9aafa5
+
+**Unsigned · Hold submission.** [Source](https://github.com/lousydropout/keyvault/commit/f9aafa5) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50546016839) · [Security](https://github.com/lousydropout/keyvault/actions/runs/50546016964)
+
+Local ZIP SHA-256 is `a39dd5cd5e4630e9bbee2a633e372b3826ff55a2987fc536b18deba9d55eca61`. Extract a fresh Git archive on Linux, run `bun install --frozen-lockfile` at its root and `bun run package:chrome` in browser-extension. Compare the ZIP with the hosted result for this commit before signing.
+
+The ZIP matched the separate clean build of `fadcce8` byte for byte. Its extracted files matched the build directory except for the two intentionally omitted development icons. The packaged manifest and extension icons matched `a7f7194`. The UX changes altered runtime files, so the earlier ZIP and any earlier CRX are unsuitable for upload.
+
+Chromium with KEYVAULT_DIST set to the extracted UX build passed `credential-memory.mjs`, `browser-import.mjs` and both [simulated storage matrix commands](2026-12-19-release-followup.md#integrated-simulated-recovery-on-chrome-and-brave) under frontend/test/e2e. This covers six primary and backup combinations using synthetic data. Review the [remaining checklist](../releases/chrome-0.7.0.md) before any release decision.
+
 ## Superseded candidate f94237b
 
 **Do not submit this build.** The clean archive originally reused installed modules. Normalizing ZIP metadata alone did not reconcile the different viem and dashboard chunks. A separate clean archive of 8e601b2 with a fresh frozen-lockfile install matched [hosted packaging](https://github.com/lousydropout/keyvault/actions/runs/50541586495/job/155950439495) and [the next CI run](https://github.com/lousydropout/keyvault/actions/runs/50541733235/job/155950898237) byte for byte at ZIP SHA-256 `6631597b6a0ced94cc30d0d5599d4ef0fd16e29879f92aeffbcc3862c3d11a83`. This was a reproducibility check only. Generate and sign a new release candidate after integration.
