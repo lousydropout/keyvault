@@ -1,18 +1,8 @@
-import { onCleanup } from "solid-js";
 import { createSelection } from "@/components/solidStore";
-import { sessionExpired, sessionId } from "@/utils/localVault";
 import { openVaultKeys, type VaultBackup } from "@/sync/vaultKeys";
 import { StorageError } from "./types";
 
 export type SetupProps = { moving: boolean; cancel: () => void };
-
-// Bind outstanding requests to both the form lifetime and the unlocked vault.
-export function createSessionGuard() {
-  const session = sessionId();
-  let disposed = false;
-  onCleanup(() => { disposed = true; });
-  return () => !disposed && session === sessionId() && !sessionExpired();
-}
 
 // Only moving an existing vault needs access to the local key file.
 export function createSetupBackup(moving: boolean, candidate: () => VaultBackup | undefined) {

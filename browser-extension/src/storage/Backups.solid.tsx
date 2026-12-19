@@ -8,7 +8,7 @@ import { failure } from "../github/api";
 import { createReceipt } from "../github/history";
 import { backUp, removeCopy, type Primary, type BackupCopy } from "../github/storage";
 import type { Keys } from "../sync/browserSync";
-import { createSessionGuard } from "./setupSession";
+import { createSessionGuard } from "../components/solidStore";
 import { readPending } from "../utils/loginIndex";
 import { download } from "../utils/utility";
 import { CloudAccessForm } from "./CloudSetup.solid";

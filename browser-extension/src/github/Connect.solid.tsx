@@ -2,7 +2,7 @@
 import { createSignal, lazy, Loading, onCleanup } from "solid-js";
 import { createOperation } from "../components/solidActor";
 import { Button, Icon, SecretInput } from "../components/controls.solid";
-import { createSessionGuard } from "../storage/setupSession";
+import { createSessionGuard } from "../components/solidStore";
 import { failure, github } from "./api";
 import { GitHubTokenGuide } from "./GitHubLink.solid";
 

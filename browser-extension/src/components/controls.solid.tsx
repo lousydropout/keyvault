@@ -17,7 +17,11 @@ export function Button(props: ButtonProps) {
 
 export const inputClass = "flex h-10 w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 
+export const textareaClass = "block w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
+
 const paths = {
+  mail: "M2 4h20v16H2ZM2 5l10 8 10-8",
+  untrusted: "M2 2l20 20M4 5v6q0 6 8 10l4-3M8 4l4-2 8 3v6l-1 3",
   cloud: "M7 19a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8Z",
   swap: "M3 7h18l-4-4M21 17H3l4 4",
   layers: "M2 7l10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5",
