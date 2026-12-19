@@ -816,7 +816,23 @@ async function checkBackupControls(panel, copy) {
     ["button", "DisclosureTriangle"].includes(node.role?.value)).map(node => node.description?.value);
   const size = panel.viewportSize();
   try {
-    await panel.setViewportSize({ width: 280, height: 560 });
+    // A short summary can pass axe via its spacing exception at some scroll offsets.
+    // Require a real target on each copy, including after Tab past the sticky navigation.
+    for (const [width, height] of [[320, 850], [280, 560]]) {
+      await panel.setViewportSize({ width, height });
+      for (const name of ["S3", "Second S3"]) {
+        const backup = copy(name);
+        await backup.getByRole("button", { name: "Back up now", exact: true }).press("Tab");
+        const target = await backup.getByText("Manage backup", { exact: true }).evaluate(el => {
+          const { x, y, width, height } = el.getBoundingClientRect();
+          const hit = offset => el.contains(document.elementFromPoint(x + width / 2, y + height / 2 + offset));
+          return { width, height, focused: document.activeElement === el, reachable: hit(-11) && hit(11) };
+        });
+        assert(target.width >= 24 && target.height >= 24 && target.focused && target.reachable,
+          name + " Manage backup at " + width + " CSS px: " + JSON.stringify(target));
+      }
+    }
+    console.log("PASS C03 both Manage backup targets are at least 24 CSS px and reachable by keyboard");
     const nodes = await tree();
     const first = "S3 Backup 1 https://objects.example.test/bucket/vault Up to date";
     const second = "S3 Backup 2 https://secondary.example.test/bucket/vault Needs attention";
