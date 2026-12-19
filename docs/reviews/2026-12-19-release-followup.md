@@ -600,3 +600,7 @@ Use the [isolated scanner setup](#backup-accessibility-follow-up), synthetic tes
 ### Rapid repeat protection change on f09d390
 
 **Failed · visual overlap.** The UX walkthrough at 320 CSS pixels and 200% zoom reported that changing protection again within the previous four-second success announcement and denying screen-lock permission can leave Cancel and part of Save obscured. Pointer events pass through, Orca reads the denial and the original policy remains in effect. The scoped fix and rerun are pending. Hold upload.
+
+### F03 keyboard export review on f09d390
+
+**Failed · screen reader and focus.** In Chrome and Brave, tabbing through Download CSV and Download vault backup did not announce the inline exposure warning. A wrong phrase left focus on the document, with Cancel next in tab order. Verify warning association and focus recovery after correction. The [documentation review](0.7.0-docs-final.md) separately confirmed the public guide links and 53 distinct section targets. Store dashboard entries and publisher certifications remain unverified.
