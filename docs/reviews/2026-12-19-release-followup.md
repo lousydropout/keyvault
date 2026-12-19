@@ -264,6 +264,8 @@ With extracted 9d12419, the same test without `--lost-reply` passed in Chromium 
 
 Chromium and Brave on Linux passed `node frontend/test/e2e/unpacked-upgrade.mjs` using the local 0.5.0 and 0.7.0 release ZIPs. For Brave set `KEYVAULT_BROWSER=/usr/bin/brave-browser`. The test seeds a synthetic pending login in a disposable profile, encrypts it through 0.5.0, closes the browser and replaces the unpacked files in place. Both browsers retained the ID and showed the pending username after unlocking 0.7.0. The pending record remained sealed. Loading the same candidate from another directory gave a different ID, fresh setup and no pending records. The first Chromium run stalled querying the worker during replacement. The test now checks the manifest in the loaded panel. Store-managed upgrade remains open.
 
+**C01 passed** in the same upgrade rehearsal in both browsers. Cancel the first key download, reopen it, enter the local passphrase and confirm. Exactly one `encryption_key.json` downloaded. Its key matched the synthetic key originally seeded in 0.5.0.
+
 ## F04 encrypted login export
 
 On Linux, `node frontend/test/e2e/authenticators.mjs` passed on extracted 9d12419 in Chromium and Brave. The packaged UI exported a synthetic login with a password, HOTP and a software passkey. After deletion, an altered file was rejected. Importing the intact file twice restored one login and skipped one duplicate. The password matched, the next HOTP was correct and the new sign-in signature verified against the public key recorded at registration. Both runs used the same vault key within a disposable browser profile. A physical second-device transfer remains open.

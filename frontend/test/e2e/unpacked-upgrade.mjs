@@ -11,7 +11,7 @@ const temp = await mkdtemp(join(tmpdir(), "kv-upgrade-"));
 const dist = join(temp, "extension");
 const name = "pending@example.test";
 const pass = "synthetic upgrade passphrase";
-let original;
+let original, originalKey;
 async function run(version, path) {
   await rm(path, { recursive: true, force: true });
   execFileSync("unzip", ["-q", "browser-extension/packages/keyvault-chrome-" + version + ".zip", "-d", path]);
@@ -27,7 +27,7 @@ async function run(version, path) {
     const old = version === "0.5.0";
     if (old) {
       original = id;
-      await worker.evaluate(async username => {
+      originalKey = await worker.evaluate(async username => {
         const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
         await chrome.storage.local.set({
           step: "3", pubkey: JSON.stringify("0x" + "1".repeat(40)), enabledChainIds: "[8453]", chainId: "8453",
@@ -35,6 +35,7 @@ async function run(version, path) {
           pendingCreds: JSON.stringify([{ id: 1, url: "example.test", username, password: "synthetic",
             description: "", version: 1, timestamp: 1000, type: 0, isDeleted: false }]),
         });
+        return (await crypto.subtle.exportKey("jwk", key)).k;
       }, name);
     }
     const panel = ctx.pages()[0];
@@ -59,6 +60,23 @@ async function run(version, path) {
     await panel.getByText(name, { exact: true }).first().waitFor();
     assert(await panel.evaluate(async () => (await chrome.storage.local.get("pendingCreds")).pendingCreds.sealed === 1));
     console.log("PASS encrypted pending login visible in", version);
+    if (!old) {
+      const downloads = [];
+      panel.on("download", file => downloads.push(file.suggestedFilename()));
+      await click("Settings");
+      await click("Vault backup");
+      await click("Download vault backup");
+      await click("Cancel export");
+      await click("Download vault backup");
+      await panel.getByLabel("Local vault passphrase", { exact: true }).fill(pass);
+      const ready = panel.waitForEvent("download");
+      await click("Confirm download");
+      const chunks = [];
+      for await (const chunk of await (await ready).createReadStream()) chunks.push(chunk);
+      assert.deepEqual(downloads, ["encryption_key.json"]);
+      assert(originalKey && JSON.parse(Buffer.concat(chunks).toString()).k === originalKey, "Vault key changed");
+      console.log("PASS C01 cancelled export then downloaded the original key after upgrade");
+    }
   } finally {
     await ctx.close();
   }

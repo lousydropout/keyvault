@@ -38,6 +38,8 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 
 - [x] **A03 and D03.** Verify actual clipboard behavior in Chromium and Brave on an isolated X11 display. Lock removes controls but leaves copied values in the clipboard.
 - [x] **A06 and A11.** Close the panel while drafting a protection change. Confirm logout during a delayed GitHub acknowledgement. [Results](../reviews/2026-12-19-release-followup.md#interruptions-during-setup-logout-and-backup-checks).
+- [x] **A02, C01.** [Upgrade unpacked 0.5.0 in place and download the original vault key](../reviews/2026-12-19-release-followup.md#a02-unpacked-upgrade) in Chromium and Brave. Check changed-ID isolation separately.
+- [x] **A10, F04.** [Interrupt JSON file operations](../reviews/2026-12-19-release-followup.md#a10-and-f04-interrupted-file-operations) and [check native Save and Cancel after locking](../reviews/2026-12-19-release-followup.md#a10-native-save-dialog).
 - [x] **F01, F03.** [Round-trip a login through Brave Password Manager](../reviews/2026-12-19-release-followup.md#f01-and-f03-brave-csv-round-trip) and compare the username, quoted password and note.
 - [x] **F04, same profile.** [Reject damaged JSON and restore the password, HOTP counter and passkey](../reviews/2026-12-19-release-followup.md#f04-encrypted-login-export) in Chromium and Brave. Second-device recovery remains open.
 - [x] **F02.** [Test overlapping CSV imports in two unlocked panels](../reviews/2026-12-19-release-followup.md#f02--overlapping-browser-imports), stale batch rejection and keeping both logins in Chromium and Brave.
