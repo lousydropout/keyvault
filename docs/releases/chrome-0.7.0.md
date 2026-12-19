@@ -63,6 +63,7 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 ## 4. Audit usability and repeat affected tests
 
 - [x] Check Orca-generated login announcements and keyboard expansion in Chromium and Brave. Run automated accessibility checks on 16 sampled states in each browser. [Results and limitations](../reviews/2026-12-19-release-followup.md#keyboard-and-accessibility--a03-and-d01).
+- [x] [Check five setup and unlock screens at 200% browser zoom](../reviews/2026-12-19-release-followup.md#browser-zoom-and-keyboard-activation) in Chrome and Brave using the packaged panel document.
 - [ ] Walk every browser journey in Chrome and Brave. Include narrow panels, zoom, keyboard navigation, screen readers, focus, contrast, loading, empty states, permission failures and interrupted operations.
 - [x] [Check collapsed Settings and Sync sections](../reviews/2026-12-19-release-followup.md#settings-and-backup-warnings), active storage labels, backup status and logout safeguards. Verify that warnings remain discoverable and that [backup results](../guide/keyvault-user-guide.md#verify-backups-in-the-extension) explain what to do next.
 - [ ] Fix findings and repeat the walkthrough. Capture release screenshots and short demonstrations with synthetic data. Record remaining limitations.

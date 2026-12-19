@@ -194,3 +194,13 @@ Google Chrome and Brave passed on extracted 9d12419. Run `node frontend/test/e2e
 - [Settings](2026-12-19-recovery/settings-collapsed.png) kept passkeys, icons, import/export, key backup and logout collapsed. Enter opened logout review, Cancel received focus, the destructive action required acknowledgement and Escape dismissed the dialog.
 - Sync opened with GitHub marked primary. Simulate HTTP 401 for the second S3 backup. The collapsed backup group showed Needs attention. The [expanded report](2026-12-19-recovery/verification-unreadable.png) identified the affected endpoint, explained the unknown count and suggested checking connectivity and access. It offered no overwrite shortcut for an unreadable copy. Restoring access and retrying updated that copy. Both backups then restored independently with GitHub offline.
 - These screens fit at 320, 360 and 480 CSS pixels without document-level horizontal overflow. Screenshots show Google Chrome at 360 CSS pixels.
+
+## Browser zoom and keyboard activation
+
+[Compare Google Chrome (top) and Brave (bottom) at 200% zoom](2026-12-19-recovery/zoom-200.png). The five columns show protection setup, storage selection, S3, GitHub and unlock. Both Linux browsers passed on extracted 9d12419.
+
+1. Open the packaged panel document as an extension tab in a disposable profile. Start at 640 × 820, then use Ctrl and Plus until the browser reports 200% zoom. Verify a 320 × 410 CSS pixel viewport.
+2. Fill synthetic passphrase fields, press Space on the acknowledgement and Enter on Encrypt local vault. Use Enter to select S3, go Back, select GitHub and lock the vault.
+3. Check document width and the horizontal bounds of each rendered button, input, select, link and summary. No control extended outside the viewport. The document occupied 315 CSS pixels with a scrollbar. Review the full-height captures for clipped labels. The S3 example URL extends past its input's visible width.
+
+The initial screenshot tool captured only the top-left portion at double zoom. Repeating with the browser's full content bounds captured the complete document. These checks cover keyboard activation of targeted controls. Tab order and the docked side panel require separate checks.
