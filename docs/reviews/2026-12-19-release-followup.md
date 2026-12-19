@@ -89,7 +89,7 @@ The hosted server and physical hardware wallet remain separate checks.
 
 ## Replacement package
 
-Built from a clean Git archive of 9d12419 on Linux. The [ZIP and CRX hashes](2026-12-19-candidate.md#package-identity) match the local packages. CRX3 signature verification passed with the same public key as 0.5.0. All 28 files matched the extracted ZIP.
+Built from a clean Git archive of 9d12419 on Linux. Superseded package digests were c0958fb31506a5f07c7f207890f36cbd48a7eaa9d4890888fa994efcddea866d, 012cea264819d94e44d8e407eeba922f70d664f8dfeb67b670dfa31ede726589 (CRX and ZIP respectively). CRX3 signature verification passed with the same public key as 0.5.0. All 25 files matched the extracted ZIP. The other three CRX entries are directories.
 
 - **Passed** — Run `node frontend/test/e2e/login-fill.mjs` with KEYVAULT_DIST pointing to the extracted ZIP. Repeat with KEYVAULT_BROWSER set to /usr/bin/google-chrome and /usr/bin/brave-browser. Chromium, Chrome and Brave all withheld Fill before and after page reload following site access removal. Matching, navigation and linked-site checks also passed.
 - **Test fixture corrected** — Three passkey UI checks failed on 9d12419 because their browser mock omitted the permission API. Commit e84795c changed only the fixture. All 359 mounted tests passed locally. Check the [test run](https://github.com/lousydropout/keyvault/actions/runs/50519933827) and [security run](https://github.com/lousydropout/keyvault/actions/runs/50519933818) before release.
@@ -354,4 +354,5 @@ To repeat, set `KEYVAULT_AXE_SOURCE` to the absolute path of `axe.min.js` from a
 
 ### S3 keyboard focus under the navigation bar
 
-On extracted 9d12419 at 320 × 760, both Chrome and Brave failed the keyboard assertion in `node frontend/test/e2e/cloud-storage.mjs --s3-backup`. After a failed deep check and a quick check, Shift+Tab to S3 vault left 13 of 70 pixels visible. The sticky navigation covered the rest. Axe reported a target-size violation. Reserving scroll padding for the navigation and focus ring passed the same assertion and scan on a local Chrome build in Chrome, Brave and Chromium. Repeat on the replacement package before upload.
+On extracted 9d12419 at 320 × 760, both Chrome and Brave failed the keyboard assertion in `node frontend/test/e2e/cloud-storage.mjs --s3-backup`. After a failed deep check and a quick check, Shift+Tab to S3 vault left 13 of 70 pixels visible. The sticky navigation covered the rest. Axe reported a target-size violation. Reserving scroll padding for the navigation and focus ring passed the same assertion and scan on a local Chrome build in Chrome, Brave and Chromium.
+**Passed on extracted 889eb11.** Chrome, Brave and Chromium passed the keyboard regression, axe scan and restore after a missing backup object. Chrome and Brave each also passed the 60 scans above, five S3 restore and reconnect error scans, and 39 checks in `github-vault.mjs --connections`, including denied access and retry. All 211 automated scans reported no violations or incomplete results. Counts include repeated visits and multiple widths. See [current package identity](2026-12-19-candidate.md#package-identity).

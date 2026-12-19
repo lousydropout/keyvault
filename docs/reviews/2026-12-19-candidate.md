@@ -1,18 +1,20 @@
 # Chrome 0.7.0 candidate checks · December 19, 2026
 
-Linux candidate [9d12419](https://github.com/lousydropout/keyvault/commit/9d12419268d79e2e84af6f1da8031ff6550a68b1) fixes [site access after revocation](2026-12-19-release-followup.md#a12--site-access-after-revocation). The package identity below applies to this replacement. Other test results below apply to the preceding build unless explicitly repeated. See the [replacement test record](2026-12-19-release-followup.md#replacement-package).
+Linux candidate [889eb11](https://github.com/lousydropout/keyvault/commit/889eb1134f35b73f599cd6d93a24d440840b7ade) fixes [S3 keyboard focus](2026-12-19-release-followup.md#s3-keyboard-focus-under-the-navigation-bar). Only the stylesheet and its filename references changed in the package. Track [tests](https://github.com/lousydropout/keyvault/actions/runs/50537338834) and [security checks](https://github.com/lousydropout/keyvault/actions/runs/50537338897) separately.
+
+Previous candidate [9d12419](https://github.com/lousydropout/keyvault/commit/9d12419268d79e2e84af6f1da8031ff6550a68b1) fixes [site access after revocation](2026-12-19-release-followup.md#a12--site-access-after-revocation). Earlier results retain their original build attribution. See the [replacement test record](2026-12-19-release-followup.md#replacement-package).
 
 Previous candidate [c1945ed](https://github.com/lousydropout/keyvault/commit/c1945ed4fa3f0133bebec53488b554d9a5f3e6f9) supersedes [2a0c083](https://github.com/lousydropout/keyvault/commit/2a0c083ac151c8c64dbe5f1269d3b8f9ae281498). The only extension change between them removed stale instructions from the GitHub setup screen. Native Chrome/Brave permission prompts and live AWS results below refer to 2a0c083. The manifest and provider implementations did not change. Tests used disposable profiles and fictional logins. This is a project self-review. See the [journey inventory](../guide/flows.md) and [earlier test record](2026-12-18-journeys.md) for individual variants and limitations.
 
 ## Package identity
 
 ```text
-c0958fb31506a5f07c7f207890f36cbd48a7eaa9d4890888fa994efcddea866d  keyvault-chrome-0.7.0.crx
-012cea264819d94e44d8e407eeba922f70d664f8dfeb67b670dfa31ede726589  keyvault-chrome-0.7.0.zip
+17d46599ead726c0663814d27a6a4a6db4278fa2af3c4f06dfa9558581b478c5  keyvault-chrome-0.7.0.zip
+372aaee638fe551d8fc17c3f59a51b3b2c8387763cff0be5378c45a81c9a6f85  keyvault-chrome-0.7.0.crx
 ```
 
 - **Passed** — Build from a clean Git archive with the installed workspace dependencies. Run `bun run package:chrome` in browser-extension. Compare each packaged file with the local build. They matched. The packager excludes favicon.ico and vite.svg. ZIP timestamps can change the archive digest.
-- **Passed** — Sign the extracted candidate using the [existing upload key procedure](../releases/chrome-0.5.0.md#sign-an-update) with version 0.7.0. Verify the CRX3 signature and compare the public key with the signed 0.5.0 package. All 28 packaged files matched the tested ZIP byte for byte.
+- **Passed** — Sign the extracted candidate using the [existing upload key procedure](../releases/chrome-0.5.0.md#sign-an-update) with version 0.7.0. Verify the CRX3 signature and compare the public key with the signed 0.5.0 package. All 25 packaged files matched the tested ZIP byte for byte.
 - **Previous candidate** — [Seven-suite run for c1945ed](https://github.com/lousydropout/keyvault/actions/runs/50468334143) and [security checks](https://github.com/lousydropout/keyvault/actions/runs/50468334235). Check both conclusions before uploading.
 - **Passed on 2a0c083** — [All seven jobs](https://github.com/lousydropout/keyvault/actions/runs/50467410633), including 1,547 passing tests in six suites and a separate Chromium job. [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50467410593) passed. GitHub reported zero open code or secret scanning alerts at review time. The extension runtime dependency audit reported zero advisories. The workspace scanner still flags Zod 3. See the [patch and limitations](2026-12-18-remediation.md).
 

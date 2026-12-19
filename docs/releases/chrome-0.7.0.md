@@ -1,6 +1,6 @@
 # Keyvault 0.7.0 release checklist
 
-**Rebuild required · Publication on hold.** The 9d12419 package predates the sticky navigation fix. **Do not upload it.** Review the [candidate evidence and hashes](../reviews/2026-12-19-candidate.md). Open items below track broader publication checks. Do not assume a passing suite covers every variant.
+**Signed candidate 889eb11 · Publication on hold.** This replaces 9d12419. Review the [candidate evidence and hashes](../reviews/2026-12-19-candidate.md). Open items below track broader publication checks. Do not assume a passing suite covers every variant.
 
 ## Physical checks and deferrals
 
