@@ -370,3 +370,9 @@ On extracted 9d12419 at 320 × 760, both Chrome and Brave failed the keyboard as
 ### E10 browser passkey handoff
 
 **Passed on extracted 889eb11** in Linux Chrome, Brave and Chromium. Run `node frontend/test/e2e/passkey-popup.mjs` with the extracted package and browser settings above. The synthetic site registered a Keyvault passkey, then used **Use browser instead** for registration and authentication with a disposable virtual platform authenticator. The browser returned a different credential ID. Each assertion verified against its own registration key, challenge, origin and user verification flags. The manual [Brave fallback check](../releases/chrome-0.7.0-hands-on.md) remains open for the real OS prompt.
+
+### E02 camera and tab capture
+
+**Passed on extracted 889eb11.** Run `node frontend/test/e2e/otp-transfer.mjs` in Linux Chrome, Brave and Chromium. A simulated permission denial left the queue unchanged. Retry decoded a synthetic YUV video through the browser camera API and ended the track before review. The [public test image](2026-12-19-demos/synthetic-hotp.gif) displayed the expected account and counter 42. Discarding the preview saved nothing. Simulated tab denial, cancellation and navigation back to Settings left the queue unchanged and released acquired tracks. The Settings group stayed open. A subsequent synthetic tab scan still worked. The 320-pixel accessibility checks returned no violations or incomplete results.
+
+The [hands-on steps](../releases/chrome-0.7.0-hands-on.md#e02--camera-and-tab-sharing) cover physical camera permission, camera indicators and the native tab picker separately. Keep those results open.

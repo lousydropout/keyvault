@@ -3,7 +3,8 @@ import { expandLogin } from "./login-card.mjs";
 // Run against the Chrome build. All accounts and images are synthetic.
 import { createHmac } from "node:crypto";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { mkdtemp, writeFile, rm, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { extensionProfile } from "./extension-profile.mjs";
@@ -11,7 +12,19 @@ import { extensionProfile } from "./extension-profile.mjs";
 const require = createRequire(resolve("browser-extension/package.json"));
 const encode = require("qr").default;
 const decode = require("qr/decode.js").default;
-const { ctx, extensionId } = await extensionProfile();
+const website = "otpauth://hotp/Store:alex?secret=JBSWY3DPEHPK3PXP&counter=9007199254740993&digits=8&algorithm=SHA256";
+// Loop a synthetic monochrome YUV420 frame through Chromium's camera pipeline.
+const dir = await mkdtemp(resolve(tmpdir(), "keyvault-camera-"));
+const camera = resolve(dir, "synthetic.y4m");
+const pixels = encode(website, "raw", { scale: 8, border: 4 });
+const side = pixels.length;
+const frame = Buffer.concat([
+  Buffer.from("YUV4MPEG2 W" + side + " H" + side + " F15:1 Ip A1:1 C420jpeg\nFRAME\n"),
+  Buffer.from(pixels.flat().map(dark => dark ? 16 : 235)),
+  Buffer.alloc(side * side / 2, 128),
+]);
+await writeFile(camera, frame);
+const { ctx, extensionId } = await extensionProfile("", 12000, camera);
 const errors = [];
 ctx.on("weberror", error => errors.push(error.error().message));
 try {
@@ -20,7 +33,6 @@ try {
   const button = name => panel.getByRole("button", { name, exact: true });
   const click = name => button(name).click();
   const queue = () => panel.evaluate(() => chrome.storage.local.get("pendingCreds"));
-  const website = "otpauth://hotp/Store:alex?secret=JBSWY3DPEHPK3PXP&counter=9007199254740993&digits=8&algorithm=SHA256";
   const transfer = "otpauth-migration://offline?data=ChwKCjEyMzQ1Njc4OTASBGFsZXgaAkhRIAEoATACEAEYAShN";
   const image = text => encode(text, "data-url", { scale: 5, border: 4 });
   const scan = text => panel.getByLabel("Choose QR image").setInputFiles({
@@ -50,6 +62,31 @@ try {
   const before = await queue();
   await click("Transfer authenticators");
   await panel.evaluate(() => {
+    const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    let denied = true;
+    navigator.mediaDevices.getUserMedia = async options => {
+      if (denied) {
+        denied = false;
+        throw new DOMException("Denied", "NotAllowedError");
+      }
+      window.cameraStream = await capture(options);
+      return window.cameraStream;
+    };
+  });
+  await click("Camera");
+  await panel.getByRole("alert").filter({ hasText: /Scan stopped/ }).waitFor();
+  assert.deepEqual(await queue(), before);
+  await snapshot("camera-denied");
+  await panel.evaluate(() => {
+    if (window.cameraStream) throw Error("Denied capture returned a stream");
+  });
+  await click("Camera");
+  await panel.getByText(/HOTP · next 9007199254740993/).waitFor();
+  assert(await panel.evaluate(() => window.cameraStream.getVideoTracks()[0].readyState === "ended"));
+  await click("Start over");
+  assert.deepEqual(await queue(), before);
+  console.log("PASS E02 synthetic camera QR preview stopped capture without saving");
+  await panel.evaluate(() => {
     navigator.mediaDevices.getUserMedia = () => new Promise(resolve => {
       window.grant = () => resolve(window.late = document.createElement("canvas").captureStream());
     });
@@ -59,6 +96,12 @@ try {
   await panel.evaluate(() => window.grant());
   await panel.waitForFunction(() => !window.late.active);
   await snapshot("authenticator-transfer");
+  await panel.getByLabel("Choose QR image").setInputFiles("docs/reviews/2026-12-19-demos/synthetic-hotp.gif");
+  await panel.getByLabel("Save Keyvault Demo alex").waitFor();
+  await panel.getByText(/HOTP · next 42/).waitFor();
+  await click("Start over");
+  assert.deepEqual(await queue(), before);
+  console.log("PASS E02 hands-on QR fixture recognized and discarded");
   await scan("https://invalid.example.test");
   await panel.getByText(/QR is invalid/).waitFor();
   await scan(transfer);
@@ -72,6 +115,33 @@ try {
   await panel.getByText(/Duplicate key/).waitFor();
   assert(await button("Save 0 authenticators").isDisabled());
   await click("Start over");
+
+  // Keep display capture entirely synthetic, including denied and interrupted sharing.
+  const beforeTab = await queue();
+  await panel.evaluate(() => {
+    navigator.mediaDevices.getDisplayMedia = async () => {
+      throw new DOMException("Cancelled", "NotAllowedError");
+    };
+  });
+  await click("Scan tab");
+  await panel.getByRole("alert").filter({ hasText: /Scan stopped/ }).waitFor();
+  await panel.evaluate(() => {
+    navigator.mediaDevices.getDisplayMedia = async () => {
+      const canvas = document.createElement("canvas");
+      canvas.getContext("2d").fillRect(0, 0, 20, 20);
+      return window.blankStream = canvas.captureStream(5);
+    };
+  });
+  for (const action of ["Cancel scan", "Back to Settings"]) {
+    await click("Scan tab");
+    await panel.waitForFunction(() => window.blankStream?.active);
+    await click(action);
+    await panel.waitForFunction(() => !window.blankStream.active);
+    assert.deepEqual(await queue(), beforeTab);
+  }
+  assert.equal(await button("Import and export").getAttribute("aria-expanded"), "true");
+  await click("Transfer authenticators");
+  console.log("PASS E02 denied tab capture, cancellation and navigation preserved the queue and released tracks");
 
   // Exercise live capture and track shutdown without camera or desktop access.
   await panel.evaluate(async url => {
@@ -177,4 +247,5 @@ try {
   console.log("QR transfer, preview, duplicate prevention, capture cleanup, encrypted file and protected QR passed.");
 } finally {
   await ctx.close();
+  await rm(dir, { recursive: true, force: true });
 }

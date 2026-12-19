@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
 
-export async function extensionProfile(directory = "", timeout = 12000) {
+export async function extensionProfile(directory = "", timeout = 12000, cameraFile) {
   const loadByProtocol = process.env.KEYVAULT_LOAD_CDP === "1";
   const ctx = await chromium.launchPersistentContext(directory, {
     channel: "chromium",
@@ -14,6 +14,8 @@ export async function extensionProfile(directory = "", timeout = 12000) {
     args: [
       ...(loadByProtocol ? ["--enable-unsafe-extension-debugging"] :
         ["--disable-extensions-except=" + dist, "--load-extension=" + dist]),
+      ...(cameraFile ? ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
+        "--use-file-for-fake-video-capture=" + cameraFile] : []),
       "--host-resolver-rules=MAP * ~NOTFOUND",
     ],
   });

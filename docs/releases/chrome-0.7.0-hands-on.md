@@ -32,6 +32,15 @@ Use a new, empty profile for each row. Complete local protection first. Keep com
 
 After the read-only restore checks, use a disposable HOTP entry with no real service attached. On A, check **Next counter** in Edit, cancel, generate once and wait for **Verified on GitHub**. Close A. On B, choose **Sync now** and confirm that **Next counter** advanced by one before generating again. Sync and close B. Reopen A, sync and confirm the total increase is two. Record only the counters and revisions. Stop if either computer shows a conflict or stale counter.
 
+## E02 · Camera and tab sharing
+
+Use only the [public demo QR](../reviews/2026-12-19-demos/synthetic-hotp.gif). Never use this shared test key for a real account. Open **Settings → Import and export → Transfer authenticators** in the disposable profile.
+
+1. **Camera** — Deny access once. Check for an error and no saved entry. Reset the test permission, allow access and point the camera at the demo QR on another screen.
+2. **Scan tab** — Open the demo image in a separate tab. Cancel the first sharing prompt. Retry and share only the image tab. Keep unrelated tabs and the desktop private.
+
+For each successful scan, expect **Keyvault Demo**, **alex**, and **HOTP · next 42**. Check the camera or sharing indicator switches off before saving. Choose **Start over** and confirm the vault count is unchanged. Record camera and tab outcomes separately.
+
 ## Browser and clipboard checks
 
 - **E10 · Brave fallback.** In a spare profile use an HTTPS test site you control. Start a sign-in for a fictional account that has a Keyvault passkey. Choose **Use browser instead**. Verify Brave takes over and Keyvault closes its approval prompt. Cancel the native request. Record whether the site stays signed out.
