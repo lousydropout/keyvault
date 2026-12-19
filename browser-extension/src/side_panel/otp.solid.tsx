@@ -172,10 +172,10 @@ function CounterCode(props: { cred: LoginSummary }) {
   }
   const current = () => issued()?.timestamp === props.cred.timestamp ? issued() : undefined;
   return <>
-    <div class="flex flex-wrap items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
       <span>HOTP</span>
       <Show keyed when={current()}>{value => <Code code={value.code} copy={async () => value.code}/>}</Show>
-      <button type="button" disabled={busy()} onClick={generate} class="text-action">
+      <button type="button" disabled={busy()} onClick={generate} class="text-action min-h-8 rounded-lg px-2">
         {busy() ? "Saving…" : current() ? "Next code" : "Generate code"}
       </button>
     </div>

@@ -1,3 +1,4 @@
+import { checkReviewAction } from "./accessibility.mjs";
 import { relyingParty, verifyAccount } from "./passkey-rp.mjs";
 import { expandLogin } from "./login-card.mjs";
 // Run after building browser-extension in Chrome mode. No wallet, real
@@ -102,6 +103,16 @@ try {
     return document.activeElement.autofocus && site.top >= bounds.top && site.bottom <= deny.top && deny.bottom + 4 <= bounds.bottom &&
       document.elementFromPoint(deny.x + 8, deny.y + 8) === document.activeElement;
   }), "Keep the request origin and focused Deny action visible after loading logins");
+  // A 480 or 640 px panel at 200% zoom leaves 240 or 320 CSS pixels.
+  for (const width of [320, 240]) {
+    await panel.setViewportSize({ width, height: 410 });
+    await checkReviewAction(panel, "Deny");
+    await checkReviewAction(panel, "Use browser instead");
+    await panel.keyboard.press("Shift+Tab");
+    assert(await button("Use browser instead").evaluate(el => document.activeElement === el));
+    await panel.keyboard.press("Tab");
+    assert(await button("Deny").evaluate(el => document.activeElement === el));
+  }
   assert(await dialog.getByRole("heading").evaluate(title => {
     title.focus();
     return document.activeElement === title && title.tabIndex === -1;

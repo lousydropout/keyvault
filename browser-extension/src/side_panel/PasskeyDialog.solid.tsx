@@ -68,7 +68,7 @@ export function PasskeyDialog(props: PromptProps) {
     </div>
     <div class="review-actions justify-between">
       <button type="button" class="text-action" onClick={() => decline(true)} disabled={busy()}>Use browser instead</button>
-      <button ref={node => { deny = node; }} autofocus type="button" class={buttonVariants({ variant: "outline" })} disabled={busy()} onClick={() => decline(false)}>Deny</button>
+      <button ref={node => { deny = node; }} autofocus type="button" class={buttonVariants({ variant: "outline", class: "shrink-0 whitespace-nowrap" })} disabled={busy()} onClick={() => decline(false)}>Deny</button>
     </div>
   </dialog>;
 }

@@ -23,3 +23,22 @@ export async function checkAccessibility(panel, label) {
   console.log("Accessibility", label, panel.viewportSize().width, findings);
   assert.deepEqual(findings, [], label);
 }
+
+// The panel allows long domains to break anywhere. Check plain text action
+// labels separately so a word split over two lines cannot pass a width check.
+export async function checkReviewAction(panel, label) {
+  const button = panel.getByRole("button", { name: label, exact: true });
+  assert(await button.evaluate(action => {
+    const box = action.getBoundingClientRect();
+    const text = action.firstChild;
+    const range = document.createRange();
+    for (const word of text.textContent.matchAll(/\S+/g)) {
+      range.setStart(text, word.index);
+      range.setEnd(text, word.index + word[0].length);
+      if (range.getClientRects().length !== 1) return false;
+    }
+    return box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight &&
+      action.scrollWidth <= action.clientWidth &&
+      action.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+  }), label + " must stay readable and reachable at " + panel.viewportSize().width + " CSS px");
+}
