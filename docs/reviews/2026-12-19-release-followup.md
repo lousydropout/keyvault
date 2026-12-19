@@ -301,3 +301,7 @@ Passed on extracted 9d12419 in Linux Chromium and Brave with `node frontend/test
 ## C03 first backup unavailable
 
 Linux Chromium and Brave passed `node frontend/test/e2e/github-vault.mjs --first-backup-offline` twice on extracted 9d12419, with the final run explicitly checking the deep report label. Simulate HTTP 403 from the first S3 backup while creating a login. The GitHub primary and second S3 backup advanced to revision 1. After access returned, **Back up now** wrote only to the first backup, once per path with exactly one manifest write. The healthy backup remained unchanged. Deep verification reported **All backups match**. The existing `--backups` case exercises a 401 on the second backup.
+
+## B11 rejected GitHub token
+
+Passed in Linux Chromium and Brave on extracted 9d12419 with `node frontend/test/e2e/github-vault.mjs --expired-token`. After initial setup the simulated GitHub API rejected the original token with HTTP 401. Adding a login left one change waiting. Disconnecting and trying the rejected token again retained the pending change without writing. A replacement token synced the change once. Locking, unlocking and syncing again retained the login without duplicate writes or further use of the rejected token. Neither token was visible in local storage as plaintext. Live token expiry remains untested.

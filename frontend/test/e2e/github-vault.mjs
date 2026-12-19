@@ -20,7 +20,9 @@ const device = process.env.GITHUB_TEST_DEVICE === "1";
 let polls = 0, codes = 0;
 let heldReply;
 const setupToken = "synthetic-one-time";
-const repoToken = "synthetic-repo-token";
+const initialToken = "synthetic-repo-token";
+let repoToken = initialToken;
+let rejectedTokens = 0;
 const otp = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 const passphrase = "synthetic passphrase for tests";
 const owner = "demo-user";
@@ -85,10 +87,14 @@ async function routeGitHub(route) {
   const { authorization: token, ...other } = headers;
   assert(!headers.cookie && !headers.referer, "GitHub request included cookies or a referrer");
   const payload = [url.href, request.postData(), ...Object.values(other)].join("\n");
-  for (const marker of [repoToken, setupToken, "synthetic-test-secret", otp, passphrase,
+  for (const marker of [initialToken, repoToken, setupToken, "synthetic-test-secret", otp, passphrase,
     "demo-login", "synthetic-password", "demo.test", "replacement-password", "extra-password"]) {
     assert(!payload.includes(marker) && !payload.includes(encodeURIComponent(marker)),
       "Unexpected plaintext outside GitHub authorization");
+  }
+  if (repoToken !== initialToken && token === "Bearer " + initialToken) {
+    rejectedTokens++;
+    return route.fulfill({ status: 401, json: { message: "Bad credentials" } });
   }
   assert(token === "Bearer " + setupToken || token === "Bearer " + repoToken, "Missing GitHub authorization");
   const send = (json, status = 200) => route.fulfill({ status, json });
@@ -356,7 +362,7 @@ async function checkDisk(p) {
   assert.equal(stored.step, "4");
   assert.equal(stored.pubkey, undefined);
   for (const field of ["jwk", "pendingCreds", "githubPrimaryV1"]) assert.equal(stored[field].sealed, 1);
-  for (const secret of [setupToken, repoToken, otp, passphrase, "demo-login", "synthetic-password"])
+  for (const secret of [setupToken, initialToken, repoToken, otp, passphrase, "demo-login", "synthetic-password"])
     assert(!JSON.stringify(stored).includes(secret));
 }
 async function confirmExport(scope, password) {
@@ -828,6 +834,46 @@ async function runVaultScenario() {
   if (device) {
     assert.deepEqual(errors, []);
     assert.equal(writes.length, 1);
+    return;
+  }
+  if (process.argv.includes("--expired-token")) {
+    repoToken = "synthetic-renewed-repo-token";
+    await a.click("New login");
+    await a.panel.locator("#URL").fill("https://demo.test");
+    await a.panel.locator("#username").fill("demo-login");
+    await a.panel.locator("#password-input").fill("synthetic-password");
+    await a.click("Add credential");
+    await a.click("Sync");
+    await a.visible("GitHub rejected this token. Reconnect with a valid token.");
+    await a.visible("1 local change waiting");
+    assert(rejectedTokens > 0);
+    assert.equal(writes.length, 1);
+    await a.panel.getByText("Disconnect or replace token").click();
+    await a.click("Disconnect GitHub");
+    await a.visible("Disconnected");
+    await a.panel.getByLabel("Repository token", { exact: true }).fill(initialToken);
+    await a.click("Connect GitHub");
+    await a.visible("GitHub rejected this token. Reconnect with a valid token.");
+    await a.visible("1 local change waiting");
+    assert.equal(writes.length, 1);
+    const failures = rejectedTokens;
+    await a.panel.getByLabel("Repository token", { exact: true }).fill(repoToken);
+    await a.click("Connect GitHub");
+    await waitForWrites(2);
+    await a.visible("Verified on GitHub");
+    await a.click("Lock vault");
+    await a.panel.locator("[name=password]").fill(passphrase);
+    await a.click("Unlock");
+    await a.click("Sync");
+    await a.click("Sync now");
+    await a.visible("Verified on GitHub");
+    assert.equal(rejectedTokens, failures);
+    assert.equal(writes.length, 2);
+    await a.click("Vault");
+    await expandLogin(a.panel, "demo.test");
+    await a.visible("demo-login");
+    await checkDisk(a);
+    console.log("PASS B11 GitHub 401 retained the edit, replacement token synced once and survived lock");
     return;
   }
   const firstOffline = process.argv.includes("--first-backup-offline");
