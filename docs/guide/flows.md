@@ -2,7 +2,7 @@
 
 [Development results and remaining checks](../reviews/2026-12-18-journeys.md)
 
-This is the release checklist for the 0.7.0 browser experience, including the wallet page and mobile handoffs. Start with the user's goal. Follow the linked guide, try the failure path, then reopen the vault to confirm what persisted. Use disposable profiles and synthetic data.
+This is the release checklist for the 0.7.0 browser experience, including the wallet page and mobile handoffs. H01–H07 and physical device checks are deferred. Keep the original IDs for future work. Start with the user's goal. Follow the linked guide, try the failure path, then reopen the vault to confirm what persisted. Use disposable profiles and synthetic data.
 
 Each ID identifies a user outcome. The last column points to the closest test suite or a manual check. A suite is a starting point for checking coverage. Its presence alone does not prove every variation passes. **Manual** means a reviewer still needs to exercise that path. Keep IDs stable when labels change.
 

@@ -1,6 +1,20 @@
 # Chrome 0.7.0 candidate checks · December 19, 2026
 
-> Superseded after Vincent deferred messaging. Do not upload 889eb11. The results below apply to the earlier build.
+## Current candidate f94237b
+
+[Source](https://github.com/lousydropout/keyvault/commit/f94237b) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50540933298) · [Security](https://github.com/lousydropout/keyvault/actions/runs/50540933333). Check both conclusions before release. See the [scope and regression report](2026-12-19-release-followup.md#release-scope-change-and-tools-menu).
+
+Built on Linux from a clean Git archive of f94237b with installed workspace dependencies. Run `bun run package:chrome` in browser-extension. All 22 extracted runtime files matched the preliminary ZIP tested with simulated GitHub and S3. The packaging guard rejects the deferred messaging worker, UI and scanner. The OpenPGP record format remains readable for sync. Signed the extracted directory using the [existing upload key procedure](../releases/chrome-0.5.0.md#sign-an-update) for version 0.7.0. Both CRX3 signatures verified against the same public key as 0.5.0. All 22 files matched between CRX and ZIP. Run `sha256sum -c keyvault-chrome-0.7.0.sha256` in browser-extension/packages.
+
+```text
+cf90ae0cf1114d9a71093bd99e15774f9aa28132444ab582932b47afd103b383  keyvault-chrome-0.7.0.zip
+75ffbb8d16a07e281db8ca71dc4d5bbcfabd3f884ac96f03cca61fc0ac4f1a65  keyvault-chrome-0.7.0.crx
+```
+
+## Historical candidates
+
+Do not upload 889eb11. The results below apply to the earlier builds.
+
 Linux candidate [889eb11](https://github.com/lousydropout/keyvault/commit/889eb1134f35b73f599cd6d93a24d440840b7ade) fixes [S3 keyboard focus](2026-12-19-release-followup.md#s3-keyboard-focus-under-the-navigation-bar). Only the stylesheet and its filename references changed in the package. All seven [test suites](https://github.com/lousydropout/keyvault/actions/runs/50537338834) and [security checks](https://github.com/lousydropout/keyvault/actions/runs/50537338897) passed for this exact commit.
 
 Previous candidate [9d12419](https://github.com/lousydropout/keyvault/commit/9d12419268d79e2e84af6f1da8031ff6550a68b1) fixes [site access after revocation](2026-12-19-release-followup.md#a12--site-access-after-revocation). Earlier results retain their original build attribution. See the [replacement test record](2026-12-19-release-followup.md#replacement-package).

@@ -1,6 +1,6 @@
 # Keyvault 0.7.0 release checklist
 
-**Publication on hold.** Signed candidate 889eb11 includes messaging and is superseded. Do not upload it. Keep the [old hashes](../reviews/2026-12-19-candidate.md) for comparison until a new build is verified.
+**Signed candidate f94237b · Publication on hold.** [Package identity and verification](../reviews/2026-12-19-candidate.md). This replaces 889eb11 and excludes messaging.
 
 ## Physical checks and deferrals
 
@@ -87,7 +87,7 @@ The separate **keyvault landing site** session owns site review, recommendations
 **Hold publication** for unresolved credential disclosure, unauthorized actions, silent data loss, failed recovery, a blocked or untested critical journey, failing required checks or a mismatch between tested and submitted packages. Record lower-risk exceptions with their impact, workaround and follow-up.
 
 - [ ] Build from a clean commit, repeat the final internal audit and required tests, and review the evidence above. If a fix changes the package, regenerate the digest and rerun affected checks.
-- [ ] Confirm version, source commit, ZIP and SHA-256 digest. Record build and verification instructions.
+- [x] Confirm version, source commit, ZIP and SHA-256 digest. Record build and verification instructions.
 - [ ] Obtain release approval before tagging or submitting.
 - [ ] Tag the approved commit, attach the tested ZIP, digest and provenance attestation, and submit the verified CRX with identical contents to the Chrome Web Store. Verify the public install and upgrade paths before changing the website's release label.
 
