@@ -62,3 +62,9 @@ The owner deferred live blockchain transactions on December 19. Hardware connect
 | `bun run test:publication` | Passed. Anvil and local SQLite recovered after restart, reconciled competing changes, rejected the wrong secret, mirrored a pending edit, restored with the cache offline and blocked a divergent history before submission. |
 
 The hosted server and physical hardware wallet remain separate checks.
+
+## Hosted staging, rejected requests and lost replies
+
+- **Passed** — `bun run test:publication:turso` used the configured hosted Turso staging database, a loopback cache service, synthetic profiles and a local Anvil chain. Both concurrent edits were preserved through resolution. A fresh profile recovered the signing identity and rejected an unrelated secret. Automatic sync mirrored a pending edit without a wallet write. Stopping the loopback cache simulated loss of access. A fresh profile restored the confirmed data and a pending unrelated edit survived on the other browser. The test did not shut down the hosted database or broadcast on a live network.
+- **Passed** — In frontend, `bun run test src/hooks/useBatchSubmission.integration.test.tsx` passed 19 tests. Simulated wallet rejection followed by an account change blocked retry. A disconnected wallet stopped later batches.
+- **Passed** — In browser-extension, `bun test src/sync/publication.test.ts src/sync/protocol.test.ts` passed 24 tests. A lost response kept the original pending batch for retry. The retry preserved an edit made during upload. Unexpected acknowledgements and failed read-back did not authorize clearing the pending data.

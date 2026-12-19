@@ -53,7 +53,8 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 - [ ] **D13–D15, E01–E12, F05, H01–H07.** Compare passwords, mappings, OTP settings and counters, passkeys, notes, icons, contacts and message keys wherever supported. Check edits, deletion, older clients and migration. Verify wallet-only exclusions and mobile file compatibility.
 - [ ] Exercise outages, expired tokens, interrupted and concurrent writes, missing objects, wrong keys, tampering and rollback. Verify unaffected destinations keep working. Check that a retry converges without duplicates and a quick check preserves an unresolved deep-check warning.
 - [x] **Local Hardhat and Anvil.** [Repeat conflict, manual backup and offline publication checks](../reviews/2026-12-19-release-followup.md#local-blockchain-reruns--g01g11).
-- [ ] **G01–G11.** Compare [manual wallet behavior](../guide/keyvault-user-guide.md#edit-a-wallet-login-on-two-devices) with the guide. Check hardware-wallet discovery without signing, simulated rejection and lost replies, and optional hosted server sync and outage handling.
+- [x] Verify [hosted Turso staging, simulated loss of cache access, wallet rejection and lost replies](../reviews/2026-12-19-release-followup.md#hosted-staging-rejected-requests-and-lost-replies).
+- [ ] **G01–G11.** Compare [manual wallet behavior](../guide/keyvault-user-guide.md#edit-a-wallet-login-on-two-devices) with the guide. Check hardware-wallet discovery without signing.
 
 ## 4. Audit usability and repeat affected tests
 
