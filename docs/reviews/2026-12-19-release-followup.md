@@ -577,3 +577,5 @@ node frontend/test/e2e/login-fill.mjs
 All five public raw main URLs returned the expected bytes with the cache-busting query `?rev=e0fdb58`. At the same check the plain branch URLs still returned older content for four files. Use the commit-pinned copies for reproducible review.
 
 **Passed on f09d390.** The three restarted `node frontend/test/e2e/authenticators.mjs` runs finished with zero exit status, completing 27 of 27 replacement checks. In each browser, `node frontend/test/e2e/otp-copy-interruption.mjs` and `node frontend/test/e2e/unpacked-upgrade.mjs` also passed. The upgrade used the verified 0.5.0 and f09d390 ZIPs in browser-extension/packages. These six additional runs cover interrupted copying, in-place unpacked upgrades and profile isolation. They do not cover Store delivery or an older client writing after a repository migration.
+
+The release owner explicitly skipped the six live GitHub and S3 configurations for 0.7.0 in the storage session. This supersedes earlier pending live checks. Preserve simulated checks and keep live results marked unverified.
