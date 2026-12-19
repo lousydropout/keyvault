@@ -6,7 +6,7 @@ import { chromium } from "playwright-core";
 
 const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
 const context = await chromium.launchPersistentContext("", {
-  channel: "chromium", headless: true,
+  channel: "chromium", headless: true, executablePath: process.env.KEYVAULT_BROWSER,
   // The browser debugging pipe lets this disposable profile reload the
   // unpacked build while keeping the synthetic site on the password step.
   ignoreDefaultArgs: ["--disable-extensions"],
@@ -313,6 +313,7 @@ try {
   // still withheld. The URL alone must never authorize a fill.
   await reopened.evaluate(() => {
     const query = chrome.tabs.query.bind(chrome.tabs);
+    window.restoreTabQuery = () => { chrome.tabs.query = query; };
     chrome.tabs.query = async options => {
       const tabs = await query(options);
       return tabs.map(tab => tab.url ? tab : { ...tab, url: "https://browserbase.com/sign-in" });
@@ -349,6 +350,24 @@ try {
   assert.equal(await linked.count(), 0);
   console.log("PASS linked-site persistence and removal without replacing the original website");
   console.log("PASS a tab without access stays unfilled and reconnects after page refresh");
+
+  // A12: change the actual site access control in this disposable profile.
+  await reopened.evaluate(() => window.restoreTabQuery());
+  await ungranted.goto("https://browserbase.com/sign-in");
+  await fill.waitFor();
+  const access = await context.newPage();
+  await access.goto("chrome://extensions/?id=" + new URL(address).host);
+  const hosts = access.locator("select#hostAccess");
+  await hosts.selectOption({ label: "On click" });
+  await access.reload();
+  await access.locator("select#hostAccess").waitFor();
+  assert.equal(await hosts.inputValue(), "ON_CLICK");
+  await ungranted.bringToFront();
+  await ungranted.reload();
+  await reopened.getByRole("button", { name: "Search all sites" }).waitFor();
+  assert.equal(await fill.count(), 0);
+  assert.equal(await ungranted.locator("input").inputValue(), "");
+  console.log("PASS A12 revoked site access prevents fill after reloading a visible login form");
 } finally {
   await context.close();
 }

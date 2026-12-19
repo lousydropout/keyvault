@@ -71,8 +71,12 @@ The hosted server and physical hardware wallet remain separate checks.
 
 ## D02 · Manual address on a restricted tab
 
-**Passed in Chromium** — Run `node frontend/test/e2e/login-fill.mjs` with KEYVAULT_DIST set to the extracted candidate. With chrome://extensions active, choose New login. The website field started blank and Add credential was disabled. Type the synthetic manual.example login and cancel. The original eight entries remained. Reopen the form, enter the same details and save once. All sites showed nine entries, the editor retained the chosen HTTPS address, and neither Fill nor Refresh page appeared on the restricted tab. The remaining linked-site and reconnection scenarios passed in the same run.
+**Passed in Chromium and Brave** — Run `node frontend/test/e2e/login-fill.mjs` with KEYVAULT_DIST set to the extracted candidate. With chrome://extensions active, choose New login. The website field started blank and Add credential was disabled. Type the synthetic manual.example login and cancel. The original eight entries remained. Reopen the form, enter the same details and save once. All sites showed nine entries, the editor retained the chosen HTTPS address, and neither Fill nor Refresh page appeared on the restricted tab. The remaining linked-site and reconnection scenarios passed in the same run.
 
 ## A09 · Recovery after logout
 
 **Passed in Chromium and Brave** — `frontend/test/e2e/protection.mjs` saved a fresh recovery code before logout on the extracted candidate. Logout cleared local and session storage and left zero remembered keys. Setup offered no recovery action. After creating a new vault with the same passphrase, the previous code failed to reset it. The new vault header stayed unchanged and the passphrase still unlocked the storage chooser.
+
+## A12 · Site access after revocation
+
+**Passed after reload in Chromium and Brave** — Run `node frontend/test/e2e/login-fill.mjs` against the extracted candidate, setting `KEYVAULT_BROWSER=/usr/bin/brave-browser` for Brave. In each disposable profile the synthetic HTTPS login initially offered Fill. The test switched the browser’s site access control to **On click**, verified the setting persisted, then reloaded the login page. Fill disappeared and the password input stayed empty. Behavior before the page reload and branded Chrome with this form remain open.
