@@ -57,11 +57,23 @@ if (!process.argv.includes("--isolated")) {
     assert(clipboard() === code);
     await verifyCopy("Copy username", username);
     await verifyCopy("Copy password", password);
+    await click("New login");
+    const field = panel.locator("#password-input");
+    const initial = await field.inputValue();
+    await click("Generate");
+    const generated = await field.inputValue();
+    assert(generated.length > 0 && generated !== initial);
+    assert.equal(await field.getAttribute("type"), "password");
+    assert(clipboard() === password);
+    await verifyCopy("Copy password", generated);
+    await click("Generate");
+    assert(await field.inputValue() !== generated);
+    assert(clipboard() === generated);
     await click("Lock vault");
     await panel.getByRole("button", { name: "Unlock", exact: true }).waitFor();
     assert.equal(await panel.getByRole("button", { name: "Copy password" }).count(), 0);
-    console.log("PASS A03 D03 real X11 clipboard, recovery code, username and password, locked controls removed");
-    console.log("Clipboard retains the last copy after lock:", clipboard() === password);
+    console.log("PASS A03 D03 real X11 clipboard, recovery code, username and saved and generated passwords, locked controls removed");
+    console.log("Clipboard retains the last copy after lock:", clipboard() === generated);
   } finally {
     await ctx.close();
   }

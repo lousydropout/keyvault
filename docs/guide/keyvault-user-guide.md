@@ -142,6 +142,8 @@ Open the sign-in page and verify the address before working with a password. The
 2. For an existing account, replace the generated password with the current one. For a new account, use the same generated password on the website and in Keyvault. Expand **Generator options** to adjust length and characters.
 3. Add notes or an authenticator if desired. Choose **Add credential** and check **Vault → All sites**.
 
+**Generate** changes the masked password in the form. It leaves your clipboard alone. Use **Copy password** to copy the current value. If you generate again, the clipboard still holds the previous copy. Check that you use the same password on the site and in the saved login.
+
 ### Map additional sign-in fields
 
 In the development build, save an account ID, tenant or other field with a login. For AWS IAM, open the regional sign-in page and check that **Website** matches its HTTPS address. Enter the IAM username and password in the usual places. Open **Additional fields** in **New login** or **Edit login**.
@@ -160,7 +162,7 @@ Mappings apply only to the primary HTTPS hostname and port. Other subdomains, ad
 
 ### Fill or edit a login
 
-The development build skips ambiguous password fields, plain-text password inputs and password creation fields. If Fill cannot identify a sign-in field, check the HTTPS site and sign-in form. Only copy a password manually if you trust that site. Clipboard history may retain the password.
+The development build skips ambiguous password fields, plain-text password inputs and password creation fields. If Fill cannot identify a sign-in field, check the HTTPS site and sign-in form. Only copy a password manually if you trust that site. Locking Keyvault leaves copied values on the system clipboard. Clear the clipboard and any clipboard history after pasting a password or recovery code.
 
 The development build opens **Vault** on **This site**. When you switch tabs or reload the page, Keyvault clears the search and returns to **This site**. If Keyvault cannot identify the page, your list stays hidden. Choose **All sites** to browse the full vault, with matches first.
 
