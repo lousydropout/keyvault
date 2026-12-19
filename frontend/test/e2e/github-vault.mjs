@@ -1081,6 +1081,50 @@ async function runVaultScenario() {
     assert(![...writes, ...[...parts.values()].map(part => Buffer.from(part.content, "base64").toString())].join("").includes(secret));
   assert.deepEqual([...parts.keys()], [dir + "/1.enc"]);
   console.log("PASS created a private repository, signed and uploaded a login and OTP without a wallet");
+  if (process.argv.includes("--import-during-sync")) {
+    await a.click("Vault");
+    await expandLogin(a.panel, "demo.test");
+    await a.click("Edit login");
+    await a.panel.getByPlaceholder("Optional notes").fill("note before import");
+    let release;
+    heldReply = new Promise(resolve => { release = resolve; });
+    try {
+      await a.click("Update credential");
+      await waitForWrites(3);
+      await a.click("Settings");
+      await a.click("Import and export");
+      await a.click("Import from Chrome or Brave");
+      await a.panel.getByLabel("Browser password CSV").setInputFiles({
+        name: "during-sync.csv", mimeType: "text/csv",
+        buffer: Buffer.from("url,username,password\nhttps://demo.test,demo-login,replacement-password\nhttps://extra.test,extra-user,extra-password"),
+      });
+      await a.panel.getByLabel("Action for line 2").selectOption({ label: "Update saved login" });
+      await a.click("Review changes");
+      await a.click("Confirm import");
+      await a.visible("Import complete");
+      assert.equal(writes.length, 3);
+    } finally {
+      release(true);
+      heldReply = undefined;
+    }
+    await waitForWrites(4);
+    await a.visible("Verified on GitHub");
+    const restored = await restore(backup);
+    await expandLogin(restored.panel, "extra.test");
+    await restored.visible("extra-user");
+    await restored.click("Edit login");
+    assert.equal(await restored.panel.locator("#password-input").inputValue(), "extra-password");
+    await restored.click("Cancel");
+    await expandLogin(restored.panel, "demo.test");
+    await restored.panel.locator("article").filter({ hasText: "demo.test" }).getByLabel("Edit login").click();
+    assert.equal(await restored.panel.getByPlaceholder("Optional notes").inputValue(), "note before import");
+    assert.equal(await restored.panel.locator("#password-input").inputValue(), "replacement-password");
+    await restored.visible("Setup key saved");
+    assert.equal(writes.length, 4);
+    assert.deepEqual(errors, []);
+    console.log("PASS F02 CSV update and addition during delayed sync restored with the original note and authenticator");
+    return;
+  }
   if (process.argv.includes("--note-edit")) {
     const editNote = async text => {
       await expandLogin(a.panel, "demo.test");

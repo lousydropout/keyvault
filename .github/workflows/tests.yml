@@ -114,6 +114,7 @@ jobs:
         run: |
           node frontend/test/e2e/github-vault.mjs --independent
           node frontend/test/e2e/github-vault.mjs --note-edit
+          node frontend/test/e2e/github-vault.mjs --import-during-sync
           for order in --delete-first --edit-first; do
             for choice in --keep-local --keep-remote; do
               node frontend/test/e2e/github-vault.mjs --edit-delete "$order" "$choice"
