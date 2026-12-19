@@ -637,3 +637,14 @@ The [storage walkthrough](0.7.0-storage-keyboard-final.md) on f09d390 passed syn
 **Generator scoped pass.** Chrome failed the new Uppercase word-boundary assertion in `node frontend/test/e2e/panel.mjs` at 240 × 410 on f09d390. With 540179a, Chrome, Brave and Chromium passed both word checks and Tab from the scanner to Notes on a new login at 280 × 560. This does not establish visibility on the separate restored login edit route.
 
 **Wallet follow-up pending.** See the [Chrome and Brave fixture walkthrough](0.7.0-wallet-ux-final.md#open-findings) for destination action names, import focus return and wallet application findings.
+
+### Integrated accessibility fixes before repackaging
+
+Linux, clean Git archives, frozen Bun installs and synthetic data. For each browser set KEYVAULT_DIST to the extracted build, using the [browser configuration](0.7.0-security-final.md). Run each script with Node under frontend/test/e2e. These unsigned builds are intermediate evidence only.
+
+| Source | ZIP SHA-256 | Passed in Chrome, Brave and Chromium |
+| --- | --- | --- |
+| c81570d | `0476d85c92596fdade33f6c8919322b1c80fb7937c78555858521848d6f3fd10` | browser-import.mjs, panel.mjs, protection.mjs including denial on repeat edits |
+| f1cd585 | `ede0f4930d4dd0166a9ad96f0cede71fbdf5ef1494844ce12e05b8ad4b203378` | authentication-feedback.mjs and browser-import.mjs, covering combined [OTP feedback](0.7.0-authentication-ux-final.md) and export focus |
+
+At 40ea56e, 20 mounted wallet cases failed on old button labels and a missing repository parser in the mock. With the test changes in 9b83173, the 29 focused cases passed. In frontend, `bun run test:extension-hooks --maxWorkers=2` passed all 382 tests across 32 files.
