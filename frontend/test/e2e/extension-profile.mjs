@@ -2,9 +2,9 @@ import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 
-const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
+const defaultDist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
 
-export async function extensionProfile(directory = "", timeout = 12000, cameraFile) {
+export async function extensionProfile(directory = "", timeout = 12000, cameraFile, dist = defaultDist) {
   const loadByProtocol = process.env.KEYVAULT_LOAD_CDP === "1";
   const ctx = await chromium.launchPersistentContext(directory, {
     channel: "chromium",
