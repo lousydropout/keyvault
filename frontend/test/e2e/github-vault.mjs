@@ -1179,8 +1179,31 @@ async function runVaultScenario() {
     if (!await copy("Second S3").getByText("Remove backup").isVisible())
       await copy("Second S3").getByText("Manage backup").click();
     await action("Second S3", "Remove backup");
+    await action("Second S3", "Cancel");
+    await copy("Second S3").getByText("Up to date").waitFor();
+    if (!await copy("Second S3").getByText("Remove backup").isVisible())
+      await copy("Second S3").getByText("Manage backup").click();
+    await action("Second S3", "Remove backup");
+    const retained = new Map(secondary);
+    const stoppedRequests = [];
+    panel.on("request", request => {
+      if (new URL(request.url()).hostname === "secondary.example.test") stoppedRequests.push(request.method());
+    });
     await action("Second S3", "Stop backing up");
     await copy("Second S3").waitFor({ state: "detached" });
+    await click("Vault");
+    await expandLogin(panel, "demo.test");
+    await click("Edit login");
+    await panel.getByPlaceholder("Optional notes").fill("after removal");
+    await click("Update credential");
+    await waitForWrites(3);
+    await click("Sync");
+    await click("Additional backups");
+    await copy("S3").getByText(/Revision 2/).waitFor();
+    assert.deepEqual(secondary, retained);
+    assert.deepEqual(stoppedRequests, []);
+    const afterRemoval = JSON.stringify([...objects, ...secondary]);
+    console.log("PASS C04 stopped backup received no later requests, active backup reached revision 2");
     await click("Settings");
     await click("Log out");
     await click("Review logout");
@@ -1216,13 +1239,14 @@ async function runVaultScenario() {
       await preview(fresh.panel, name === "S3" ? "restored-s3" : "restored-secondary");
       await fresh.click("Edit login");
       assert.equal(await fresh.panel.locator("#password-input").inputValue(), "synthetic-password");
+      assert.equal(await fresh.panel.getByPlaceholder("Optional notes").inputValue(), name === "S3" ? "after removal" : "");
       const host = name === "S3" ? "objects.example.test" : "secondary.example.test";
       assert(requests.length > 0);
       for (const request of requests) assert.deepEqual(request, ["GET", host]);
       console.log("PASS fresh profile restored from", name, "alone with GitHub offline and no writes");
     }
-    assert.equal(writes.length, 2);
-    assert.equal(JSON.stringify([...objects, ...secondary]), remote);
+    assert.equal(writes.length, 3);
+    assert.equal(JSON.stringify([...objects, ...secondary]), afterRemoval);
     assert.deepEqual(errors, []);
     console.log("PASS GitHub primary with two S3 backups, isolated failure, retry, removal and independent restore");
     return;

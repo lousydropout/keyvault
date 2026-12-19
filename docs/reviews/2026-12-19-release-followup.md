@@ -313,3 +313,7 @@ Passed on Linux Chromium and Brave with extracted 9d12419. The extended `github-
 ## B12 interrupted migration
 
 Passed in Chromium and Brave on Linux with extracted 9d12419 and `node frontend/test/e2e/github-vault.mjs --interrupt-migration`. Start with the signed, empty 0.5.0 test snapshot. Reset the simulated GitHub connection before applying the branch update. Sync paused and the original snapshot remained at the branch tip. On retry, apply the update but drop its response. Sync paused again. A further sync verified the new format. Closing the source profile and restoring with the original key confirmed exactly one published migration commit across all attempts. This counts branch updates, not unpublished Git objects. Live interruption remains untested.
+
+## C04 updates after backup removal
+
+Passed on Linux Chromium and Brave with extracted 9d12419 using `node frontend/test/e2e/github-vault.mjs --backups`. Cancel removal once, then stop the second simulated S3 backup. Edit a login note. The retained backup received no requests from that browser while GitHub and the active backup advanced to revision 2. After closing the source browser and blocking GitHub, clean profiles restored independently using only GET requests to the selected destination. The active copy included the new note. The stopped copy retained the earlier login without the note. This checks application behavior, not a live bucket’s retention policy.
