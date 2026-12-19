@@ -6,13 +6,13 @@
 
 - [x] Migrate extension workflows to XState 5 and both dashboards to Solid 2. Keep the CLI, terminal menus, native helpers, agent host and MCP on `codex/cli-native-agents`. The browser retains encrypted connections files and backup verification.
 - [x] Enumerate [99 user journeys](../guide/flows.md), including six mobile preview journeys. The inventory identifies relevant suites and manual checks. Individual variants still need results.
-- [x] Confirm the [public seven-job workflow](https://github.com/lousydropout/keyvault/actions/runs/50457609357). The six suites passed 1,527 tests and the separate Chromium job passed.
+- [x] Confirm the [public seven-job workflow](https://github.com/lousydropout/keyvault/actions/runs/50457609357). The [updated baseline](https://github.com/lousydropout/keyvault/actions/runs/50458081424) passed 1,529 tests and a separate Chromium job. The workflow now compares the packaged assets against the build directory and tests the extracted ZIP.
 - [x] Record [recovery tests, screenshots and video](../reviews/2026-12-18-storage-rehearsal.md). Live GitHub and S3 restores passed on the development build before CLI separation. Drive used a fixture. The [wallet tests](../../browser-extension/README.md) use local Hardhat and simulated GitHub.
 - [x] Complete the [internal development review](../reviews/2026-12-18-extension-review.md). Repeat the review on the release candidate.
 
 ## 1. Close test gaps and fix confirmed bugs
 
-- [x] Map all 99 journeys in the [development test record](../reviews/2026-12-18-journeys.md). Ninety have at least one passing variant. Follow up on A10 interrupted edits and OS file dialogs, C16 machine loss and the remaining untested variants before sign-off.
+- [x] Map all 99 journeys in the [development test record](../reviews/2026-12-18-journeys.md). 98 have at least one passing variant. M05 still needs a mobile browser run. Follow up on physical devices, live providers and the remaining untested variants before sign-off.
 - [ ] Record the exact test or manual procedure, build or commit, ZIP digest where applicable, platform, provider, live or simulated environment, expected and observed outcome, status and sanitized evidence. Use **passed**, **failed**, **blocked** or **untested** for each variant. Explain exclusions.
 - [ ] For every confirmed bug, reproduce it, add a failing regression test, fix the cause and rerun the test and related journeys. If automation is impractical, record a repeatable manual regression. Link the finding, fix and passing rerun. Keep sensitive details private until safe to disclose.
 - [x] Run checks on pushes and pull requests to main with read-only permissions and synthetic data. Keep direct pushes enabled. Review failures before release.

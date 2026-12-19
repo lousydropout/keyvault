@@ -16,7 +16,7 @@ Each ID identifies a user outcome. The last column points to the closest test su
 
 | ID | Goal and route | Expected result and alternate path | Test |
 |---|---|---|---|
-| A01 | Install from the store or load the extracted build, open the toolbar icon | Panel opens in the right profile. Verify version and extension ID before upgrading | Manual Chrome and Brave |
+| A01 | Install from the store or load the extracted build, open the toolbar icon | Panel opens in the right profile. Verify version and extension ID before upgrading | installation + manual store and toolbar |
 | A02 | Upgrade an existing unpacked profile in place | Protect existing entries, compare counts and retain the original key. A second extension ID opens separate storage | protection + manual upgrade |
 | A03 | Set a passphrase and save the recovery code | Reject short or mismatched values and missing acknowledgement. Reveal, hide and copy only on request | UI/vaultGate |
 | A04 | Choose no passphrase | Require the warning acknowledgement. Restart and reopen without a password prompt | protection |
@@ -38,12 +38,12 @@ Each ID identifies a user outcome. The last column points to the closest test su
 | B01 | Create a private repository on GitHub or select an existing one | Normalize names and show manual instructions if opening a tab fails. Reject public repos, forks and wrong owners | github-vault |
 | B02 | Create a repository through advanced setup | Verify account and name before creation. Replace the setup token with repository credentials | github-vault |
 | B03 | Connect with a repository token and create a vault | Require key download, verify destination and stop on existing history or missing permissions | github-vault |
-| B04 | Use a build with optional GitHub device sign-in | Confirm account, handle denial and expired codes. Stock build offers token setup | Manual configured build |
+| B04 | Use a build with optional GitHub device sign-in | Confirm account, handle denial and expired codes. Stock build offers token setup | github-device + manual live sign-in |
 | B05 | Create S3 primary with bucket URL, region and access keys | Verify conditional writes and read-back. Test a temporary session, denied access and wrong region | cloud-storage + live S3 |
 | B06 | Create Drive primary using browser sign-in or a temporary token | Bind to the correct account. Cancel, renew or reconnect without overwriting a vault | cloud-storage + manual live Drive |
 | B07 | Save online, offline and after a restart | Local pending changes survive failure. Reconnect, sync and verify on a second browser | github-vault |
-| B08 | Run Sync now while automatic sync is active | Avoid duplicate commits. Handle a lost reply by checking remote history before retry | UI/githubStorage |
-| B09 | Edit different logins on two browsers | Preserve both edits after both profiles refresh | UI/githubStorage |
+| B08 | Run Sync now while automatic sync is active | Avoid duplicate commits. Handle a lost reply by checking remote history before retry | github-independent, UI/githubStorage |
+| B09 | Edit different logins on two browsers | Preserve both edits after both profiles refresh | github-independent |
 | B10 | Edit the same login or delete on one browser | Review both versions, hide secrets initially, choose each outcome and verify convergence and unrelated edits | github-vault, UI/githubStorage |
 | B11 | Replace, revoke or expire a token | Reconnect to the original destination. Reject an unintended repository or account change | cloud-storage, UI/cloudSetup + manual expiry |
 | B12 | Upgrade a legacy GitHub vault or numbered backup | First sync upgrades supported history. Preserve originals and reject an incomplete or rolled-back source | github-vault |
@@ -72,7 +72,7 @@ Each ID identifies a user outcome. The last column points to the closest test su
 | C13 | Restore S3 or Drive primary from a clean browser | Use original key, destination credentials and checkpoint. Validate login, notes, icons and contacts where present | cloud-storage + manual live Drive |
 | C14 | Recover from each backup with GitHub unavailable | Read only the selected provider, confirm the recovered password, leave all histories unchanged | cloud-storage |
 | C15 | Recover with missing key, wrong file, tampering or no network | Stop before saving provider settings. Preserve any working profile and retrieve the original files | github-vault, UI/connectionFiles |
-| C16 | Restore after browser or machine loss | Test each supported provider and account from a second physical device. Compare recent changes before retiring the first device | Manual release rehearsal |
+| C16 | Restore after browser or machine loss | Test each supported provider and account from a second physical device. Compare recent changes before retiring the first device | cloud-storage + manual second device |
 
 ## Manage and fill logins
 
@@ -105,7 +105,7 @@ Each ID identifies a user outcome. The last column points to the closest test su
 | E01 | Add or replace a Base32 secret or otpauth link | Reject invalid parameters. Undo a replacement or remove it without exposing the old secret | UI/otp |
 | E02 | Scan a setup QR from an image, camera or tab | Accept only the chosen code, handle denied capture, stop capture on exit | authenticators + manual camera |
 | E03 | Import Google Authenticator transfers | Collect all parts, reject mixed or missing parts, preview and skip, attach or save separately | otp-transfer |
-| E04 | Move from a provider without export | Re-enroll on the site, verify the new code and keep the old device until confirmed | Manual provider check |
+| E04 | Move from a provider without export | Re-enroll on the site, verify the new code and keep the old device until confirmed | otp-transfer + manual provider check |
 | E05 | Use TOTP | Display and copy a current code. Check rollover and device clock drift | authenticators |
 | E06 | Use HOTP | Persist next counter once per generation. Recopy without incrementing and check conflicts after a stale restore | UI/otp, UI/githubStorage |
 | E07 | Show setup QR or export authenticators | Confirm access before disclosure. Cancel, hide and test an encrypted round trip with the same vault key | otp-transfer |
@@ -165,12 +165,12 @@ Each ID identifies a user outcome. The last column points to the closest test su
 
 | ID | Goal and route | Expected result and alternate path | Test |
 |---|---|---|---|
-| M01 | Set up, unlock and relock | Reject a wrong phrase, handle backgrounding and confirm local persistence | Mobile + manual restart |
-| M02 | Generate, save, find, edit or remove a login | Preserve unrelated records and report failed writes | Mobile |
+| M01 | Set up, unlock and relock | Handle cancelled device authentication, backgrounding and confirm local persistence | Mobile test:e2e + physical restart |
+| M02 | Generate, save, find, edit or remove a login | Preserve unrelated records and report failed writes | Mobile test:e2e + manual write failures |
 | M03 | Enable Android Autofill and link an app | Fill only a matching app or site. Test cancellation and an unmatched app | Mobile test:e2e + physical Android |
-| M04 | Accept or reject Android save and update requests | Confirm account and app before changing the vault | Manual Android 14+ |
-| M05 | Use Chrome on Android or Safari on iPhone | Check matching addresses, locked provider and fallback | Manual Android and iOS |
-| M06 | Create and restore a phone backup | Try the wrong file and password, confirm restored entries before erasing the old phone | Mobile + manual second phone |
+| M04 | Accept or reject Android save and update requests | Confirm account and app before changing the vault | Mobile test:e2e + physical Android 14+ |
+| M05 | Use Chrome on Android or Safari on iPhone | Check matching addresses, locked provider and fallback | Android OriginTest and TargetsTest + manual Chrome and Safari |
+| M06 | Create and restore a phone backup | Try the wrong file and password, confirm restored entries before erasing the old phone | Mobile test:e2e + manual second phone |
 
 ## How to close a coverage gap
 

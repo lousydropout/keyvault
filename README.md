@@ -168,7 +168,7 @@ See the [automatic sync guide](docs/reviews/2026-12-13-automatic-sync.md) for ho
 
 ## What the tests cover
 
-The [Tests workflow](.github/workflows/tests.yml) runs on pushes and pull requests to `main`. Each run checks extension logic, mounted UI, wallet frontend, local contracts, cache and mobile. A seventh job runs Chromium against disposable profiles to check storage isolation, locking, fill and recovery from simulated providers. The mounted UI job reports line and branch coverage across extension source. It uses synthetic inputs and requires no personal vault or cloud credentials.
+The [Tests workflow](.github/workflows/tests.yml) runs on pushes and pull requests to `main`. Each run checks extension logic, mounted UI, wallet frontend, local contracts, cache and mobile. A seventh job compares the extracted Chrome ZIP with the build assets and runs Chromium in disposable profiles. It checks installation, storage isolation, locking, fill, authenticator enrollment, concurrent edits and recovery from simulated providers. Optional GitHub device sign-in uses a separate test build. The mounted UI job reports line and branch coverage across extension source. It uses synthetic inputs and requires no personal vault or cloud credentials.
 
 See the [user journeys and remaining manual checks](docs/guide/flows.md) and [recorded recovery tests](docs/reviews/2026-12-18-storage-rehearsal.md). A green badge means those automated suites passed on that commit. Live provider access, real browser permission prompts and independent security review require separate evidence.
 
