@@ -2,22 +2,19 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { chromium } from "playwright-core";
+import { extensionProfile } from "./extension-profile.mjs";
 
 const dist = resolve(process.env.KEYVAULT_DIST || "browser-extension/dist");
 const manifest = JSON.parse(await readFile(resolve(dist, "manifest.json"), "utf8"));
 const profiles = [];
 try {
   for (let i = 0; i < 2; i++) {
-    const context = await chromium.launchPersistentContext("", {
-      channel: "chromium", headless: true, executablePath: process.env.KEYVAULT_BROWSER,
-      args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
-    });
-    context.setDefaultTimeout(12000);
-    profiles.push(context);
-    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent("serviceworker");
-    const id = new URL(worker.url()).host;
-    assert.equal(id, new URL(profiles[0].serviceWorkers()[0].url()).host);
+    const { ctx: context, extensionId: id } = await extensionProfile();
+    profiles.push({ context, extensionId: id });
+    const matches = worker => new URL(worker.url()).host === id;
+    const worker = context.serviceWorkers().find(matches) ??
+      await context.waitForEvent("serviceworker", { predicate: matches });
+    assert.equal(id, profiles[0].extensionId);
     const info = await worker.evaluate(async () => ({
       id: chrome.runtime.id, version: chrome.runtime.getManifest().version,
       panel: await chrome.sidePanel.getOptions({}),
@@ -71,5 +68,5 @@ try {
   }
   console.log("PASS A01 version, toolbar configuration, setup page and independent profile storage");
 } finally {
-  for (const context of profiles) await context.close();
+  for (const { context } of profiles) await context.close();
 }

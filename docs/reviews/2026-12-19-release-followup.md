@@ -477,3 +477,17 @@ The [integrated ZIP](2026-12-19-candidate.md#integrated-build-f9aafa5) passed th
 | `node frontend/test/e2e/github-vault.mjs --storage-matrix --s3-primary` | 9 passed | 9 passed |
 
 Each browser restored each primary and each of two independent backups with only the selected source reachable. Separately, it used the original vault key and encrypted connections file with zero, one and two backups. The [test](../../frontend/test/e2e/storage-matrix.mjs) started each restore with empty storage and compared all 12 revisions including tombstones, the original key, legacy keypair index, destination order and credentials. The recovery rehearsal left the active vault unchanged. Requests were GET-only, GitHub commit counts stayed fixed and the S3 objects were unchanged. These assertions apply to the fixtures. [Live checks](0.7.0-storage-recovery.md#live-checks-remaining) remain open.
+
+## Integrated protection and fill on f9aafa5
+
+Linux, synthetic accounts, [integrated 0.7.0 ZIP](2026-12-19-candidate.md#integrated-build-f9aafa5). Set KEYVAULT_DIST to the extracted ZIP, select a browser using the [authentication matrix settings](0.7.0-authentication.md), then use `node frontend/test/e2e/<name>.mjs` with the flags below. See the [journey procedures](0.7.0-credential-security.md) for the detailed expectations.
+
+| Checks | Observed results |
+| --- | --- |
+| installation, local-setup | Passed in Chrome, Brave and Chromium. The updated installation harness loads Chrome through the shared profile helper and checks the matching worker. Two independent profiles opened a native panel with the expected version, toolbar configuration and initial grants. Neither local setup choice sent observed HTTP requests. |
+| protection, panel, clipboard, credential-memory | Passed in all three. Checked multi-panel logout, rotation, restart, simulated expiry and delayed copies on isolated X11 displays. Lock discarded drafts and cancelled pending delivery. A completed copy remained on the clipboard. Sampled console, storage, heap and preview checks passed. |
+| login-fill, form-fields | Passed in Chrome and Brave. Checked nearest-domain ordering, linked origins, explicit one-time fills, navigation, restricted tabs and revocation. Extra fields stayed out of one-time and child-site fills. |
+| browser-import, cloud-storage --interrupt-export, github-vault --import-during-sync | Passed in Chrome, Brave and hosted Chromium. Navigation or lock stopped delayed JSON operations. Cancelling the CSV preview did not mutate the vault. Concurrent CSV edits retained the note and authenticator after restore. |
+| authenticators | Passed in all three. A clean-profile encrypted JSON restore recovered the HOTP counter and answered a fresh passkey challenge. |
+
+The [unpacked upgrade](#integrated-unpacked-upgrade-on-f9aafa5) ran in Chromium and Brave. Chrome also passed authenticator-upgrade. The tests do not claim a Store-delivered upgrade or a physical screen lock.
