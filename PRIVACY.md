@@ -66,6 +66,8 @@ Under **Sync → Additional backups**, you can also opt in to sending a copy of 
 
 - **S3-compatible service.** The endpoint receives a signed request with the access key ID, bucket path, time, signature and temporary session token when applicable. The secret access key is used locally for signing. Setup writes a small compatibility test object. Use a trusted host and private bucket.
 
+Disconnecting a storage account can leave browser site access in place. To restrict it in Chrome or Brave, open **Extensions → Keyvault → Details → Site access** and select **On click**. This affects other websites too. You may need to grant access again for sync or Fill.
+
 Disconnecting removes the saved connection credentials from Keyvault. Revoke access separately with the provider. Log out to clear local vault data. To remove remote copies, manage bucket versions with the provider after verifying an independent backup.
 
 ### Private GitHub repository

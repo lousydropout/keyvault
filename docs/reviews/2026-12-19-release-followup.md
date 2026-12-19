@@ -153,3 +153,15 @@ Chromium and Brave passed with `node frontend/test/e2e/browser-import.mjs` on ex
 Choosing **Keep both as separate logins** on a fresh conflict also passed. A new file containing each distinct password once showed two duplicates and disabled Review changes.
 
 For the provider case, run `node frontend/test/e2e/github-vault.mjs --import-during-sync` on extracted 9d12419. Chromium and Brave passed. Hold the simulated GitHub reply after accepting a note edit. Import a replacement password for that login and a second login together. Release the reply after local confirmation. One additional commit delivered both changes. A fresh profile restored both passwords, the note and the authenticator setup.
+
+## Replacement permission prompts
+
+On Linux, load the extracted 9d12419 files into disposable Google Chrome 159.0.8154.112 and Brave 159.1.101.66 profiles. Use the extension panel's permission API with real browser dialogs on isolated X11 displays and block external hostname resolution. This isolates browser grants from provider authorization.
+
+| Request | Chrome | Brave | Observed in both |
+|---|---|---|---|
+| Optional favicon | [Prompt](2026-12-19-recovery/9d12419-chrome-favicon.png) | [Prompt](2026-12-19-recovery/9d12419-brave-favicon.png) | Deny left access off. Allow granted access. Removing it succeeded. |
+| Optional HTTPS access to objects.example.test | [Prompt](2026-12-19-recovery/9d12419-chrome-host.png) | [Prompt](2026-12-19-recovery/9d12419-brave-host.png) | Deny left access off. Allow granted access. The browser rejected programmatic removal as required access. Setting Site access to On click in extension details removed the grant. |
+| Optional idle | No prompt | No prompt | Request succeeded and removal cleared access. |
+
+Check each transition with `chrome.permissions.contains`. The packaged manifest includes HTTPS content scripts, optional HTTPS origins, required GitHub API access and no native messaging permission. The bundle mentions `sendNativeMessage` in browser API argument metadata only. No extension source calls it.

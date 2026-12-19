@@ -130,6 +130,8 @@ Checks read from your storage providers and may incur charges. The extension sav
 - **Reconnect** via **Sync → Disconnect or update access**. Disconnect, enter fresh credentials for the original location, then choose **Reconnect**. Pending edits stay in the browser. Revoke old credentials with the provider.
 - **Restore** in a fresh profile via **Use S3 → Restore**. Choose the original vault key file and the latest checkpoint from this location. If you skip the checkpoint, a valid older history can pass verification. Supply the same storage settings and authorize access. Verify your newest entries before clearing any working installation.
 
+Disconnecting a storage account can leave browser site access in place. To restrict it in Chrome or Brave, open **Extensions → Keyvault → Details → Site access** and select **On click**. This affects other websites too. You may need to grant access again for sync or Fill.
+
 While open and unlocked, the panel syncs after edits and checks every minute. A simultaneous edit to the same record may require a choice. Retry a stale write to load the other device’s changes. Interrupted uploads can leave unused files. Providers may charge for requests and retained versions. Keep independent encrypted exports.
 
 ## Save and fill logins
