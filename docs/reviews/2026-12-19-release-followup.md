@@ -104,3 +104,11 @@ Built from a clean Git archive of 9d12419 on Linux. The [ZIP and CRX hashes](202
 ## C08 and C10 · Interrupted recovery and access rejection
 
 **Passed in Chromium and Brave** on the extracted replacement with `node frontend/test/e2e/github-vault.mjs --connections`. Each single-file selection was rejected. Changing modes cleared the selected key. Supplying both files completed the rehearsal. After restoring into a fresh profile, the second simulated S3 backup [returned HTTP 401 during import](2026-12-19-recovery/connections-access-lost.png). The saved provider configuration stayed unchanged and retry succeeded when access returned. No remote writes occurred. Live revocation remains open.
+
+## H01–H05 · Message keys and contacts
+
+**Passed in Chromium and Brave** on 9d12419 using `node frontend/test/e2e/github-vault.mjs --contacts`. In disposable profiles with simulated GitHub, viewing a public key made no clipboard writes. Clicking Copy public key wrote exactly the displayed public block once to a test clipboard. Both browsers passed contact restore, withdrawal of trust, historical signature checks, re-verification and deletion. The [hands-on checks](../releases/chrome-0.7.0-hands-on.md#browser-and-clipboard-checks) still cover the physical clipboard and native browser fallback.
+
+**H05 replacement passed in both browsers.** Replace one signed message with a second from the same sender on the same synthetic mail page. The next scan cleared the original plaintext and sender selection. Decrypting the replacement required choosing the sender again and clicking Decrypt and verify. Restoring the original message repeated the reset. Neither plaintext appeared in the page.
+
+**H05 scan limits passed in both browsers.** Six visible blocks exposed five selectable messages and a partial-scan warning. An armored message body over 262,144 characters was skipped. Replacing it with one normal message cleared the warning. A text node over 524,288 characters triggered the warning without offering decryption. This fixture exercises the page scanner on synthetic HTTPS content, without a live email account.

@@ -28,6 +28,11 @@ Use a new, empty profile for each row. Complete local protection first. Keep com
 | C05, C15 | In another empty profile try a key from an unrelated synthetic vault, then a receipt from a different destination. | No import or remote change. The correct pair still works. |
 | D13, E01–E12, H02–H04 | Search for each restored login. Check any seeded notes, mapped fields, icons, contact trust and authenticator settings. Test a passkey only on its original test site. | No unrelated account appears or signs. Compare TOTP with synchronized clocks. Test HOTP sequentially to avoid advancing two copies together. |
 
+## Browser and clipboard checks
+
+- **E10 · Brave fallback.** In a spare profile use an HTTPS test site you control. Start a sign-in for a fictional account that has a Keyvault passkey. Choose **Use browser instead**. Verify Brave takes over and Keyvault closes its approval prompt. Cancel the native request. Record whether the site stays signed out.
+- **H01 · Public key copy.** On a disposable desktop with an empty clipboard, use **Tools → Message keys** and generate a test identity. Expand **View public key**. Choose **Copy public key** and paste into an unsaved local document. Compare the complete text with the displayed public block. Stop if any private material appears. Clear the clipboard and discard the document. Report only the comparison result.
+
 ## Phones · Mobile preview
 
 Use the [mobile build notes](../../mobile/README.md) and [mobile guide](../../mobile/docs/user-guide.md). Install only a trusted preview on a passcode-protected test phone. Safari requires a signed iOS app and AutoFill extension. Mark unavailable hardware or signing as blocked.

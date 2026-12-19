@@ -13,9 +13,31 @@ export async function identity(p, alias) {
   await menu(p, "Message keys");
   await p.panel.getByLabel("Public alias").fill(alias);
   await p.click("Generate keypair");
+  // Capture the explicit copy action without replacing the user's clipboard.
+  await p.panel.evaluate(() => {
+    const original = navigator.clipboard.writeText;
+    window.publicKeyCopies = [];
+    navigator.clipboard.writeText = async value => { window.publicKeyCopies.push(value); };
+    window.restoreCopy = () => {
+      navigator.clipboard.writeText = original;
+      delete window.publicKeyCopies;
+      delete window.restoreCopy;
+    };
+  });
   await p.panel.getByText("View public key").click();
   const key = await p.panel.locator("pre").textContent();
   assert.match(key, /^-----BEGIN PGP PUBLIC KEY BLOCK-----/);
+  try {
+    assert.equal(await p.panel.evaluate(() => window.publicKeyCopies.length), 0);
+    await p.click("Copy public key");
+    await p.panel.waitForFunction(() => window.publicKeyCopies.length > 0);
+    assert(await p.panel.evaluate(expected =>
+      window.publicKeyCopies.length === 1 && window.publicKeyCopies[0] === expected, key),
+      "Copy must write only the displayed public key");
+  } finally {
+    await p.panel.evaluate(() => window.restoreCopy());
+  }
+  console.log("PASS H01 explicit copy wrote exactly the displayed public key to an isolated clipboard");
   await p.click("Open contacts");
   return key;
 }
@@ -106,7 +128,11 @@ export async function githubContacts({ a, restore, backup, stored, sync }) {
   assert.equal(opened.data, text);
   const reply = await pgp.encrypt({ message: await pgp.createMessage({ text }), encryptionKeys: alice, signingKeys: bob.privateKey });
   await receive(a, reply, text);
-  await pageDetection(a, name, reply, text);
+  const replacement = await pgp.encrypt({
+    message: await pgp.createMessage({ text: "second synthetic message" }),
+    encryptionKeys: alice, signingKeys: bob.privateKey,
+  });
+  await pageDetection(a, name, reply, text, replacement);
   const b = await restore(backup);
   await openContact(b, name);
   await b.visible("Verified");
@@ -134,7 +160,7 @@ export async function githubContacts({ a, restore, backup, stored, sync }) {
   console.log("PASS encrypted GitHub contact sync, signed exchange, restore, withdrawal of trust, historical signature checks, re-verification and deletion");
 }
 
-async function pageDetection(p, name, reply, text) {
+async function pageDetection(p, name, reply, text, replacement) {
   const { panel, click, button, visible } = p;
   const site = await panel.context().newPage();
   const origin = "https://mail.example.test";
@@ -167,6 +193,25 @@ async function pageDetection(p, name, reply, text) {
   const stored = await panel.evaluate(() => chrome.storage.local.get(null));
   assert.equal(stored.messageOriginsV1.sealed, 1);
   for (const marker of [origin, reply, text]) assert(!JSON.stringify(stored).includes(marker));
+  // Same origin, count and sender, but a different signed message.
+  await site.locator("pre").evaluate((el, armor) => el.textContent = armor, replacement);
+  await panel.locator("pre").waitFor({ state: "detached" });
+  await visible("1 encrypted message");
+  assert.equal(await select.inputValue(), "");
+  assert.equal(await button("Decrypt and verify").count(), 0);
+  assert.equal(await panel.getByText("second synthetic message", { exact: true }).count(), 0);
+  await choose();
+  await click("Decrypt and verify");
+  await visible("Verified message from " + name);
+  assert.equal(await panel.locator("pre").innerText(), "second synthetic message");
+  assert(!await site.evaluate(() => document.body.innerText.includes("second synthetic message")));
+  await site.locator("pre").evaluate((el, armor) => el.textContent = armor, reply);
+  await panel.locator("pre").waitFor({ state: "detached" });
+  await choose();
+  await click("Decrypt and verify");
+  await visible("Verified message from " + name);
+  assert.equal(await panel.locator("pre").innerText(), text);
+  console.log("PASS H05 same-count message replacement clears plaintext and requires fresh sender selection");
   await click("Clear message");
   await site.evaluate(() => document.querySelector("pre").textContent += "\n-----BEGIN PGP MESSAGE-----\n\nAAAA\n-----END PGP MESSAGE-----");
   await visible("2 encrypted messages");
@@ -185,6 +230,26 @@ async function pageDetection(p, name, reply, text) {
   await site.goto(origin);
   await site.locator("pre").evaluate((el, armor) => el.textContent = armor, reply);
   await visible("1 encrypted message");
+  const limited = panel.getByText(/Only part of this page was checked/);
+  const block = site.locator("pre");
+  await block.evaluate((el, armor) => el.textContent = Array(6).fill(armor).join("\n"), reply);
+  await visible("5 encrypted messages");
+  await limited.waitFor();
+  assert.equal(await panel.getByLabel("Message in page order").locator("option").count(), 5);
+  await block.evaluate(el => {
+    el.textContent = "-----BEGIN PGP MESSAGE-----\n" + "A".repeat(256 * 1024) + "\n-----END PGP MESSAGE-----";
+  });
+  await visible("No complete messages found");
+  await limited.waitFor();
+  assert.equal(await select.count(), 0);
+  await block.evaluate((el, armor) => el.textContent = armor, reply);
+  await visible("1 encrypted message");
+  await limited.waitFor({ state: "hidden" });
+  await block.evaluate((el, armor) => el.textContent = "x".repeat(512 * 1024) + armor, reply);
+  await visible("No complete messages found");
+  await limited.waitFor();
+  assert.equal(await button("Decrypt and verify").count(), 0);
+  console.log("PASS H05 five-message cap, oversized block and page limits, and recovery after truncation");
   await click("Stop detecting on this site");
   await button("Detect messages on this site").waitFor();
   assert.equal(await select.count(), 0);
