@@ -81,7 +81,9 @@ jobs:
         run: |
           node ../scripts/package-chrome.mjs
           package="packages/keyvault-chrome-$(node -p 'require("./package.json").version').zip"
-          sha256sum "$package"
+          sha256sum "$package" | tee "$RUNNER_TEMP/keyvault.sha256"
+          TZ=Asia/Tokyo node ../scripts/package-chrome.mjs
+          sha256sum -c "$RUNNER_TEMP/keyvault.sha256"
           unzip -q "$package" -d "$RUNNER_TEMP/keyvault-extension"
           # Only the two unused development favicons are omitted by the packager.
           diff -qr --exclude=favicon.ico --exclude=vite.svg dist "$RUNNER_TEMP/keyvault-extension"

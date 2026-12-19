@@ -1,7 +1,9 @@
 // Run via browser-extension/package.json after a clean production Vite build.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 
 const json = file => JSON.parse(readFileSync(file, "utf8"));
 const manifest = json("dist/manifest.json");
@@ -59,7 +61,26 @@ for (const file of files) {
   assert(/^[\w./-]+$/.test(file) && !file.includes("..") && !file.startsWith("/"));
   assert(lstatSync("dist/" + file).isFile());
 }
-const bytes = execFileSync("zip", ["-Xq", "-", ...files.sort()], { cwd: "dist", maxBuffer: 32 * 1024 * 1024 });
+// ZIP stores local timestamps and Unix permissions even with -X. Normalize
+// only staged copies so the digest can be compared across checkout times.
+const stage = mkdtempSync(join(tmpdir(), "keyvault-package-"));
+const epoch = new Date("2000-01-01T00:00:00Z");
+let bytes;
+try {
+  for (const file of files) {
+    const path = join(stage, file);
+    mkdirSync(dirname(path), { recursive: true });
+    copyFileSync(join("dist", file), path);
+    chmodSync(path, 0o644);
+    utimesSync(path, epoch, epoch);
+  }
+  bytes = execFileSync("zip", ["-Xq", "-", ...files.sort()], {
+    cwd: stage, maxBuffer: 32 * 1024 * 1024,
+    env: { ...process.env, TZ: "UTC", ZIPOPT: "", ZIP: "" },
+  });
+} finally {
+  rmSync(stage, { recursive: true });
+}
 mkdirSync("packages", { recursive: true });
 const target = "packages/keyvault-chrome-" + manifest.version + ".zip";
 writeFileSync(target, bytes);
