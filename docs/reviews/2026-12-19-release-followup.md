@@ -623,3 +623,9 @@ The [flow inventory](../guide/flows.md) and [development results](2026-12-18-jou
 | M01–M06 | [Mobile emulator](2026-12-18-journeys.md#follow-up-on-the-nine-gaps) | Companion preview only. Physical devices were deferred. |
 
 [Automated scans](#replacement-accessibility-scans-in-chrome-and-brave) and [targeted walkthroughs](0.7.0-ux-final.md) are separate from functional results. Keep the all-journey accessibility check open while browser-specific reports are reconciled.
+
+### Protection integration and storage keyboard review
+
+The clean archive after merging 49e1dd9 passed all eight vault access transition tests and all 380 mounted tests in 32 files. Run `bun test src/machines/__tests__/vaultAccess.transitions.test.ts` in browser-extension and `bun run test:extension-hooks --maxWorkers=2` in frontend.
+
+The [storage walkthrough](0.7.0-storage-keyboard-final.md) on f09d390 passed synthetic recovery after failed reads and interruptions in Chrome and Brave. Duplicate backup action names and missing confirmation context require follow-up before sign-off. The report also records a partially visible Notes field at 280 pixels and keyboard navigation after errors.
