@@ -20,11 +20,13 @@
 
 ## 2. Verify credential protection and privacy
 
+See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#december-19-protection-checks) for development results and manual checks still needed.
+
 - [ ] **A01–A12, D01–D12, F01–F04.** Test upgrade, lock, timeout, restart, recovery-code rotation and logout across panels. Interrupt fill, copy, import and export by locking or navigating. Verify destination checks for subdomains, linked sites, one-time fills and extra fields. Check for unintended disclosure in previews, logs, clipboard and storage.
 - [ ] Run `bun run test:protection` and `bun run test:credential-memory`. Inspect which decrypted records the unlocked panel retains. Compare observed behavior with the [credential security explanation](../papers/white-paper.md#who-can-read-a-saved-password).
 - [ ] **E01–E12, H01–H07.** Test OTP import and export, HOTP counter continuity, passkey registration and approval, browser fallback and cancellation. Verify trust withdrawal, edited ciphertext, origin restrictions and message size limits. Keep decrypted messages and key availability out of web pages.
 - [ ] Review the packaged manifest, actual permission prompts, denial and revocation in Chrome and Brave. Confirm no native messaging access. Reconcile the [permission disclosures](#chrome-store-permission-disclosures), threat model, key handling and privacy policy with the observed network requests.
-- [ ] Run dependency checks and triage findings. Add dependency review, CodeQL and secret scanning. Document remediation or the rationale for any accepted residual risk.
+- [ ] Run dependency checks and triage findings. Review dependency changes, CodeQL results and secret scanning alerts. Document remediation or the rationale for any accepted residual risk.
 
 ## 3. Prove sync, backup and recovery on the candidate
 

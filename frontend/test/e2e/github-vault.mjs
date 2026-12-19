@@ -247,6 +247,7 @@ async function checkManualLink(panel, name, kind, blocked, repoName = "keyvault"
 async function profile(moving = false, fresh = false) {
   const ctx = await chromium.launchPersistentContext("", {
     channel: "chromium",
+    executablePath: process.env.KEYVAULT_BROWSER,
     headless: true,
     args: [
       "--disable-extensions-except=" + dist,

@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { local, storage } from "./vaultFixture";
 import { indexLogin } from "@/utils/loginIndex";
@@ -147,4 +147,22 @@ it.each(["lock", "unmount"])("cancels a delayed code copy after %s", async actio
   finish(new ArrayBuffer(20));
   await new Promise(resolve => setTimeout(resolve, 0));
   expect(writeText).not.toHaveBeenCalled();
+});
+
+it("reserves an HOTP only once when two panels issue from the same revision", async () => {
+  local.pendingCreds = JSON.stringify([login]);
+  await unlockVault("create", "", "", "device");
+  const summary = await indexLogin(login);
+  const panels = [showCode(summary), showCode(summary)];
+  for (const panel of panels) fireEvent.click(panel.getByRole("button", { name: "Generate code" }));
+  await screen.findByRole("alert");
+  await waitFor(() => expect(screen.getAllByRole("button", { name: "Generate code" })).toHaveLength(2));
+  const rows: PasswordAdditionCred[] = JSON.parse(String(await reveal("pendingCreds", local.pendingCreds)));
+  expect(rows).toHaveLength(2);
+  expect(rows[1].otp).toMatchObject({ type: "hotp", counter: "1" });
+  const saved = await indexLogin(rows[1]);
+  for (const panel of panels) panel.update(saved);
+  expect(screen.getAllByText("755224")).toHaveLength(1);
+  expect(screen.getAllByLabelText("Copy one-time code")).toHaveLength(1);
+  expect(screen.getByRole("alert")).toHaveTextContent("Could not advance");
 });

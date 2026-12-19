@@ -16,6 +16,12 @@ export async function cloudFixture(ctx, panel, errors) {
       if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: {
         "access-control-allow-origin": "*", "access-control-allow-methods": "GET,PUT,POST", "access-control-allow-headers": "*"
       }});
+      const outgoing = await req.allHeaders();
+      assert.equal(outgoing.cookie, undefined);
+      assert.equal(outgoing.referer, undefined);
+      const payload = [req.url(), data, ...Object.values(outgoing)].join("\n");
+      for (const marker of ["synthetic-test-secret", "demo-login", "synthetic-password", "demo.test", "synthetic passphrase for tests"])
+        assert(!payload.includes(marker), "Unexpected plaintext in cloud request");
       if (url.origin === s3) {
         assert.match(url.pathname, /^\/bucket\/vault\/keyvault-v1\//);
         assert.match(headers.authorization, /^AWS4-HMAC-SHA256 Credential=demo\//);

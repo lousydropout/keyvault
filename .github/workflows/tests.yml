@@ -93,6 +93,7 @@ jobs:
           node frontend/test/e2e/protection.mjs
           node frontend/test/e2e/credential-memory.mjs
           node frontend/test/e2e/login-fill.mjs
+          node frontend/test/e2e/passkey-popup.mjs
       - name: Restore from synthetic providers in clean profiles
         id: restore
         if: matrix.suite == 'chromium'
@@ -100,6 +101,8 @@ jobs:
           node frontend/test/e2e/github-vault.mjs
           node frontend/test/e2e/github-vault.mjs --connections
           node frontend/test/e2e/github-vault.mjs --backups
+          node frontend/test/e2e/github-vault.mjs --contacts
+          node frontend/test/e2e/cloud-storage.mjs
       - name: Check independent edits, device authorization and replacement authenticator enrollment
         id: independent
         if: matrix.suite == 'chromium'

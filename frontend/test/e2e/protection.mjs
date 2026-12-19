@@ -39,7 +39,7 @@ const password = "synthetic browser test only";
 let context, panel, worker, address;
 async function start() {
   context = await chromium.launchPersistentContext(directory, {
-    headless: true, channel: "chromium", deviceScaleFactor: 1,
+    headless: true, executablePath: process.env.KEYVAULT_BROWSER, channel: "chromium", deviceScaleFactor: 1,
     args: ["--disable-extensions-except=" + dist, "--load-extension=" + dist, "--host-resolver-rules=MAP * ~NOTFOUND"],
   });
   context.setDefaultTimeout(12000);
@@ -377,24 +377,37 @@ try {
   await click("Change protection");
   await frequency().selectOption("screen");
   await enter();
-  await panel.evaluate(() => { chrome.permissions.request = async () => false; });
+  await panel.evaluate(() => {
+    window.requestPermission = chrome.permissions.request.bind(chrome.permissions);
+    chrome.permissions.request = async () => false;
+  });
   await click("Save protection");
   await text("Allow computer lock detection or choose a different interval.");
   assert.equal((await header()).frequency, "browser");
   await panel.evaluate(() => {
-    chrome.permissions.request = async () => true;
-    chrome.permissions.contains = async () => true;
+    chrome.permissions.request = window.requestPermission;
   });
   await click("Save protection");
   await btn("Change protection").waitFor();
   assert.equal((await header()).frequency, "screen");
-  await panel.evaluate(() => chrome.storage.session.remove("keyvaultScreenUnlock"));
+  // Exercise the real permissions.onRemoved listener and lock every open panel.
+  const second = await context.newPage();
+  await second.goto(address);
+  await second.getByRole("button", { name: "Lock vault" }).waitFor();
+  assert.deepEqual(await panel.evaluate(async () => {
+    const grant = { permissions: ["idle"] };
+    return [await chrome.permissions.contains(grant), await chrome.permissions.remove(grant),
+      await chrome.permissions.contains(grant)];
+  }), [true, true, false]);
+  await second.getByText("Unlock Keyvault").waitFor();
+  await second.close();
+  assert.deepEqual(await panel.evaluate(() => chrome.storage.session.get("keyvaultScreenUnlock")), {});
   await text("Unlock Keyvault");
   await panel.reload();
   await unlock();
   await settings();
   await text("Passphrase · After 5 minutes of inactivity");
-  console.log("PASS browser restart, denied permission, simulated lock signal and permission revocation");
+  console.log("PASS browser restart, simulated denial and real idle permission removal locking both panels");
   await click("Change protection");
   await click("No passphrase");
   await panel.getByRole("checkbox").check();

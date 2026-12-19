@@ -71,8 +71,8 @@ export function summary(reports) {
     "Browser steps are reported separately from individual tests.", "");
   for (const [i, name] of [
     "ZIP extraction and packaged assets",
-    "Installation, isolation, locking and fill",
-    "Sync, exports and recovery with simulated providers",
+    "Installation, isolation, locking, fill and passkey approval",
+    "Sync, exports, messaging and recovery with simulated providers",
     "Independent edits, device authorization and authenticator enrollment",
   ].entries()) lines.push(`- ${label(reports.chromium?.steps?.[i])} · ${name}`);
   const unit = reports["browser-extension"], ui = reports["extension-hooks"];

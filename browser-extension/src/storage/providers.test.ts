@@ -1,16 +1,34 @@
-import { afterEach, expect, it } from "bun:test";
+import { beforeEach, afterEach, expect, it } from "bun:test";
 import { bucket, s3, sign } from "./s3";
 import { google } from "./drive";
-import { bounded } from "./http";
+import { bounded, request } from "./http";
 import { maxFileBytes } from "./types";
 
 const original = globalThis.fetch;
+const originalChrome = Object.getOwnPropertyDescriptor(globalThis, "chrome");
+let allowed = true;
+const grants: string[] = [];
+beforeEach(() => {
+  allowed = true;
+  grants.length = 0;
+  Object.defineProperty(globalThis, "chrome", { configurable: true, value: {
+    permissions: { contains: async ({ origins }: { origins: string[] }) => {
+      grants.push(...origins);
+      return allowed;
+    } },
+  } });
+});
+afterEach(() => {
+  if (originalChrome) Object.defineProperty(globalThis, "chrome", originalChrome);
+  else Reflect.deleteProperty(globalThis, "chrome");
+});
 afterEach(() => { globalThis.fetch = original; });
 function intercept(handler: (url: URL, init: RequestInit) => Response) {
   globalThis.fetch = (async (input: string, init: RequestInit) => {
     expect(init.credentials).toBe("omit");
     expect(init.redirect).toBe("error");
     expect(init.cache).toBe("no-store");
+    expect(init.referrerPolicy).toBe("no-referrer");
     return handler(new URL(input), init);
   }) as typeof fetch;
 }
@@ -125,4 +143,28 @@ it("does not publish a vault to an S3 clone that silently ignores conditions", a
   await expect(s3(target, access, () => true).commit(null, "cipher")).rejects.toThrow(/ignored/);
   expect(calls).toHaveLength(2);
   expect(calls.every(path => path.includes("/checks/"))).toBe(true);
+});
+
+for (const kind of ["s3", "drive"]) {
+  it("stops " + kind + " before the next request when permission is revoked mid-operation", async () => {
+    const paths: string[] = [];
+    intercept(url => {
+      paths.push(url.pathname);
+      allowed = false;
+      return kind === "s3" ? new Response("") : Response.json({ user: { permissionId: "123" } });
+    });
+    const operation = kind === "s3" ? s3(target, access, () => true).commit(null, "cipher") : drive().latest();
+    await expect(operation).rejects.toThrow(/Storage permission is missing/);
+    expect(paths).toHaveLength(1);
+    const origin = kind === "s3" ? "https://s3.example.test:9000/*" : "https://www.googleapis.com/*";
+    expect(grants).toEqual([origin, origin]);
+  });
+}
+
+it("stops before fetch if the vault locks during the permission check", async () => {
+  let calls = 0;
+  intercept(() => { calls++; return new Response(""); });
+  await expect(request(target.url, {}, () => grants.length === 0)).rejects.toThrow(/session has ended/);
+  expect(grants).toHaveLength(1);
+  expect(calls).toBe(0);
 });

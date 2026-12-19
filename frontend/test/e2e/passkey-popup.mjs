@@ -61,6 +61,14 @@ try {
   await trigger();
   await panel.getByRole("alertdialog").waitFor();
   assert.equal(context.pages().length, 2);
+  const overlap = await site.evaluate(async () => {
+    const publicKey = { challenge: new Uint8Array(32).fill(8), rpId: "example.test" };
+    return navigator.credentials.get({ publicKey }).then(() => "unexpected", error => error.name);
+  });
+  assert.equal(overlap, "NotAllowedError");
+  assert.equal(await panel.getByRole("alertdialog").count(), 1);
+  assert.equal(context.pages().length, 2);
+  console.log("PASS overlapping passkey request refused without replacing the first prompt");
   await button(panel,"Deny").click();
   assert.equal(await result(), "NotAllowedError");
   await site.evaluate(() => { window.panelHandler = navigator.credentials.get; });
