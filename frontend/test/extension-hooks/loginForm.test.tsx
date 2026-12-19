@@ -261,7 +261,7 @@ it("does not expose a second masked value after removing a revealed field", asyn
 
 it("preserves a field preview across dashboard updates but drops it on tab changes", async () => {
   await startVault();
-  vi.stubGlobal("chrome", { ...chrome, tabs: {
+  vi.stubGlobal("chrome", { ...chrome, permissions: { getAll: async () => ({ origins: ["https://*/*"] }) }, tabs: {
     query: async () => [{ id: 7, url: origin }],
     sendMessage: async (_: number, { action }: { action: string }) =>
       action === "readOrigin" ? origin : [{ role: "text", label: "Tenant", target: { id: "tenant" } }],

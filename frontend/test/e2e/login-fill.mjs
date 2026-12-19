@@ -363,6 +363,10 @@ try {
   await access.locator("select#hostAccess").waitFor();
   assert.equal(await hosts.inputValue(), "ON_CLICK");
   await ungranted.bringToFront();
+  await reopened.getByRole("button", { name: "Search all sites" }).waitFor();
+  assert.equal(await fill.count(), 0);
+  assert.equal(await ungranted.locator("input").inputValue(), "");
+  console.log("PASS A12 revoked site access prevents fill before reload");
   await ungranted.reload();
   await reopened.getByRole("button", { name: "Search all sites" }).waitFor();
   assert.equal(await fill.count(), 0);

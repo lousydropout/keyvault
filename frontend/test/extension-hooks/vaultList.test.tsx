@@ -30,7 +30,7 @@ beforeEach(() => {
     if (action === "fillCredentials") return { filled: true };
     throw Error("Unexpected message");
   });
-  vi.stubGlobal("chrome", { ...chrome, tabs: { query, reload, sendMessage } });
+  vi.stubGlobal("chrome", { ...chrome, permissions: { getAll: async () => ({ origins: ["https://*/*"] }) }, tabs: { query, reload, sendMessage } });
 });
 
 const fills = () => sendMessage.mock.calls.filter(([, msg]) => msg.action === "fillCredentials");
@@ -325,7 +325,7 @@ it("disconnects manual passkeys when leaving This site", async () => {
   const disconnect = vi.fn();
   const connect = vi.fn(() => ({ disconnect, postMessage: vi.fn(),
     onMessage: { addListener: vi.fn() }, onDisconnect: { addListener: vi.fn() } }));
-  vi.stubGlobal("chrome", { ...chrome, tabs: { query, sendMessage, connect } });
+  vi.stubGlobal("chrome", { ...chrome, permissions: { getAll: async () => ({ origins: ["https://*/*"] }) }, tabs: { query, sendMessage, connect } });
   await mount();
   await screen.findByText("Use passkeys on this tab");
   click("Use passkeys on this tab");
@@ -335,4 +335,13 @@ it("disconnects manual passkeys when leaving This site", async () => {
   click("This site (1)");
   expect(button("Use passkeys on this tab")).toBeEnabled();
   expect(connect).toHaveBeenCalledTimes(1);
+});
+
+it("withholds credentials when a stale Fill button survives site access removal", async () => {
+  await mount();
+  vi.stubGlobal("chrome", { ...chrome, permissions: { getAll: async () => ({ origins: [] }) },
+    scripting: { executeScript: async () => { throw Error("Access withheld"); } } });
+  click("Fill");
+  await screen.findByRole("alert");
+  expect(fills()).toHaveLength(0);
 });

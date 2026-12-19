@@ -28,7 +28,7 @@ async function withTab(run: () => Promise<void>, url: string | undefined, replie
     },
   };
   try {
-    globalThis.chrome = { tabs, scripting: { executeScript: inject } } as unknown as typeof chrome;
+    globalThis.chrome = { tabs, permissions: { getAll: async () => ({ origins: ["https://*/*"] }) }, scripting: { executeScript: inject } } as unknown as typeof chrome;
     await run();
   } finally {
     if (previous) globalThis.chrome = previous;
@@ -61,4 +61,23 @@ test("checks the site again after repairing a stale content script", async () =>
     expect(await activeSite(true)).toEqual({ id: 7 });
     expect(attempts).toBe(2);
   }, "https://example.test/", [undefined, "https://example.test", undefined, "https://other.test"], () => { attempts++; });
+});
+
+test("a retained listener cannot authorize fill after site access is revoked", async () => {
+  await withTab(async () => {
+    chrome.permissions = { getAll: async () => ({ origins: [] }) } as unknown as typeof chrome.permissions;
+    expect((await activeSite()).origin).toBeUndefined();
+    expect((await activeSite(true)).origin).toBeUndefined();
+  }, undefined, ["https://example.test", "https://example.test"], () => { throw new Error("Access withheld"); });
+});
+
+test("temporary grants must confirm the listener origin in the active top frame", async () => {
+  const origin = "https://example.test";
+  let current = origin;
+  await withTab(async () => {
+    chrome.permissions = { getAll: async () => ({ origins: [] }) } as unknown as typeof chrome.permissions;
+    expect(await activeSite()).toEqual({ id: 7, origin });
+    current = "https://different.test";
+    expect(await activeSite()).toEqual({ id: 7 });
+  }, origin, [origin, origin], async () => [{ result: current }]);
 });

@@ -80,3 +80,7 @@ The hosted server and physical hardware wallet remain separate checks.
 ## A12 · Site access after revocation
 
 **Passed after reload in Chromium and Brave** — Run `node frontend/test/e2e/login-fill.mjs` against the extracted candidate, setting `KEYVAULT_BROWSER=/usr/bin/brave-browser` for Brave. In each disposable profile the synthetic HTTPS login initially offered Fill. The test switched the browser’s site access control to **On click**, verified the setting persisted, then reloaded the login page. Fill disappeared and the password input stayed empty. Behavior before the page reload and branded Chrome with this form remain open.
+
+**A12 follow-up · reproduced on c1945ed** — In fresh Chromium, Google Chrome and Brave profiles, switch from On all sites to On click while a routed synthetic HTTPS password form is open. Return to the unchanged tab and reopen Vault from Settings. All three still showed Fill and a deliberate click filled the synthetic password through the existing listener. Reloading removed Fill in all three. No automatic submission was observed.
+
+**Fix verified on the local build** — The new retained-listener unit test failed before the fix. Keyvault now checks current host grants and requires a matching isolated top-frame probe for restricted access. The 17 active-site tests and 47 mounted login form and vault list tests passed. The updated login-fill suite passed before and after reload in Chromium, Google Chrome and Brave on Linux. Repeat on the replacement package before release.
