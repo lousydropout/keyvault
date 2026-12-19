@@ -191,7 +191,17 @@ export function VaultGate(props: { dashboard: (logout: () => Promise<void>) => J
       const eventForm = event.currentTarget;
       const data = new FormData(eventForm);
       const password = String(data.get("password") ?? "");
-      if (!device && changing && password !== data.get("confirm")) return send({ type: "MISMATCH" });
+      if (!device && changing && password !== data.get("confirm")) {
+        send({ type: "MISMATCH" });
+        // The new alert can push the focused button below the viewport.
+        // Implicit submission from a field should leave that field in view.
+        const button = event.submitter;
+        if (creating && button) queueMicrotask(() => {
+          if (button.isConnected && document.hasFocus() && document.activeElement === button)
+            button.scrollIntoView?.({ block: "nearest" });
+        });
+        return;
+      }
       send({ type: "SUBMIT" });
       const attempt = actor.getSnapshot();
       try {
@@ -243,7 +253,7 @@ export function VaultGate(props: { dashboard: (logout: () => Promise<void>) => J
         });
       }}>{state().context.error}</p>}
       {creating && <PrivacyNotice />}
-      <Button disabled={busy()} type="submit">{device() ? <Icon name="unlock" size={16} /> : <Icon name="lock" size={16} />}{busy() ? "Working…" : device() ? "Continue without passphrase" : creating ? "Encrypt local vault" : changing ? "Reset passphrase" : "Unlock"}</Button>
+      <Button class={creating ? "scroll-mb-2" : undefined} disabled={busy()} type="submit">{device() ? <Icon name="unlock" size={16} /> : <Icon name="lock" size={16} />}{busy() ? "Working…" : device() ? "Continue without passphrase" : creating ? "Encrypt local vault" : changing ? "Reset passphrase" : "Unlock"}</Button>
       {approval && <div class="row">
         <Button type="button" variant="ghost" onClick={() => approval.cancel(true)}>Use browser instead</Button>
         <Button type="button" variant="outline" class="shrink-0 whitespace-nowrap scroll-mb-1" onClick={() => approval.cancel(false)}>Deny</Button>

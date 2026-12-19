@@ -1,6 +1,7 @@
 /** @jsxImportSource @solidjs/web */
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
 import { mountSolid } from "./mountSolid";
+import { revealError } from "./panelFocus";
 import { createActor } from "xstate";
 import { createActorSnapshot } from "./solidActor";
 import { browserImportMachine } from "@/machines/browserImport.machine";
@@ -39,7 +40,25 @@ function Destination(props: Pick<ImportProps, "github">) {
   </div>;
 }
 
-function Choose(props: { load: (file: File) => void; busy: boolean }) {
+function ImportAction(props: { busy: boolean; error?: string; onClick: () => void; children: string }) {
+  let button!: HTMLButtonElement;
+  let scrollAtStart: number;
+  // Measure after the previous error disappears. Removing it at the bottom
+  // of the page can itself change the scroll position during a retry.
+  createEffect(() => props.busy, pending => {
+    if (pending) scrollAtStart = window.scrollY;
+  });
+  return <>
+    <button ref={node => { button = node; }} class={primary} disabled={props.busy} onClick={props.onClick}
+      aria-describedby={props.error ? "import-error" : undefined}>{props.children}</button>
+    {props.error && <p id="import-error" role="alert" class="scroll-mb-2" ref={message => {
+      // Don't undo a scroll while the file was being read or saved.
+      if (window.scrollY === scrollAtStart) revealError(message, () => button);
+    }}>{props.error}</p>}
+  </>;
+}
+
+function Choose(props: { load: (file: File) => void; busy: boolean; error?: string }) {
   const [browser, setBrowser] = createSignal("Chrome");
   const [message, setMessage] = createSignal("");
   const address = () => browser().toLowerCase() + "://password-manager/settings";
@@ -78,7 +97,9 @@ function Choose(props: { load: (file: File) => void; busy: boolean }) {
         event.currentTarget.value = "";
         if (file) props.load(file);
       }} />
-    <button class={primary} disabled={props.busy} onClick={() => input.click()}>{props.busy ? "Reading…" : "Choose CSV"}</button>
+    <ImportAction busy={props.busy} error={props.error} onClick={() => input.click()}>
+      {props.busy ? "Reading…" : "Choose CSV"}
+    </ImportAction>
     <p class="hint text-center">UTF-8 CSV · Up to 4 MiB and 10,000 logins</p>
   </>;
 }
@@ -250,6 +271,8 @@ export function Wizard(props: ImportProps) {
     return phase === "reading" ? "choose" : phase === "saving" ? "confirm" : phase;
   });
   const [choices, setChoices] = createSignal<Decisions>(new Map());
+  // A stale preview returns to the heading. Retryable errors stay by the action.
+  const [restarting, setRestarting] = createSignal(false);
   const session = sessionId();
   let rows: PreviewRow[] = [];
   function discardPreview() {
@@ -272,6 +295,7 @@ export function Wizard(props: ImportProps) {
   async function load(file: File) {
     if (!active() || !actor.getSnapshot().matches("choose")) return;
     send({ type: "LOAD" });
+    setRestarting(false);
     let input;
     try {
       input = await readBrowserCsv(file);
@@ -310,6 +334,7 @@ export function Wizard(props: ImportProps) {
       if (cause instanceof ImportChanged) {
         discardPreview();
         setChoices(new Map());
+        setRestarting(true);
         send({ type: "STALE" });
       } else send({ type: "FAILED" });
     }
@@ -321,10 +346,10 @@ export function Wizard(props: ImportProps) {
       {step() !== "done" && <button class="text-action" disabled={busy()} onClick={() => props.close()}>Cancel import</button>}
     </div>
     <h1 ref={node => { heading = node; }} tabindex={-1} class="focus-visible:ring-0">{titles[step()]}</h1>
-    {state().context.error && <p role="alert">{state().context.error}</p>}
     <Show when={step() === "choose"}>
+      {restarting() && state().context.error && <p role="alert">{state().context.error}</p>}
       <Destination github={props.github} />
-      <Choose load={load} busy={busy()} />
+      <Choose load={load} busy={busy()} error={restarting() ? undefined : state().context.error} />
     </Show>
     <Show when={step() === "preview"}>
       <Preview rows={rows} choices={choices()} change={setChoices}
@@ -334,7 +359,9 @@ export function Wizard(props: ImportProps) {
       {counts => <>
         <Summary counts={counts()} />
         <Destination github={props.github} />
-        <button class={primary} disabled={busy()} onClick={save}>{busy() ? "Saving…" : "Confirm import"}</button>
+        <ImportAction busy={busy()} error={state().context.error} onClick={save}>
+          {busy() ? "Saving…" : "Confirm import"}
+        </ImportAction>
         <button class={secondary} disabled={busy()} onClick={() => send({ type: "BACK" })}>Back to preview</button>
       </>}
     </Show>

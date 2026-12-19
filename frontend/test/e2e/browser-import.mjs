@@ -5,6 +5,7 @@ import { extensionProfile } from "./extension-profile.mjs";
 import { leaveDuringImport } from "./import-interruption.mjs";
 import assert from "node:assert/strict";
 import { join } from "node:path";
+import { writeFile } from "node:fs/promises";
 
 const { ctx, extensionId } = await extensionProfile();
 const errors = [];
@@ -16,6 +17,41 @@ try {
   const click = name => button(name).click();
   const visible = text => panel.getByText(text, { exact: true }).first().waitFor();
   const queue = () => panel.evaluate(() => chrome.storage.local.get("pendingCreds"));
+  const issues = [];
+  const session = await ctx.newCDPSession(panel);
+  async function viewport(width = 320, height = 760, zoom = 1) {
+    await panel.setViewportSize({ width: width * zoom, height: height * zoom });
+    await panel.evaluate(async factor => chrome.tabs.setZoom((await chrome.tabs.getCurrent()).id, factor), zoom);
+    await panel.waitForFunction(size => innerWidth === size.width && innerHeight === size.height, { width, height });
+  }
+  async function checkFeedback(label, name) {
+    await panel.getByRole("alert").waitFor();
+    // Inspect the rendered viewport without a click or assertion scrolling it first.
+    const result = await button(name).evaluate(async action => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const top = document.querySelector('nav[aria-label="Main"]')?.getBoundingClientRect().bottom ?? 0;
+      const alert = document.querySelector('[role="alert"]').getBoundingClientRect();
+      const rect = action.getBoundingClientRect();
+      return {
+        alert: alert.top >= top && alert.bottom <= innerHeight && alert.left >= 0 && alert.right <= innerWidth,
+        ring: action.matches(":focus-visible") && getComputedStyle(action).boxShadow !== "none" &&
+          rect.top >= top + 4 && rect.bottom + 4 <= innerHeight &&
+          rect.left >= 4 && rect.right + 4 <= innerWidth,
+        focus: document.activeElement === action,
+      };
+    });
+    const { nodes } = await session.send("Accessibility.getFullAXTree");
+    const alerts = nodes.filter(node => !node.ignored && node.role.value === "alert");
+    assert.equal(alerts.length, 1, label + " should expose a single alert");
+    assert(alerts[0].properties.some(p => p.name === "live" && p.value.value === "assertive"));
+    console.log(label, result);
+    if (process.env.PANEL_SCREENSHOTS) {
+      // Capture the compositor viewport directly so zoom doesn't shift the screenshot clip.
+      const { data } = await session.send("Page.captureScreenshot");
+      await writeFile(join(process.env.PANEL_SCREENSHOTS, label + ".png"), Buffer.from(data, "base64"));
+    }
+    if (!result.alert || !result.ring || !result.focus) issues.push(label);
+  }
   async function snapshot(name) {
     await checkAccessibility(panel, name);
     assert(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -33,7 +69,17 @@ try {
   const pass = "synthetic vault test passphrase";
   await panel.getByRole("checkbox").check();
   await panel.locator("[name=password]").fill(pass);
-  await panel.locator("[name=confirm]").fill(pass);
+  await viewport(240, 410, 2);
+  const confirm = panel.locator("[name=confirm]");
+  await confirm.fill(pass + " different");
+  await button("Encrypt local vault").press("Enter");
+  await visible("Passphrases do not match.");
+  await checkFeedback("setup-mismatch", "Encrypt local vault");
+  await confirm.press("Enter");
+  assert(await confirm.evaluate(field => document.activeElement === field &&
+    field.getBoundingClientRect().bottom <= innerHeight), "Implicit submit keeps focus in the correction field");
+  await viewport();
+  await confirm.fill(pass);
   await click("Encrypt local vault");
   await click("Settings");
   await click("Import and export");
@@ -132,8 +178,39 @@ try {
   await click("Brave");
   await visible("brave://password-manager/settings");
   await snapshot("choose");
-  await choose('url,username,password\nhttps://invalid.test,alex,"never-echo');
-  await panel.getByRole("alert").waitFor();
+  await viewport(320, 410, 2);
+  async function malformed() {
+    const chooser = panel.waitForEvent("filechooser");
+    await button("Choose CSV").press("Enter");
+    await (await chooser).setFiles({ name: "browser.csv", mimeType: "text/csv",
+      buffer: Buffer.from('url,username,password\nhttps://invalid.test,alex,"never-echo') });
+  }
+  await malformed();
+  await checkFeedback("csv-malformed", "Choose CSV");
+  await viewport(240, 410, 2);
+  await panel.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await malformed();
+  await checkFeedback("csv-retry", "Choose CSV");
+  // Hold a real file read while the user moves away from the action.
+  for (const move of ["scroll", "focus"]) {
+    await panel.evaluate(() => {
+      const read = File.prototype.arrayBuffer;
+      File.prototype.arrayBuffer = function () {
+        File.prototype.arrayBuffer = read;
+        return new Promise(resolve => { window.finishRead = () => resolve(read.call(this)); });
+      };
+    });
+    await malformed();
+    await button("Reading…").waitFor();
+    const copy = button("Copy settings address");
+    if (move === "scroll") await panel.evaluate(() => window.scrollTo(0, 0));
+    else await copy.evaluate(el => el.focus({ preventScroll: true }));
+    await panel.evaluate(() => { window.finishRead(); delete window.finishRead; });
+    await panel.getByRole("alert").waitFor();
+    if (move === "scroll") assert.equal(await panel.evaluate(() => window.scrollY), 0, "Respect manual scrolling");
+    else assert(await copy.evaluate(el => el === document.activeElement), "Respect moved focus");
+  }
+  await viewport();
   assert(!(await panel.textContent("body")).includes("never-echo"));
   await choose(csv);
   await visible("Preview logins");
@@ -187,8 +264,11 @@ try {
     await store.set({ quotaProbe: "x".repeat(remaining - 128 - "quotaProbe".length - 2) });
   });
   try {
-    await click("Confirm import");
+    await viewport(320, 410, 2);
+    await button("Confirm import").press("Enter");
     await panel.getByText(/Check available browser storage/).waitFor();
+    await checkFeedback("csv-quota", "Confirm import");
+    await viewport();
     assert.deepEqual(await queue(), before);
   } finally {
     await panel.evaluate(() => chrome.storage.local.remove("quotaProbe"));
@@ -196,6 +276,8 @@ try {
   await click("Confirm import");
   await visible("Import complete");
   console.log("PASS actual browser quota rejection preserved the queue and retry succeeded");
+  assert.deepEqual(issues, [], "Keep each error, retry action and focus ring visible at 200% zoom");
+  console.log("PASS A03/F01/F02 narrow error feedback and keyboard focus at 200% zoom");
   await snapshot("done");
   assert(!JSON.stringify(await queue()).includes("new-test-password"));
   await click("Done");
@@ -213,6 +295,8 @@ try {
   await panel.evaluate(data => chrome.storage.local.set(data), before);
   await click("Confirm import");
   await panel.getByText(/Your vault changed/).waitFor();
+  assert(await panel.getByRole("alert").evaluate(el => el.getBoundingClientRect().bottom <= innerHeight &&
+    document.activeElement === document.querySelector("main h1")), "A stale import returns to the heading and warning");
   assert.deepEqual(await queue(), before);
   await panel.evaluate(data => chrome.storage.local.set(data), after);
   await click("Cancel import");
