@@ -305,3 +305,7 @@ Linux Chromium and Brave passed `node frontend/test/e2e/github-vault.mjs --first
 ## B11 rejected GitHub token
 
 Passed in Linux Chromium and Brave on extracted 9d12419 with `node frontend/test/e2e/github-vault.mjs --expired-token`. After initial setup the simulated GitHub API rejected the original token with HTTP 401. Adding a login left one change waiting. Disconnecting and trying the rejected token again retained the pending change without writing. A replacement token synced the change once. Locking, unlocking and syncing again retained the login without duplicate writes or further use of the rejected token. Neither token was visible in local storage as plaintext. Live token expiry remains untested.
+
+## B15 destination identity during reconnect
+
+Passed on Linux Chromium and Brave with extracted 9d12419. The extended `github-vault.mjs --expired-token` test used simulated replies for a different owner, a same-name repository with a different numeric ID, a fork, a changed default branch and an archived repository. All five reconnect attempts stopped with a visible explanation. The encrypted primary configuration and pending queue remained byte-for-byte unchanged. No new remote commit was made until the original destination returned. The queued login then synced once. No live repository settings were changed.

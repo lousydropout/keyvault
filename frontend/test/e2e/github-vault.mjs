@@ -857,8 +857,32 @@ async function runVaultScenario() {
     await a.visible("1 local change waiting");
     assert.equal(writes.length, 1);
     const failures = rejectedTokens;
-    await a.panel.getByLabel("Repository token", { exact: true }).fill(repoToken);
-    await a.click("Connect GitHub");
+    const changed = "The repository or default branch changed. Sync stopped to protect your history.";
+    const unsafe = "Choose a dedicated, private repository that you own. Public, archived and forked repositories are blocked.";
+    const reconnect = async () => {
+      await a.panel.getByLabel("Repository token", { exact: true }).fill(repoToken);
+      await a.click("Connect GitHub");
+    };
+    const stored = () => a.panel.evaluate(() => chrome.storage.local.get(["githubPrimaryV1", "pendingCreds"]));
+    const before = await stored();
+    for (const [endpoint, json, message] of [
+      ["/user", { login: "other-user" }, "Reconnect the original GitHub account."],
+      [base, { ...repo, id: repo.id + 1 }, changed],
+      [base, { ...repo, fork: true }, unsafe],
+      [base, { ...repo, default_branch: "other" }, changed],
+      [base, { ...repo, archived: true }, unsafe],
+    ]) {
+      const url = "https://api.github.com" + endpoint;
+      await a.panel.route(url, route => route.fulfill({ json }));
+      await reconnect();
+      await a.visible(message);
+      await a.visible("1 local change waiting");
+      assert.deepEqual(await stored(), before);
+      assert.equal(writes.length, 1);
+      await a.panel.unroute(url);
+    }
+    console.log("PASS B15 wrong account, replaced repo, fork, changed branch and archived repo preserved pending edits");
+    await reconnect();
     await waitForWrites(2);
     await a.visible("Verified on GitHub");
     await a.click("Lock vault");
