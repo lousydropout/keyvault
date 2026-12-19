@@ -69,9 +69,19 @@ jobs:
         run: |
           bun run --cwd browser-extension build
           node node_modules/playwright-core/cli.js install --with-deps chromium
+      - name: Test the extracted extension package
+        if: matrix.suite == 'chromium'
+        working-directory: browser-extension
+        run: |
+          node ../scripts/package-chrome.mjs
+          package="packages/keyvault-chrome-$(node -p 'require("./package.json").version').zip"
+          sha256sum "$package"
+          unzip -q "$package" -d "$RUNNER_TEMP/keyvault-extension"
+          echo "KEYVAULT_DIST=$RUNNER_TEMP/keyvault-extension" >> "$GITHUB_ENV"
       - name: Check isolation, lock and fill in disposable profiles
         if: matrix.suite == 'chromium'
         run: |
+          node frontend/test/e2e/installation.mjs
           node frontend/test/e2e/protection.mjs
           node frontend/test/e2e/credential-memory.mjs
           node frontend/test/e2e/login-fill.mjs
@@ -80,3 +90,9 @@ jobs:
         run: |
           node frontend/test/e2e/github-vault.mjs --connections
           node frontend/test/e2e/github-vault.mjs --backups
+      - name: Check independent edits, device authorization and replacement authenticator enrollment
+        if: matrix.suite == 'chromium'
+        run: |
+          node frontend/test/e2e/github-vault.mjs --independent
+          bun run test:github-device
+          node frontend/test/e2e/otp-transfer.mjs

@@ -1,5 +1,6 @@
 import { expandLogin } from "./login-card.mjs";
 // Run against the Chrome build. All accounts and images are synthetic.
+import { createHmac } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -156,6 +157,25 @@ try {
   await panel.getByText(/older HOTP counter/).waitFor();
   assert(await button("Update credential").isDisabled());
   assert(!JSON.stringify(await queue()).includes("JBSWY"));
+  // E04: a provider issues a fresh setup QR without exporting the old seed.
+  // Verify independently against the synthetic issuer, including a time-step rollover.
+  await click("Scan setup QR");
+  await scan("otpauth://totp/Store:alex?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Store");
+  await button("Scan setup QR").waitFor();
+  await click("Update credential");
+  await expandLogin(panel, "Authenticator · Store");
+  const code = card.getByRole("button", { name: "Copy one-time code" });
+  await code.waitFor();
+  const observed = await code.innerText();
+  const step = Math.floor(Date.now() / 30000);
+  const accepted = [step, step - 1].map(counter => {
+    const bytes = Buffer.alloc(8);
+    bytes.writeBigUInt64BE(BigInt(counter));
+    const digest = createHmac("sha1", "12345678901234567890").update(bytes).digest();
+    return String((digest.readUInt32BE(digest[19] & 15) & 0x7fffffff) % 1000000).padStart(6, "0");
+  });
+  assert(accepted.includes(observed), "Replacement code did not match the synthetic issuer");
+  console.log("PASS E04 replacement enrollment using a fresh QR and independent issuer check");
   assert.deepEqual(errors, []);
   console.log("QR transfer, preview, duplicate prevention, capture cleanup, encrypted file and protected QR passed.");
 } finally {

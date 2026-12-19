@@ -196,6 +196,21 @@ try {
   assert.equal(await frequency().inputValue(), "idle");
   await checkDashboardLoad(panel, false);
   await snapshot("protect");
+  // Stub writes so a synthetic recovery code cannot replace the user's clipboard.
+  await panel.evaluate(() => {
+    window.copies = [];
+    navigator.clipboard.writeText = async value => { window.copies.push(value); };
+  });
+  const recovery = panel.locator("section code");
+  assert.equal(await recovery.count(), 0);
+  await click("Show recovery code");
+  const shown = await recovery.innerText();
+  await click("Hide recovery code");
+  assert.equal(await recovery.count(), 0);
+  assert.equal(await panel.evaluate(() => window.copies.length), 0);
+  await click("Copy recovery code");
+  assert(await panel.evaluate(value => window.copies.length === 1 && window.copies[0] === value, shown));
+  console.log("PASS A03 recovery code hidden by default and copied only on request");
   // A03: use actual browser constraint validation, including the saved-code gate.
   const acknowledgement = panel.getByRole("checkbox", { name: "I saved my recovery code" });
   await enter();
@@ -265,6 +280,17 @@ try {
   await panel.goto(address);
   await expandLogin(panel);
   await text("alex@studio.example");
+  await click("Edit login");
+  await panel.locator("#password-input").fill("discard this unsaved draft");
+  await click("Lock vault");
+  await text("Unlock Keyvault");
+  assert.equal(await panel.locator("#password-input").count(), 0);
+  await unlock();
+  // The panel resumes the editor from its saved revision, never the draft.
+  assert.equal(await panel.locator("#password-input").inputValue(), "fictional password");
+  await click("Cancel");
+  await expandLogin(panel);
+  console.log("PASS A10 locking during edit discarded the draft and kept the saved login");
   await checkCredentialBoundary();
   await panel.evaluate(() => {
     const now = Date.now();

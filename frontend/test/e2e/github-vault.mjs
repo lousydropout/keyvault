@@ -17,7 +17,7 @@ const profiles = [],
   errors = [],
   writes = [];
 const device = process.env.GITHUB_TEST_DEVICE === "1";
-let polls = 0;
+let polls = 0, codes = 0;
 const setupToken = "synthetic-one-time";
 const repoToken = "synthetic-repo-token";
 const otp = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
@@ -60,15 +60,17 @@ async function routeGitHub(route) {
       return route.fulfill({
         json: {
           user_code: "DEMO-CODE",
-          device_code: "test-device",
+          device_code: "test-device-" + ++codes,
           verification_uri: "https://github.com/login/device",
           interval: 5,
-          expires_in: 120,
+          expires_in: codes === 2 ? 1 : 120,
         },
       });
     }
     assert.equal(url.pathname, "/login/oauth/access_token");
-    assert.equal(params.get("device_code"), "test-device");
+    assert.equal(params.get("device_code"), "test-device-" + codes);
+    if (codes === 1) return route.fulfill({ json: { error: "access_denied" } });
+    assert.equal(codes, 3, "Expired code must not be polled");
     return route.fulfill({
       json: ++polls === 1 ? { error: "authorization_pending" } : { access_token: repoToken },
     });
@@ -525,6 +527,8 @@ async function checkConnections(a, mount, objects, drive) {
   assert.equal(await a.panel.getByLabel("Vault key file").inputValue(), "");
   assert.equal(JSON.stringify([...objects, ...drive]), original);
   console.log("PASS browser recovery rehearsal from both exported files");
+  // C16: destroy the source browser and its temporary storage before recovery.
+  await a.panel.context().close();
   const c = await profile(false, true);
   await mount(c.panel.context(), c.panel);
   await c.click("Restore from connections file");
@@ -535,7 +539,13 @@ async function checkConnections(a, mount, objects, drive) {
   assert.deepEqual(await saved(c), {});
   await c.click("Verify and restore");
   await c.visible("Credentials");
+  await expandLogin(c.panel, "demo.test");
+  await c.visible("demo-login");
+  await c.click("Edit login");
+  assert.equal(await c.panel.locator("#password-input").inputValue(), "synthetic-password");
+  await c.click("Cancel");
   await verify(c);
+  console.log("PASS C16 restored the latest login and all three destinations after source browser loss");
   await c.click("Settings");
   await c.click("Import and export");
   await c.panel.getByLabel("Import sync connections").setInputFiles(filename);
@@ -590,17 +600,33 @@ async function runVaultScenario() {
   assert.equal(await a.panel.getByLabel("Repository token", { exact: true }).inputValue(), "");
   if (device) {
     await a.panel.getByText("Sign in with a GitHub device code").click();
+    for (const failure of ["denial", "expiry"]) {
+      await a.click("Get device code");
+      await a.visible("GitHub sign-in expired or was declined. Try again.");
+      assert.equal(await a.button("Check repository").count(), 0);
+      assert.equal(await a.panel.getByText("DEMO-CODE").count(), 0);
+      assert.equal(writes.length, 0);
+      console.log("PASS B04 retry after", failure);
+    }
     await a.click("Get device code");
     await a.visible("DEMO-CODE");
     await a.button("Check repository").waitFor({ timeout: 18000 });
     assert.equal(polls, 2);
     console.log("PASS device approval with a public OAuth client ID");
-  } else await a.connect();
+  } else {
+    assert.equal(await a.panel.getByText("Sign in with a GitHub device code").count(), 0);
+    await a.connect();
+  }
   await a.click("Check repository");
   await a.download(backup);
   await a.click("Create GitHub vault");
   await a.visible("Credentials");
   await checkDisk(a);
+  if (device) {
+    assert.deepEqual(errors, []);
+    assert.equal(writes.length, 1);
+    return;
+  }
   if (process.argv.includes("--connections") || process.argv.includes("--backups")) {
     const { cloudFixture } = await import("./cloud-fixture.mjs");
     const { panel, click, visible } = a;
@@ -704,6 +730,7 @@ async function runVaultScenario() {
     await panel.getByRole("alertdialog").getByRole("checkbox").check();
     await click("Log out and clear local vault");
     await visible("Protect this browser");
+    await panel.context().close();
     // A lost device cannot supply cached logins or access to the primary.
     offline = true;
     for (const name of ["S3", "Google Drive"]) {
@@ -718,8 +745,15 @@ async function runVaultScenario() {
       if (name === "Google Drive") await fresh.click(name);
       await fresh.click("Restore");
       await fresh.panel.getByLabel("Vault backup", { exact: true }).setInputFiles(backup);
-      await fresh.panel.getByLabel("Signed checkpoint (optional)").setInputFiles(proof(name));
+      const receipt = fresh.panel.getByLabel("Signed checkpoint (optional)");
+      await receipt.setInputFiles(proof(name === "S3" ? "Google Drive" : "S3"));
       await access(name, false, fresh.panel);
+      await fresh.click("Restore from " + name);
+      await fresh.panel.getByText(/Checkpoint mismatch/).waitFor();
+      assert.deepEqual(await fresh.worker.evaluate(() =>
+        chrome.storage.local.get(["jwk", "githubPrimaryV1", "pendingCreds"])), {});
+      console.log("PASS C05 rejected another destination's valid checkpoint on", name);
+      await receipt.setInputFiles(proof(name));
       await fresh.click("Restore from " + name);
       await expandLogin(fresh.panel, "demo.test");
       await fresh.visible("demo-login");
@@ -816,6 +850,53 @@ async function runVaultScenario() {
     assert(![...writes, ...[...parts.values()].map(part => Buffer.from(part.content, "base64").toString())].join("").includes(secret));
   assert.deepEqual([...parts.keys()], [dir + "/1.enc"]);
   console.log("PASS created a private repository, signed and uploaded a login and OTP without a wallet");
+  if (process.argv.includes("--independent")) {
+    await a.click("Vault");
+    await a.click("New login");
+    await a.panel.locator("#URL").fill("https://alternate.test");
+    await a.panel.locator("#username").fill("other-login");
+    await a.panel.locator("#password-input").fill("second-synthetic");
+    await a.click("Add credential");
+    await waitForWrites(3);
+    const b = await restore(backup);
+    // Both profiles start at the same revision. Disconnect before either edit.
+    async function edit(p, site, value) {
+      await p.click("Sync");
+      await p.panel.getByText("Disconnect or replace token").click();
+      await p.click("Disconnect GitHub");
+      await p.visible("Disconnected");
+      await p.click("Vault");
+      await expandLogin(p.panel, site);
+      await p.panel.locator("article").filter({ hasText: site }).getByLabel("Edit login").click();
+      await p.panel.locator("#username").fill(value);
+      await p.click("Update credential");
+      await p.click("Sync");
+    }
+    await edit(a, "demo.test", "first-edited");
+    await edit(b, "alternate.test", "second-edited");
+    assert.equal(writes.length, 3);
+    for (const p of [a, b]) {
+      await p.panel.getByLabel("Repository token", { exact: true }).fill(repoToken);
+      await p.click("Connect GitHub");
+      await p.visible("Verified on GitHub");
+    }
+    await waitForWrites(5);
+    for (const p of [a, b, await restore(backup)]) {
+      if (p === a || p === b) {
+        await p.click("Sync now");
+        await p.visible("Verified on GitHub");
+        await p.click("Vault");
+      }
+      await expandLogin(p.panel, "demo.test");
+      await p.visible("first-edited");
+      await expandLogin(p.panel, "alternate.test");
+      await p.visible("second-edited");
+    }
+    assert.equal(writes.length, 5);
+    assert.deepEqual(errors, []);
+    console.log("PASS B09 both disconnected edits survived reconnect in both profiles and a clean restore");
+    return;
+  }
   await logoutAndRestore(a);
   const b = await restore(backup);
   await expandLogin(b.panel);

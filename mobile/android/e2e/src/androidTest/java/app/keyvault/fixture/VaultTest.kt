@@ -158,7 +158,15 @@ class VaultTest {
     }
 
     private fun request(button: String) {
-        tap(button)
+        // Activity startup can replace the accessibility tree between lookup and click.
+        // Reacquire only the fixture's launch button, never a system approval.
+        val launch = By.pkg(client).text(button)
+        device.waitForIdle(1500)
+        try {
+            find(launch).click()
+        } catch (_: StaleObjectException) {
+            find(launch).click()
+        }
         chooseProvider("Continue", "com.android.credentialmanager")
     }
 
