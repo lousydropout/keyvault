@@ -317,3 +317,7 @@ Passed in Chromium and Brave on Linux with extracted 9d12419 and `node frontend/
 ## C04 updates after backup removal
 
 Passed on Linux Chromium and Brave with extracted 9d12419 using `node frontend/test/e2e/github-vault.mjs --backups`. Cancel removal once, then stop the second simulated S3 backup. Edit a login note. The retained backup received no requests from that browser while GitHub and the active backup advanced to revision 2. After closing the source browser and blocking GitHub, clean profiles restored independently using only GET requests to the selected destination. The active copy included the new note. The stopped copy retained the earlier login without the note. This checks application behavior, not a live bucket’s retention policy.
+
+## G11 wallet to S3
+
+Passed with extracted 9d12419 in Linux Chromium and Brave via `node frontend/test/e2e/github-vault.mjs --wallet-to-s3`. Seed a disposable wallet profile with a saved login and a separate pending login. Move to simulated S3, download the checkpoint and close the source profile. The initial test omitted checkpoint selection and restore stayed disabled. Supplying the key and checkpoint in a clean profile restored both usernames. S3 objects were unchanged by recovery. No live transactions or hardware were involved.

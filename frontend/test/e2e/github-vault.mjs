@@ -336,7 +336,7 @@ async function profile(moving = false, fresh = false, directory = "", reopenUrl)
   if (moving) {
     await click("Settings");
     await click("Wallet and storage");
-    await click("Move vault to GitHub");
+    await click(moving === "s3" ? "Move to S3" : "Move vault to GitHub");
   } else {
     await button("Use GitHub").waitFor();
     await preview(panel, "storage-choice");
@@ -812,6 +812,40 @@ async function interruptedMigration() {
 }
 
 async function runVaultScenario() {
+  if (process.argv.includes("--wallet-to-s3")) {
+    const { cloudFixture } = await import("./cloud-fixture.mjs");
+    const p = await profile("s3");
+    const { access, objects, mount } = await cloudFixture(p.panel.context(), p.panel, errors);
+    await p.download(backup);
+    await access("S3");
+    await p.click("Move to S3");
+    await p.visible("Verified on S3");
+    await p.click("Sync");
+    await p.click("Restore on another device");
+    const receipt = join(temp, "wallet-move.json");
+    const download = p.panel.waitForEvent("download");
+    await p.click("Download checkpoint");
+    await (await download).saveAs(receipt);
+    const committed = new Map(objects);
+    assert(committed.size > 0);
+    await p.panel.context().close();
+    const fresh = await profile(false, true);
+    await mount(fresh.panel.context(), fresh.panel);
+    await fresh.click("Use S3");
+    await fresh.click("Restore");
+    await fresh.panel.getByLabel("Vault backup", { exact: true }).setInputFiles(backup);
+    await fresh.panel.getByLabel("Signed checkpoint (optional)").setInputFiles(receipt);
+    await access("S3", false, fresh.panel);
+    await fresh.click("Restore from S3");
+    await expandLogin(fresh.panel, "previous.test");
+    await fresh.visible("prior login");
+    await expandLogin(fresh.panel, "queued.test");
+    await fresh.visible("pending login");
+    assert.deepEqual(objects, committed);
+    assert.deepEqual(errors, []);
+    console.log("PASS G11 wallet to S3 recovered saved and pending records in a fresh profile");
+    return;
+  }
   if (process.argv.includes("--interrupt-migration")) return interruptedMigration();
   const persistent = process.argv.includes("--scheduled") ? join(temp, "weekly-profile") : "";
   const a = await profile(false, false, persistent);
