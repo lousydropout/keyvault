@@ -10,6 +10,8 @@ Check the version of **Keyvault Password Manager** on `chrome://extensions`. Thi
 
 **0.5.0** introduced GitHub primary storage, browser protection options, authenticator codes and passkeys relative to the older wallet release. Its passkey integration is manual. The descriptions of S3, additional backups, automatic passkey prompts, extra fields and icon capture below apply to 0.7.0.
 
+The optional wallet message tool in [0.5.0](https://github.com/lousydropout/keyvault/blob/v0.5.0/PRIVACY.md) processes text locally and queries a network provider for another wallet’s public key. Saved message keys can be part of encrypted history. Publishing a public key can leave a permanent record. The tool is absent from 0.7.0.
+
 ### Earlier wallet release 0.2.0
 
 Version 0.2.0 keeps your wallet address, vault key and pending changes in browser storage. This version does not require a local passphrase. Someone with access to the profile may be able to read your logins. The extension uses tab information to match the current site and can run its fill script on permitted pages, including HTTP pages. When you fill a login, the page can read the values.
@@ -83,7 +85,7 @@ GitHub receives your access token over HTTPS to authenticate API requests, read 
 
 The first connected 0.7.0 sync can automatically replace a 0.5.0 snapshot on the default branch, even without a new edit. Primary GitHub sync writes a signed, encrypted revision history to your private repository. Version 0.7.0 uses a signed index and encrypted batches. File names reveal batch numbers and grouped ranges. Earlier files and deleted credentials can remain encrypted in Git history. Keyvault checks for updates after edits and every minute while the panel is open and unlocked. GitHub and people with repository access can see the account, repository, branch, file and commit metadata, timing, sizes and encrypted data. In blockchain mode, the older GitHub backup option checks repository status and uploads encrypted entries when you choose **Push**. See [GitHub’s privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 
-**Repository visibility.** Primary sync and manual wallet backups check repository privacy before uploads. A check cannot tell whether someone previously made the repository public or will change its visibility later. Copies may survive in clones, caches and [detached public forks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/what-happens-to-forks-when-a-repository-is-deleted-or-changes-visibility). If someone copies only the encrypted records, they still need the matching key to read your credentials. Keep that key outside the repository. A person who later obtains it may read earlier records, including deleted credentials.
+**Repository visibility.** Primary sync and manual wallet backups check repository privacy before uploads. A check cannot tell whether someone previously made the repository public or will change its visibility later. Copies may survive in clones, caches and [detached public forks](https://docs.github.com/en/pull-requests/reference/forks#what-happens-to-forks-when-a-repository-is-deleted-or-changes-visibility). If someone copies only the encrypted records, they still need the matching key to read your credentials. Keep that key outside the repository. A person who later obtains it may read earlier records, including deleted credentials.
 
 ### Blockchain and optional server sync
 
@@ -101,5 +103,7 @@ Manage tokens and repositories on GitHub. Contact your sync server operator abou
 ## Limited use and contact
 
 Keyvault uses information from Chrome APIs only to provide the features described here, in accordance with the [Chrome Web Store User Data Policy, including its Limited Use requirements](https://developer.chrome.com/docs/webstore/program-policies/limited-use). Keyvault does not sell personal data, use it for advertising or credit decisions, or transfer it for unrelated purposes.
+
+For general support, use [GitHub Issues](https://github.com/lousydropout/keyvault/issues). Reports are public. Use fictional examples and omit personal information.
 
 For privacy questions, contact the developer at [lousydropout@gmail.com](mailto:lousydropout@gmail.com). Do not include passwords, tokens, recovery codes, private keys or vault files.

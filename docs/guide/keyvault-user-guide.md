@@ -2,7 +2,7 @@
 
 Chrome and Brave **0.7.0 release preview** · [PDF](../../output/pdf/keyvault-user-guide.pdf) · [Release notes](../releases/chrome-0.7.0-notes.md) · [Privacy](../../PRIVACY.md)
 
-> **Release preview.** Use the updated 0.7.0 build. Earlier test packages lack fixes for locking, sign-in, file import, backup and wallet recovery.
+> **Release preview.** Using 0.5.0? Follow the [0.5.0 guide](https://github.com/lousydropout/keyvault/blob/v0.5.0/docs/guide/keyvault-user-guide.md).
 >
 > **Read before upgrading.** Finish syncing every browser, save the original vault key and export the logins separately. Update all browsers sharing a 0.5.0 GitHub vault before opening the new panel. The first connected sync can [upgrade the repository](#upgrade-github-storage) automatically. Version 0.5.0 cannot read it afterward.
 
@@ -34,9 +34,11 @@ Open the side panel to work with logins. Choose a private GitHub repository, an 
 
 ### Open the side panel
 
-For a first unpacked install, extract the trusted ZIP to a permanent folder. In `chrome://extensions` or `brave://extensions` turn on **Developer mode**, click **Load unpacked** and select the folder with `manifest.json`. For an existing copy, follow the [upgrade steps](../../README.md#upgrading-an-unpacked-extension).
+Check **Details** in `chrome://extensions` or `brave://extensions` before opening **Extensions → Keyvault Password Manager**. If the ID changes or the vault looks empty, stop. Check the original browser profile and installation. Each ID has separate storage.
 
-For a Store installation, keep the installed extension and use the Store update path. Check the version in the extensions manager before opening **Extensions → Keyvault Password Manager** in the intended profile. For an upgrade, compare the ID in **Manage extensions** with the original installation. If it differs, stop and reopen the original extension before changing anything. Each ID has separate local storage.
+**Web Store.** Check the [listing](https://chromewebstore.google.com/detail/keyvault-password-manager/mgdcnfdccekpbegddnhalbibogjohfoo) for the available version. Chrome [updates automatically](https://developer.chrome.com/docs/extensions/develop/concepts/extensions-update-lifecycle). In **Details**, look after `?id=` in the address bar. The Store ID is `mgdcnfdccekpbegddnhalbibogjohfoo`. Keep the installed copy and review any new permission prompt. Avoid uninstalling or loading a ZIP over a Store copy.
+
+**Unpacked.** For a first install, extract a trusted ZIP to a permanent folder. Turn on **Developer mode**, choose **Load unpacked** and select the folder with `manifest.json`. For updates, [reuse the original folder](../../README.md#upgrading-an-unpacked-extension).
 
 ### Protect this browser
 
@@ -430,10 +432,10 @@ GitHub and S3 vaults save locally first. Keyvault syncs after edits and checks f
 
 ### Upgrade GitHub storage
 
-**The first sync in 0.7.0 automatically upgrades an existing 0.5.0 GitHub vault.** This happens when the panel opens with the vault unlocked and GitHub connected, including after a restore. No new edit or manual approval is needed. New vaults already use numbered files. Wallet publication and manual GitHub backups stay unchanged.
+**The first sync in 0.7.0 automatically upgrades an existing 0.5.0 GitHub vault.** This happens when the panel opens with the vault unlocked and GitHub connected, including after a restore. No new edit or manual approval is needed. New vaults already use numbered files. This migration does not apply to manual wallet backups.
 
 1. Before switching versions, let every browser finish syncing. In the old version, open **Settings** and save **Download vault backup** and **Export encrypted JSON** separately. Check the downloads. Keep any browser with unsent edits intact.
-2. Close the panels and [update each browser in place](../../README.md#upgrading-an-unpacked-extension). Version 0.5.0 cannot sync or restore the upgraded vault. If another browser already upgraded it, update this browser in place to preserve local edits.
+2. Keep panels closed until every [Store or unpacked copy](#open-the-side-panel) updates in place. A remembered unlock can start sync immediately. Already upgraded elsewhere? Stop editing in 0.5.0 and keep each profile intact until updated. Version 0.5.0 cannot sync or restore the upgraded vault.
 3. Open the unlocked panel and check **Sync**. Review conflicting changes if prompted. Wait for **Verified on GitHub**. If the connection drops, leave the panel open for the next check or select **Sync now** after reconnecting.
 4. Let the other updated browsers sync and verify your latest logins before logging out anywhere. Your existing vault key and any valid repository token still work.
 

@@ -1,6 +1,6 @@
 # Chrome Web Store materials for Keyvault 0.7.0
 
-Draft fields for existing item `mgdcnfdccekpbegddnhalbibogjohfoo` and the [Chrome manifest](../../browser-extension/manifests/manifest.chrome.json). The synthetic captures from `a7f7194` still represent these screens after the `f9aafa5` interface changes. The manifest permissions and data disclosures are unchanged. [Recheck the integrated build and images](../reviews/0.7.0-documentation.md#before-submission) before use. No dashboard changes or certifications have been made.
+Draft for the [existing Store item](https://chromewebstore.google.com/detail/keyvault-password-manager/mgdcnfdccekpbegddnhalbibogjohfoo) and [Chrome manifest](../../browser-extension/manifests/manifest.chrome.json). **Hold submission.** The [integrated review](../reviews/0.7.0-docs-final.md) covers `f9aafa5` and separate [layout checks](../reviews/0.7.0-docs-final.md#layout-follow-up) on a ZIP matching replacement `f09d390`. Verify the exact replacement package before submission. No dashboard changes or certifications have been made.
 
 ## Listing
 
@@ -8,9 +8,17 @@ Draft fields for existing item `mgdcnfdccekpbegddnhalbibogjohfoo` and the [Chrom
 - **Manifest summary** — Manage passwords, codes and passkeys. Sync your encrypted vault with GitHub, S3-compatible storage or a blockchain.
 - **Category** — Privacy & Security
 - **Listing copy** — [Long description](chrome-store-0.7.0.txt) · [Release notes](chrome-0.7.0-notes.md)
-- **Support** — [Browser guide](https://github.com/lousydropout/keyvault/blob/main/docs/guide/keyvault-user-guide.md)
+- **Website** — [Keyvault](https://www.blockchainkeyvault.com) redirects to [/home](https://www.blockchainkeyvault.com/home).
+- **Support URL** — Retain [GitHub Issues](https://github.com/lousydropout/keyvault/issues). It is public. Ask for fictional examples only. Keep credentials, codes, vault files and unreviewed logs out of reports.
+- **Help** — [0.7.0 browser guide](https://github.com/lousydropout/keyvault/blob/main/docs/guide/keyvault-user-guide.md) · [0.5.0 guide](https://github.com/lousydropout/keyvault/blob/v0.5.0/docs/guide/keyvault-user-guide.md)
 - **Privacy policy** — [Public policy URL](https://github.com/lousydropout/keyvault/blob/main/PRIVACY.md) · [Candidate text](../../PRIVACY.md)
 - **Images** — Use [01–05 in numeric order](chrome-store-0.7.0/), the 440 × 280 small tile and the 1400 × 560 marquee. The package contains `icons/icon128.png`. [Chrome image guidance](https://developer.chrome.com/docs/webstore/images).
+
+## Package and upgrade
+
+Use the existing item `mgdcnfdccekpbegddnhalbibogjohfoo`. The project uses [Verified CRX Uploads](https://developer.chrome.com/docs/webstore/update#protect-package-updates). After release approval, **Package → Upload New Package** takes the verified `keyvault-chrome-0.7.0.crx` signed with the registered upload key. Compare all runtime files with the approved ZIP. Keep the ZIP for unpacked testing. The local signing ID and path-based unpacked IDs do not identify the Store installation.
+
+Check the package version and permission changes before submitting. Relative to the 0.5.0 ZIP, `activeTab` and `scripting` are new requirements. `favicon` and HTTPS host grants are new optional requests. The three HTTPS script matches already existed. Chrome [updates installed Store copies automatically](https://developer.chrome.com/docs/extensions/develop/concepts/extensions-update-lifecycle). Review any prompt Chrome shows. Verify actual Store delivery and [upgrade in the original profile](../../README.md#updating-a-web-store-installation) when available.
 
 ## Single purpose
 
@@ -44,7 +52,7 @@ Use Chrome’s local cache to retrieve an icon on request or when saving a new l
 
 ### Host permissions and site access
 
-Required https://api.github.com/* access lets Keyvault authenticate a token, check a repository, optionally create one and transfer encrypted vault history. Optional https://*/* access supports user-selected S3 hosts. Separately, bundled scripts run in the top frame of permitted HTTPS sites to match the active origin, inspect sign-in fields, fill selected credentials, handle WebAuthn requests and relay encrypted publication data on the configured wallet site. Users can restrict site access. Wallet mode also queries Astar and Base providers and can exchange signed requests and encrypted edits with an optional HTTPS sync server.
+Required `https://api.github.com/*` access lets Keyvault authenticate a token, check a repository, optionally create one and transfer encrypted vault history. Optional `https://*/*` access lets users grant a specific S3 endpoint during setup or reconnection. Separately, bundled scripts run in the top frame of permitted HTTPS sites to match the active origin, inspect sign-in fields, fill selected credentials, handle WebAuthn requests and relay encrypted publication data on the configured wallet site. Users can restrict site access. Disconnecting a provider can leave browser grants in place. Wallet mode also queries Astar and Base providers and can exchange signed requests and encrypted edits with an optional HTTPS sync server.
 
 ### Remote code
 
@@ -56,23 +64,23 @@ Draft selections include local handling. Review them against the actual [privacy
 
 | Category | Proposed selection | Purpose and limits |
 | --- | --- | --- |
-| Personally identifiable information | Yes | Usernames, emails, provider identities and wallet identifiers support account matching and storage access. |
-| Authentication information | Yes | Passwords, local passphrases and recovery codes, vault keys, OTP secrets, passkey material, tokens and storage credentials. The selected website receives filled values or public WebAuthn responses. Storage receives encrypted records and the authorization needed by each service. |
+| Personally identifiable information | Yes | Usernames, emails, provider identities and wallet identifiers support account matching and storage access. Cloud history can include encrypted notes and retained contact details. |
+| Authentication information | Yes | Passwords, local passphrases and recovery codes, vault keys, OTP secrets, passkey material, tokens and storage credentials. The selected site can read filled values and receives approved WebAuthn responses. GitHub receives a token. S3 receives signed requests, the access key ID and any session token. Vault records sync encrypted. A key download is unencrypted. |
 | Financial and payment information | Yes | Optional wallet addresses, network and transaction identifiers and fees. Approved publication is public and may be permanent. |
 | Web history | Yes | The active origin is used locally. Users save login addresses and additional origins. Optional icon capture may use the page path locally. No browsing log or history API. |
 | Website content | Yes | Sign-in form metadata, selected field mappings, WebAuthn requests, site icons and user-selected QR images or capture frames. Screens and camera frames are decoded locally. |
 | User activity | Yes | Panel input resets the default timer. Recent interaction time gates passkey popups. A user-initiated field picker tracks a selection. Optional lock detection ends remembered access. No keystroke log or analytics. |
 | Location | Yes, conservatively | Services contacted over the network can receive the user’s IP address. No geolocation API, GPS or location inference feature. Confirm the dashboard definition and operator logging before filing. |
-| Personal communications | No dedicated communications handling in 0.7.0 | No messaging, contact editor or message scanner. Sync preserves older encrypted key and contact records. Users can enter arbitrary notes. Revisit if the form treats preserved records or stored notes as communications. |
+| Personal communications | Proposed No for 0.7.0 only | No message composition, decryption or scanning. Sync and recovery preserve earlier encrypted keys and contacts. Notes accept free text. Confirm the treatment of preserved data with the publisher before changing the existing declaration. |
 | Health information | No | No health feature or intentional collection of health information. Users control their own note content. |
 
 ## Publisher checks before certification
 
-Confirm the public policy and help links show this release while signed out. Check actual service operators, retention, subprocessors, IP logging and transfers against the policy and current dashboard definitions. Confirm that data use is limited to the stated features, with no sale, unrelated transfer, advertising use or credit decisions. Only the publisher can certify these practices. Do not reuse a prior no-data declaration. Recheck the manifest, copy and screenshots if the package changes.
+The public 0.5.0 item declares seven categories, including personal communications for its wallet message tool. Keep the 0.5.0 disclosure accurate while that version is served. The draft above also flags IP addresses under Location. Recheck the [public URLs](../reviews/0.7.0-docs-final.md#signed-out-links) after the matching documentation is public. Check actual service operators, retention, subprocessors, IP logging and transfers against the policy and current dashboard definitions. Confirm that data use is limited to the stated features, with no sale, unrelated transfer, advertising use or credit decisions. Only the publisher can certify these practices. Recheck the manifest, copy and screenshots if the package changes.
 
 ## Reviewer walkthrough
 
 1. Use a disposable browser profile and fictional records. Open the toolbar action. Choose **Passphrase**, enter at least 15 characters twice, privately record the recovery code, acknowledge it and select **Encrypt local vault**.
-2. For a local login demonstration, enter a public test wallet address you control with no previous entries. Select **Confirm → Continue**. This queries network providers. After successful discovery, choose **Generate new vault key → Download vault backup → Done with setup**. No funds, signing or publication are required. Stop if discovery fails.
-3. On a controlled HTTPS form, use **Vault → New login**, verify the address, enter a test username and password and choose **Add credential**. Verify **This site**, **Fill**, **All sites** and **Lock vault**. On a compatible WebAuthn test page, start registration, check the origin and choose **Deny**.
+2. For a wallet demonstration, enter a public test wallet address you control with no previous entries under **Blockchain**. Select **Confirm → Continue**. This queries network providers. Only if **No account was detected** appears after successful discovery, choose **Generate new vault key → Download vault backup → Done with setup**. No funds, signing or publication are required. Stop if discovery fails.
+3. On a controlled HTTPS form, use **Vault → New login**, verify the address, enter a test username and password and choose **Add credential**. Verify **This site**, **Fill** and **All sites**. On a compatible WebAuthn test page, start registration, check the origin and choose **Deny**. Then select **Lock vault** and check that the panel requires your passphrase.
 4. For cloud tests, use a fresh profile and a dedicated private [GitHub repository](../guide/keyvault-user-guide.md#connect-a-private-repository) or [S3 bucket](../guide/keyvault-user-guide.md#use-s3). Save the vault key, sync a fictional entry and download a checkpoint. [Restore](../guide/keyvault-user-guide.md#restore-access) in another profile and compare the login. Never send personal vault data, keys, tokens or codes to reviewers.
