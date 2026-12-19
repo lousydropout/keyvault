@@ -80,13 +80,13 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 
 The separate **keyvault landing site** session owns site review, recommendations, implementation, the Security & Reliability page and release refresh. These are tracked outside the extension checklist.
 
-- [ ] [Review the illustrated guides](../reviews/2026-12-19-release-followup.md#illustrated-guide-review--first-pass) against the in-scope journey inventory. Updated the [README and upgrade steps](../../README.md#upgrading-an-unpacked-extension), [PDFs](../reviews/2026-12-19-release-followup.md#illustrated-guide-artifacts), [privacy policy](../../PRIVACY.md), [store listing draft](chrome-store-0.7.0.txt) and [release notes](chrome-0.7.0-notes.md). Refresh the PDFs and store material after removing messaging.
+- [x] [Reviewed the illustrated guides against the journey inventory](../reviews/0.7.0-documentation.md#journey-review). Updated the [README and upgrade steps](../../README.md#upgrading-an-unpacked-extension), [PDFs](../reviews/2026-12-19-release-followup.md#illustrated-guide-artifacts), [privacy policy](../../PRIVACY.md), [store listing draft](chrome-store-0.7.0.txt) and [release notes](chrome-0.7.0-notes.md). Refreshed the PDFs and [Store artwork](chrome-store-0.7.0/) after removing messaging. All five screenshots and both promo tiles use the requested dimensions and 24-bit RGB.
 
 ## 6. Make the release decision
 
 **Hold publication** for unresolved credential disclosure, unauthorized actions, silent data loss, failed recovery, a blocked or untested critical journey, failing required checks or a mismatch between tested and submitted packages. Record lower-risk exceptions with their impact, workaround and follow-up.
 
-- [ ] Build from a clean commit, repeat the [authentication matrix](../reviews/0.7.0-authentication.md) on the new package, repeat the [internal review](../reviews/2026-12-19-extension-review.md) and required tests after integration, and review the evidence above. If a fix changes the package, regenerate the digest and rerun affected checks.
+- [ ] Build from a clean commit, repeat the [authentication matrix](../reviews/0.7.0-authentication.md) on the new package, repeat the [internal review](../reviews/2026-12-19-extension-review.md) and required tests after integration, and review the evidence above. Complete the [final Store copy, screenshot, URL and disclosure checks](../reviews/0.7.0-documentation.md#before-submission). If a fix changes the package, regenerate the digest and rerun affected checks.
 - [ ] Build from a clean Git archive with a fresh `bun install --frozen-lockfile`. Match the ZIP SHA-256 to the public CI result for that commit before signing. Verify the CRX signature and compare all extracted files. Record version, source commit, digests and verification instructions.
 - [ ] Obtain release approval before tagging or submitting.
 - [ ] Tag the approved commit, attach the tested ZIP, digest and provenance attestation, and submit the verified CRX with identical contents to the Chrome Web Store. Verify the public install and upgrade paths before changing the website's release label.
