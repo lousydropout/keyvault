@@ -186,3 +186,11 @@ Chromium and Brave passed `node frontend/test/e2e/automatic-sync.mjs --packaged`
 An invalid URL containing a token and an unavailable server both left sync off. Enabling sync sent a signed read. Encrypted edits reached the server and appeared in a second profile after server restart. Both profiles disconnected. The test observed only eth_call for blockchain reads. Neither the wallet requests nor sync requests contained the synthetic login, password, website or local passphrase in plaintext. The sync requests omitted seeded browser cookies, referrers and HTTP Authorization headers. Request bodies included vault identifiers and proofs.
 
 The [privacy policy](../../PRIVACY.md#blockchain-and-optional-server-sync) and [store disclosures](../releases/chrome-0.7.0.md#chrome-store-permission-disclosures) now describe the wallet network calls and opt-in server. The [security model](../../memory-bank/security/encryption-model.md) distinguishes browser unlock material, the vault backup and provider access. These internal checks cover the named flows and synthetic markers. They do not establish provider retention practices.
+
+## Settings and backup warnings
+
+Google Chrome and Brave passed on extracted 9d12419. Run `node frontend/test/e2e/github-vault.mjs --backups` with KEYVAULT_DIST set to the extracted package and KEYVAULT_BROWSER set to the browser executable. Set KEYVAULT_LOAD_CDP=1 for Chrome. Both runs used disposable profiles and simulated storage.
+
+- [Settings](2026-12-19-recovery/settings-collapsed.png) kept passkeys, icons, import/export, key backup and logout collapsed. Enter opened logout review, Cancel received focus, the destructive action required acknowledgement and Escape dismissed the dialog.
+- Sync opened with GitHub marked primary. Simulate HTTP 401 for the second S3 backup. The collapsed backup group showed Needs attention. The [expanded report](2026-12-19-recovery/verification-unreadable.png) identified the affected endpoint, explained the unknown count and suggested checking connectivity and access. It offered no overwrite shortcut for an unreadable copy. Restoring access and retrying updated that copy. Both backups then restored independently with GitHub offline.
+- These screens fit at 320, 360 and 480 CSS pixels without document-level horizontal overflow. Screenshots show Google Chrome at 360 CSS pixels.

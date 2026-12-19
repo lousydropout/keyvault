@@ -251,17 +251,23 @@ async function checkManualLink(panel, name, kind, blocked, repoName = "keyvault"
 }
 
 async function profile(moving = false, fresh = false, directory = "", reopenUrl) {
+  const loadByProtocol = process.env.KEYVAULT_LOAD_CDP === "1";
   const ctx = await chromium.launchPersistentContext(directory, {
     channel: "chromium",
     executablePath: process.env.KEYVAULT_BROWSER,
     headless: true,
+    ignoreDefaultArgs: ["--disable-extensions"],
     args: [
-      "--disable-extensions-except=" + dist,
-      "--load-extension=" + dist,
+      ...(loadByProtocol ? ["--enable-unsafe-extension-debugging"] :
+        ["--disable-extensions-except=" + dist, "--load-extension=" + dist]),
       "--host-resolver-rules=MAP * ~NOTFOUND",
     ],
   });
   profiles.push(ctx);
+  if (loadByProtocol) {
+    const protocol = await ctx.browser().newBrowserCDPSession();
+    await protocol.send("Extensions.loadUnpacked", { path: resolve(dist) });
+  }
   await ctx.addCookies([{ name: "test_session", value: "synthetic-cookie", url: "https://api.github.com/" }]);
   ctx.setDefaultTimeout(10500);
   // The browser can leave a restored profile's worker asleep until panel startup.
@@ -826,6 +832,23 @@ async function runVaultScenario() {
     assert.deepEqual(await panel.evaluate(() => performance.getEntriesByType("resource")
       .map(entry => entry.name).filter(url => url.startsWith(location.origin + "/assets/") && url.endsWith(".js"))), []);
     assert.equal(writes.length, 1);
+    await click("Settings");
+    for (const name of ["Passkeys", "Site icons", "Import and export", "Vault backup", "Log out"])
+      assert.equal(await a.button(name).getAttribute("aria-expanded"), "false", name);
+    assert.equal(await a.button("Review logout").count(), 0);
+    await preview(panel, "settings-collapsed");
+    await a.button("Log out").press("Enter");
+    await a.button("Review logout").press("Enter");
+    const dialog = panel.getByRole("alertdialog");
+    await dialog.getByText(/Remote copies stay in place/).waitFor();
+    await dialog.getByText(/recovery code cannot restore/).waitFor();
+    assert(await a.button("Cancel").evaluate(el => el === document.activeElement));
+    assert(await a.button("Log out and clear local vault").isDisabled());
+    await panel.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await a.button("Review logout").waitFor();
+    assert.equal(writes.length, 1);
+    console.log("PASS collapsed settings, keyboard logout review, safe focus and Escape cancellation");
     await click("Vault");
     state.secondaryOffline = true;
     await click("New login");
@@ -838,6 +861,21 @@ async function runVaultScenario() {
     await visible("S3 (2) · Needs attention");
     assert.equal(await a.button("Additional backups").getAttribute("aria-expanded"), "false");
     await preview(panel, "sync-backup-status");
+    if (process.argv.includes("--backups")) {
+      await a.button("Verify backups").press("Enter");
+      const warning = panel.getByRole("region", { name: "Verification results" });
+      await warning.getByText("Needs attention", { exact: true }).waitFor();
+      await warning.getByText(/Could not read or verify/).waitFor();
+      await warning.getByText(/secondary\.example\.test/).waitFor();
+      await warning.getByText(/Check access and connectivity, then retry/).waitFor();
+      await warning.getByText(/A dash means the count could not be verified/).waitFor();
+      assert.deepEqual(await warning.getByRole("row", { name: /^Revision/ }).getByRole("cell").allTextContents(),
+        ["1", "1", "—"]);
+      assert.equal(await warning.getByRole("button", { name: "Back up now" }).count(), 0);
+      await preview(panel, "verification-unreadable");
+      await a.button("Verify backups").press("Enter");
+      console.log("PASS unreadable backup identified with access guidance, unknown revision and no overwrite shortcut");
+    }
     await click("Additional backups");
     await copy("Second S3").getByText("Needs attention").waitFor();
     await copy("S3").getByText(/Revision 1/).waitFor();
