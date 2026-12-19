@@ -702,3 +702,7 @@ The UX session reported successful Orca announcements for keyboard Fill on ec530
 - Each browser logged 106 clean axe results across backups (54), connections (39), S3 (6), CSV (4) and OTP transfer (3). This count excludes the separate wallet runs and does not measure spoken output.
 
 **Docked Fill speech.** In Chrome and Brave the keyboard checks produced one Orca success per activation and one input event per intended field, with no submission. Ambiguous fields stayed blank. Orca repeated the ambiguity error twice per attempt in both full runs.
+
+**Wallet functional checks passed, accessibility partially verified.** On the afd6998 extraction, build the same commit's frontend with `bun run vite build`, point KEYVAULT_UX_SITE to its output and follow the [simulated wallet procedure](0.7.0-wallet-ux-final.md#reproduce-locally) with axe enabled. Chrome and Brave each completed `node frontend/test/e2e/wallet-ux.mjs` with passing functional assertions. This brings the packaged total to 47 passing functional runs, separate from the six provider matrices.
+
+In each browser axe flagged seven targets at the initial scroll positions across delete review (3), pinned endpoint (1), repository save (1) and destinations (2). All seven rescans were clean with the respective target centered. Import and invalid JSON contrast remained incomplete after centering. The wallet site also had incomplete contrast and aria-hidden-focus checks. These results do not establish accessibility conformance.
