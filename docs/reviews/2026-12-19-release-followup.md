@@ -599,7 +599,9 @@ Use the [isolated scanner setup](#backup-accessibility-follow-up), synthetic tes
 
 ### Rapid repeat protection change on f09d390
 
-**Failed · visual overlap.** The UX walkthrough at 320 CSS pixels and 200% zoom reported that changing protection again within the previous four-second success announcement and denying screen-lock permission can leave Cancel and part of Save obscured. Pointer events pass through, Orca reads the denial and the original policy remains in effect. The scoped fix and rerun are pending. Hold upload.
+**Failed · visual overlap.** The UX walkthrough at 320 CSS pixels and 200% zoom reported that changing protection again within the previous four-second success announcement and denying screen-lock permission can leave Cancel and part of Save obscured. Pointer events pass through, Orca reads the denial and the original policy remains in effect. Hold upload.
+
+**Protection fix 49e1dd9 · focused pass.** The clock-controlled regression and Chrome test failed before the fix. On the scoped build the UX session reported eight passing machine tests. Chrome and Brave at 320 × 410 CSS pixels and 200% zoom kept Cancel, its focus ring and Save unobstructed. Orca announced the initial success and subsequent permission denial. Repeat on the next integrated ZIP. The signed f09d390 package predates this fix.
 
 ### F03 keyboard export review on f09d390
 
@@ -621,5 +623,3 @@ The [flow inventory](../guide/flows.md) and [development results](2026-12-18-jou
 | M01–M06 | [Mobile emulator](2026-12-18-journeys.md#follow-up-on-the-nine-gaps) | Companion preview only. Physical devices were deferred. |
 
 [Automated scans](#replacement-accessibility-scans-in-chrome-and-brave) and [targeted walkthroughs](0.7.0-ux-final.md) are separate from functional results. Keep the all-journey accessibility check open while browser-specific reports are reconciled.
-
-**Protection fix 49e1dd9 · focused pass.** The clock-controlled regression and Chrome test failed before the fix. On the scoped build the UX session reported eight passing machine tests. Chrome and Brave at 320 × 410 CSS pixels and 200% zoom kept Cancel, its focus ring and Save unobstructed. Orca announced the initial success and subsequent permission denial. Repeat on the next integrated ZIP. The signed f09d390 package predates this fix.
