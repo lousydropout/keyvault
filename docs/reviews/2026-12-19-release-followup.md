@@ -681,3 +681,13 @@ The UX session reported successful Orca announcements for keyboard Fill on ec530
 
 - Run `node frontend/test/e2e/browser-import.mjs`. All nine groups passed per browser. At 200% zoom the error and focused retry control remained visible on setup mismatch, malformed CSV and quota failure. The rejected write preserved the queue and retry succeeded. Delayed reads respected manual scrolling and moved focus. See the [before and after captures](0.7.0-adf-final.md#viewport-follow-up) from the scoped build.
 - Run `node frontend/test/e2e/github-vault.mjs --backups` with simulated GitHub and S3. Both numbered backup controls passed keyboard, target size and hit tests. All 54 scans per browser were clean, 162 in total.
+
+**Speech verification pending.** In an initial Chrome Orca run on afd6998, the setup mismatch, protection success and permission denial were spoken. On one rejected CSV import the quota alert was visible and focus returned to the retry button, but the message was not heard. Keep this observation separate from the passing layout assertions above until repeated attempts in both browsers establish the result.
+
+**Independent build passed.** The [documentation recheck](0.7.0-docs-final.md#setup-and-csv-illustrations-on-afd6998) reproduced the ZIP byte for byte and verified the setup and import illustrations. The public CI digest and signing checks remain separate.
+
+**Protection, Fill and upgrade passed.** With the same extraction and isolated profiles, run the following scripts with Node under `frontend/test/e2e` in each browser.
+
+- `protection.mjs` passed all 26 groups per browser. Starting another edit cleared the preceding success before the simulated permission denial. Removing idle permission locked both panels. On restart Chrome required a new idle grant, while Brave and Chromium retained the grant. All three lost screen access as expected.
+- `login-fill.mjs` passed 14 groups per browser. Revoking access prevented Fill both before and after reload. Adding and removing a linked site preserved the original website.
+- `installation.mjs` and `unpacked-upgrade.mjs` passed in all three browsers. An encrypted pending login survived the same-path upgrade from 0.5.0, cancellation followed by export recovered the original key, and a different path isolated storage. The Store-managed update remains a post-publication check.
