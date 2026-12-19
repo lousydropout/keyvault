@@ -5,6 +5,8 @@ import { Icon } from "@/components/controls.solid";
 type Options = {
   target: string | null;
   busy: boolean;
+  filling: boolean;
+  feedback?: string;
   hasPassword: boolean;
   passkeySite: boolean;
   canAdd: boolean;
@@ -15,7 +17,8 @@ type Options = {
 const itemClass = "flex w-full text-left items-center gap-2 text-sm py-2 px-2 rounded-md hover:bg-accent focus:bg-accent disabled:opacity-50";
 
 export function LoginActions(props: Options) {
-  return <MenuButton class="icon-button" label="Login actions" disabled={props.busy} items={(close, trigger) => {
+  return <MenuButton class="icon-button" label="Login actions" disabled={props.busy && !props.filling}
+    pending={props.filling} describedBy={props.feedback} items={(close, trigger) => {
     function select(action: "once" | "link") {
       close();
       props.run(action, trigger);

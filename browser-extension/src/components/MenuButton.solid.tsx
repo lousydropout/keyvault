@@ -6,6 +6,8 @@ type Props = {
   label: string;
   active?: boolean;
   disabled?: boolean;
+  pending?: boolean;
+  describedBy?: string;
   class: string;
   children: JSX.Element;
   items: (close: () => void, trigger: HTMLButtonElement) => JSX.Element;
@@ -70,12 +72,13 @@ export function MenuButton(props: Props) {
     <button type="button" ref={node => { trigger = node; }} class={props.class} title={props.label}
       aria-label={props.label} aria-current={props.active ? "page" : undefined} aria-haspopup="menu"
       aria-expanded={open() ? "true" : "false"} disabled={props.disabled}
+      aria-disabled={props.pending ? "true" : undefined} aria-describedby={props.describedBy}
       onKeyDown={event => {
-        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        if (props.pending || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
         event.preventDefault();
         last = event.key === "ArrowUp";
         setOpen(true);
-      }} onClick={() => { last = false; setOpen(value => !value); }}>{props.children}</button>
+      }} onClick={() => { if (!props.pending) { last = false; setOpen(value => !value); } }}>{props.children}</button>
     <Show when={open()}><Menu /></Show>
   </>;
 }
