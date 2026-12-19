@@ -254,6 +254,31 @@ try {
   assert.equal(await button("Refresh page").count(), 0);
   assert.equal(await panel.getByText("Can’t connect to this tab").count(), 0);
   assert.equal(await button("Fill").count(), 0);
+  // An internal page must never become the saved login address.
+  const website = panel.locator("#URL");
+  async function enterManualLogin() {
+    await button("New login").click();
+    await website.waitFor();
+    assert.equal(await website.inputValue(), "");
+    assert(await button("Add credential").isDisabled());
+    await website.fill("https://manual.example");
+    await panel.locator("#username").fill("manual-account");
+    await panel.locator("#password-input").fill("synthetic-manual");
+  }
+  await enterManualLogin();
+  await button("Cancel").click();
+  await button("All sites (8)").waitFor();
+  await enterManualLogin();
+  await button("Add credential").click();
+  await button("All sites (9)").waitFor();
+  assert.equal(await button("Fill").count(), 0);
+  assert.equal(await button("Refresh page").count(), 0);
+  await expandLogin(panel, "manual.example");
+  await panel.getByText("manual-account", { exact: true }).waitFor();
+  await button("Edit login").click();
+  assert.equal(await website.inputValue(), "https://manual.example");
+  await button("Cancel").click();
+  console.log("PASS D02 restricted tab left the website blank, cancelled cleanly and saved one manual login");
   await restricted.close();
   console.log("PASS chrome://extensions stays quiet with This site selected");
 
