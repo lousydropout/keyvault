@@ -174,7 +174,14 @@ async function checkCredentialBoundary() {
   assert.equal(await input.inputValue(), "");
   await site.close();
   await panel.reload();
+  const lockedHeader = await header();
+  await panel.locator('[name="password"]').fill(password + "!");
+  await click("Unlock");
+  await text("Could not open this vault. Check your passphrase or recovery code and the stored data.");
+  assert.deepEqual(await header(), lockedHeader);
+  assert.equal(await panel.getByText("alex@studio.example").count(), 0);
   await unlock();
+  console.log("PASS A05 wrong passphrase keeps migrated vault closed and permits retry");
   console.log("PASS page and content-script storage isolation, exact-origin fill and cancellation on lock");
 }
 try {
@@ -189,6 +196,25 @@ try {
   assert.equal(await frequency().inputValue(), "idle");
   await checkDashboardLoad(panel, false);
   await snapshot("protect");
+  // A03: use actual browser constraint validation, including the saved-code gate.
+  const acknowledgement = panel.getByRole("checkbox", { name: "I saved my recovery code" });
+  await enter();
+  await confirm();
+  await click("Encrypt local vault");
+  assert(await acknowledgement.evaluate(input => input.validity.valueMissing));
+  assert.equal(await header(), undefined);
+  await acknowledgement.check();
+  await panel.locator('[name="password"]').fill("short");
+  await click("Encrypt local vault");
+  assert(await panel.locator('[name="password"]').evaluate(input => input.validity.tooShort));
+  assert.equal(await header(), undefined);
+  await enter();
+  await panel.locator('[name="confirm"]').fill(password + "!");
+  await click("Encrypt local vault");
+  await text("Passphrases do not match.");
+  assert.equal(await header(), undefined);
+  await panel.reload();
+  console.log("PASS A03 missing recovery acknowledgement, short and mismatched passphrases leave migration pending");
   await click("No passphrase");
   await snapshot("device");
   await click("Continue without passphrase");
