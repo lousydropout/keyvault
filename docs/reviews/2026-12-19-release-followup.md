@@ -165,3 +165,16 @@ On Linux, load the extracted 9d12419 files into disposable Google Chrome 159.0.8
 | Optional idle | No prompt | No prompt | Request succeeded and removal cleared access. |
 
 Check each transition with `chrome.permissions.contains`. The packaged manifest includes HTTPS content scripts, optional HTTPS origins, required GitHub API access and no native messaging permission. The bundle mentions `sendNativeMessage` in browser API argument metadata only. No extension source calls it.
+
+## Cloud request privacy
+
+Chromium and Brave passed both commands on the extracted 9d12419 package with disposable profiles and intercepted requests.
+
+- `node frontend/test/e2e/github-vault.mjs --backups` exercised a GitHub primary, two S3 destinations, a failed backup, retry and independent restores.
+- `node frontend/test/e2e/github-vault.mjs --import-during-sync` exercised a delayed write, password replacement, new login and fresh restore.
+
+Seed synthetic cookies for the GitHub API and S3 origins. Inspect headers, URLs and bodies before the simulated providers reply. GitHub API requests carried the expected bearer authorization. S3 requests carried signed authorization. Neither sent cookies or referrer headers. The tests rejected selected plaintext login markers and checked that the other provider's test secrets were absent. These checks cover the exercised requests and known markers. They cannot establish what a provider retains or cover every extension network path.
+
+The [GitHub client](../../browser-extension/src/github/api.ts) and [S3 transport](../../browser-extension/src/storage/http.ts) omit browser credentials and reject redirects. A provider still sees connection metadata, request paths, sizes and timing. S3 also receives an access key ID and any temporary session token. Use a trusted endpoint.
+
+Both browsers also passed the full `node frontend/test/e2e/github-vault.mjs` scenario with the same checks, including migration from signed 0.5.0 history and fresh restore after CSV import. The [extension security model](../../memory-bank/security/encryption-model.md) distinguishes profile protection, provider authorization, vault recovery and plaintext shared with websites.

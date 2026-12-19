@@ -43,6 +43,7 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 - [x] Run `bun run test:protection` and `bun run test:credential-memory`. Inspect which decrypted records the unlocked panel retains. Compare observed behavior with the [credential security explanation](../papers/white-paper.md#who-can-read-a-saved-password).
 - [ ] **E01–E12, H01–H07.** Test OTP import and export, HOTP counter continuity, passkey registration and approval, browser fallback and cancellation. Verify trust withdrawal, edited ciphertext, origin restrictions and message size limits. Keep decrypted messages and key availability out of web pages.
 - [x] Review the packaged manifest and [real browser permission prompts, denial and revocation](../reviews/2026-12-19-release-followup.md#replacement-permission-prompts) in Chrome and Brave. Confirm no native messaging access.
+- [x] [Check GitHub and S3 request isolation](../reviews/2026-12-19-release-followup.md#cloud-request-privacy) during simulated backups, imports and restores in Chromium and Brave.
 - [ ] Reconcile the [permission disclosures](#chrome-store-permission-disclosures), threat model, key handling and privacy policy with the observed network requests.
 - [x] Run dependency checks and triage findings. Review dependency changes, CodeQL results and secret scanning alerts. Document remediation or the rationale for any accepted residual risk.
 

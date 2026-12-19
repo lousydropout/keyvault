@@ -21,7 +21,7 @@ export async function cloudFixture(ctx, panel, errors) {
       assert.equal(outgoing.cookie, undefined);
       assert.equal(outgoing.referer, undefined);
       const payload = [req.url(), data, ...Object.values(outgoing)].join("\n");
-      for (const marker of ["synthetic-test-secret", "demo-login", "synthetic-password", "demo.test", "synthetic passphrase for tests"])
+      for (const marker of ["synthetic-repo-token", "synthetic-one-time", "synthetic-test-secret", "demo-login", "synthetic-password", "demo.test", "synthetic passphrase for tests"])
         assert(!payload.includes(marker), "Unexpected plaintext in cloud request");
       if (url.origin === s3 || url.origin === other) {
         const store = url.origin === s3 ? objects : secondary;
@@ -46,6 +46,7 @@ export async function cloudFixture(ctx, panel, errors) {
     } catch (err) { errors.push(err.message); await route.abort(); }
   };
   async function mount(ctx, panel) {
+    await ctx.addCookies([s3, other].map(url => ({ name: "test_session", value: "synthetic-cookie", url })));
     await ctx.route("https://**/*", handler);
     await panel.evaluate(() => {
       const allowed = new Set();

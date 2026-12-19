@@ -81,7 +81,16 @@ async function routeGitHub(route) {
     return route.abort();
   }
   if (offline) return route.abort();
-  const token = request.headers().authorization;
+  const headers = await request.allHeaders();
+  const { authorization: token, ...other } = headers;
+  assert(!headers.cookie && !headers.referer, "GitHub request included cookies or a referrer");
+  const payload = [url.href, request.postData(), ...Object.values(other)].join("\n");
+  for (const marker of [repoToken, setupToken, "synthetic-test-secret", otp, passphrase,
+    "demo-login", "synthetic-password", "demo.test", "replacement-password", "extra-password"]) {
+    assert(!payload.includes(marker) && !payload.includes(encodeURIComponent(marker)),
+      "Unexpected plaintext outside GitHub authorization");
+  }
+  assert(token === "Bearer " + setupToken || token === "Bearer " + repoToken, "Missing GitHub authorization");
   const send = (json, status = 200) => route.fulfill({ status, json });
   const action = request.method() + " " + url.pathname;
   if (action === "GET /user") return send({ login: owner });
@@ -253,6 +262,7 @@ async function profile(moving = false, fresh = false, directory = "", reopenUrl)
     ],
   });
   profiles.push(ctx);
+  await ctx.addCookies([{ name: "test_session", value: "synthetic-cookie", url: "https://api.github.com/" }]);
   ctx.setDefaultTimeout(10500);
   // The browser can leave a restored profile's worker asleep until panel startup.
   const worker = reopenUrl ? undefined : ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
