@@ -1,3 +1,4 @@
+import { checkAccessibility } from "./accessibility.mjs";
 import { expandLogin } from "./login-card.mjs";
 // Synthetic CSV and local vault only. Block external requests.
 import { extensionProfile } from "./extension-profile.mjs";
@@ -15,6 +16,7 @@ try {
   const visible = text => panel.getByText(text, { exact: true }).first().waitFor();
   const queue = () => panel.evaluate(() => chrome.storage.local.get("pendingCreds"));
   async function snapshot(name) {
+    await checkAccessibility(panel, name);
     assert(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     if (process.env.PANEL_SCREENSHOTS) await panel.screenshot({
       path: join(process.env.PANEL_SCREENSHOTS, name + ".png"), fullPage: true, animations: "disabled",

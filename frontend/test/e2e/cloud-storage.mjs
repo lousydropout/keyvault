@@ -1,3 +1,4 @@
+import { checkAccessibility } from "./accessibility.mjs";
 import { checkItems, createItems, markers } from "./cloud-items.mjs";
 import { cloudContacts } from "./contact-scenarios.mjs";
 import { expandLogin } from "./login-card.mjs";
@@ -189,6 +190,17 @@ try {
         await mode.selectOption("quick");
         await click("Run quick check");
         await visible("The previous full read failed. Run deep verification again.");
+        const vaultButton = panel.getByRole("button", { name: "S3 vault", exact: true });
+        // Shift+Tab back from the quick check through the sticky navigation boundary.
+        for (let i = 0; i < 10 && !await vaultButton.evaluate(el => el.matches(":focus")); i++) {
+          await panel.keyboard.press("Shift+Tab");
+        }
+        assert(await vaultButton.evaluate(el => {
+          const { top, bottom } = el.getBoundingClientRect();
+          const nav = document.querySelector('nav[aria-label="Main"]');
+          return el.matches(":focus") && top >= nav.getBoundingClientRect().bottom + 4 && bottom <= innerHeight;
+        }), "Focused S3 control and its focus ring must clear the sticky navigation");
+        await checkAccessibility(panel, "previous-deep-check-failed");
         await heading("Needs attention");
         await mode.selectOption("deep");
         await click("Run deep verification");
@@ -242,6 +254,7 @@ try {
       await access(name, true);
       await click("Reconnect " + name);
       await panel.getByRole("alert").filter({ hasText: /403/ }).waitFor();
+      await checkAccessibility(panel, "reconnect-denied");
       assert.deepEqual(objects, beforeDenied);
     } finally {
       await panel.unroute(primary, deny);
@@ -275,6 +288,7 @@ try {
       assert(await button("Restore from S3").isDisabled());
       await keyFile.setInputFiles(checkpoint);
       await visible("Choose your original Keyvault backup JSON file.");
+      await checkAccessibility(panel, "invalid-key-file");
       assert(await button("Restore from S3").isDisabled());
       await keyFile.setInputFiles(backup);
       await panel.waitForFunction(() => [...document.querySelectorAll("button")].some(
@@ -307,6 +321,7 @@ try {
     await access(name);
     await click("Restore from " + name);
     await panel.getByRole("alert").filter({ hasText: /Checkpoint mismatch/ }).waitFor();
+    await checkAccessibility(panel, "checkpoint-mismatch");
     assert.equal(await panel.getByText("demo-login", { exact: true }).count(), 0);
     await assertEmpty();
     replace(latest);
@@ -319,6 +334,7 @@ try {
         await click("Restore from " + name);
         const message = status === 404 ? /Missing S3 vault object/ : /Could not verify the encrypted storage data/;
         await panel.getByRole("alert").filter({ hasText: message }).waitFor();
+        await checkAccessibility(panel, "restore-rejected");
         await assertEmpty();
       } finally {
         await panel.unroute(blobs, fault);

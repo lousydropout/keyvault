@@ -1,3 +1,4 @@
+import { checkAccessibility } from "./accessibility.mjs";
 import { expandLogin } from "./login-card.mjs";
 // Run against a built extension. All GitHub calls go to the in-memory fixture.
 // Never obtain a real token, create a remote repo or contact a wallet.
@@ -194,6 +195,7 @@ async function routeGitHub(route) {
 async function preview(panel, label) {
   for (const width of [320, 480, 360]) {
     await panel.setViewportSize({ width, height: 850 });
+    await checkAccessibility(panel, label);
     assert(
       await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       label + " overflow at " + width,
@@ -726,12 +728,14 @@ async function checkConnections(a, mount, objects, secondary, state) {
   await c.panel.getByLabel("Import sync connections").setInputFiles(filename);
   // The last backup rejects access after review. No partial update is allowed.
   await c.button("Verify and apply").waitFor();
+  await checkAccessibility(c.panel, "review-connections");
   const prior = await saved(c);
   assert(prior.githubPrimaryV1, "Expected an existing encrypted provider configuration");
   state.secondaryOffline = true;
   try {
     await c.click("Verify and apply");
     await c.panel.getByText(/No connections were applied/).waitFor();
+    await checkAccessibility(c.panel, "connections-access-lost");
     assert.deepEqual(await saved(c), prior);
     assert.equal(JSON.stringify([...objects, ...secondary]), original);
     assert.equal(writes.length, 2);
@@ -746,6 +750,7 @@ async function checkConnections(a, mount, objects, secondary, state) {
   console.log("PASS C10 secondary S3 rejection preserved the primary and allowed retry");
   await c.click("Verify and apply");
   await c.panel.getByText(/Connections applied/).waitFor();
+  await checkAccessibility(c.panel, "connections-applied");
   await verify(c);
   assert.equal(writes.length, 2);
   assert.equal(JSON.stringify([...objects, ...secondary]), original);

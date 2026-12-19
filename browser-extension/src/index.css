@@ -28,6 +28,8 @@
     scrollbar-color: hsl(var(--input)) transparent;
     scrollbar-width: thin;
   }
+  /* Leave clearance for the sticky tab bar and the four-pixel focus ring. */
+  :root:has(nav[aria-label="Main"]) { scroll-padding-top: calc(2.25rem + 25px); }
   * { @apply border-border; }
   body {
     @apply bg-background text-foreground text-sm;

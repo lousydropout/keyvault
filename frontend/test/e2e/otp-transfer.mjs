@@ -1,3 +1,4 @@
+import { checkAccessibility } from "./accessibility.mjs";
 import { expandLogin } from "./login-card.mjs";
 // Run against the Chrome build. All accounts and images are synthetic.
 import { createHmac } from "node:crypto";
@@ -34,6 +35,7 @@ try {
   await panel.setViewportSize({ width: 320, height: 760 });
   await panel.goto("chrome-extension://" + extensionId + "/side_panel/index.html");
   const snapshot = async name => {
+    await checkAccessibility(panel, name);
     if (process.env.PANEL_SCREENSHOTS) await panel.screenshot({
       path: resolve(process.env.PANEL_SCREENSHOTS, name + ".png"), fullPage: true, animations: "disabled",
     });

@@ -341,3 +341,17 @@ Chrome also passed all four `github-vault.mjs --edit-delete` combinations of `--
 The first Chrome `--contacts` run on 2ddeb6c failed at the final plaintext check because the test referenced a removed worker handle. Reading the same extension storage through the panel retains every marker assertion. The corrected `github-vault.mjs --contacts` passed in Chrome, Brave and Chromium, including trust withdrawal, historical signatures, re-verification, deletion and restore. All three also passed `cloud-storage.mjs` with each of `--interrupt-export`, `--s3-backup` and `--s3-backup --lost-reply`.
 
 Additional Chrome runs passed with `github-vault.mjs` for `--cloud-items`, `--expired-token`, `--first-backup-offline`, `--import-during-sync`, `--note-edit`, `--scheduled --disable-during-check` and both `--hotp-race` choices (`--keep-local` and `--keep-remote`). These simulated runs use the same extracted package. They do not replace physical device checks.
+
+### Backup accessibility follow-up
+
+On Linux with extracted 9d12419, Chrome and Brave each completed 18 axe-core 4.10.3 scans at 360 CSS pixels in the simulated `github-vault.mjs --backups` scenario. The 16 distinct states include unreadable storage, isolated failure, retry, quick and deep results and both independent restores. No sampled WCAG A/AA violations or incomplete results were reported. Manual screen reader and keyboard checks remain separate.
+
+[Hosted run 50535917308](https://github.com/lousydropout/keyvault/actions/runs/50535917308) reproduced the stale contact-test handle at line 157. The fix is in 0a65c35.
+
+The repeatable scan passed 60 checks per browser on the same package. In each browser, `github-vault.mjs --backups` sampled 18 checkpoints at 320, 480 and 360 CSS pixels, including repeat visits. At 320 pixels `browser-import.mjs` checked four CSV screens and `otp-transfer.mjs` checked two authenticator screens. All 120 scans completed without violations or incomplete checks. The 360-pixel checks repeat the initial sample above.
+
+To repeat, set `KEYVAULT_AXE_SOURCE` to the absolute path of `axe.min.js` from a separate axe-core 4.10.3 installation. Set `KEYVAULT_DIST` to the extracted ZIP and `KEYVAULT_BROWSER` to the Chrome or Brave executable. Set `KEYVAULT_LOAD_CDP=1` for Chrome only. Run each command with `node` from the repository root using the `frontend/test/e2e/` script path. The optional helper verifies the scanner digest and logs only screen labels, widths, rule IDs and counts. The scanner runs in disposable extension documents and ships outside the package.
+
+### S3 keyboard focus under the navigation bar
+
+On extracted 9d12419 at 320 × 760, both Chrome and Brave failed the keyboard assertion in `node frontend/test/e2e/cloud-storage.mjs --s3-backup`. After a failed deep check and a quick check, Shift+Tab to S3 vault left 13 of 70 pixels visible. The sticky navigation covered the rest. Axe reported a target-size violation. Reserving scroll padding for the navigation and focus ring passed the same assertion and scan on a local Chrome build in Chrome, Brave and Chromium. Repeat on the replacement package before upload.
