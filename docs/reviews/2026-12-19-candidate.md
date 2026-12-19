@@ -2,7 +2,7 @@
 
 ## Current candidate f94237b
 
-[Source](https://github.com/lousydropout/keyvault/commit/f94237b) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50540933298) · [Security](https://github.com/lousydropout/keyvault/actions/runs/50540933333). Check both conclusions before release. See the [scope and regression report](2026-12-19-release-followup.md#release-scope-change-and-tools-menu).
+[Source](https://github.com/lousydropout/keyvault/commit/f94237b) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50540933298) · [Security](https://github.com/lousydropout/keyvault/actions/runs/50540933333). All seven suites, the aggregate report and security checks passed for f94237b. The Chromium job exercised an extracted CI build and used a separate development build for simulated device authorization. Rerun after integrating the release branches. See the [scope and regression report](2026-12-19-release-followup.md#release-scope-change-and-tools-menu).
 
 Built on Linux from a clean Git archive of f94237b with installed workspace dependencies. Run `bun run package:chrome` in browser-extension. All 22 extracted runtime files matched the preliminary ZIP tested with simulated GitHub and S3. The packaging guard rejects the deferred messaging worker, UI and scanner. The OpenPGP record format remains readable for sync. Signed the extracted directory using the [existing upload key procedure](../releases/chrome-0.5.0.md#sign-an-update) for version 0.7.0. Both CRX3 signatures verified against the same public key as 0.5.0. All 22 files matched between CRX and ZIP. Run `sha256sum -c keyvault-chrome-0.7.0.sha256` in browser-extension/packages.
 
