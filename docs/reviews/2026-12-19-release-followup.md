@@ -613,11 +613,11 @@ The [flow inventory](../guide/flows.md) and [development results](2026-12-18-jou
 
 | IDs | Evidence to check first | Scope and remaining gaps |
 | --- | --- | --- |
-| A01–A12 | [Installation and upgrades](#replacement-f09d390), [protection](#integrated-protection-and-fill-on-f9aafa5) | Unpacked upgrade passed. [Rapid repeat edits](#rapid-repeat-protection-change-on-f09d390) failed visually. Store delivery awaits publication. |
-| B01–B15, C01–C16 | [Provider checks](0.7.0-storage-final.md), [failure and retry cases](#integrated-failure-and-retry-matrix-on-f9aafa5) | Simulated recovery passed. The owner verified one live sync and quick check. Full live rehearsals were deferred. |
+| A01–A12 | [Installation and upgrades](#replacement-f09d390), [protection](#integrated-protection-and-fill-on-f9aafa5) | Unpacked upgrade passed. The [rapid edit failure](#rapid-repeat-protection-change-on-f09d390) passed its [afd6998 regression](#replacement-zip-afd6998). Store delivery awaits publication. |
+| B01–B15, C01–C16 | [Provider checks](0.7.0-storage-final.md), [failure and retry cases](#integrated-failure-and-retry-matrix-on-f9aafa5) | [Simulated recovery on afd6998](#replacement-zip-afd6998) passed. The owner verified one live sync and quick check. Full live rehearsals were deferred. |
 | D01–D15 | [Fill and clipboard](0.7.0-security-final.md), [notes and icons](0.7.0-wallet-final.md) | Check the specific build and destination on each row. Additional older-client compatibility checks were deferred. |
 | E01–E12 | [Authentication](0.7.0-authentication-final.md), [replacement reruns](#replacement-f09d390) | Synthetic enrollment and recovery passed. Physical tests were deferred. |
-| F01–F05 | [File interruption](#a10-and-f04-interrupted-file-operations), [mobile files](0.7.0-wallet-final.md) | [Export warning and focus](#f03-keyboard-export-review-on-f09d390) failed in both browsers. |
+| F01–F05 | [File interruption](#a10-and-f04-interrupted-file-operations), [mobile files](0.7.0-wallet-final.md) | The [initial warning and focus failures](#f03-keyboard-export-review-on-f09d390) have [scoped fixes](0.7.0-adf-final.md). [Packaged layout checks](#replacement-zip-afd6998) passed. Speech consistency remains under review. |
 | G01–G11 | [Local chain](#local-blockchain-reruns--g01g11), [wallet fixtures](0.7.0-wallet-final.md) | Local and simulated tests only. Live transactions were deferred. |
 | H01–H07 | [Release scope](#release-scope-change-and-tools-menu) | Deferred. Preserve existing encrypted records. Earlier messaging tests do not describe shipped controls. |
 | M01–M06 | [Mobile emulator](2026-12-18-journeys.md#follow-up-on-the-nine-gaps) | Companion preview only. Physical devices were deferred. |
@@ -693,3 +693,12 @@ The UX session reported successful Orca announcements for keyboard Fill on ec530
 - `installation.mjs` and `unpacked-upgrade.mjs` passed in all three browsers. An encrypted pending login survived the same-path upgrade from 0.5.0, cancellation followed by export recovered the original key, and a different path isolated storage. The Store-managed update remains a post-publication check.
 
 **Simulated recovery passed on afd6998.** In each of the three browsers run `node frontend/test/e2e/github-vault.mjs --storage-matrix` once with GitHub primary and again with `--s3-primary`. All six runs passed. Across browsers this covered 18 independent checkpoint restores and 18 connection configurations with zero, one or two backups. Each configuration verified 12 revisions and left the active vault unchanged after rehearsal. The recovery checks included edited notes, normalized icons and retry after a denied switch. These runs used no live provider accounts.
+
+**Browser suite passed.** Each of the 15 suites below returned zero on Chrome, Brave and Chromium (45 individual exit records). The parent runner ended with status 143 before starting the wallet checks. The wallet pair runs separately against the same extraction. Use the above environment, Node and the scripts in `frontend/test/e2e`.
+
+- Run `github-vault.mjs` separately with `--backups` and `--connections`, then `cloud-storage.mjs` with and without `--s3-backup`. Connection imports made no remote writes.
+- Run `browser-import.mjs`, `panel.mjs`, `installation.mjs`, `unpacked-upgrade.mjs`, `login-fill.mjs` and `protection.mjs`.
+- Run `authentication-feedback.mjs`, `otp-transfer.mjs`, `otp-copy-interruption.mjs`, `passkey-popup.mjs` and `authenticators.mjs`. A fresh profile answered a challenge with the restored passkey. Removing that passkey retained the next HOTP and the other account.
+- Each browser logged 106 clean axe results across backups (54), connections (39), S3 (6), CSV (4) and OTP transfer (3). This count excludes the separate wallet runs and does not measure spoken output.
+
+**Docked Fill speech.** In Chrome and Brave the keyboard checks produced one Orca success per activation and one input event per intended field, with no submission. Ambiguous fields stayed blank. Orca repeated the ambiguity error twice per attempt in both full runs.
