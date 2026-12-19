@@ -4,6 +4,8 @@
 
 **Signed locally · Hold submission.** [Source](https://github.com/lousydropout/keyvault/commit/f9aafa5) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50546016839) · [Security](https://github.com/lousydropout/keyvault/actions/runs/50546016964)
 
+The follow-up walkthrough found that Generate code touches Show setup QR in an expanded HOTP login. At 240 CSS pixels and 200% zoom the passkey Deny label also wraps mid-word. Chrome and Brave both reproduced these issues. The verified package is on hold. Recheck the affected flows and repeat packaging and signature verification after integrating the layout changes.
+
 Local ZIP SHA-256 is `a39dd5cd5e4630e9bbee2a633e372b3826ff55a2987fc536b18deba9d55eca61`. Extract a fresh Git archive on Linux, run `bun install --frozen-lockfile` at its root and `bun run package:chrome` in browser-extension. All seven test jobs and the security workflow passed. The [hosted Chromium job](https://github.com/lousydropout/keyvault/actions/runs/50546016839/job/155964246213) printed the same ZIP digest and repeated packaging in a second time zone before local signing.
 
 Signed CRX SHA-256 is `a58c5dd535669052ed4837c4b83a95a730125137537d47a9ca78648fc07dd91c`. Use the [upload key procedure](../releases/chrome-0.5.0.md#sign-an-update) on an empty directory populated by extracting the verified ZIP. In browser-extension/packages run `sha256sum -c keyvault-chrome-0.7.0.sha256`. Both files passed after copying. The old package is under superseded-f94237b.
