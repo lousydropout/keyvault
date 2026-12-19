@@ -1,6 +1,6 @@
 # Keyvault 0.7.0 release checklist
 
-**Hold upload.** The [replacement build f09d390](../reviews/2026-12-19-candidate.md#replacement-build-f09d390) includes the HOTP, passkey and deletion dialog fixes. The hosted ZIP digest and local signature are verified. Review and approval remain open. Earlier signed packages are superseded.
+**Hold upload.** The [replacement build f09d390](../reviews/2026-12-19-candidate.md#replacement-build-f09d390) includes the HOTP, passkey and deletion dialog fixes. The hosted ZIP digest and local signature are verified. A previous success message can obscure actions during a second protection edit. Review the fix and repeat package verification if the runtime changes. Earlier signed packages are superseded.
 
 ## Remaining priorities in release order
 
@@ -85,7 +85,7 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 - [x] [Verify forward and reverse keyboard order in docked setup](../reviews/2026-12-19-release-followup.md#docked-panel-keyboard-order) in Google Chrome and Brave.
 - [ ] Walk every browser journey in Chrome and Brave. Include narrow panels, zoom, keyboard navigation, screen readers, focus, contrast, loading, empty states, permission failures and interrupted operations.
 - [x] [Check collapsed Settings and Sync sections](../reviews/2026-12-19-release-followup.md#settings-and-backup-warnings), active storage labels, backup status and logout safeguards. Verify that warnings remain discoverable and that [backup results](../guide/keyvault-user-guide.md#verify-backups-in-the-extension) explain what to do next.
-- [x] Fix findings and repeat the [affected Chrome and Brave walkthroughs](../reviews/0.7.0-ux-final.md) on f09d390. Capture release screenshots and [short demonstrations](../reviews/2026-12-19-demos/backup-checks.mp4) with synthetic data. Record remaining limitations.
+- [ ] Resolve the protection status overlay during rapid repeat edits. Recheck the affected controls and retain the [earlier Chrome and Brave walkthroughs](../reviews/0.7.0-ux-final.md) on f09d390. Capture release screenshots and [short demonstrations](../reviews/2026-12-19-demos/backup-checks.mp4) with synthetic data. Record remaining limitations.
 
 ## 5. Complete the guide
 

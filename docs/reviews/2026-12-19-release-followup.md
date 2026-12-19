@@ -596,3 +596,7 @@ Use the [isolated scanner setup](#backup-accessibility-follow-up), synthetic tes
 | `node frontend/test/e2e/github-vault.mjs --connections` | 39 | 39 |
 | `node frontend/test/e2e/cloud-storage.mjs --s3-backup` | 1 | 1 |
 | `node frontend/test/e2e/cloud-storage.mjs` | 5 | 5 |
+
+### Rapid repeat protection change on f09d390
+
+**Failed · visual overlap.** The UX walkthrough at 320 CSS pixels and 200% zoom reported that changing protection again within the previous four-second success announcement and denying screen-lock permission can leave Cancel and part of Save obscured. Pointer events pass through, Orca reads the denial and the original policy remains in effect. The scoped fix and rerun are pending. Hold upload.
