@@ -1,11 +1,15 @@
 import { githubFixture } from "./__tests__/githubFixture";
 import { expect, it } from "bun:test";
-import { basePasswordCred, deletePasswordCred, encryptEntries, flattenCredsByUrl, getCredsByUrl, isPasswordAdditionCred, updatePasswordCred } from "../utils/credentials";
+import { isDeepStrictEqual } from "node:util";
+import {
+  type Cred, basePasswordCred, deletePasswordCred, encryptEntries,
+  flattenCredsByUrl, getCredsByUrl, isPasswordAdditionCred, updatePasswordCred,
+} from "../utils/credentials";
 import { createVaultBackup, openVaultKeys } from "../sync/vaultKeys";
 import { createPasskey, parsePasskeyRequest } from "../utils/passkeys";
 import { readHistory } from "../sync/migration";
 import { decrypt, encrypt } from "../utils/encryption";
-import { parseOtp } from "../utils/otp";
+import { advanceHotp, parseOtp } from "../utils/otp";
 import { vaultFile, snapshotFile, checkName, sameRepository } from "./api";
 import { factorWarnings, checkpoint, initialize, openHistory, restore, readLegacy, sealHistory, synchronize } from "./history";
 
@@ -346,13 +350,37 @@ it("refuses to migrate an invalid signature or a rewritten snapshot", async () =
   expect(writes()).toBe(0);
 });
 
+async function registerPasskey() {
+  const request = parsePasskeyRequest({
+    kind: "create", rpId: "example.test", ids: [], challenge: Buffer.alloc(32, 1).toString("base64url"),
+    es256: true, userHandle: "AQI", username: first.username,
+  }, "https://example.test");
+  if (request.kind !== "create") throw new Error("Expected registration");
+  return (await createPasskey(request)).passkey;
+}
+
+async function authenticatorHistory() {
+  const { createKeypairCred } = await import("../utils/credentials");
+  const [a, b] = await Promise.all([registerPasskey(), registerPasskey()]);
+  const otp = parseOtp("otpauth://hotp/A?secret=JBSWY3DPEHPK3PXP&algorithm=SHA256&digits=8&counter=9007199254740993");
+  if (otp.type !== "hotp") throw new Error("Expected HOTP");
+  const login = { ...first, id: 1, passkeys: [a, b], otp };
+  const clock = parseOtp("otpauth://totp/B?secret=GEZDGNBVGY3TQOJQ&algorithm=SHA512&digits=7&period=45");
+  if (clock.type !== "totp") throw new Error("Expected TOTP");
+  const timed = { ...second, id: 2, otp: clock };
+  const retired = { ...first, id: 3, username: "retired", otp: clock };
+  const pair = await createKeypairCred({ keyId: "old", publicKey: "old-public", privateKey: "old-private" });
+  const originals = [pair, retired, deletePasswordCred(retired), login, timed];
+  return { a, b, otp, login, clock, timed, originals };
+}
+
 const groupName = "keyvault-entries/1-5.group.enc";
 const originalNames = Array.from({ length: 5 }, (_, i) => "keyvault-entries/" + (i + 1) + ".enc");
 
-async function groupedRepo() {
+async function groupedRepo(examples: Cred[] = []) {
   const k = await keys(), fixture = server();
   // One upload with five batches exercises grouping before an initial commit.
-  const rows = Array.from({ length: 201 }, (_, i) => ({ ...first, id: i + 1 }));
+  const rows = Array.from({ length: 201 }, (_, i) => examples[i] ?? { ...first, id: i + 1 });
   const state = await initialize(fixture.api, repo, k, rows);
   const group = fixture.files.get(groupName)!;
   expect(group.split("\n")).toEqual(originalNames.map(name => fixture.files.get(name)!));
@@ -391,7 +419,8 @@ it("detects missing or changed originals despite a good checkpoint and cached ro
 });
 
 it("backfills original ciphertext from a signed 0.6.0 group exactly once", async () => {
-  const { api, files, k, state, group, writes } = await groupedRepo();
+  const { originals } = await authenticatorHistory();
+  const { api, files, k, state, group, writes } = await groupedRepo(originals);
   const index = JSON.parse(files.get(vaultFile)!);
   const payload = await decrypt(k.key, index) as { parts: { numbered?: boolean }[] };
   delete payload.parts[0].numbered;
@@ -402,14 +431,71 @@ it("backfills original ciphertext from a signed 0.6.0 group exactly once", async
   files.set(vaultFile, JSON.stringify({ format: index.format, iv, ciphertext, signature }));
   for (const path of originalNames) files.delete(path);
   const old = await restore(api, repo, k);
+  expect(isDeepStrictEqual(old.rows.slice(0, originals.length), originals)).toBe(true);
   expect(old.rows).toEqual(state.rows);
   expect(files.size).toBe(2);
   expect(await synchronize(api, repo, k, old.rows, old.point)).toEqual(state);
-  expect(originalNames.map(name => files.get(name)).join("\n")).toBe(group);
+  const numbered = originalNames.map(name => files.get(name)!);
+  expect(numbered.join("\n")).toBe(group);
+  const { legacy } = await readHistory(k.key, k.scope, numbered, []);
+  expect(isDeepStrictEqual(legacy.slice(0, originals.length).map(row => row.credential), originals)).toBe(true);
   expect(files.get(groupName)).toBe(group);
   expect(await synchronize(api, repo, k, state.rows, state.point)).toEqual(state);
   expect(writes()).toBe(2);
 });
+
+for (const side of ["local", "remote"] as const) {
+  it("keeps the " + side + " passkey and TOTP settings after legacy migration and conflicting removals", async () => {
+    const { api, writes } = server();
+    const backup = await createVaultBackup();
+    const key = await openVaultKeys(backup);
+    const { a, b, otp, login, clock, timed, originals } = await authenticatorHistory();
+    const entry = await encryptEntries(key.key, originals);
+    api.legacy = async () => [entry.iv + entry.ciphertext];
+    const migrated = await readLegacy(api, repo, key);
+    expect(isDeepStrictEqual(migrated, originals)).toBe(true);
+    const base = await initialize(api, repo, key, migrated);
+
+    // Each side removes a different credential for the same account. Only remote advances HOTP.
+    const local = [
+      updatePasswordCred(login, { passkeys: [a] }),
+      updatePasswordCred(timed, { otp: { ...clock, period: 60 } }),
+    ];
+    const remote = [
+      updatePasswordCred(login, { passkeys: [b], otp: advanceHotp(otp) }),
+      updatePasswordCred(timed, { otp: { ...clock, digits: 8 } }),
+    ];
+    await synchronize(api, repo, key, [...base.rows, ...remote], base.point);
+    const mine = [...base.rows, ...local];
+    const review = await synchronize(api, repo, key, mine, base.point);
+    if (!("conflicts" in review)) throw new Error("Expected conflicts");
+    expect(review.conflicts).toHaveLength(2);
+    const conflict = review.conflicts.find(c => c.local.id === login.id)!;
+    const timeConflict = review.conflicts.find(c => c.local.id === timed.id)!;
+    const removed = side === "local" ? b : a;
+    const warnings = factorWarnings(conflict, side);
+    expect(warnings.filter(note => note.includes("passkey"))).toHaveLength(1);
+    expect(warnings.join(" ")).toContain(removed.id.slice(0, 8));
+    expect(factorWarnings(timeConflict, side).join(" ")).toContain("TOTP");
+    const choice = { version: review.version, keep: { [conflict.id]: side, [timeConflict.id]: side } };
+    const resolved = await synchronize(api, repo, key, mine, base.point, choice);
+    if ("conflicts" in resolved) throw new Error("Unresolved conflicts");
+    const retried = await synchronize(api, repo, key, mine, base.point, choice);
+    expect(isDeepStrictEqual(retried, resolved), "Retry changed the resolution").toBe(true);
+    expect(writes()).toBe(3);
+
+    const { rows } = await restore(api, repo, await openVaultKeys(backup));
+    expect(isDeepStrictEqual(rows, resolved.rows), "Restore changed resolved history").toBe(true);
+    expect(isDeepStrictEqual(rows.slice(0, -2), [...originals, ...remote, ...local]), "Parent revisions changed").toBe(true);
+    const active = flattenCredsByUrl(getCredsByUrl(rows)).filter(isPasswordAdditionCred);
+    expect(active).toHaveLength(2);
+    const current = active.find(row => row.id === login.id)!;
+    expect(isDeepStrictEqual(current.passkeys, [side === "local" ? a : b]), "Wrong surviving passkey").toBe(true);
+    expect(current.otp).toEqual({ ...otp, counter: "9007199254740994" });
+    const settings = side === "local" ? { period: 60 } : { digits: 8 as const };
+    expect(active.find(row => row.id === timed.id)?.otp).toEqual({ ...clock, ...settings });
+  });
+}
 
 const hotp = (counter: string, secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ") =>
   parseOtp(secret, "hotp", counter);
@@ -467,12 +553,7 @@ it("checks earlier revisions, separates logins and configurations and compares f
 });
 
 it("warns about lost factors and keeps explicit replacement, removal and deletion decisions", async () => {
-  const request = parsePasskeyRequest({
-    kind: "create", rpId: "example.test", ids: [], challenge: Buffer.alloc(32, 1).toString("base64url"),
-    es256: true, userHandle: "AQI", username: "alice",
-  }, "https://example.test");
-  if (request.kind !== "create") throw new Error();
-  const { passkey } = await createPasskey(request);
+  const passkey = await registerPasskey();
   const start = { ...first, otp: hotp("41"), passkeys: [passkey] };
   const replacement = hotp("0", "JBSWY3DPEHPK3PXP");
   for (const selected of [
