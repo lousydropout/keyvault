@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { hasSiteAccess } from "./siteAccess";
 import { activeSite, refreshableOrigin } from "./activeSite";
 
 test.each([
@@ -80,4 +81,14 @@ test("temporary grants must confirm the listener origin in the active top frame"
     current = "https://different.test";
     expect(await activeSite()).toEqual({ id: 7 });
   }, origin, [origin, origin], async () => [{ result: current }]);
+});
+
+test("restricted passkey popups require the original document even when a replacement has the same origin", async () => {
+  const origin = "https://example.test";
+  await withTab(async () => {
+    chrome.permissions = { getAll: async () => ({ origins: [] }) } as unknown as typeof chrome.permissions;
+    expect(await hasSiteAccess(7, origin, "original")).toBe(true);
+    expect(await hasSiteAccess(7, origin, "replacement")).toBe(false);
+    expect(await hasSiteAccess(7, "https://other.test", "original")).toBe(false);
+  }, origin, [], async () => [{ result: origin, documentId: "original" }]);
 });

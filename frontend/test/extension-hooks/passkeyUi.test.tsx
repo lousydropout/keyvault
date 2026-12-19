@@ -8,6 +8,7 @@ import { PasskeyDialog } from "@/side_panel/PasskeyDialog.solid";
 import { PasskeyControl } from "@/side_panel/PasskeyControl.solid";
 import { PasskeySettings } from "@/side_panel/passkeys";
 import { type PasskeyRequest } from "@/utils/passkeys";
+import { closeVault, resumeVault } from "@/utils/localVault";
 
 const get: PasskeyRequest = { kind: "get", origin, rpId: passkey.rpId, challenge: "A".repeat(43), ids: [] };
 const create: PasskeyRequest = { ...get, kind: "create", userHandle: "AQ", username: "alice", credProps: true };
@@ -248,4 +249,47 @@ it.each([true, false])("registers and signs through the panel (existing login: %
   expect(signed.response.id).toBe(saved.response.id);
   expect(signed.response.signature).toBeTruthy();
   expect(JSON.stringify(port.postMessage.mock.calls)).not.toMatch(/privateKey|mock-pass/);
+});
+
+it.each(["abort", "lock", "switch site"])("withholds an assertion if interrupted during signing by %s", async interruption => {
+  await startVault([alice]);
+  const active = vi.fn().mockResolvedValue(origin);
+  const port = await connectPanel(active);
+  port.send(registration);
+  await screen.findByText("Save passkey");
+  click("Save passkey");
+  await waitFor(() => expect(port.postMessage).toHaveBeenCalledOnce());
+  const key = port.postMessage.mock.calls[0][0].response.id;
+  port.postMessage.mockClear();
+  const request = { type: "request", id, options: { ...get, ids: [key] } };
+  port.send(request);
+  await screen.findByText("Sign in");
+  const sign = crypto.subtle.sign.bind(crypto.subtle);
+  let finish!: () => void;
+  const deferred = new Promise<void>(resolve => { finish = resolve; });
+  const signing = vi.spyOn(crypto.subtle, "sign").mockImplementationOnce(async (algorithm, key, data) => {
+    const signature = await sign(algorithm, key, data);
+    await deferred;
+    return signature;
+  });
+  click("Sign in");
+  await waitFor(() => expect(signing).toHaveBeenCalledOnce());
+  if (interruption === "lock") {
+    closeVault();
+    expect(await resumeVault()).toBe("open");
+  } else if (interruption === "abort") {
+    port.send({ type: "cancel", id });
+    port.send(request);
+  } else {
+    active.mockResolvedValue(bob.url);
+  }
+  finish();
+  if (interruption === "abort") {
+    await waitFor(() => expect(button("Sign in")).toBeEnabled());
+  } else {
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not verify");
+  }
+  expect(port.postMessage).not.toHaveBeenCalled();
+  click("Deny");
+  expect(port.postMessage.mock.calls).toEqual([[{ id, native: false }]]);
 });

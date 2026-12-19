@@ -52,7 +52,10 @@ export function parsePasskeyRequest(input: unknown, origin: string): PasskeyRequ
   const host = new URL(origin).hostname;
   const data = input as Record<string, unknown>;
   const rpId = data.rpId === undefined ? host : data.rpId;
-  if (!validDomain(rpId) || (host !== rpId && !host.endsWith("." + rpId)))
+  // A parent above a private hosting suffix is outside the tenant's domain.
+  const options = { allowPrivateDomains: true };
+  if (!validDomain(rpId) || (host !== rpId && (!host.endsWith("." + rpId) ||
+      parse(host, options).domain !== parse(rpId, options).domain)))
     throw new Error("Invalid relying party");
   const { kind, challenge, ids, userHandle, username } = data;
   if (!encoded(challenge, 16, 4096) || !Array.isArray(ids) || ids.length > 256 ||
