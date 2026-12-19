@@ -376,3 +376,15 @@ On extracted 9d12419 at 320 × 760, both Chrome and Brave failed the keyboard as
 **Passed on extracted 889eb11.** Run `node frontend/test/e2e/otp-transfer.mjs` in Linux Chrome, Brave and Chromium. A simulated permission denial left the queue unchanged. Retry decoded a synthetic YUV video through the browser camera API and ended the track before review. The [public test image](2026-12-19-demos/synthetic-hotp.gif) displayed the expected account and counter 42. Discarding the preview saved nothing. Simulated tab denial, cancellation and navigation back to Settings left the queue unchanged and released acquired tracks. The Settings group stayed open. A subsequent synthetic tab scan still worked. The 320-pixel accessibility checks returned no violations or incomplete results.
 
 The [hands-on steps](../releases/chrome-0.7.0-hands-on.md#e02--camera-and-tab-sharing) cover physical camera permission, camera indicators and the native tab picker separately. Keep those results open.
+
+### Keyboard, zoom and Orca on 889eb11
+
+**Passed on Linux Chrome and Brave** with the extracted ZIP in disposable X11 sessions. Repeated the docked setup route above. All 12 controls and 11 return stops were visible without horizontal overflow. At 200% zoom the setup, storage picker, S3, GitHub and locked panel documents fit 320 × 410 CSS pixels. No visible control extended past the horizontal viewport.
+
+Ran Orca separately for each browser after simultaneous screen reader launches conflicted. Each sequential run reached the fictional login by keyboard, expanded it and locked the vault. Orca logs included the site, copy, edit, delete and lock labels. No synthetic password, passphrase or note marker appeared. These are generated speech checks with audio and braille disabled.
+
+### Interrupted password copy
+
+**Passed on extracted 889eb11.** Run `node frontend/test/e2e/clipboard.mjs` on isolated Linux X11 displays in Chrome, Brave and Chromium. Hold the synthetic login read until the user switches to Settings or locks the vault. Both interruptions left the previous username on the clipboard. After unlocking, a new explicit copy succeeded. Locking after a completed copy left the generated password on the clipboard as described in the user guide. This checks cancellation before a clipboard write begins.
+
+**Fill interruption passed in the same three browsers.** Return to Vault after unlocking. On a synthetic HTTPS password form, hold the login read after field detection and switch to Settings or lock before releasing it. After returning to Vault or unlocking, the form stayed empty and the extension sent zero fill messages. One new click sent exactly one message and populated the expected password. No form was submitted.
