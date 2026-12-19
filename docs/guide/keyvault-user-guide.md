@@ -216,14 +216,22 @@ A login can store one authenticator setup key. Keep the website’s recovery cod
 3. Check the type and settings. For a code-only entry, clear the generated password. Choose **Update credential** or **Add credential**.
 4. Copy the code from the login card and enter it on the website to finish enrollment.
 
+If the browser denies capture, choose **QR image** or enter the setup key manually. **Cancel scan** stops an active capture. **Close scanner** returns to the form. If Keyvault rejects the setup, check that you used a single website setup QR. Multi-account transfers use the separate steps below.
+
+### Replace or remove an authenticator
+
+Open **Edit login** and find **Setup key saved** under **Authenticator**. Enter the replacement key or link, or scan the new setup QR. For a manual key, select **Time (TOTP)** or **Counter (HOTP)** and check the next counter for HOTP. Clear the replacement input to keep the saved key. If Keyvault warns that the counter is older, check the most recent device before proceeding.
+
+To remove the saved authenticator, choose **Remove** beside **Setup key saved**. Choose **Undo** to keep it. Select **Update credential** to save or **Cancel** to discard the draft. Changing the vault entry leaves enrollment on the website unchanged. Keep another sign-in method until the website accepts a code from the replacement.
+
 ### Move from Google Authenticator or Authy
 
 The Chrome and Brave password CSV leaves out authenticators. The following transfer tools are available in the **updated 0.7.0 source build**. Keep your old app and independent recovery codes until you have tested each account.
 
 1. On your phone, open [Google Authenticator](https://support.google.com/accounts/answer/1066447). Choose **Transfer accounts → Export accounts**, unlock the app and select accounts. Keep the QR codes private.
-2. In Keyvault, open **Settings → Import and export → Transfer authenticators → Camera**. Allow camera access and hold one QR in view. For multiple codes, select **Camera** again for each remaining code from that export. Keyvault waits for all parts before showing a preview. **Start over** discards an incomplete batch.
+2. In Keyvault, open **Settings → Import and export → Transfer authenticators → Camera**. Allow camera access and hold one QR in view. For multiple codes, select **Camera** again for each remaining code from that export. Keyvault waits for all parts before showing a preview. If parts are missing or come from different exports, choose **Start over** and scan all parts from one export.
 3. Check each account. Choose **Save separately** for a code-only entry, select a login under **Attach to login**, or choose **Skip**. Only logins without an authenticator are available. The same secret is skipped even if the counter or label differs. Check the current HOTP counter before switching apps.
-4. Click **Save**, then find the accounts under **Vault → All sites**. Test a code on each site. Changes follow the vault’s usual sync settings.
+4. Check the count on the save button, for example **Save 1 authenticator**. Select it, choose **Done**, then find the accounts under **Vault → All sites**. Test a code on each site. Changes follow the vault’s usual sync settings.
 
 ![Reviewing a sample TOTP account before attaching it to an existing login](images/authenticator-review.png)
 
@@ -249,7 +257,7 @@ Expand the login on the Vault tab to see the authenticator controls.
 
 **Time (TOTP)** refreshes while the login is expanded. Click the digits to copy. If the countdown is nearly over, wait for a fresh code. Check the device clock if codes fail.
 
-**Counter (HOTP)** starts at the site’s **Next counter**, often zero. **Generate code** saves the next counter. Copying again keeps the same code. **Next code** consumes another value. Use the current code before collapsing the card. Closing it clears the displayed code and keeps the advanced counter.
+**Counter (HOTP)** starts at the site’s **Next counter**, often zero. **Generate code** saves the next counter before displaying a code. If Keyvault cannot advance it, check for changes in other panels, sync and reopen the login before trying again. Copying again keeps the same code. **Next code** consumes another value. Use the current code before collapsing the card. Closing it clears the displayed code and keeps the advanced counter.
 
 > **Use HOTP on one device at a time.** Sync before switching. Two offline devices can reuse a counter. If you advance too far, follow the site’s instructions to resynchronize.
 
@@ -288,11 +296,13 @@ Choose **Deny** or close the window to cancel. Switching tabs in the original wi
 
 Cancel a prompt that started too early, open and unlock Keyvault, then retry once the page has loaded. For 0.5.0 or Manual mode, enable Keyvault for this tab first. **Use browser instead** lets another provider handle a request. Some requests, including those for external security keys, stay with the browser.
 
-Use **Settings → Passkeys** to change modes in the source build. **Automatic** shows supported requests from the active HTTPS tab in the unlocked panel when available. In **Manual**, leaving **This site** or choosing **Stop** disconnects. **Disabled** leaves requests to the browser and keeps saved passkeys.
+Use **Settings → Passkeys** to change modes in the source build. **Automatic** shows supported requests from the active HTTPS tab in the unlocked panel when available. In **Manual**, open **Vault → This site → Use passkeys on this tab** before starting the request on the website. Switching tabs, leaving **This site** or choosing **Stop** disconnects. **Disabled** leaves requests to the browser and keeps saved passkeys.
+
+After [restoring your vault](#restore-access) in a new browser, check the passkey account and domain on the expanded login. Start sign-in on the original site and verify that it accepts the restored passkey before removing your old copy. If the website asks for a passkey after your password, finish the password step first, then approve the separate request.
 
 For an existing device-bound passkey, add another passkey on the site.
 
-> **Removing a sign-in method?** Register an alternative first. Revoke the old method on the website, then use **Edit login → Remove → Update credential**. Earlier encrypted revisions may remain.
+> **Removing a sign-in method?** Register an alternative first. Revoke the old method on the website, then open **Edit login** and choose **Remove** beside the corresponding passkey. Choose **Undo** to keep it or **Update credential** to save. If it was the only sign-in method, add a password or authenticator before saving, or cancel and delete the whole login if you no longer need it. Earlier encrypted revisions may remain.
 
 ## Secure notes and site icons
 
