@@ -110,6 +110,11 @@ it("resumes a versioned journal intent after restart without contacting the page
   const saved = await fromIntent(restored, intent.id);
   expect(saved).toMatchObject({ hash, startIndex: 9, entries });
   rpc.final = true;
+  // Even a matching getEntries response is insufficient when this block
+  // reports fewer entries than the journal intent would require.
+  await expect(publishFrozen(store, client, noSend, saved, restored)).rejects.toThrow(/count/);
+  expect((await restored.status()).pending).toEqual([row.id]);
+  rpc.history.push(...entries);
   await publishFrozen(store, client, noSend, saved, restored);
   expect((await restored.status()).pending).toEqual([]);
 });

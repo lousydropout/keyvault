@@ -7,7 +7,7 @@ import { useBatchSubmission } from "./useBatchSubmission";
 const env = vi.hoisted(() => ({
   address: "0x1111111111111111111111111111111111111111",
   chainId: 592,
-  read: vi.fn(), finalized: true, write: vi.fn(), receipt: vi.fn(), toast: vi.fn(),
+  read: vi.fn(), finalized: true, receiptCount: undefined as bigint | undefined, write: vi.fn(), receipt: vi.fn(), toast: vi.fn(),
 }));
 vi.mock("wagmi", () => {
   const wallet = { account: { address: env.address }, chain: { id: 592 }, writeContract: env.write };
@@ -71,8 +71,12 @@ beforeEach(() => {
     request: (_key: string, run: () => Promise<unknown>) => run(),
   } });
   env.finalized = true;
-  env.read.mockReset().mockImplementation(async ({ functionName }) =>
-    functionName === "numEntries" ? 0n : env.write.mock.calls.at(-1)![0].args[0]);
+  env.receiptCount = undefined;
+  env.read.mockReset().mockImplementation(async ({ functionName, blockNumber }) => {
+    if (functionName === "numEntries" && blockNumber === undefined) return 0n;
+    const entries = env.write.mock.calls.at(-1)![0].args[0];
+    return functionName === "numEntries" ? env.receiptCount ?? BigInt(entries.length) : entries;
+  });
   env.write.mockReset().mockResolvedValue("0x" + "1".repeat(64));
   env.receipt.mockReset().mockResolvedValue({ status: "success" });
   env.toast.mockReset();
@@ -265,6 +269,18 @@ describe("durable publication checkpoints", () => {
     await act(async () => result.current.retry());
     await waitFor(() => expect(result.current.error).toMatch(/records differ/));
     expect(result.current.submitted).toBe(0);
+    await act(async () => result.current.retry());
+    await waitFor(() => expect(result.current.isCompleted).toBe(true));
+    expect(env.write).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the saved hash when the receipt block count contradicts the returned entries", async () => {
+    env.receiptCount = 1n;
+    const { result } = renderHook(() => useBatchSubmission());
+    await act(async () => receive(["first", "second"]));
+    await waitFor(() => expect(result.current.error).toMatch(/count/));
+    expect(result.current.submitted).toBe(0);
+    env.receiptCount = 2n;
     await act(async () => result.current.retry());
     await waitFor(() => expect(result.current.isCompleted).toBe(true));
     expect(env.write).toHaveBeenCalledOnce();

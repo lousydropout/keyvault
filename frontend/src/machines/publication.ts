@@ -117,6 +117,10 @@ export async function publish({ batch, contractAddress, walletClient, publicClie
       blockNumber: receipt.blockNumber });
     if (stored.length !== entries.length || entries.some((value, index) => stored[index] !== value))
       throw new Error("Chain records differ from the requested range. Refresh the extension before retrying.");
+    const count = await publicClient.readContract({ abi: keyvaultAbi, address: contractAddress,
+      functionName: "numEntries", args: [wallet], blockNumber: receipt.blockNumber });
+    if (count < BigInt(numEntries) + BigInt(entries.length))
+      throw new Error("Receipt block count does not include the published entries.");
     return { batchSize: entries.length, hash };
   });
 }

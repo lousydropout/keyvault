@@ -104,6 +104,14 @@ export async function publishFrozen(store: Store, client: PublicClient, send: Se
         args: [wallet, BigInt(job.startIndex), BigInt(entries.length)], blockNumber: receipt.blockNumber });
       if (stored.length !== entries.length || entries.some((entry, i) => entry !== stored[i]))
         throw new Error("Chain history changed. Reconcile the saved range before continuing.");
+      // Ordinary batches check this count while re-reading the prefix below.
+      // Journal intents finish at protocol.verify and need the same evidence.
+      if (job.intentId) {
+        const count = await client.readContract({ abi: keyvaultAbi, address: contract, functionName: "numEntries",
+          args: [wallet], blockNumber: receipt.blockNumber });
+        if (count < BigInt(job.startIndex + entries.length))
+          throw new Error("Receipt block count does not include the published entries.");
+      }
     } else if (receipt.status !== "reverted") throw new Error("Unknown transaction status");
     const block = await client.getBlock({ blockNumber: receipt.blockNumber });
     if (block.hash !== receipt.blockHash) throw new Error("Transaction is no longer canonical");
