@@ -36,6 +36,29 @@ it("keeps one confirmation open across updates and uses the latest download hand
   expect(await screen.findByRole("button", { name: "Download vault backup" })).toBeEnabled();
 });
 
+it.each([false, true])("returns camera focus after denial unless focus moved (%s)", async moved => {
+  const original = Object.getOwnPropertyDescriptor(navigator, "mediaDevices");
+  const foreground = vi.spyOn(document, "hasFocus").mockReturnValue(true);
+  let deny!: () => void;
+  const getUserMedia = () => new Promise((_, reject) => { deny = () => reject(new DOMException("Denied", "NotAllowedError")); });
+  Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia } });
+  const next = document.body.appendChild(document.createElement("button"));
+  try {
+    renderSolid(() => QrScanner({ onRead: vi.fn() }));
+    button("Camera").focus();
+    click("Camera");
+    if (moved) next.focus();
+    deny();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Scan stopped");
+    await waitFor(() => expect(moved ? next : button("Camera")).toHaveFocus());
+  } finally {
+    next.remove();
+    foreground.mockRestore();
+    if (original) Object.defineProperty(navigator, "mediaDevices", original);
+    else Reflect.deleteProperty(navigator, "mediaDevices");
+  }
+});
+
 it.each(["cancel", "unmount"])("stops a camera stream granted after %s", async action => {
   const stop = vi.fn(), onRead = vi.fn();
   let grant!: () => void;

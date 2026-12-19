@@ -50,7 +50,10 @@ export function AuthenticatorQr(props: Props) {
       setShown({ pixels, counter, session: sessionId(), until: Date.now() + 30000 });
     };
   };
-  return <Show when={shown()} fallback={<SensitiveExport qr prepare={prepare} />}>
+  // Leave room below the passphrase for a three-line error at 200% zoom.
+  return <Show when={shown()} fallback={
+    <div class="[&_input]:scroll-mb-20"><SensitiveExport qr prepare={prepare} /></div>
+  }>
     <div class="space-y-2">
     <canvas aria-label="Authenticator setup QR" ref={node => { canvas = node; }} class="w-full max-w-xs mx-auto" style={{ "image-rendering": "pixelated" }} />
     <p class="hint">Scan in your other app. Check a code before removing the original. Hides after 30 seconds.</p>

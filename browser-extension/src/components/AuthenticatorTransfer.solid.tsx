@@ -1,4 +1,5 @@
 /** @jsxImportSource @solidjs/web */
+import { revealError } from "./panelFocus";
 import { mountSolid } from "./mountSolid";
 import { createEffect, createMemo, createSignal, For } from "solid-js";
 import { createActor } from "xstate";
@@ -172,7 +173,7 @@ export function AuthenticatorTransfer(props: Props) {
         <p class="hint">To move one account to another app, choose <strong>Show setup QR</strong> on its login.</p>
       </section>}
     </>}
-    {error() && <p role="alert">{error()}</p>}
+    {error() && <p role="alert" ref={message => revealError(message)}>{error()}</p>}
     {(preview() || !!parts().length) && <Button variant="ghost" disabled={busy()} onClick={() => {
       transition({ type: "RESET" });
       setParts([]); setPreview(undefined); setOffset(0); setError("");

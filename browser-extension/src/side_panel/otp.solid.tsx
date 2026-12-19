@@ -1,4 +1,5 @@
 /** @jsxImportSource @solidjs/web */
+import { revealError } from "../components/panelFocus";
 import { createSignal, createMemo, createEffect, createUniqueId, onCleanup, onSettled, Show } from "solid-js";
 import { createOperation } from "@/components/solidActor";
 import { SecretInput, Icon, inputClass } from "@/components/controls.solid";
@@ -55,7 +56,7 @@ export function createOtpEditor(original?: Otp) {
           setScanError("");
         } catch { setScanError("Scan a website setup QR. For Google transfers, use Settings → Import and export → Transfer authenticators."); }
       }} />}
-      {scan() && scanError() && <p role="alert">{scanError()}</p>}
+      {scan() && scanError() && <p role="alert" ref={message => revealError(message)}>{scanError()}</p>}
       {!parsed().link && input() && <div class="flex flex-wrap items-end gap-3">
         <select aria-label="Code type" class="shrink-0 bg-card border border-input h-10 px-2 rounded-lg" value={type()}
           onChange={event => setType(event.currentTarget.value as Otp["type"])}>
@@ -66,7 +67,7 @@ export function createOtpEditor(original?: Otp) {
           <input class={inputClass} inputmode="numeric" value={counter()} aria-describedby={parsed().error ? "otp-error" : undefined}
             onInput={event => setCounter(event.currentTarget.value)} /></label>}
       </div>}
-      {parsed().error ? <p id="otp-error" class="text-red-300 text-sm" role="alert">{parsed().error}</p> :
+      {parsed().error ? <p id="otp-error" ref={message => revealError(message)} class="text-red-300 text-sm" role="alert">{parsed().error}</p> :
         <Show keyed when={parsed().value}>{value => <>
           <p class="hint">{value.type.toUpperCase()} · {value.algorithm} · {value.digits} digits · {value.type === "hotp"
             ? "Next counter " + value.counter : value.period + " seconds"}</p>

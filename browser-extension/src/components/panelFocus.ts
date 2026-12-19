@@ -13,3 +13,17 @@ export function focusCancel(cancel: HTMLButtonElement, review: HTMLElement) {
   cancel.focus({ preventScroll: true });
   review.scrollIntoView?.({ block: "nearest" });
 }
+
+// Disabled or replaced controls can leave focus on the document. Wait for the
+// retry control to mount, and respect focus moved elsewhere during the request.
+export function revealError(message: HTMLElement, retry?: () => HTMLElement | null | undefined) {
+  queueMicrotask(() => {
+    if (!message.isConnected || !document.hasFocus()) return;
+    const active = document.activeElement;
+    if (active === document.body) {
+      const control = retry?.();
+      if (control?.isConnected) control.focus();
+    } else if (!message.id || !active?.getAttribute("aria-describedby")?.split(/\s+/).includes(message.id)) return;
+    message.scrollIntoView?.({ block: "nearest" });
+  });
+}
