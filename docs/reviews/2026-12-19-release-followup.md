@@ -508,3 +508,41 @@ The [unpacked upgrade](#integrated-unpacked-upgrade-on-f9aafa5) ran in Chromium 
 | github-vault.mjs --hotp-race --keep-remote | Pass | Pass | Pass |
 
 The two disconnected profiles reproduced duplicate HOTP issuance while offline. After reconciliation both choices preserved the highest counter through restore. This does not prevent reuse while disconnected. The 0.5.0 upgrade advanced from counter zero to one and verified a fresh assertion using the original public key. Correcting the TOTP clock within the unlocked session changed the displayed code as expected. Revoking access during approval stopped delivery.
+
+## Integrated failure and retry matrix on f9aafa5
+
+**58 of 58 passed.** Linux with [the verified ZIP](2026-12-19-candidate.md#integrated-build-f9aafa5), isolated profiles, synthetic records and simulated GitHub and S3. Set KEYVAULT_DIST to the extracted ZIP, use the [Chrome and Brave environment settings](0.7.0-authentication.md), then run each row with `node frontend/test/e2e/` prefixed to the script name. Each row is a separate invocation. [Storage scenarios](0.7.0-storage-recovery.md) describe the expected behavior and remaining live checks.
+
+The failure checks verified that a rejected token left pending changes intact, replacing the token synced once, and a lost backup reply caused no duplicate write. When the first backup was unavailable, the second advanced and retry repaired only the failed destination. Missing or corrupt objects stopped restore. A quick check retained a missing-object warning until deep verification succeeded. The wrong vault key or altered connections file stopped restore before contacting the provider. An older history failed against a newer checkpoint. Both providers preserved unrelated edits across restart and conflict resolution.
+
+| Script and flags | Chrome | Brave | Observed result |
+| --- | --- | --- | --- |
+| `cloud-storage.mjs --interrupt-export` | Pass | Pass | F04 delayed JSON import discarded across lock and unlock, fresh import succeeded |
+| `local-setup.mjs` | Pass | Pass | no observed HTTP requests during local setup without passphrase |
+| `github-vault.mjs --import-during-sync` | Pass | Pass | F02 CSV update and addition during delayed sync restored with the original note and authenticator |
+| `github-vault.mjs --expired-token` | Pass | Pass | B11 GitHub 401 retained the edit, replacement token synced once and survived lock |
+| `github-vault.mjs --first-backup-offline` | Pass | Pass | C03 first backup denied, second advanced and retry repaired only the failed copy |
+| `cloud-storage.mjs --s3-backup --lost-reply` | Pass | Pass | C03 lost backup reply recovered without a duplicate write |
+| `cloud-storage.mjs --s3-backup --grouped` | Pass | Pass | C03 manual backup detected missing original behind a good group and retried without a write |
+| `github-vault.mjs --connections` | Pass | Pass | encrypted connections export, clean profile restore, existing profile import, no remote writes |
+| `github-vault.mjs --backups` | Pass | Pass | GitHub primary with two S3 backups, isolated failure, retry, removal and independent restore |
+| `github-vault.mjs --interrupt-migration` | Pass | Pass | B12 0.5.0 migration survived interrupted branch update and lost reply with one published commit |
+| `cloud-storage.mjs` | Pass | Pass | S3 create, automatic sync, checkpoint, disconnect, reconnect, logout and verified restore |
+| `cloud-storage.mjs --s3-backup` | Pass | Pass | C02 C14 S3 backup restored after logout with S3 primary unavailable and no remote writes |
+| `cloud-storage.mjs --s3-backup --same-host` | Pass | Pass | C02 C14 S3 backup restored after logout with S3 primary unavailable and no remote writes |
+| `github-vault.mjs --wallet-to-s3` | Pass | Pass | G11 wallet to S3 recovered saved and pending records in a fresh profile |
+| `github-vault.mjs --cloud-items` | Pass | Pass | favicon consent, creation only, explicit edits, cancellation and local display settings |
+| `github-vault.mjs --scheduled` | Pass | Pass | C06 weekly schedule survives restart, runs one due deep check then a quick check without writes |
+| `github-vault.mjs --scheduled --disable-during-check` | Pass | Pass | C07 disabling scheduled deep checks mid-run persisted after the report updated |
+| `github-vault.mjs` | Pass | Pass | preview and cancel did not write, confirmed CSV synced encrypted and restored on another profile |
+| `github-vault.mjs --independent` | Pass | Pass | A11 late GitHub acknowledgement left both stores empty and the committed edit recoverable |
+| `github-vault.mjs --s3-primary` | Pass | Pass | B08 B09 S3 stale write, lost retry reply and convergence on three profiles |
+| `github-vault.mjs --note-edit` | Pass | Pass | D04 note-only update during delayed acknowledgement survived clean restore |
+| `github-vault.mjs --edit-delete --delete-first --keep-local` | Pass | Pass | B07 B10 D05 GitHub delete first keep local offline restart and unrelated login survived |
+| `github-vault.mjs --s3-primary --edit-delete --delete-first --keep-local` | Pass | Pass | B07 B10 D05 S3 delete first keep local offline restart and unrelated login survived |
+| `github-vault.mjs --edit-delete --delete-first --keep-remote` | Pass | Pass | B07 B10 D05 GitHub delete first keep remote offline restart and unrelated login survived |
+| `github-vault.mjs --s3-primary --edit-delete --delete-first --keep-remote` | Pass | Pass | B07 B10 D05 S3 delete first keep remote offline restart and unrelated login survived |
+| `github-vault.mjs --edit-delete --edit-first --keep-local` | Pass | Pass | B07 B10 D05 GitHub edit first keep local offline restart and unrelated login survived |
+| `github-vault.mjs --s3-primary --edit-delete --edit-first --keep-local` | Pass | Pass | B07 B10 D05 S3 edit first keep local offline restart and unrelated login survived |
+| `github-vault.mjs --edit-delete --edit-first --keep-remote` | Pass | Pass | B07 B10 D05 GitHub edit first keep remote offline restart and unrelated login survived |
+| `github-vault.mjs --s3-primary --edit-delete --edit-first --keep-remote` | Pass | Pass | B07 B10 D05 S3 edit first keep remote offline restart and unrelated login survived |
