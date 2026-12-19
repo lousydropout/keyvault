@@ -1,6 +1,6 @@
 # Chrome Web Store materials for Keyvault 0.7.0
 
-Draft fields for existing item `mgdcnfdccekpbegddnhalbibogjohfoo` and the [Chrome manifest](../../browser-extension/manifests/manifest.chrome.json). Copy and captures reflect the integrated source at `a7f7194`. This unsigned test build supersedes the original imagery from `f94237b`. [Recheck the integrated build and images](../reviews/0.7.0-documentation.md#before-submission) before use. No dashboard changes or certifications have been made.
+Draft fields for existing item `mgdcnfdccekpbegddnhalbibogjohfoo` and the [Chrome manifest](../../browser-extension/manifests/manifest.chrome.json). The synthetic captures from `a7f7194` still represent these screens after the `f9aafa5` interface changes. The manifest permissions and data disclosures are unchanged. [Recheck the integrated build and images](../reviews/0.7.0-documentation.md#before-submission) before use. No dashboard changes or certifications have been made.
 
 ## Listing
 

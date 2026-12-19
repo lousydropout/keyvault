@@ -196,6 +196,8 @@ Keyvault skips ambiguous password fields, plain-text password inputs and passwor
 
 Keyvault opens **Vault** on **This site**. When you switch tabs or reload the page, Keyvault clears the search and returns to **This site**. If Keyvault cannot identify the page, your list stays hidden. Choose **All sites** to browse the full vault, with matches first. Choose **Search all sites** when offered to broaden the search or **Clear search** to reset it. Both return focus to the search field.
 
+Wait for **Searching login notes…** to finish. If you see **Could not search login notes. Results may be incomplete.**, try the site or username. **No matches outside notes** means a login could still match the text in a note. Check the login before adding a duplicate.
+
 **Vault** groups accounts saved for the same site. A badge such as **3 logins** counts the accounts in the current results. Select the site to see the accounts. Groups with a match for the current tab open automatically. Only matching accounts show their usernames and **Fill** buttons by default.
 
 Select an account, or the site for a single login, to see copy buttons, authenticator codes, passkey details, **Edit** and **Delete**. Select it again to hide the details.
@@ -240,7 +242,7 @@ If the browser denies capture, choose **QR image** or enter the setup key manual
 
 ### Replace or remove an authenticator
 
-Open **Edit login** and find **Setup key saved** under **Authenticator**. Enter the replacement key or link, or scan the new setup QR. For a manual key, select **Time (TOTP)** or **Counter (HOTP)** and check the next counter for HOTP. Clear the replacement input to keep the saved key. If Keyvault warns that the counter is older, check the most recent device before proceeding.
+Open **Edit login** and find **Setup key saved** under **Authenticator**. Enter the replacement key or link, or scan the new setup QR. For a manual key, select **Time (TOTP)** or **Counter (HOTP)**. For HOTP, enter the site’s **Next counter**. On narrow panels the field moves to a separate row. Check all digits before saving. Clear the replacement input to keep the saved key. If Keyvault warns that the counter is older, check the most recent device before proceeding.
 
 To remove the saved authenticator, choose **Remove** beside **Setup key saved**. Choose **Undo** to keep it. Select **Update credential** to save or **Cancel** to discard the draft. Changing the vault entry leaves enrollment on the website unchanged. Keep another sign-in method until the website accepts a code from the replacement.
 
@@ -293,6 +295,8 @@ Keyvault can create and use software passkeys on compatible HTTPS pages. You can
 2. On the website, choose the option to add a passkey or sign in with one. Verify the site, passkey domain and account shown by Keyvault.
 3. To register, select a matching login or **New login**. To sign in, select the saved account.
 4. Enter your local passphrase only in the Keyvault panel or its approval window if asked. Choose **Save passkey** or **Sign in**. Wait for site confirmation. If verification is required and you have no passphrase, add one in Settings or choose **Use browser instead**.
+
+If a request fails, check the site and account again. For a passphrase error, re-enter it in the cleared field. If no passphrase is requested, check the selected account before retrying.
 
 ### If the site asks for your username first
 
