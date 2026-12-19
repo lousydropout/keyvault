@@ -546,3 +546,9 @@ The failure checks verified that a rejected token left pending changes intact, r
 | `github-vault.mjs --s3-primary --edit-delete --edit-first --keep-local` | Pass | Pass | B07 B10 D05 S3 edit first keep local offline restart and unrelated login survived |
 | `github-vault.mjs --edit-delete --edit-first --keep-remote` | Pass | Pass | B07 B10 D05 GitHub edit first keep remote offline restart and unrelated login survived |
 | `github-vault.mjs --s3-primary --edit-delete --edit-first --keep-remote` | Pass | Pass | B07 B10 D05 S3 edit first keep remote offline restart and unrelated login survived |
+
+### Cross-session compatibility checks
+
+[Authentication continuity](0.7.0-authentication-final.md) and [wallet recovery](0.7.0-wallet-final.md) cover synthetic data and file interoperability. Older file coverage does not establish compatibility with running older clients. Direct live storage and replacement-package checks remain open.
+
+In an isolated archive combining main at `8ea4163` with the test changes from `1691c63` and `d0dd8b8`, the GitHub history suite passed 31 tests with 228 assertions. With `KEYVAULT_DIST` set to the extracted f9aafa5 ZIP, `node frontend/test/e2e/installation.mjs` passed A01 in Chrome, Brave and Chromium. Each browser opened two clean profiles with independent local storage, the expected version and side panel, and no initial optional provider grants.
