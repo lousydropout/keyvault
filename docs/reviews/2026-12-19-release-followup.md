@@ -434,3 +434,14 @@ The [Chrome and Brave walkthrough](0.7.0-ux.md) records the separate UX build an
 The Linux build from `a7f7194` produced ZIP SHA-256 `57bd00f8172aee317d51251a8498195e6c94e51e307a6a54993ec1bdeff6676e` using the clean archive procedure above. In Chrome, the original otp-transfer.mjs timed out waiting for the first TOTP after moving the clock back to January 1970. That timestamp predates the unlock and invalidates a timed session. The test now moves to the next full 30-second window, checks the code immediately before and at its end, then crosses the boundary backward and forward before checking the copied code. No extension code changed.
 
 Using KEYVAULT_DIST set to the extracted ZIP and the [browser settings](0.7.0-authentication.md), rerun `node frontend/test/e2e/otp-transfer.mjs`. Chrome, Brave and Chromium passed the revised rollover, simulated copy, QR transfer and lock cleanup checks on isolated profiles.
+
+## Integrated simulated recovery on Chrome and Brave
+
+On Linux, the clean rebuild at `30d1257` matched the extracted package source `a7f7194` byte for byte (ZIP SHA-256 `57bd00f8172aee317d51251a8498195e6c94e51e307a6a54993ec1bdeff6676e`). Set KEYVAULT_DIST to the extracted ZIP and use the [Chrome and Brave settings](0.7.0-authentication.md). Run each command once per browser with disposable profiles.
+
+- `node frontend/test/e2e/github-vault.mjs --storage-matrix`
+- `node frontend/test/e2e/github-vault.mjs --storage-matrix --s3-primary`
+
+All 12 combinations passed. Each browser tested each simulated primary with zero, one and two backups across 12 revisions. The checks included independent checkpoint restores, encrypted connections, deep verification, edited notes and normalized icons. The browser tests rejected an unknown structured transfer without silently importing its compatibility CSV. These results do not establish live service authorization or availability.
+
+The protection script from `cfa0748` passed against this same ZIP in Chrome and Brave. Interrupted processes were rerun before counting results. Repeat affected scenarios after the next UX integration.

@@ -2,6 +2,17 @@
 
 **Superseded candidate f94237b · Do not upload.** [Package identity and verification](../reviews/2026-12-19-candidate.md). This excludes messaging. Its reused dependency tree produced different runtime chunks from the fresh CI install. Rebuild after branch integration.
 
+## Remaining priorities in release order
+
+This order groups the open checks below. Run independent work in parallel and keep the results tied to the exact package tested.
+
+1. **Prove recovery on the integrated build.** Run GitHub and S3 as primary with zero, one and two backups. Verify recovery with the primary unavailable, record contents and read-only behavior. Track [live provider gaps](../reviews/0.7.0-storage-recovery.md#live-checks-remaining) separately. Direct GitHub authorization needs a dedicated grant. Live writes and billable resources require authorization.
+2. **Finish browser and CI checks.** Complete protection, fill, import, authentication and upgrade runs in Chrome, Brave and Chromium. Resolve failing or interrupted checks and preserve regression evidence. Check public CI on the selected commit.
+3. **Review the integrated extension.** Repeat the internal review, reconcile open journey variants and verify that each confirmed fix has passing evidence. Record blockers explicitly.
+4. **Finish UX and Store review.** Repeat affected Chrome and Brave walkthroughs. Compare the guide, screenshots, permissions and disclosures with the final build and check public URLs.
+5. **Verify and sign one package.** Match a clean ZIP to CI for the same commit. Verify the CRX signature, extension identity and extracted contents. Repeat affected checks if the build changes.
+6. **Obtain approval and publish.** Only after approval, tag, attach verified artifacts and provenance, submit the CRX and verify the published install and upgrade.
+
 ## Physical checks and deferrals
 
 - Vincent deferred the [physical checks](chrome-0.7.0-hands-on.md), including second computer, screen lock, phones, camera and hardware wallet. Use isolated profiles, browser fixtures and emulators for this release.
