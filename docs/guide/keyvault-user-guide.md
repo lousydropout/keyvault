@@ -324,12 +324,12 @@ Both features use encrypted cloud history, including configured backup copies. L
 
 ## Use encrypted contacts
 
-**Development build only.** Use **Tools → Message keys** to choose a public alias and generate an OpenPGP keypair. Send your public key to your contact and ask for theirs. Anyone with a public certificate can read the alias.
+**Development build only.** Open **Tools → Message keys**, enter a **Public alias** and select **Generate keypair**. Wait for **OpenPGP keypair saved**. Choose **View public key** to inspect it or **Copy public key** to share it with your contact. Ask for theirs. After restoring, compare **Your fingerprint** with your original browser before resuming conversations. Anyone with a public certificate can read the alias.
 
-1. Open **Tools → Contacts → Add contact**. Enter a private label. Paste one armored public key or select its text file. Choose **Review key** and **Save contact**.
+1. Open **Tools → Contacts → Add contact**. Enter a private label. Paste one armored public key or select its text file. Use one valid, unexpired public key with encryption support. Files must be at most 128 KiB. Choose **Review key**, then **Edit details** to correct the draft or **Save contact** to store it as unverified. Never import a private key as a contact.
 2. Compare every group of the fingerprint with your contact in person or on a call you trust. If they match, choose **Verify fingerprint**, check the confirmation and select **Trust this key**. A name alone cannot confirm identity.
-3. Enter a message and select **Sign and encrypt**. Copy the encrypted block into your mail or chat app. Only the recipient can open this copy. To read a reply, open the sender’s entry, choose **Decrypt**, paste the signed encrypted block and select **Decrypt and check signature**.
-4. If you stop trusting the key, select **Remove trust**. This keeps the contact and blocks sending. A signature can still match a usable key without proving the sender’s identity. Verify again before resuming. Removing trust cannot recall earlier messages or revoke someone else’s key.
+3. Enter a message and select **Sign and encrypt**. Copy the encrypted block into your mail or chat app. Only the recipient can open this copy. To read a reply, open the sender’s entry, choose **Decrypt**, paste the signed encrypted block and select **Decrypt and check signature**. Look for **Verified message**. If you see **Signature matches this key**, the sender’s identity is still untrusted. Check the fingerprint independently. Select **Clear message** to hide the result.
+4. If you stop trusting the key, select **Remove trust** and **Confirm removal of trust**. Choose **Cancel** to leave trust unchanged. This keeps the contact and blocks sending. A signature can still match a usable key without proving the sender’s identity. Verify again before resuming. Removing trust cannot recall earlier messages or revoke someone else’s key.
 
 **What survives logout?** GitHub and S3 sync include the encrypted address book and message keys. Wait for verified sync on each browser after changing trust. Offline devices still have the old decision. With wallet storage, contacts exist only in that browser and disappear on logout. They do not transfer when you switch to GitHub. Save public certificates separately and verify them again. The login export omits contacts and message keys.
 
@@ -337,14 +337,14 @@ Both features use encrypted cloud history, including configured backup copies. L
 
 In a wallet vault, open **Tools → Message keys**. Publishing exposes the public key and alias on the selected network. To proceed, choose **Open wallet page**, then **Send public key** and review the transaction. Wait for **Published and verified**. Check the network and transaction before retrying a delayed confirmation.
 
-In **Tools → Encrypt / decrypt**, choose **Encrypt** and enter the recipient’s wallet address and message. To read a reply, choose **Decrypt**, enter the sender’s address and paste the encrypted reply. Check the address independently. If the key has changed or verification fails, stop and check the fingerprint with the sender.
+In **Tools → Encrypt / decrypt**, choose **Encrypt** and enter the recipient’s wallet address and message. To read a reply, choose **Decrypt**, enter the sender’s address and paste the encrypted reply. Check the address and network independently. If no key is found, confirm the network and ask whether the sender has published there. **Signature matches wallet key** refers to the key found for that address. If the key has changed or verification fails, stop and check the fingerprint with the sender.
 
 ### Read an encrypted message on a website
 
 1. Open the HTTPS page containing a signed OpenPGP message. In the unlocked Chrome extension, open **Tools → Page messages**, check the address and select **Detect messages on this site**. Each subdomain and port needs its own opt-in.
 2. Leave **Vault** or **Page messages** open. Select **Review** from Vault when the message count appears. If several blocks are visible, select one by page order.
 3. Choose the expected verified sender, check the two fingerprints and select **Decrypt and verify**. The text appears only inside Keyvault. Select **Clear message** when finished. Unsigned messages and invalid signatures stay closed.
-4. Use **Stop detecting on this site** or remove an entry under **Enabled sites**. The encrypted list stays in this browser. Detection skips editors, quoted sections it recognizes, hidden content and frames. If the scan misses a message, use the manual Contacts workflow.
+4. Use **Stop detecting on this site** or remove an entry under **Enabled sites**. The encrypted list stays in this browser. Detection skips editors, quoted sections it recognizes, hidden content and frames. Keyvault lists up to five blocks and skips blocks with more than 262,144 characters between the armor markers. If the page changes, review the current block again. If the scan misses a message, paste the complete encrypted block into **Contacts** for manual verification.
 
 ## Back up your passwords
 
@@ -542,12 +542,20 @@ Choose this route for wallet-approved publication of encrypted records. You can 
 ### Set up or recover
 
 1. Under **Blockchain**, enter your public wallet address. Choose **Confirm**, verify it and select **Continue**. Never enter a seed phrase or private wallet key.
-2. For a new vault choose **Generate new vault key**, **Download vault backup** and **Done with setup**. For an existing vault choose **Import vault backup** or **Import existing backup**, even if network discovery fails. Select the original key file.
-3. Check **Settings → Enabled chains**. Select **Vault → All sites** and verify recent entries.
+2. For a new vault choose **Generate new vault key**, **Download vault backup** and **Done with setup**. For an existing vault choose **Import vault backup** or **Import existing backup**, when offered. Select the original key file. If discovery fails, choose **Retry**. An unavailable network does not mean the wallet is empty. Avoid resetting the account or generating a replacement key while investigating.
+3. Check **Settings → Wallet and storage → Enabled chains**. When several networks are enabled, Keyvault reads from the selected network with the most entries. Select **Vault → All sites** and verify recent entries.
+
+### Configure a manual GitHub backup
+
+In **Settings → Wallet and storage → GitHub repositories**, choose **Add repository**. Enter the full **Repository URL** and a **Personal access token** limited to that private repository. Follow the [permission steps](#give-access-to-one-repository). Choose **Save repository** or **Cancel**. Under **Sync → Manual uploads**, use **Push** for the GitHub destination. Check the uploaded files before relying on the copy. If the backup would exceed the 999-file restore limit, use a fresh private repository and retain the old copy.
+
+To disconnect, choose **Remove** next to the repository and confirm. Existing files stay on GitHub. To change your primary storage instead, sync first, turn off automatic server sync and use **Settings → Wallet and storage → Move vault to GitHub** or **Move to S3**. Verify the new destination before switching other devices.
 
 ### Publish pending edits
 
-In **Sync → Manual uploads**, choose **Open** for the target network. Connect the same account on the [wallet site](https://dapp.blockchainkeyvault.com). When you see **Ready for updates**, keep that tab active and choose **Push** in the panel. Review the account, network and fees before approving. Base uses ETH and Astar uses ASTR. Check confirmation before retrying an interrupted transaction.
+In **Sync → Manual uploads**, choose **Open** for the target network. Connect the same account on the [wallet site](https://dapp.blockchainkeyvault.com). When you see **Ready for updates**, keep that tab active and choose **Push** in the panel. Review the account, network and fees before approving. Base uses ETH and Astar uses ASTR. Reject the wallet prompt if the account, network or fee is unexpected. Check the pending edits before trying again.
+
+If the response is lost, look for **Saved publication** in Sync. Return to the original wallet and network. Choose **Check confirmation** when a transaction hash is saved. Otherwise choose **Open website** and **Resume**. Check the wallet’s transaction history before approving anything again. If the original transaction is still pending or its outcome is unclear, stop and wait for confirmation.
 
 **Updated 0.7.0 source build.** Chain counts are estimates of what remains to upload. Before requesting approval, Keyvault compares the ordered encrypted entries at the finalized block and the current head. If the network has not finalized recent changes, wait and refresh. If histories disagree or a reset is detected, keep your backup and compare the original wallet and network before continuing. Matching passwords alone cannot establish identical encrypted histories.
 
@@ -566,5 +574,7 @@ You can use **Sync → Manual uploads** to back up to GitHub often and publish t
 ### Share pending edits
 
 Optional **Sync → Automatic sync → Set up automatic sync** needs a trusted HTTPS server ending in **/sync**. Use the same vault and server on both browsers and choose **Enable sync**. Leave it off to avoid sending edits to a sync server or Turso. Never paste a database token.
+
+On each browser choose **Sync now** and check the latest edits. If the service is offline, keep both profiles intact and retry when it returns. If the service identity or history changes unexpectedly, verify the server with its operator before proceeding. For conflicts, use **Reveal details** in private and **Keep this version** for the intended record. Choose **Turn off** on each browser to stop future checks. Previously sent copies stay on the server.
 
 > **Public records can be permanent.** Others can see encrypted records, wallet addresses and transaction timing. Server sync does not publish to a blockchain. See the [privacy policy](https://github.com/lousydropout/keyvault/blob/main/PRIVACY.md).
