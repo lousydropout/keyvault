@@ -30,10 +30,16 @@ assert(manifest.icons["128"]);
 
 // Build a new archive from runtime files only. Never update an existing ZIP
 // in place, which could retain deleted assets, local keys or test files.
+// Vite keeps dots in lazy entry names such as ContactBook.solid-<hash>.js.
+// Reject unexpected runtime names instead of silently omitting a feature.
+const assets = readdirSync("dist/assets").filter(name => /\.(js|css)$/.test(name));
+for (const name of assets) {
+  assert(/^[\w-]+(?:\.[\w-]+)*\.(js|css)$/.test(name), "Unexpected runtime asset: " + name);
+}
 const files = [
   "manifest.json", manifest.background.service_worker, manifest.side_panel.default_path,
   ...manifest.content_scripts.flatMap(script => script.js), ...Object.values(manifest.icons),
-  ...readdirSync("dist/assets").filter(name => /^[\w-]+\.(js|css)$/.test(name)).map(name => "assets/" + name),
+  ...assets.map(name => "assets/" + name),
 ];
 const worker = files.find(file => /^assets\/pageDecrypt-[\w-]+\.js$/.test(file));
 assert(worker && panel.includes(worker.split("/")[1]), "Missing OpenPGP decryption worker");

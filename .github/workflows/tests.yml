@@ -77,6 +77,7 @@ jobs:
           package="packages/keyvault-chrome-$(node -p 'require("./package.json").version').zip"
           sha256sum "$package"
           unzip -q "$package" -d "$RUNNER_TEMP/keyvault-extension"
+          diff -qr dist/assets "$RUNNER_TEMP/keyvault-extension/assets"
           echo "KEYVAULT_DIST=$RUNNER_TEMP/keyvault-extension" >> "$GITHUB_ENV"
       - name: Check isolation, lock and fill in disposable profiles
         if: matrix.suite == 'chromium'
