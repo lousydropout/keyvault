@@ -1,31 +1,25 @@
-Keep passwords, one-time codes and passkeys in Chrome’s side panel. Keyvault opens on logins for the current site. Choose an account to fill, or search all sites when you need another login.
+Keyvault keeps passwords, one-time codes and software passkeys in Chrome’s side panel. Open Vault for the current HTTPS site, choose an account and fill the sign-in form. Switch to All sites to search your saved logins.
 
-Privacy
-
-Keyvault encrypts your vault on your device. We don’t receive your plaintext passwords, vault key or browsing history. There’s no Keyvault account and no advertising or analytics in the extension.
-
-You choose where encrypted records go. Your storage provider can see metadata such as file sizes and update times. Blockchain transactions are public and may be permanent. When you fill a form, the page can read the values you enter.
+Upgrading a GitHub vault from 0.5.0?
+Sync each browser first. Save your original vault key and a fresh encrypted login export separately. Update all browsers sharing the repository before unlocking. The first connected sync can upgrade the repository automatically, even without edits. Version 0.5.0 cannot read the upgraded history.
 
 Sign in
+• Generate passwords. Save extra fields such as a company or account ID and test the mapping before filling.
+• Preview a password CSV from Chrome or Brave and resolve conflicts before saving. Delete the plaintext file after checking the import.
+• Scan a setup QR or transfer accounts from Google Authenticator. For time-based codes, check your device clock. For counter-based codes, use one generator and sync before switching devices. Offline copies can issue the same code.
+• On compatible sites, check the site and account before approving a passkey request in the panel or a Keyvault window. The popup rechecks site access before returning a response. You can use the browser’s provider instead.
 
-• Generate passwords and save extra fields such as an account ID or organization.
-• Review duplicates and conflicts before importing a password CSV from Chrome or Brave. Delete the unencrypted CSV when you’re done.
-• Generate time-based and counter-based codes. Keeping codes and passwords together means anyone who unlocks the vault may have both.
-• On compatible sites, review passkey requests in the panel or an approval window. Check the site and account before approving.
+Choose where to keep encrypted records
+• Sync with your private GitHub repository or an S3-compatible bucket while the panel is open and unlocked. Both support secure notes and site icons.
+• Add separate S3 backups. Choosing “Back up now” checks individual files even when grouped copies are readable. Compare histories, run a full read or rehearse recovery with your key and encrypted connections file. Storage and requests may cost money.
+• Wallet users can publish encrypted records on Astar or Base with approval. Transactions can cost money and leave public, potentially permanent records. An optional server can exchange encrypted pending edits.
 
-Choose your storage
+What Keyvault can access
+Keyvault uses the active site locally to find matching logins. On permitted HTTPS pages, its scripts inspect sign-in fields, fill values you choose and handle supported passkey requests. The website can read filled values immediately. Locking cannot clear filled fields, clipboard history or a Save dialog already open in Chrome. Keyvault does not build a browsing log or include advertising or analytics. Providers can see metadata such as addresses, request times and sizes.
 
-• Sync with a private GitHub repository or an S3-compatible bucket.
-• Add separate S3 backups and check them against your primary vault. Storage and verification requests may incur charges.
-• Save secure notes in GitHub or S3 vaults. Keep an independent backup because the login export leaves out secure notes.
-• Use a wallet on supported networks if you prefer blockchain storage. Publishing can incur network fees.
+Plan for recovery
+Choose a passphrase. By default, Keyvault locks when you close the panel or after five minutes of inactivity, including time asleep. With no passphrase, anyone using your browser profile can open the vault. Keeping a password and its code together gives anyone who unlocks the vault access to both.
 
-Protect your vault
+The downloaded vault backup is an unencrypted key file. Store it separately from your encrypted records. Keep independent access to your provider and save a checkpoint for each destination. Test a restore before clearing any device. Login exports omit standalone notes, site icons and connection settings.
 
-Use a passphrase and choose when to unlock again. With no passphrase, anyone who can use your browser profile can open the vault. Save your vault key file and an encrypted export separately. A local recovery code alone cannot restore a lost device.
-
-Upgrading from 0.5.0
-
-Sync every device and save your vault key and a fresh encrypted export before upgrading. The first GitHub sync upgrades the repository automatically, even without new edits. Update every browser that shares it. Version 0.5.0 cannot read the upgraded repository.
-
-Keyvault is free and open source.
+A local recovery code works only while that profile’s data exists. If you lose every usable profile and matching vault key, Keyvault cannot decrypt your records. The key alone cannot recreate missing records.
