@@ -15,6 +15,15 @@ jobs:
     name: ${{ matrix.suite }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # Unique keys let GitHub combine outputs from all matrix jobs.
+    outputs:
+      cache: ${{ steps.report.outputs.cache }}
+      browser-extension: ${{ steps.report.outputs.browser-extension }}
+      extension-hooks: ${{ steps.report.outputs.extension-hooks }}
+      frontend: ${{ steps.report.outputs.frontend }}
+      contract: ${{ steps.report.outputs.contract }}
+      mobile: ${{ steps.report.outputs.mobile }}
+      chromium: ${{ steps.report.outputs.chromium }}
     strategy:
       fail-fast: false
       matrix:
@@ -39,37 +48,34 @@ jobs:
         run: bun run typecheck:extension
       - name: Run workspace suite
         if: contains(fromJSON('["cache","frontend","contract"]'), matrix.suite)
-        run: bun run test:${{ matrix.suite }}
+        shell: bash
+        run: |
+          GITHUB_STEP_SUMMARY="$RUNNER_TEMP/vitest.md" bun run test:${{ matrix.suite }} 2>&1 | tee "$RUNNER_TEMP/suite.log"
       - name: Test mobile and check types
         if: matrix.suite == 'mobile'
+        shell: bash
         working-directory: mobile
         run: |
           npm ci
-          npm test
+          npm test 2>&1 | tee "$RUNNER_TEMP/suite.log"
           npm run typecheck
 
       - name: Extension units with line coverage
         if: matrix.suite == 'browser-extension'
-        run: bun run test:browser-extension --coverage
+        shell: bash
+        run: bun run test:browser-extension --coverage 2>&1 | tee "$RUNNER_TEMP/suite.log"
       - name: Mounted UI with line and branch coverage
         if: matrix.suite == 'extension-hooks'
+        shell: bash
         run: |
-          bun run test:extension-hooks --coverage
-          node --input-type=module <<'JS' >> "$GITHUB_STEP_SUMMARY"
-          import { readFileSync } from 'node:fs';
-          const { total } = JSON.parse(readFileSync('browser-extension/coverage/hooks/coverage-summary.json'));
-          console.log('### Mounted UI tests across extension source');
-          for (const key of ['lines', 'branches']) {
-            const { covered, total: count, pct } = total[key];
-            console.log(`- ${key} — ${covered}/${count} (${pct}%)`);
-          }
-          JS
+          GITHUB_STEP_SUMMARY="$RUNNER_TEMP/vitest.md" bun run test:extension-hooks --coverage 2>&1 | tee "$RUNNER_TEMP/suite.log"
       - name: Build extension and install pinned Playwright Chromium
         if: matrix.suite == 'chromium'
         run: |
           bun run --cwd browser-extension build
           node node_modules/playwright-core/cli.js install --with-deps chromium
       - name: Test the extracted extension package
+        id: package
         if: matrix.suite == 'chromium'
         working-directory: browser-extension
         run: |
@@ -80,6 +86,7 @@ jobs:
           diff -qr dist/assets "$RUNNER_TEMP/keyvault-extension/assets"
           echo "KEYVAULT_DIST=$RUNNER_TEMP/keyvault-extension" >> "$GITHUB_ENV"
       - name: Check isolation, lock and fill in disposable profiles
+        id: isolation
         if: matrix.suite == 'chromium'
         run: |
           node frontend/test/e2e/installation.mjs
@@ -87,14 +94,43 @@ jobs:
           node frontend/test/e2e/credential-memory.mjs
           node frontend/test/e2e/login-fill.mjs
       - name: Restore from synthetic providers in clean profiles
+        id: restore
         if: matrix.suite == 'chromium'
         run: |
           node frontend/test/e2e/github-vault.mjs
           node frontend/test/e2e/github-vault.mjs --connections
           node frontend/test/e2e/github-vault.mjs --backups
       - name: Check independent edits, device authorization and replacement authenticator enrollment
+        id: independent
         if: matrix.suite == 'chromium'
         run: |
           node frontend/test/e2e/github-vault.mjs --independent
           bun run test:github-device
           node frontend/test/e2e/otp-transfer.mjs
+
+      - name: Collect suite results
+        id: report
+        if: always()
+        env:
+          SUITE: ${{ matrix.suite }}
+          STATUS: ${{ job.status }}
+          BROWSER_STEPS: ${{ steps.package.outcome }} ${{ steps.isolation.outcome }} ${{ steps.restore.outcome }} ${{ steps.independent.outcome }}
+        run: node scripts/ci-summary.mjs
+
+  results:
+    name: Results · all seven suites
+    needs: test
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Publish run summary
+        env:
+          REPORTS: ${{ toJSON(needs.test.outputs) }}
+        run: |
+          node scripts/ci-summary.mjs > "$RUNNER_TEMP/results.md"
+          tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/results.md"
+          node --test scripts/ci-summary.test.mjs
+          test "${{ needs.test.result }}" = success
