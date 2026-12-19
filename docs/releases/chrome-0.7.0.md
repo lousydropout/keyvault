@@ -63,7 +63,11 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 - [ ] Check collapsed Settings and Sync sections, active storage labels, backup status and logout safeguards. Verify that warnings remain discoverable and that [backup results](../guide/keyvault-user-guide.md#verify-backups-in-the-extension) explain what to do next.
 - [ ] Fix findings and repeat the walkthrough. Capture release screenshots and short demonstrations with synthetic data. Record remaining limitations.
 
-## 5. Publish evidence and complete the guide
+## 5. Review the landing site, publish evidence and complete the guide
+
+- [ ] **Review the landing site.** Walk through discovery, installation, setup, recovery and support on desktop and mobile. Check accessibility, navigation, broken links, version labels, privacy and security claims against the tested extension. Record findings with page URLs and screenshots.
+- [ ] **Make recommendations.** Rank findings by user impact and release risk. For each recommended change, describe the problem, proposed fix and how to verify it.
+- [ ] **Implement recommendations.** Coordinate changes with the landing-site work in progress. Link each fix to its commit and verify it in the production build and deployment preview. Record before-and-after evidence and keep unresolved findings open.
 
 - [ ] Add a **Security & Reliability** page to the landing site. Link to the tested commit, public runs, coverage by feature, live and simulated recovery results, regression fixes, known limitations and dated internal reviews. Explain what each check demonstrates and what remains unverified. Identify any independent audit separately.
 - [ ] Check each in-scope journey against the illustrated guide. Include prerequisites, exact controls, success indicators, cancellation and recovery steps. Update the README, PDFs, privacy policy, store listing, release notes and upgrade instructions together.
