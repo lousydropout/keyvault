@@ -108,6 +108,7 @@ jobs:
           node frontend/test/e2e/github-vault.mjs --contacts
           node frontend/test/e2e/github-vault.mjs --cloud-items
           node frontend/test/e2e/cloud-storage.mjs
+          node frontend/test/e2e/cloud-storage.mjs --interrupt-export
           node frontend/test/e2e/cloud-storage.mjs --s3-backup
           node frontend/test/e2e/cloud-storage.mjs --s3-backup --lost-reply
           node frontend/test/e2e/browser-import.mjs

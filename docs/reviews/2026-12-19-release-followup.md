@@ -279,3 +279,7 @@ Passed with extracted 9d12419 in a temporary Brave 159.1.101.66 profile on Linux
 5. Open **Edit login** and compare the username, password and note with the original. All three matched. Both plaintext test files were removed.
 
 The [seven CI suites](https://github.com/lousydropout/keyvault/actions/runs/50531901980) and [security checks](https://github.com/lousydropout/keyvault/actions/runs/50531901974) passed at cab182c. The desktop Brave round trip and subsequent JSON checks ran separately.
+
+## A10 and F04 interrupted file operations
+
+Chromium and Brave passed `node frontend/test/e2e/cloud-storage.mjs --interrupt-export` on extracted 9d12419 on Linux with simulated S3. The fixture delayed delivery of the encrypted password-only CSV payload inside JSON. Navigating away from Settings and locking the vault each prevented the delayed download. A fresh export after unlock produced exactly one download. After deleting the synthetic login and syncing, the fixture held the JSON file read across lock and unlock. Releasing the old read left the vault empty. A fresh import added exactly one login. These checks stop before any OS save dialog.

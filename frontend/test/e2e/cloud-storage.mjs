@@ -57,6 +57,88 @@ try {
     await click("Add credential");
     await click("Sync");
     await visible(status);
+    if (process.argv.includes("--interrupt-export")) {
+      const downloads = [];
+      panel.on("download", d => downloads.push(d.suggestedFilename()));
+      await panel.evaluate(() => {
+        window.downloadClicks = 0;
+        const click = HTMLAnchorElement.prototype.click;
+        HTMLAnchorElement.prototype.click = function () {
+          if (this.download) window.downloadClicks++;
+          return click.call(this);
+        };
+      });
+      for (const action of ["Vault", "Lock vault"]) {
+        await click("Settings");
+        await click("Import and export");
+        await panel.evaluate(() => {
+          const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+          window.exportPaused = false;
+          crypto.subtle.encrypt = async (...args) => {
+            const encrypted = await encrypt(...args);
+            // Password-only JSON contains an encrypted CSV payload.
+            if (!new TextDecoder().decode(args[2]).includes("name,url,username,password,note")) return encrypted;
+            crypto.subtle.encrypt = encrypt;
+            await new Promise(resolve => { window.resumeExport = resolve; window.exportPaused = true; });
+            return encrypted;
+          };
+        });
+        await click("Export encrypted JSON");
+        await panel.waitForFunction(() => window.exportPaused);
+        await click(action);
+        if (action === "Vault") await button("New login").waitFor();
+        else await visible("Unlock Keyvault");
+        await panel.evaluate(async () => {
+          window.resumeExport();
+          await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        assert.equal(await panel.evaluate(() => window.downloadClicks), 0);
+        assert.deepEqual(downloads, []);
+      }
+      await panel.locator("[name=password]").fill(pass);
+      await click("Unlock");
+      await click("Settings");
+      if (!await button("Export encrypted JSON").isVisible()) await click("Import and export");
+      const file = join(temp, "reopened.json");
+      await download("Export encrypted JSON", file);
+      assert.equal(downloads.length, 1);
+      assert.equal(await panel.evaluate(() => window.downloadClicks), 1);
+      console.log("PASS F04 no delayed JSON download after navigation or lock, fresh export succeeded");
+      await click("Vault");
+      await expandLogin(panel, "demo.test");
+      await click("Delete login");
+      await click("Confirm delete");
+      await button("All sites (0)").waitFor();
+      await click("Sync");
+      await visible(status);
+      await click("Settings");
+      await click("Import and export");
+      await panel.evaluate(() => {
+        const read = File.prototype.text;
+        File.prototype.text = async function () {
+          File.prototype.text = read;
+          const content = await read.call(this);
+          await new Promise(resolve => { window.resumeRead = resolve; });
+          return content;
+        };
+      });
+      const select = () => panel.getByLabel("Select encrypted JSON").setInputFiles(file);
+      await select();
+      await panel.waitForFunction(() => !!window.resumeRead);
+      await click("Lock vault");
+      await visible("Unlock Keyvault");
+      await panel.locator("[name=password]").fill(pass);
+      await click("Unlock");
+      await click("Vault");
+      await panel.evaluate(() => window.resumeRead());
+      await button("All sites (0)").waitFor();
+      await click("Settings");
+      await click("Import and export");
+      await select();
+      await visible("Imported 1. Skipped 0 duplicates.");
+      console.log("PASS F04 delayed JSON import discarded across lock and unlock, fresh import succeeded");
+      return;
+    }
     if (process.argv.includes("--s3-backup")) {
       await click("Additional backups");
       await click("Add S3 backup");
