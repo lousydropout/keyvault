@@ -1,0 +1,51 @@
+# Keyvault 0.7.0 internal review
+
+This follow-up revisits the [December 18 findings](2026-12-18-security-audit.md) and [extension review](2026-12-18-extension-review.md). It combines regression tests with a review of the recorded browser evidence. It is an internal review. No independent assurance is implied.
+
+## Scope and reproduction
+
+This interim review covers Linux candidate `f94237b`. Evidence from earlier builds is identified separately. Recheck affected areas after integrating branch changes. See the [candidate record](2026-12-19-candidate.md) for package identity and the [rehearsal log](2026-12-19-release-followup.md) for browser versions, test modes and limitations. Run `bun run test:browser-extension` from the repository root. All 854 tests across 56 files passed with 3,629 assertions. Separately, `bun run test:extension-hooks` passed 359 cases across 32 files. These counts include development-only coverage.
+
+## Sync integrity and restore
+
+| Risk | Evidence and remaining boundary |
+| --- | --- |
+| KV-02 · HOTP rollback | Both conflict choices in [history tests](../../browser-extension/src/github/history.test.ts) preserve the advanced counter after retry and restore. Extracted 889eb11 also passed both choices in Chrome and Brave. Offline devices can still independently use the same counter before syncing. |
+| KV-03 · Divergent chain history | [Publication tests](../../browser-extension/src/sync/publication.test.ts) reject equal-length divergence and unavailable evidence before requesting wallet approval. They recheck the prefix at the receipt. Local Hardhat exercises the transaction path. Physical wallet checks and live transactions were deferred. |
+| KV-04 · Stale restore | Tests reject rollback against a retained receipt and reject a vanished manifest during sync. Without a separately held checkpoint, a fresh device cannot distinguish the latest valid history from an older valid copy. |
+| KV-06 · Dependency regression | The [hosted contract job](https://github.com/lousydropout/keyvault/actions/runs/50539620712/job/155944248312) passed all 42 tests on aa4f4b1. Five dependency checks were absent from the original candidate run. They cover Hardhat tooling, separate from the packaged browser runtime. |
+| KV-09 · Wallet backup destination | [Uploader tests](../../browser-extension/src/utils/__tests__/github.test.ts) block forks and archived destinations and recheck privacy between writes. Separate API requests cannot guarantee that repository settings remain unchanged between a check and a write. |
+| KV-10 · Legacy backup limits | The uploader tests include a full 999-file directory. The [legacy reader](../../browser-extension/src/github/api.ts) limits numbered files to 999. This protects new writes but does not recover an existing oversized directory. |
+
+## Browser and package boundaries
+
+| Risk | Evidence and remaining boundary |
+| --- | --- |
+| KV-01 · Sensitive downloads | [Session tests](../../frontend/test/extension-hooks/localVault.test.ts) cover incorrect passwords, session changes during export and explicit device confirmation. The extracted GitHub walkthrough checked separate confirmations for key and CSV downloads. A passphrase-free device has no independent identity check. |
+| KV-05 · Recovery code reuse | The same suite exercises key rotation and rejects the earlier code. Rotation cannot revoke a previously downloaded key file. |
+| KV-07 · Fill target | [Protection checks](../../frontend/test/e2e/protection.mjs) cover new-password fields and changed targets. The earlier 889eb11 browser result cannot establish complete coverage after integration. |
+| KV-08 · Clipboard | [Isolated X11 checks](2026-12-19-release-followup.md#interrupted-password-copy) on 889eb11 tested cancellation before delivery. A completed copy can outlive the unlocked session. |
+| KV-11 · Network discovery | The [panel walkthrough](../../frontend/test/e2e/panel.mjs) compared provider request counts before and after expanding wallet settings. Brave and Chromium passed on the revised build. Opening Settings alone produced no additional chain requests in that fixture. |
+| KV-12 · Diagnostics | [Logger tests](../../browser-extension/src/utils/logger.test.ts) check structured and serialized values. These fixtures cannot establish that every browser diagnostic is free of sensitive data. |
+
+### Package verification
+
+The signed CRX payload and the local ZIP contained 22 identical runtime files. Both published digest entries in the candidate record matched local artifacts. The 0.5.0 and 0.7.0 CRX3 signatures verified with the same public key.
+
+On a temporary copy of the build, run [the packager](../../scripts/package-chrome.mjs) before and after each change. Adding an empty pageDecrypt-test.js under assets, appending the Page messages label to the panel bundle, or appending inspectPageMessages to contentScript.js each prevented packaging. Reverting the fixtures restored successful packaging. A separate full-directory comparison detected individual byte changes to manifest.json, contentScript.js, side_panel/index.html and icons/icon16.png. The packaged build omits favicon.ico and vite.svg. These checks cover known packaging regressions. The historical record format remains intentionally available.
+
+### CI and local package comparison
+
+The [GitHub device authorization test](../../frontend/test/e2e/github-device.mjs) builds an isolated chrome-local variant with a synthetic client ID. That step exercises an optional development path. The release packager rejects the device-code button. Neither this test nor the GitHub fixture establishes direct live token authorization.
+
+The packaging change at 8e601b2 stages runtime files with fixed timestamps and permissions. A separate Linux Git archive build in the Asia/Tokyo time zone produced the same normalized ZIP digest as a local America/Los_Angeles packaging run, `9b552b13255ae46c60df242ecb937a03daffc0eaba15b9f425b693b2ef1d28c5`. All extracted files matched the signed f94237b payload. The normalized archive is a reproducibility test only. The [candidate record](2026-12-19-candidate.md) identifies the actual release files. Compare hashes again after integration.
+
+## Remaining live authorization check
+
+**Blocked pending a dedicated grant.** The prior [live rehearsal](2026-12-19-candidate.md) used a restricted test bridge. A direct token check must exercise the packaged extension using its normal GitHub endpoint. Never place the developer's general GitHub CLI credentials in the test profile. Do not include tokens, vault keys, authorization headers or raw request bodies in evidence.
+
+1. Use a disposable extension profile with the exact extracted candidate and the retained synthetic repository. Confirm the matching test key and checkpoint are available. Record the repository's default-branch commit before starting. Do not change the default branch.
+2. Use a short-lived fine-grained token restricted to the synthetic repository with Contents read/write and required Metadata read access. Enter it only into the extension. Avoid screenshots or network traces during entry.
+3. Restore the existing vault with the test key and checkpoint. Stop if the extension proposes migration or any write during the read-only rehearsal. Check expected synthetic records and compare the remote commit before and after restore. A matching commit alone does not prove there were no write requests. Record request methods separately, without headers or payloads.
+4. Record direct write access as a separate result. Only with authorization to modify the test history, edit a synthetic login and confirm one new revision, then restore it in another fresh profile. Compare the value locally and record only the match result.
+5. Remove disposable profiles and confirm revocation or expiry of the test grant. Record browser version, source revision, ZIP digest, observed operations and outcome. Do not infer S3 results from a GitHub pass.

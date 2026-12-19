@@ -17,6 +17,7 @@ test("counts each runner once and keeps browser steps outside the total", () => 
   assert.match(report, /7 of 7 suites passed/);
   assert.match(report, /\*\*1544\*\*/);
   assert.match(report, /95.32% lines/);
+  assert.match(report, /simulated GitHub device authorization \(separate development build for authorization\)/);
 });
 
 test("accounts for failures, skips and incomplete runs", () => {

@@ -73,7 +73,7 @@ export function summary(reports) {
     "ZIP extraction and comparison of all packaged runtime files with the build",
     "Installation, isolation, locking, fill and passkey approval",
     "Sync privacy, CSV imports, exports, panel navigation and recovery with local or simulated services",
-    "Independent edits, device authorization and authenticator enrollment",
+    "Independent edits, authenticator enrollment and simulated GitHub device authorization (separate development build for authorization)",
   ].entries()) lines.push(`- ${label(reports.chromium?.steps?.[i])} · ${name}`);
   const digest = reports.chromium?.digest;
   if (reports.chromium?.steps?.[0] === "success" && typeof digest === "string" && /^[a-f0-9]{64}$/.test(digest)) {
