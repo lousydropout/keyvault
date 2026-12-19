@@ -1,4 +1,5 @@
 /** @jsxImportSource @solidjs/web */
+import { sessionExpired, sessionId } from "@/utils/localVault";
 import { createEffect, createSignal, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { cn } from "@/lib/utils";
@@ -136,9 +137,10 @@ export function CopyButton(props: { value: string | (() => Promise<string>); lab
     disabled={!props.value} onClick={async event => {
       const button = event.currentTarget;
       const source = props.value;
+      const session = sessionId();
       try {
         const text = typeof source === "string" ? source : await source();
-        if (!button.isConnected) return;
+        if (!button.isConnected || session !== sessionId() || sessionExpired()) return;
         await navigator.clipboard.writeText(text);
         setMessage("Copied");
       }

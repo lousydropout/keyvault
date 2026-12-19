@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [cache, browser-extension, extension-hooks, frontend, contract, mobile]
+        suite: [cache, browser-extension, extension-hooks, frontend, contract, mobile, chromium]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,7 +38,7 @@ jobs:
         if: matrix.suite == 'extension-hooks'
         run: bun run typecheck:extension
       - name: Run workspace suite
-        if: matrix.suite != 'mobile'
+        if: contains(fromJSON('["cache","frontend","contract"]'), matrix.suite)
         run: bun run test:${{ matrix.suite }}
       - name: Test mobile and check types
         if: matrix.suite == 'mobile'
@@ -47,3 +47,36 @@ jobs:
           npm ci
           npm test
           npm run typecheck
+
+      - name: Extension units with line coverage
+        if: matrix.suite == 'browser-extension'
+        run: bun run test:browser-extension --coverage
+      - name: Mounted UI with line and branch coverage
+        if: matrix.suite == 'extension-hooks'
+        run: |
+          bun run test:extension-hooks --coverage
+          node --input-type=module <<'JS' >> "$GITHUB_STEP_SUMMARY"
+          import { readFileSync } from 'node:fs';
+          const { total } = JSON.parse(readFileSync('browser-extension/coverage/hooks/coverage-summary.json'));
+          console.log('### Mounted UI tests across extension source');
+          for (const key of ['lines', 'branches']) {
+            const { covered, total: count, pct } = total[key];
+            console.log(`- ${key} — ${covered}/${count} (${pct}%)`);
+          }
+          JS
+      - name: Build extension and install pinned Playwright Chromium
+        if: matrix.suite == 'chromium'
+        run: |
+          bun run --cwd browser-extension build
+          node node_modules/playwright-core/cli.js install --with-deps chromium
+      - name: Check isolation, lock and fill in disposable profiles
+        if: matrix.suite == 'chromium'
+        run: |
+          node frontend/test/e2e/protection.mjs
+          node frontend/test/e2e/credential-memory.mjs
+          node frontend/test/e2e/login-fill.mjs
+      - name: Restore from synthetic providers in clean profiles
+        if: matrix.suite == 'chromium'
+        run: |
+          node frontend/test/e2e/github-vault.mjs --connections
+          node frontend/test/e2e/github-vault.mjs --backups
