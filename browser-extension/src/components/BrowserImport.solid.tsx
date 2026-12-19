@@ -228,7 +228,7 @@ function Summary(props: { counts: Counts }) {
   </div>;
 }
 
-function Wizard(props: ImportProps) {
+export function Wizard(props: ImportProps) {
   const actor = createActor(browserImportMachine);
   const state = createActorSnapshot(actor);
   const send = actor.send;

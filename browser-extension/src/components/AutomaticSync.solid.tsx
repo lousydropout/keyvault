@@ -32,7 +32,7 @@ function createScheduler(props: Props) {
   const busy = () => state().matches("syncing") || state().matches("queued");
   let trigger: (choice?: Choice) => void = () => {};
 
-  // The React host sends whole props. Keep unrelated renders, including tab
+  // Keep unrelated panel updates, including tab
   // changes, from resetting the timer or interrupting an in-flight exchange.
   const keys = createMemo(() => props.keys);
   const wallet = createMemo(() => props.wallet);
@@ -104,7 +104,7 @@ function createScheduler(props: Props) {
   return { result, lastCheck, error, busy, run: (choice?: Choice) => trigger(choice) };
 }
 
-function AutomaticSync(props: Props) {
+export function AutomaticSync(props: Props) {
   const sync = createScheduler(props);
   const conflict = () => !!sync.result()?.conflicts.length;
   const attention = () => !!sync.error() || conflict() || sync.result()?.offline;

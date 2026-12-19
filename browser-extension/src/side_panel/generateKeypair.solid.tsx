@@ -19,7 +19,7 @@ import { createPublicKey, type Navigate } from "./messageKeys";
 type PublicInfo = { source: string; fingerprint: string; armor: string };
 type Props = { github: boolean; chainId: number; wallet: string; navigate: Navigate };
 
-function GenerateKeypair(props: Props) {
+export function GenerateKeypair(props: Props) {
   const key = createPublicKey();
   const [alias, setAlias] = createSignal("Keyvault");
   const { busy, begin, done } = createOperation();

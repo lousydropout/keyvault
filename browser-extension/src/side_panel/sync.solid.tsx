@@ -10,7 +10,7 @@ import type { Cred } from "@/utils/credentials";
 
 type Props = { cryptoKey: CryptoKey | null };
 
-function Sync(props: Props) {
+export function Sync(props: Props) {
   const history = createSelection(ENCRYPTEDS, [] as Encrypted[], entries => entries);
   const pending = createSelection(PENDING_CREDS, [] as Cred[], rows => rows.length);
   const wallet = createSelection(PUBKEY, "", value => value);

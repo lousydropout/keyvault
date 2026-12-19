@@ -103,7 +103,7 @@ function BackupSummary(props: Props) {
   })}</>;
 }
 
-function CloudSync(props: Props) {
+export function CloudSync(props: Props) {
   const target = () => props.config.repo.destination;
   const tone = () => !props.connected ? "off" : props.busy ? "working" :
     props.review || props.error || props.needsUpgrade || props.pending ? "warning" : "active";

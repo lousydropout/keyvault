@@ -25,7 +25,7 @@ export type Props = {
   setOpen: (value: boolean) => void;
   transition: (event: EventFrom<typeof importsMachine>) => boolean;
   modified: () => void;
-  download?: () => void;
+  prepareBackup?: () => Promise<() => void>;
   devMode: boolean;
   changeDevMode: (enabled: boolean) => void;
   logout: (() => void) | null;
@@ -50,7 +50,7 @@ type ImportStatus =
   | { type: "success"; count: number; skipped: number }
   | { type: "error"; message: string };
 
-function SettingsFiles(props: Props) {
+export function SettingsFiles(props: Props) {
   const [status, setStatus] = createSignal<ImportStatus>({ type: "idle" });
   const [exportError, setExportError] = createSignal(false);
   let fileInput: HTMLInputElement | undefined;
@@ -159,7 +159,7 @@ function SettingsFiles(props: Props) {
     {!props.open && (exportError() || failure()) && <p role="alert">Open Import and export to review the error.</p>}
     <SettingsGroup title="Vault backup" icon="download" detail="Download your key file for recovery">
       <p class="hint">Store this key file securely. Anyone with it can read encrypted vault data and sign sync updates. Export your logins separately.</p>
-      <SensitiveExport download={props.download} />
+      <SensitiveExport prepare={props.prepareBackup} />
     </SettingsGroup>
     {!props.github && import.meta.env.MODE !== "chrome" && <section class="surface row">
       <div>
@@ -173,7 +173,7 @@ function SettingsFiles(props: Props) {
       <PrivacyNotice />
     </details>
     <Show when={props.logout}>{logout =>
-      <LogoutSection github={props.github} pending={props.pending} download={props.download} logout={logout()} />}
+      <LogoutSection github={props.github} pending={props.pending} prepareBackup={props.prepareBackup} logout={logout()} />}
     </Show>
   </>;
 }

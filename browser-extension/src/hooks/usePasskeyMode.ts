@@ -1,11 +1,7 @@
 import { useBrowserStoreLocal } from "./useBrowserStore";
 
-export const modes = {
-  automatic: "When the panel is open and unlocked, requests from the active HTTPS tab appear here.",
-  manual: "Choose Vault → This site → Use passkeys on this tab before starting a request. Switching tabs or leaving This site disconnects it.",
-  disabled: "Your browser handles passkeys. Saved passkeys stay in your vault.",
-};
-export type Mode = keyof typeof modes;
+import { modes, type Mode } from "../side_panel/passkeyModes";
+export { modes, type Mode };
 
 export function usePasskeyMode() {
   const [mode, save, loaded, error] = useBrowserStoreLocal<Mode>("passkeyMode", "automatic");

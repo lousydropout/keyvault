@@ -19,7 +19,7 @@ function formatRepoName(value: string) {
   return value.trimStart().replace(/-?\s+/g, "-");
 }
 
-function GitHubSetup(props: SetupProps) {
+export function GitHubSetup(props: SetupProps) {
   const moving = untrack(() => props.moving);
   const { state: flow, transition } = createWorkflow(createActor(githubSetupMachine, { input: { moving } }));
   const active = createSessionGuard();

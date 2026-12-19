@@ -15,7 +15,7 @@ export type DetectionProps = {
   github?: boolean; blocked?: boolean; id?: number; origin: string | null; manage?: boolean; navigate: Navigate;
 };
 
-function Detection(props: DetectionProps) {
+export function Detection(props: DetectionProps) {
   // The host remounts this view when either the tab or origin changes.
   const { id, origin } = untrack(() => ({ id: props.id, origin: props.origin }));
   const session = sessionId();

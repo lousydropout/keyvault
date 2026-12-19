@@ -1,8 +1,7 @@
 import { transform } from "@solidjs/compiler";
 import type { Plugin } from "vite";
 
-// Scope Solid's DOM compiler to migrated components. Vite strips the remaining
-// TypeScript, and the React plugin still owns regular .tsx files.
+// The extension and its test harness share the Solid DOM compiler.
 export const solidFiles = /\.solid\.tsx$/;
 export function solidComponents(): Plugin {
   return {

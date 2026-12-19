@@ -1,11 +1,7 @@
-import { createElement } from "react";
-import { createRoot } from "react-dom/client";
-import { LogoutContext } from "./logoutContext";
-import { Root } from "./main";
+import { render } from "@solidjs/web";
+import { Root } from "./main.solid";
 
-// The Solid gate owns this React root and its subscriptions for one session.
+// Loaded only after unlock. The gate disposes this root on lock or logout.
 export function mountDashboard(host: HTMLElement, logout: () => Promise<void>) {
-  const root = createRoot(host);
-  root.render(createElement(LogoutContext.Provider, { value: logout }, createElement(Root)));
-  return () => root.unmount();
+  return render(() => Root({ logout }), host);
 }

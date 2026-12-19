@@ -4,8 +4,7 @@ import { Icon, Button } from "@/components/controls.solid";
 import { createOperation } from "@/components/solidActor";
 import { iconId, type IconChange } from "@/utils/cloudItems";
 import { credentialOrigin, loginMatch, loginSite } from "@/utils/credentialOrigin";
-import type { IconOptions } from "@/hooks/useSiteIcons";
-import { permission, supported } from "./iconAccess";
+import { permission, supported, type IconOptions } from "./iconAccess";
 
 // Decode only bounded PNGs and re-encode their pixels locally.
 async function thumbnail(file: Blob) {

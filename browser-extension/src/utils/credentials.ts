@@ -197,33 +197,24 @@ const byTimestamp = (a: Cred, b: Cred) => a.timestamp - b.timestamp;
 /*******************************************************************************
  * Type Guards
  ******************************************************************************/
-const isEncryptedType = (obj: any): obj is Encrypted => {
-  return (
-    typeof obj === "object" &&
-    "iv" in obj &&
-    "ciphertext" in obj &&
-    typeof obj.iv === "string" &&
-    typeof obj.ciphertext === "string"
-  );
-};
-
-export const isBaseCred = (obj: any): obj is BaseCred => {
+export const isBaseCred = (obj: unknown): obj is BaseCred => {
   return (
     typeof obj === "object" &&
     obj !== null &&
+    "type" in obj && "id" in obj && "timestamp" in obj &&
     typeof obj.type === "number" &&
     typeof obj.id === "number" &&
     typeof obj.timestamp === "number"
   );
 };
 
-const isPasswordBaseCred = (obj: any): obj is PasswordBaseCred => {
+const isPasswordBaseCred = (obj: unknown): obj is PasswordBaseCred => {
   if (!isBaseCred(obj)) return false;
   return obj.type === PASSWORD_TYPE && "isDeleted" in obj && typeof obj.isDeleted === "boolean";
 };
 
 export const isPasswordAdditionCred = (
-  obj: any
+  obj: unknown
 ): obj is PasswordAdditionCred => {
   if (!isPasswordBaseCred(obj)) return false;
 
@@ -244,7 +235,7 @@ export const isPasswordAdditionCred = (
   );
 };
 
-export const isPasswordCred = (obj: any): obj is PasswordCred => {
+export const isPasswordCred = (obj: unknown): obj is PasswordCred => {
   if (!isPasswordBaseCred(obj)) return false;
   return obj.isDeleted
     ? "url" in obj && typeof obj.url === "string" && !("otp" in obj) && !("passkeys" in obj) && !("linkedSites" in obj) && !("formFields" in obj)
@@ -263,7 +254,7 @@ export const basePasswordCred: PasswordAdditionCred = {
   timestamp: Date.now(),
 };
 
-export const isContactCred = (obj: any): obj is ContactCred => {
+export const isContactCred = (obj: unknown): obj is ContactCred => {
   if (!isBaseCred(obj)) return false;
 
   return (
@@ -386,7 +377,7 @@ export const deletePasswordCred = (
 /**
  * Checks if the given object is a KeypairCred.
  */
-export const isKeypairCred = (obj: any): obj is KeypairCred => {
+export const isKeypairCred = (obj: unknown): obj is KeypairCred => {
   if (!isBaseCred(obj)) return false;
 
   return (
@@ -404,7 +395,7 @@ export const isKeypairCred = (obj: any): obj is KeypairCred => {
 /**
  * Checks if the given object is a SecretShareCred.
  */
-export const isSecretShareCred = (obj: any): obj is SecretShareCred => {
+export const isSecretShareCred = (obj: unknown): obj is SecretShareCred => {
   if (!isBaseCred(obj)) return false;
 
   return (
@@ -423,11 +414,11 @@ export const isSecretShareCred = (obj: any): obj is SecretShareCred => {
 /**
  * Checks if the given object is a valid credential.
  */
-export const isValidCred = (obj: any): obj is PasswordCred | KeypairCred =>
+export const isValidCred = (obj: unknown): obj is PasswordCred | KeypairCred =>
   isPasswordCred(obj) || isKeypairCred(obj) || isSecretShareCred(obj);
 
-export const isCred = (obj: any): obj is Cred =>
-  isValidCred(obj) || obj.isValid === false;
+export const isCred = (obj: unknown): obj is Cred =>
+  isValidCred(obj) || (!!obj && typeof obj === "object" && "isValid" in obj && obj.isValid === false);
 
 /*******************************************************************************
  * End of Type Guards
@@ -474,7 +465,6 @@ export const encryptEntries = async (
  */
 const classifyDecryptionError = (error: Error): DecryptionErrorType => {
   const message = error.message.toLowerCase();
-  const stack = error.stack?.toLowerCase() || "";
 
   // Check for IV-related errors
   if (
@@ -534,7 +524,7 @@ export const decryptEntry = async (
       const { credential } = await decodeEntry(cryptoKey, scope, encrypted.wire);
       return { success: true, creds: [credential] };
     }
-    const _decrypteds = (await decrypt(cryptoKey, encrypted)) as any[];
+    const _decrypteds = (await decrypt(cryptoKey, encrypted)) as unknown[][];
     const decrypteds = _decrypteds.map((u) => {
       if (u[0] !== 1) throw new Error(`unrecognized version '${u[0]}`);
       if (u[1] === PASSWORD_TYPE) return shortPw.recover(u);
@@ -705,6 +695,21 @@ export const decryptAndCategorizeEntries = async (
   pendings: Cred[];
   errors: DecryptionError[];
 }> => {
+  // Decrypt entries and collect errors
+  const { credentials, errors } = await decryptEntries(
+    cryptoKey,
+    encrypteds
+  );
+
+  // Log all errors
+  for (const error of errors) {
+    logDecryptionError(error);
+  }
+
+  return categorizeEntries(credentials, pendings, errors);
+};
+
+export function categorizeEntries(credentials: Cred[], pendings: Cred[], errors: DecryptionError[] = []) {
   const result: {
     passwords: CredsByUrl;
     keypairs: KeypairCred[];
@@ -718,26 +723,11 @@ export const decryptAndCategorizeEntries = async (
     secretShares: [],
     contacts: [],
     pendings: [],
-    errors: [],
+    errors,
   };
 
-  // Decrypt entries and collect errors
-  const { credentials: _creds, errors } = await decryptEntries(
-    cryptoKey,
-    encrypteds
-  );
-
-  // Log all errors
-  for (const error of errors) {
-    logDecryptionError(error);
-  }
-
-  // Store errors in result
-  result.errors = errors;
-
-  // Continue processing successful decryptions
-  result.pendings = prunePendingCreds(_creds, pendings);
-  const allCreds = [..._creds, ...pendings];
+  result.pendings = prunePendingCreds(credentials, pendings);
+  const allCreds = [...credentials, ...pendings];
   const seen = new Set();
 
   const passwords: PasswordCred[] = [];
@@ -767,7 +757,7 @@ export const decryptAndCategorizeEntries = async (
   result.contacts = result.contacts.sort(byTimestamp);
 
   return result;
-};
+}
 
 /**
  * Retrieves credentials by URL.

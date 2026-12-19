@@ -21,7 +21,7 @@ const tools = [
 
 type Props = { github?: boolean; view: View; setView: (view: View) => void };
 
-function Header(props: Props) {
+export function Header(props: Props) {
   const visible = createMemo(() => tools.filter(([, , target]) =>
     (props.github ? target !== "Encrypt message" : target !== "Secure notes") &&
     (import.meta.env.MODE !== "firefox" || target !== "Page messages")));

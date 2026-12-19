@@ -2,7 +2,7 @@ import { createChainContract } from "@/config";
 import { Encrypted, parseEncryptedText } from "@/utils/encryption";
 import { getNumEntries } from "@/utils/getNumEntries";
 import { logger } from "@/utils/logger";
-import { Dispatch, SetStateAction } from "react";
+import type { Update } from "./writeStore";
 import { Hex } from "viem";
 
 /**
@@ -59,8 +59,8 @@ export const getEntries = async (
 export const updateEncrypteds = async (
   pubkey: Hex,
   encrypteds: Encrypted[],
-  setNumEntries: Dispatch<SetStateAction<number>>,
-  setEncrypteds: Dispatch<SetStateAction<Encrypted[]>>,
+  setNumEntries: (value: number) => void,
+  setEncrypteds: (update: Update<Encrypted[]>) => void,
   chainId: number
 ): Promise<void> => {
   const numOnChain = (await getNumEntries(pubkey, chainId)) ?? 0;

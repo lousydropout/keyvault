@@ -1,17 +1,14 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import "./vaultFixture";
+import { waitFor } from "@testing-library/dom";
+import { createSignal, flush } from "solid-js";
 import { beforeEach, expect, it, vi } from "vitest";
-import { useSourceChain } from "@/hooks/useSourceChain";
-import { DASHBOARD, SETUP_ENCRYPTION_KEY } from "@/constants/steps";
+import { createSourceChain } from "@/side_panel/sourceChain";
 import type { DiscoveryResult } from "@/utils/discoverAccounts";
+import { startVault } from "./panelFixture";
+import { renderSolid } from "./solidFixture";
 
 const mock = vi.hoisted(() => ({
-  wallet: "0xa", discover: vi.fn<() => Promise<DiscoveryResult>>(), count: vi.fn(),
-}));
-vi.mock("@/hooks/useBrowserStore", () => ({
-  useBrowserStoreLocal: (key: string) => [key === "pubkey" ? mock.wallet : false, mock.count],
-}));
-vi.mock("@/hooks/useEnabledChains", () => ({
-  useEnabledChains: () => ({ enabledChainIds: [8453], hasLoaded: true }),
+  discover: vi.fn<() => Promise<DiscoveryResult>>(), count: vi.fn(),
 }));
 vi.mock("@/utils/discoverAccounts", () => ({ discoverAccounts: mock.discover }));
 
@@ -19,44 +16,56 @@ function found(numEntries: number): DiscoveryResult {
   return { accounts: [{ chainId: 8453, chainName: "Base", numEntries }], allChains: [], errors: [] };
 }
 
-beforeEach(() => {
-  mock.wallet = "0xa";
+beforeEach(async () => {
+  await startVault();
   mock.count.mockReset();
   mock.discover.mockReset().mockResolvedValue(found(2));
 });
 
+function mount(initial = "0xa") {
+  let source!: ReturnType<typeof createSourceChain>;
+  const [wallet, setWallet] = createSignal(initial);
+  const { unmount } = renderSolid(() => {
+    source = createSourceChain(wallet, () => [8453], mock.count);
+    return null;
+  });
+  return { ...source, unmount, change(value: string) { setWallet(value); flush(); } };
+}
+
 it("rediscovers the same wallet after reopening the panel", async () => {
   for (let i = 0; i < 2; i++) {
-    const hook = renderHook(() => useSourceChain());
-    await waitFor(() => expect(hook.result.current.sourceChainId).toBe(8453));
-    hook.unmount();
+    const panel = mount();
+    await waitFor(() => expect(panel.source()?.chainId).toBe(8453));
+    panel.unmount();
   }
   expect(mock.discover).toHaveBeenCalledTimes(2);
 });
 
-it("skips discovery during key setup and supports a manual retry after failure", async () => {
+it("skips discovery without a wallet and supports a manual retry after failure", async () => {
   mock.discover.mockRejectedValueOnce(Error("offline"));
-  const hook = renderHook((step: number) => useSourceChain({ step }), { initialProps: SETUP_ENCRYPTION_KEY as number });
+  const panel = mount("");
   expect(mock.discover).not.toHaveBeenCalled();
-  hook.rerender(DASHBOARD);
-  await waitFor(() => expect(hook.result.current.error).toBe("offline"));
-  await act(() => hook.result.current.discoverSourceChain());
-  expect(hook.result.current.error).toBeNull();
-  expect(hook.result.current.sourceChainId).toBe(8453);
+  panel.change("0xb");
+  await waitFor(() => expect(panel.error()).toBe("offline"));
+  await panel.refresh();
+  flush();
+  expect(panel.error()).toBeNull();
+  expect(panel.source()?.chainId).toBe(8453);
 });
 
 it("prevents duplicate lookups and ignores a late result for the previous wallet", async () => {
   let resolve!: (value: DiscoveryResult) => void;
   mock.discover.mockImplementationOnce(() => new Promise(r => { resolve = r; }));
-  const hook = renderHook(() => useSourceChain());
-  await act(() => hook.result.current.discoverSourceChain());
+  const panel = mount();
+  await panel.refresh();
   expect(mock.discover).toHaveBeenCalledTimes(1);
-  mock.wallet = "0xb";
-  hook.rerender();
-  await waitFor(() => expect(hook.result.current.sourceChain?.numEntries).toBe(2));
-  await act(async () => { resolve(found(7)); });
+  panel.change("0xb");
+  await waitFor(() => expect(panel.source()?.numEntries).toBe(2));
+  resolve(found(7));
+  await Promise.resolve();
+  flush();
   expect(mock.count).toHaveBeenCalledTimes(1);
   expect(mock.count).toHaveBeenCalledWith(2);
-  expect(hook.result.current.sourceChain?.numEntries).toBe(2);
-  expect(hook.result.current.isDiscovering).toBe(false);
+  expect(panel.source()?.numEntries).toBe(2);
+  expect(panel.busy()).toBe(false);
 });

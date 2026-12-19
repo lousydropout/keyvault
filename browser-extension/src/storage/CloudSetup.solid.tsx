@@ -110,7 +110,7 @@ export function CloudAccessForm(props: AccessProps) {
   </Show>;
 }
 
-function CloudSetup(props: SetupProps) {
+export function CloudSetup(props: SetupProps) {
   const moving = untrack(() => props.moving);
   const actor = createActor(cloudSetupMachine, { input: { moving } });
   const { state, transition } = createWorkflow(actor);

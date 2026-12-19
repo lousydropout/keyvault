@@ -219,7 +219,7 @@ function KeySetup(props: { wallet: string }) {
   </div>;
 }
 
-function WalletSetup(props: Props) {
+export function WalletSetup(props: Props) {
   const wallet = createSelection(PUBKEY, "", value => value);
   return <>
     {wallet.error() && <p role="alert">Could not read your wallet address.</p>}

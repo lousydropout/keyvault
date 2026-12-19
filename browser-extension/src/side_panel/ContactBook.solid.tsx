@@ -217,7 +217,7 @@ function Details({ contact, save, field, publicKey, duplicate, openKeys }: {
 
 type Props = { github?: boolean; blocked?: boolean; navigate: Navigate };
 
-function ContactBook(props: Props) {
+export function ContactBook(props: Props) {
   const field = untrack(() => props.github ? PENDING_CREDS : localContacts);
   const book = createSelection(field, [] as Cred[], phonebook);
   const key = createPublicKey();

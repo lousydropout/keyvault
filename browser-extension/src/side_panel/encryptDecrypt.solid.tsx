@@ -15,7 +15,7 @@ import { createPublicKey, readMessagePair, type Navigate } from "./messageKeys";
 
 type Props = { chainId: number; navigate: Navigate };
 
-function EncryptDecrypt(props: Props) {
+export function EncryptDecrypt(props: Props) {
   const key = createPublicKey();
   const [encrypt, setEncrypt] = createSignal(true);
   return <main class="page">

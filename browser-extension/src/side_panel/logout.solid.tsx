@@ -9,7 +9,7 @@ export type CloudStatus = { provider?: string; repo: string; pending: number; st
 type Props = {
   github?: CloudStatus;
   pending: number;
-  download?: () => void;
+  prepareBackup?: () => Promise<() => void>;
   logout: () => void;
 };
 
@@ -56,7 +56,7 @@ function LogoutReview(props: Props) {
         <p class="hint">{props.github
           ? "To restore, you’ll need the vault backup file and access to the same " + (props.github.provider ?? "GitHub") + " storage. A local recovery code cannot restore cleared data."
           : "Save your vault backup file and export your logins before logging out. A local recovery code cannot restore cleared data."}</p>
-        {props.download && <SensitiveExport download={props.download} />}
+        {props.prepareBackup && <SensitiveExport prepare={props.prepareBackup} />}
       </div>
       <label class="flex items-start gap-2 cursor-pointer">
         <input type="checkbox" class="w-4 h-4 mt-0.5 shrink-0" checked={accepted()}

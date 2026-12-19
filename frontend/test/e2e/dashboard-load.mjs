@@ -16,6 +16,6 @@ export async function checkDashboardLoad(page, expected) {
   assert(scripts.has("/assets/side_panel.js"), "Missing panel entry");
   for (const chunk of ["dashboard", "react", "ui"]) {
     assert.equal([...scripts].some(path => path.startsWith("/assets/" + chunk + "-") && path.endsWith(".js")),
-      expected, `Unexpected load state for ${chunk} on ${new URL(page.url()).pathname}`);
+      chunk === "dashboard" && expected, `Unexpected load state for ${chunk} on ${new URL(page.url()).pathname}`);
   }
 }

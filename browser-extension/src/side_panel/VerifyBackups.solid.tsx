@@ -21,7 +21,7 @@ const detail = {
   recovery: "Rebuild each history in memory from your exported files. This browser’s vault stays in place.",
 };
 
-function VerifyBackups(props: { keys: Keys }) {
+export function VerifyBackups(props: { keys: Keys }) {
   return <SettingsGroup title="Verify backups" icon="clipboard" detail="Read-only checks with the Linux CLI">
     <Show keyed when={props.keys}>{keys => <Verification keys={keys}/>}</Show>
   </SettingsGroup>;

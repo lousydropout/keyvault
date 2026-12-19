@@ -108,7 +108,7 @@ For Chromium, follow the [installation steps](../README.md#start-here) using `di
 
 ### XState 5 workflows and tests
 
-The [state machines](src/machines) decide which actions can run, when they can be retried and what must happen before a write. React and Solid render the current step. Browser adapters handle permissions, storage, network calls and cryptography. Form values, decrypted records, files and live browser handles stay outside the new machines.
+The [state machines](src/machines) decide which actions can run, when they can be retried and what must happen before a write. Solid 2 renders the current step. Browser adapters handle permissions, storage, network calls and cryptography. Form values, decrypted records, files and live browser handles stay outside the machines.
 
 - Vault access handles setup, unlock, recovery, session expiry, and logout. A lock interrupts pending setup.
 - Passkey connections track the active request. The panel and popup share the approval flow. Canceling a request invalidates its pending result, even if a site reuses the request ID.
@@ -121,15 +121,13 @@ The [state machines](src/machines) decide which actions can run, when they can b
 - Browser password imports require a preview and confirmation. A changed vault requires a fresh review.
 - Browser transfers enforce separate send and receive sequences. Closing either end stops that session.
 
-For React workflows, [useWorkflow](src/hooks/useWorkflow.ts) checks the live actor before starting a side effect, even when React has yet to render the last transition. Use [useOperation](src/hooks/useOperation.ts) for single asynchronous actions. Keep session and origin checks in the browser adapter and recheck them after waiting for browser responses.
-
 Keep passphrases, recovery codes, private keys, storage tokens, and imported passwords out of machine events and context. Run `bun test src/machines/__tests__` from `browser-extension/` for transition tests. These include a simulated clock for timeouts and tests for duplicate, canceled, and out-of-order events. Run `bun run test:extension-hooks` at the repository root for UI integration tests.
 
-### Solid 2 migration
+### Solid 2 panel lifecycle
 
 The [panel entry point](src/side_panel/index.solid.tsx) runs in Solid 2. The [vault gate](src/side_panel/VaultGate.solid.tsx) handles setup, unlock, recovery, lock and logout. The [passkey popup](src/side_panel/PasskeyPopup.solid.tsx) uses the same gate and approval dialog as the panel. It never loads the dashboard.
 
-Once the vault opens, the panel loads the [React dashboard](src/side_panel/dashboard.ts) for that session. Locking or changing protection disposes that root and its subscriptions. React still connects the Vault tab to browser storage and tab events, hosts Settings and schedules primary cloud sync. Solid handles passkey requests, browser protection, sensitive exports, authenticator transfers and QR scanning, secure notes and browser password import. Both renderers use XState 5.
+After unlock, the [dashboard entry](src/side_panel/dashboard.ts) mounts the [setup and dashboard router](src/side_panel/main.solid.tsx). Locking, logging out or changing protection disposes that root and its subscriptions. The [wallet dashboard](src/side_panel/walletDashboard.solid.tsx) and [cloud dashboard](src/github/Dashboard.solid.tsx) share [panel pages](src/side_panel/pages.solid.tsx), [navigation and tab tracking](src/side_panel/panelState.ts) and [Settings](src/side_panel/settings.solid.tsx). Settings reads the exportable key file on demand after authorization.
 
 The [navigation bar](src/components/header.solid.tsx) uses the dashboard’s current view. Tools and login actions share a [keyboard-accessible menu](src/components/MenuButton.solid.tsx).
 
@@ -137,9 +135,9 @@ The [navigation bar](src/components/header.solid.tsx) uses the dashboard’s cur
 
 [GitHub setup](src/github/Setup.solid.tsx) and [S3 and Google Drive setup](src/storage/CloudSetup.solid.tsx) run in Solid. Changing providers or switching between creation and restore starts a fresh access form. [Session checks](src/components/solidStore.ts) prevent a late response from continuing setup after the form closes or the vault locks. The Chrome release build excludes the optional GitHub device sign-in module.
 
-The [cloud Sync tab](src/github/CloudSync.solid.tsx) owns the forms for reconnecting storage, resolving conflicts, managing additional backups and [checking recovery files](src/storage/BackupChecks.solid.tsx). Closing a login review hides its password again. The [dashboard](src/github/Dashboard.tsx) keeps automatic sync running across tab changes.
+The [cloud Sync tab](src/github/CloudSync.solid.tsx) owns the forms for reconnecting storage, resolving conflicts, managing additional backups and [checking recovery files](src/storage/BackupChecks.solid.tsx). Closing a login review hides its password again. The [dashboard](src/github/Dashboard.solid.tsx) keeps automatic sync running across tab changes.
 
-The [Settings sections](src/components/SettingsGroup.solid.tsx) for passkeys, icons, browser transfer, backup verification, imports, exports and logout run in Solid. Closing a section disposes its forms and helper connections. The [wallet section](src/side_panel/walletSettings.solid.tsx) queries networks only while open. It displays repository names and URLs without keeping tokens in the list. [Storage subscriptions](src/utils/watchStore.ts) share the same session and revision checks in both renderers.
+The [Settings sections](src/components/SettingsGroup.solid.tsx) for passkeys, icons, browser transfer, backup verification, imports, exports and logout run in Solid. Closing a section disposes its forms and helper connections. The [wallet section](src/side_panel/walletSettings.solid.tsx) queries networks only while open. It displays repository names and URLs without keeping tokens in the list. [Storage subscriptions](src/utils/watchStore.ts) reject stale reads. [Writes](src/utils/writeStore.ts) check the vault session before committing changes.
 
 [Contacts](src/side_panel/ContactBook.solid.tsx), [message keys](src/side_panel/generateKeypair.solid.tsx), [wallet messages](src/side_panel/encryptDecrypt.solid.tsx) and [page messages](src/side_panel/pageMessages.solid.tsx) run in Solid. The [message key subscription](src/side_panel/messageKeys.ts) selects only the current public key. Signing and decryption read the matching private key on demand. Changing the page, selected message, sender or recipient key disposes the [review](src/side_panel/reviewMessages.solid.tsx) and cancels its worker. Changing the wallet, network or key resets the publication workflow.
 
@@ -147,9 +145,9 @@ The [manual upload screen](src/side_panel/sync.solid.tsx) runs in Solid. Refresh
 
 The [Vault list](src/side_panel/credentials.solid.tsx) groups accounts by site. A new active tab or origin resets the list. Updates within the same tab preserve expanded groups. The [login editor](src/side_panel/loginForm.solid.tsx) keeps a draft tied to the revision you opened, including field mappings, authenticator settings and the site icon. Saving checks that revision against the vault.
 
-- Use `.solid.tsx` and `/** @jsxImportSource @solidjs/web */` for Solid views. Vite and Vitest use the same [compiler configuration](solid-plugin.ts). Other TSX files continue to use React.
+- Use `.solid.tsx` and `/** @jsxImportSource @solidjs/web */` for Solid views. Vite and Vitest use the same [compiler configuration](solid-plugin.ts). The [build](vite.config.ts) checks all emitted chunks for React dependencies. Some tests still use React adapters to mount Solid views.
 - Keep machines independent of the view. [createActorSnapshot](src/components/solidActor.ts) starts an actor on mount and stops it on disposal. Use `createWorkflow` to check the live actor before starting a write. Keep secrets and browser handles outside actor state.
-- Use [mountSolid](src/components/mountSolid.ts) and [SolidScreen](src/components/SolidScreen.tsx) for a Solid view inside React. A prop update preserves the form and actor. Change the host key when the tab or origin changes so an old request cannot carry over.
+- Use [createOperation](src/components/solidActor.ts) for a single asynchronous action. Recheck session and origin after waiting for browser responses. Key a view by the active tab and origin when navigation should discard its state.
 - Run `bun run test:extension-hooks` and `bun run test:browser-extension` from the repository root. After a production Chrome build, run `node frontend/test/e2e/protection.mjs` and `node frontend/test/e2e/passkey-popup.mjs` to check when Chromium loads the dashboard. Run `node frontend/test/e2e/hardhat-contacts.mjs` to exercise manual chain discovery and refresh in a disposable profile.
 
 ## Credential storage

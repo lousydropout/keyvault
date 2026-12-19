@@ -7,7 +7,7 @@ import { Button, SecretInput, Icon, CopyButton, inputClass } from "@/components/
 import { editorMachine } from "../machines/credentials.machine";
 import { createFormFields } from "./FormFields.solid";
 import { createLoginIcon } from "./loginIcon.solid";
-import type { IconOptions } from "@/hooks/useSiteIcons";
+import type { IconOptions } from "@/side_panel/iconAccess";
 import { sessionId, sessionExpired } from "@/utils/localVault";
 import { credentialOrigin, mappingOrigin, vaultMatch } from "@/utils/credentialOrigin";
 import { createNewPasswordCred, updatePasswordCred, type PasswordAdditionCred } from "@/utils/credentials";
@@ -26,7 +26,7 @@ export type EditorProps = {
   close: () => Promise<void>;
 };
 
-function LoginForm(props: EditorProps) {
+export function LoginForm(props: EditorProps) {
   // Keep the exact revision that supplied this draft for the optimistic write.
   const original = untrack(() => props.original);
   const [url, setUrl] = createSignal(original?.url ?? untrack(() => props.defaultUrl));

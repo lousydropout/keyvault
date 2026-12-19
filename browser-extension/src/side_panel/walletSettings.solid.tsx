@@ -1,7 +1,6 @@
 /** @jsxImportSource @solidjs/web */
 import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import type { Hex } from "viem";
-import { mountSolid } from "@/components/mountSolid";
 import { SettingsGroup, Switch } from "@/components/SettingsGroup.solid";
 import { Button, CopyButton, Icon, inputClass, SecretInput } from "@/components/controls.solid";
 import { createOperation } from "@/components/solidActor";
@@ -156,7 +155,8 @@ function RepositoryForm(props: { add: Props["addRepo"]; close: () => void }) {
 }
 
 // Mount discovery and storage subscriptions only while the section is open.
-export const mountWallet = mountSolid<Props>(props =>
-  <SettingsGroup title="Wallet and storage" icon="wallet" detail="Check networks or change storage">
-    <WalletStorage {...props()} />
-  </SettingsGroup>);
+export function WalletSettings(props: Props) {
+  return <SettingsGroup title="Wallet and storage" icon="wallet" detail="Check networks or change storage">
+    <WalletStorage {...props} />
+  </SettingsGroup>;
+}

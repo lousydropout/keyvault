@@ -1,5 +1,4 @@
-import { solidComponents, solidFiles } from "./solid-plugin";
-import react from "@vitejs/plugin-react";
+import { solidComponents } from "./solid-plugin";
 import { readFileSync, writeFileSync, existsSync } from "fs";
 import path from "path";
 import { execFileSync } from "node:child_process";
@@ -148,7 +147,17 @@ export default defineConfig(({ mode }) => ({
   },
   plugins: [
     solidComponents(),
-    react({ exclude: solidFiles }),
+    {
+      name: "solid-only-extension",
+      generateBundle(_options, bundle) {
+        const react = /\/node_modules\/(?:react|react-dom|@xstate\/react|@radix-ui|lucide-react)\//;
+        for (const chunk of Object.values(bundle)) {
+          if (chunk.type === "chunk" && Object.keys(chunk.modules).some(id => react.test(id))) {
+            this.error("React runtime included in " + chunk.fileName);
+          }
+        }
+      },
+    },
     {
       name: "extension-manifest",
       generateBundle() {
@@ -200,15 +209,12 @@ export default defineConfig(({ mode }) => ({
           return `assets/[name].js`;
         },
         manualChunks(id) {
-          // Shared ESM interop must not pull React into the locked panel or popup.
           if (id.includes("commonjsHelpers.js")) return "interop";
           if (id.includes("/node_modules/@msgpack/msgpack/")) return "msgpack";
           if (/\/node_modules\/tldts(-core)?\//.test(id)) return "domains";
           if (id.includes("/node_modules/qr/")) return "qr";
           if (id.includes("/node_modules/openpgp/")) return "openpgp";
-          if (id.includes("/node_modules/@radix-ui/") || id.includes("/node_modules/lucide-react/")) return "ui";
           if (id.includes("/node_modules/viem/")) return "viem";
-          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "react";
         },
       },
     },

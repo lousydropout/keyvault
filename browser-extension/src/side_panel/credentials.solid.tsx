@@ -6,7 +6,7 @@ import { Button, Icon, inputClass } from "@/components/controls.solid";
 import { refreshableOrigin, type ActiveSite } from "@/utils/activeSite";
 import { groupLogins, loginSite, vaultMatch } from "@/utils/credentialOrigin";
 import { matchingNotes, type LoginSummary } from "@/utils/loginIndex";
-import type { IconOptions } from "@/hooks/useSiteIcons";
+import type { IconOptions } from "@/side_panel/iconAccess";
 import { CredentialGroup } from "./credentialCard.solid";
 import { PasskeyControl } from "./PasskeyControl.solid";
 
@@ -39,7 +39,7 @@ function rankLogins(logins: LoginSummary[], origin: string | null) {
   return { site, current: new Set(site), all: [...site, ...other] };
 }
 
-function VaultList(props: Props) {
+export function VaultList(props: Props) {
   const [search, setSearch] = createSignal("");
   const [refresh, setRefresh] = createSignal("");
   const [thisSite, setThisSite] = createSignal(true);

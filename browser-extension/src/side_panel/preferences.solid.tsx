@@ -3,16 +3,15 @@ import { createSignal } from "solid-js";
 import { createOperation } from "@/components/solidActor";
 import { SettingsGroup, Switch } from "@/components/SettingsGroup.solid";
 import { mountSolid } from "@/components/mountSolid";
-import { modes, type Mode } from "@/hooks/usePasskeyMode";
-import type { IconMode } from "@/hooks/useSiteIcons";
-import { permission, supported } from "./iconAccess";
+import { modes, type Mode } from "./passkeyModes";
+import { permission, supported, type IconMode } from "./iconAccess";
 
 type PasskeyProps = {
   mode?: Mode; popup: boolean; ready: boolean; error: boolean;
   save: (mode: Mode) => Promise<void>; savePopup: (enabled: boolean) => Promise<void>;
 };
 
-function PasskeySettings(props: PasskeyProps) {
+export function PasskeySettings(props: PasskeyProps) {
   const automatic = () => props.mode === "automatic" && import.meta.env.MODE !== "firefox";
   const detail = () => props.error ? <span role="alert">Could not save or read this setting. Try again.</span>
     : !props.mode || !props.ready ? "Checking settings…"
@@ -46,7 +45,7 @@ type IconProps = {
   mode: IconMode; ready: boolean; failure: boolean; write: (mode: IconMode) => Promise<void>;
 };
 
-function SiteIconSettings(props: IconProps) {
+export function SiteIconSettings(props: IconProps) {
   const { busy, begin, done } = createOperation();
   const [error, setError] = createSignal("");
   const show = () => props.mode !== "hidden";

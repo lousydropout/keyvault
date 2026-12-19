@@ -1,7 +1,7 @@
-import { decode, watchStore } from "@/utils/watchStore";
-import { protect, protectedField, reveal, saveVaultData, sessionId } from "@/utils/localVault";
+import { writeStore } from "@/utils/writeStore";
+import { watchStore } from "@/utils/watchStore";
+import { sessionId } from "@/utils/localVault";
 import { SetStateAction, useCallback, useEffect, useRef, useState } from "react";
-import browser from "webextension-polyfill";
 import { logger } from "@/utils/logger";
 
 export type StorageSetter<T> = (action: SetStateAction<T>) => Promise<void>;
@@ -23,9 +23,7 @@ export const useStoreSelection = <T, V>(
   const fallback = useRef(defaultValue);
   fallback.current = defaultValue;
   const area = persist ? "local" : "session";
-  const storage = browser.storage[area];
   const identity = `${area}:${key}`;
-  const secure = protectedField(key);
   const session = sessionId();
   const active = useRef<string | null>(identity);
 
@@ -50,26 +48,12 @@ export const useStoreSelection = <T, V>(
   }, [area, identity, key, session, select]);
 
   const setStoredValue = useCallback<StorageSetter<T>>((action) => {
-    const defaultSnapshot = fallback.current;
-    const write = async () => {
-      if (!navigator.locks) throw new Error("Safe storage updates require Web Locks support");
-      await navigator.locks.request(`keyvault:storage:${identity}`, async () => {
-        if (session !== sessionId()) throw new Error("Vault session ended");
-        const stored = await storage.get([key]);
-        if (session !== sessionId()) throw new Error("Vault session ended");
-        const current = decode(secure ? await reveal(key, stored[key]) : stored[key], defaultSnapshot);
-        const next = typeof action === "function" ? (action as (previous: T) => T)(current) : action;
-        const serialized = JSON.stringify(next);
-        const payload = secure ? await protect(key, serialized) : serialized;
-        if (session !== sessionId()) throw new Error("Vault session ended");
-        await saveVaultData(area, { [key]: payload });
-        if (select && active.current === identity) {
-          setValue(select(next));
-          setError(null);
-        }
-      });
-    };
-    const pending = write();
+    const pending = writeStore(area, key, fallback.current, action, () => session === sessionId()).then(next => {
+      if (select && active.current === identity) {
+        setValue(select(next));
+        setError(null);
+      }
+    });
     // Observe errors even for legacy callers that do not await the setter.
     // Awaiting callers still receive the rejection and can retain their form.
     void pending.catch((cause: unknown) => {
@@ -78,7 +62,7 @@ export const useStoreSelection = <T, V>(
       logger.error("Local storage write failed", { key });
     });
     return pending;
-  }, [area, identity, key, storage, secure, session, select]);
+  }, [area, identity, key, session, select]);
 
   return [value, setStoredValue, hasLoaded, error];
 };

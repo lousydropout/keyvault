@@ -152,7 +152,7 @@ export function ConnectionFiles(props: { keys: Keys; download: Download }) {
   </section>;
 }
 
-function RestoreConnections(props: { close: () => void }) {
+export function RestoreConnections(props: { close: () => void }) {
   let backup!: HTMLInputElement;
   let connections!: HTMLInputElement;
   const [rows, setRows] = createSignal<Rows>();
