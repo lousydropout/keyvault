@@ -1,6 +1,6 @@
 # 0.7.0 release follow-up · December 19
 
-These checks use the [signed candidate’s matching extracted ZIP](2026-12-19-candidate.md) from c1945ed on Linux. The ZIP SHA-256 is `67160612ce870950f288565ae4e08c68ec0970bab8d69c51240985e772f84d48`. Use synthetic records in isolated profiles. The broader [journey record](2026-12-18-journeys.md) still applies to variants without newer evidence.
+Unless otherwise specified, these checks used the [previous signed candidate’s matching extracted ZIP](2026-12-19-candidate.md) from c1945ed on Linux. The ZIP SHA-256 is `67160612ce870950f288565ae4e08c68ec0970bab8d69c51240985e772f84d48`. Use synthetic records in isolated profiles. The broader [journey record](2026-12-18-journeys.md) still applies to variants without newer evidence.
 
 ## B07, B10 and D05 · Restart during an edit/delete conflict
 
@@ -83,4 +83,15 @@ The hosted server and physical hardware wallet remain separate checks.
 
 **A12 follow-up · reproduced on c1945ed** — In fresh Chromium, Google Chrome and Brave profiles, switch from On all sites to On click while a routed synthetic HTTPS password form is open. Return to the unchanged tab and reopen Vault from Settings. All three still showed Fill and a deliberate click filled the synthetic password through the existing listener. Reloading removed Fill in all three. No automatic submission was observed.
 
-**Fix verified on the local build** — The new retained-listener unit test failed before the fix. Keyvault now checks current host grants and requires a matching isolated top-frame probe for restricted access. The 17 active-site tests and 47 mounted login form and vault list tests passed. The updated login-fill suite passed before and after reload in Chromium, Google Chrome and Brave on Linux. Repeat on the replacement package before release.
+**Fix verified on the local build** — The new retained-listener unit test failed before the fix. Keyvault now checks current host grants and requires a matching isolated top-frame probe for restricted access. The 17 active-site tests and 47 mounted login form and vault list tests passed. The updated login-fill suite passed before and after reload in Chromium, Google Chrome and Brave on Linux. The replacement package results follow.
+
+## Replacement package
+
+Built from a clean Git archive of 9d12419 on Linux. The [ZIP and CRX hashes](2026-12-19-candidate.md#package-identity) match the local packages. CRX3 signature verification passed with the same public key as 0.5.0. All 28 files matched the extracted ZIP.
+
+- **Passed** — Run `node frontend/test/e2e/login-fill.mjs` with KEYVAULT_DIST pointing to the extracted ZIP. Repeat with KEYVAULT_BROWSER set to /usr/bin/google-chrome and /usr/bin/brave-browser. Chromium, Chrome and Brave all withheld Fill before and after page reload following site access removal. Matching, navigation and linked-site checks also passed.
+- **Test fixture corrected** — Three passkey UI checks failed on 9d12419 because their browser mock omitted the permission API. Commit e84795c changed only the fixture. All 359 mounted tests passed locally. Check the [test run](https://github.com/lousydropout/keyvault/actions/runs/50519933827) and [security run](https://github.com/lousydropout/keyvault/actions/runs/50519933818) before release.
+- **Passed in Chromium** — With KEYVAULT_DIST set to the extracted replacement, run `protection.mjs`, `passkey-popup.mjs` and `form-fields.mjs` under frontend/test/e2e. Confirm logout and recovery isolation, passkey denial and fallback, lock during approval, mapping preview and exact-origin reuse. These checks use isolated profiles and synthetic forms.
+- **Passed in Brave** — The extracted replacement passed protection, passkey-popup, browser-import, otp-transfer and cloud-storage with synthetic data and simulated storage.
+- **Local setup privacy** — Run `frontend/test/e2e/local-setup.mjs` on the same three browsers. In six isolated profiles, Playwright intercepted zero HTTP or HTTPS requests from extension load through two seconds after reaching the storage chooser, with and without a passphrase. This observation covers routed traffic during setup only. Provider connections require separate checks.
+- **Passed in Chromium** — The replacement passed authenticators, browser-import and otp-transfer. Checks include HOTP counter advancement, passkey registration and fallback, an interrupted CSV import, conflict handling, QR transfer and duplicate prevention.

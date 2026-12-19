@@ -90,6 +90,7 @@ jobs:
         if: matrix.suite == 'chromium'
         run: |
           node frontend/test/e2e/installation.mjs
+          node frontend/test/e2e/local-setup.mjs
           node frontend/test/e2e/protection.mjs
           node frontend/test/e2e/credential-memory.mjs
           node frontend/test/e2e/login-fill.mjs

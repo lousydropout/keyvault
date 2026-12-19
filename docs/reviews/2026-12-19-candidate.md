@@ -1,17 +1,19 @@
 # Chrome 0.7.0 candidate checks · December 19, 2026
 
-Linux candidate [c1945ed](https://github.com/lousydropout/keyvault/commit/c1945ed4fa3f0133bebec53488b554d9a5f3e6f9) supersedes [2a0c083](https://github.com/lousydropout/keyvault/commit/2a0c083ac151c8c64dbe5f1269d3b8f9ae281498). The only extension change between them removed stale instructions from the GitHub setup screen. Native Chrome/Brave permission prompts and live AWS results below refer to 2a0c083. The manifest and provider implementations did not change. Tests used disposable profiles and fictional logins. This is a project self-review. See the [journey inventory](../guide/flows.md) and [earlier test record](2026-12-18-journeys.md) for individual variants and limitations.
+Linux candidate [9d12419](https://github.com/lousydropout/keyvault/commit/9d12419268d79e2e84af6f1da8031ff6550a68b1) fixes [site access after revocation](2026-12-19-release-followup.md#a12--site-access-after-revocation). The package identity below applies to this replacement. Other test results below apply to the preceding build unless explicitly repeated. See the [replacement test record](2026-12-19-release-followup.md#replacement-package).
+
+Previous candidate [c1945ed](https://github.com/lousydropout/keyvault/commit/c1945ed4fa3f0133bebec53488b554d9a5f3e6f9) supersedes [2a0c083](https://github.com/lousydropout/keyvault/commit/2a0c083ac151c8c64dbe5f1269d3b8f9ae281498). The only extension change between them removed stale instructions from the GitHub setup screen. Native Chrome/Brave permission prompts and live AWS results below refer to 2a0c083. The manifest and provider implementations did not change. Tests used disposable profiles and fictional logins. This is a project self-review. See the [journey inventory](../guide/flows.md) and [earlier test record](2026-12-18-journeys.md) for individual variants and limitations.
 
 ## Package identity
 
 ```text
-d8a6802691e04e1895b8168c21a0e0a76c4bc0dc7a389b5f01ce2fdf8bb69e2a  keyvault-chrome-0.7.0.crx
-67160612ce870950f288565ae4e08c68ec0970bab8d69c51240985e772f84d48  keyvault-chrome-0.7.0.zip
+c0958fb31506a5f07c7f207890f36cbd48a7eaa9d4890888fa994efcddea866d  keyvault-chrome-0.7.0.crx
+012cea264819d94e44d8e407eeba922f70d664f8dfeb67b670dfa31ede726589  keyvault-chrome-0.7.0.zip
 ```
 
-- **Passed** — Build from a clean Git archive with the installed workspace dependencies. Run `bun run package:chrome` in browser-extension. Extract both ZIPs and compare every file. The file trees matched. ZIP timestamps can change the archive digest.
+- **Passed** — Build from a clean Git archive with the installed workspace dependencies. Run `bun run package:chrome` in browser-extension. Compare each packaged file with the local build. They matched. The packager excludes favicon.ico and vite.svg. ZIP timestamps can change the archive digest.
 - **Passed** — Sign the extracted candidate using the [existing upload key procedure](../releases/chrome-0.5.0.md#sign-an-update) with version 0.7.0. Verify the CRX3 signature and compare the public key with the signed 0.5.0 package. All 28 packaged files matched the tested ZIP byte for byte.
-- **Final candidate** — [Seven-suite run for c1945ed](https://github.com/lousydropout/keyvault/actions/runs/50468334143) and [security checks](https://github.com/lousydropout/keyvault/actions/runs/50468334235). Check both conclusions before uploading.
+- **Previous candidate** — [Seven-suite run for c1945ed](https://github.com/lousydropout/keyvault/actions/runs/50468334143) and [security checks](https://github.com/lousydropout/keyvault/actions/runs/50468334235). Check both conclusions before uploading.
 - **Passed on 2a0c083** — [All seven jobs](https://github.com/lousydropout/keyvault/actions/runs/50467410633), including 1,547 passing tests in six suites and a separate Chromium job. [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50467410593) passed. GitHub reported zero open code or secret scanning alerts at review time. The extension runtime dependency audit reported zero advisories. The workspace scanner still flags Zod 3. See the [patch and limitations](2026-12-18-remediation.md).
 
 ## GitHub setup regression
