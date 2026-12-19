@@ -27,7 +27,7 @@ try {
   const visible = text => panel.getByText(text, { exact: true }).first().waitFor();
   await panel.setViewportSize({ width: 320, height: 760 });
   await panel.goto("chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html");
-  const { access, objects, secondary } = await cloudFixture(ctx, panel, errors);
+  const { access, objects, secondary, state } = await cloudFixture(ctx, panel, errors);
   const pass = "synthetic passphrase for tests";
   const backup = join(temp, "backup.json");
   async function setup() {
@@ -64,6 +64,8 @@ try {
       await click("Save and back up");
       await visible("Up to date");
       const firstCopy = new Map(secondary);
+      const loseReply = process.argv.includes("--lost-reply");
+      state.dropSecondaryReply = loseReply;
       await click("Vault");
       await expandLogin(panel, "demo.test");
       await click("Edit login");
@@ -72,6 +74,22 @@ try {
       await click("Sync");
       await visible(status);
       await click("Additional backups");
+      if (loseReply) {
+        const copy = panel.locator("article").filter({ hasText: "secondary.example.test" });
+        await copy.getByText("Needs attention").waitFor();
+        assert.equal(state.dropSecondaryReply, false);
+        await visible(status);
+        const committed = [new Map(objects), new Map(secondary)];
+        const writes = [];
+        const track = req => { if (req.method() === "PUT") writes.push(new URL(req.url()).pathname); };
+        ctx.on("request", track);
+        await click("Back up now");
+        await copy.getByText("Up to date").waitFor();
+        ctx.off("request", track);
+        assert.deepEqual(writes, []);
+        assert.deepEqual([objects, secondary], committed);
+        console.log("PASS C03 lost backup reply recovered without a duplicate write");
+      }
       await visible("Up to date");
       assert.notDeepEqual(secondary, firstCopy);
       await panel.getByText("Manage backup").click();

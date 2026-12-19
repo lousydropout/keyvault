@@ -36,7 +36,14 @@ export async function cloudFixture(ctx, panel, errors) {
           if (store.has(url.pathname)) assert.equal(headers["if-match"], etag);
           else assert.equal(headers["if-none-match"], "*");
           store.set(url.pathname, data);
-          if (url.pathname.endsWith("/manifest.enc")) tags.set(url.origin, '"' + (++next) + '"');
+          if (url.pathname.endsWith("/manifest.enc")) {
+            tags.set(url.origin, '"' + (++next) + '"');
+            // The remote write is durable even if the client loses its reply.
+            if (url.origin === other && state.dropSecondaryReply) {
+              state.dropSecondaryReply = false;
+              return route.abort("connectionreset");
+            }
+          }
         }
         if (state.readBarrier && req.method() === "GET") await state.readBarrier;
         const body = store.get(url.pathname);

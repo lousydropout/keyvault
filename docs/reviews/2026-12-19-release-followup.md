@@ -253,3 +253,7 @@ Checked 205 local references including the release checklist. The documentation 
 ## S3 backup with an S3 primary
 
 On Linux in Chromium and Brave, run `node frontend/test/e2e/cloud-storage.mjs --s3-backup` with KEYVAULT_DIST pointing to extracted 9d12419. The fixture simulates both storage hosts and browser grants. A synthetic login was saved on the primary, copied to another host and edited after backup setup. Reopening Additional backups showed the secondary was up to date. After checkpoint download and logout, the test blocked the primary and restored from the second host with the original key and secondary checkpoint. Both browsers recovered the original login, password and later note. Every HTTPS request during restore was a GET to the secondary. Both object maps remained unchanged. This checks C02 and C14 after a local reset. Live service and physical computer recovery remain separate.
+
+## C03 · Backup committed before connection loss
+
+Ran `node frontend/test/e2e/cloud-storage.mjs --s3-backup --lost-reply` in Chromium and Brave on Linux with extracted 9d12419. The synthetic second S3 endpoint stored the edited manifest and updated its ETag, then reset the connection before sending the response. The primary remained verified and the secondary showed **Needs attention**. **Back up now** returned it to **Up to date** with zero PUT requests and unchanged remote objects on both hosts. After logout the recovered login included the edit, using only GETs to the secondary. This simulates the lost response, without interrupting live infrastructure.
