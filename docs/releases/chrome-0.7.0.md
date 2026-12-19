@@ -1,57 +1,66 @@
 # Keyvault 0.7.0 release checklist
 
-**Planning · Release on hold.** Track work here until the candidate passes review. Keep the public download and version labels accurate while review is pending.
+**Feature freeze · Release on hold.** The next step is to map the highest-risk journeys to specific tests, reproduce failures and fix them. Work down the priorities below. Start automated checks early and repeat them against the final candidate.
 
-See the [internal security, UX, storage and privacy review](../reviews/2026-12-18-extension-review.md). This covers the development build. The release candidate still needs the checks below.
+## Evidence so far
 
-## Priority order for the next candidate
+- [x] Migrate extension workflows to XState 5 and both dashboards to Solid 2. Keep the CLI, terminal menus, native helpers, agent host and MCP on `codex/cli-native-agents`. The browser retains encrypted connections files and backup verification.
+- [x] Enumerate [99 user journeys](../guide/flows.md), including six mobile preview journeys. The inventory identifies relevant suites and manual checks. Individual variants still need results.
+- [x] Run the development baseline locally. The six suites passed 1,524 tests across extension logic, mounted UI, cache, wallet frontend, local contracts and mobile. The [workflow](../../.github/workflows/tests.yml) passed local lint. Public GitHub runs remain unconfirmed.
+- [x] Record [recovery tests, screenshots and video](../reviews/2026-12-18-storage-rehearsal.md). Live GitHub and S3 restores passed on the development build before CLI separation. Drive used a fixture. The [wallet tests](../../browser-extension/README.md) use local Hardhat and simulated GitHub.
+- [x] Complete the [internal development review](../reviews/2026-12-18-extension-review.md). Repeat the review on the release candidate.
 
-The extension workflows now use XState 5 and both dashboards run on Solid 2. The [wallet regression tests](../../browser-extension/README.md) cover two Chromium profiles on Hardhat and frequent backups against a GitHub fixture. The [storage rehearsal](../reviews/2026-12-18-storage-rehearsal.md) passed live GitHub and S3 restores on the development build. Live Drive and final candidate checks remain open.
+## 1. Close test gaps and fix confirmed bugs
 
-1. **Freeze the browser release.** Keep the CLI, terminal menus, native messaging, agent host and MCP on `codex/cli-native-agents`. Verify the package requests no native messaging access. Retain in-browser verification and encrypted connections files.
-2. **Map and test the user journeys.** Use the [flow inventory](../guide/flows.md) to check each route against the guide and tests. Prioritize failures that could lose data or disclose a secret. Run the public unit checks for every pull request and push to main.
-3. **Finish recovery and sync verification.** Rehearse clean installs, failed writes, stale devices and provider outages. Confirm live Drive and repeat the combined checks on the packaged candidate.
-4. **Audit the migrated UI and fix findings.** Review security, privacy, permissions and accessibility in Chrome and Brave. Repeat affected scenarios after fixes.
-5. **Publish a complete guide with the release.** Check each flow against actual screen labels, refresh screenshots and align the landing page, privacy disclosures and store materials. Verify the tested package before approval.
+- [ ] Create a result record for each applicable [flow ID](../guide/flows.md). Start with credential exposure, data loss and failed recovery. Then cover the remaining browser journeys and supported mobile handoffs. Track mobile preview results (M01–M06) separately.
+- [ ] Record the exact test or manual procedure, build or commit, ZIP digest where applicable, platform, provider, live or simulated environment, expected and observed outcome, status and sanitized evidence. Use **passed**, **failed**, **blocked** or **untested** for each variant. Explain exclusions.
+- [ ] For every confirmed bug, reproduce it, add a failing regression test, fix the cause and rerun the test and related journeys. If automation is impractical, record a repeatable manual regression. Link the finding, fix and passing rerun. Keep sensitive details private until safe to disclose.
+- [ ] Run the six CI jobs on pushes and pull requests to `main`. Confirm the badge links to the correct runs, require passing checks before merge and keep untrusted pull requests isolated from credentials.
+- [ ] Add automated Chromium checks for lock, fill, permission boundaries and clean-profile recovery. Run `bun run test:coverage:extension` and publish line and branch coverage alongside the journey results. Identify untested critical paths even when aggregate coverage is high.
 
-**Guide follow-up.** Build an interactive walkthrough on the landing site using the same flow IDs. Ask about the goal, installed version, storage choice and available recovery files. Offer the next step, expected result and a way back if it fails. Keep choices local and accept no credentials, keys, tokens or uploads. Ship the written guide first.
+## 2. Verify credential protection and privacy
 
-**After 0.7.0** — Defer [Shamir vault recovery and further OpenPGP work](../plans/openpgp-and-recovery.md), including discovery and new key exchange features. Retain regression and privacy checks for contacts and messaging already in the build. Field-level merging and a single-revision restore screen can also wait.
+- [ ] **A01–A12, D01–D12, F01–F04.** Test upgrade, lock, timeout, restart, recovery-code rotation and logout across panels. Interrupt fill, copy, import and export by locking or navigating. Verify destination checks for subdomains, linked sites, one-time fills and extra fields. Check for unintended disclosure in previews, logs, clipboard and storage.
+- [ ] Run `bun run test:protection` and `bun run test:credential-memory`. Inspect which decrypted records the unlocked panel retains. Compare observed behavior with the [credential security explanation](../papers/white-paper.md#who-can-read-a-saved-password).
+- [ ] **E01–E12, H01–H07.** Test OTP import and export, HOTP counter continuity, passkey registration and approval, browser fallback and cancellation. Verify trust withdrawal, edited ciphertext, origin restrictions and message size limits. Keep decrypted messages and key availability out of web pages.
+- [ ] Review the packaged manifest, actual permission prompts, denial and revocation in Chrome and Brave. Confirm no native messaging access. Reconcile the [permission disclosures](#chrome-store-permission-disclosures), threat model, key handling and privacy policy with the observed network requests.
+- [ ] Run dependency checks and triage findings. Add dependency review, CodeQL and secret scanning. Document remediation or the rationale for any accepted residual risk.
+
+## 3. Prove sync, backup and recovery on the candidate
+
+- [ ] **B01–B15, C01–C16.** Prioritize the missing live Google Drive rehearsal with a dedicated account. Repeat GitHub and S3 using isolated resources, real access grants and the packaged extension. Test each primary, supported backup combinations and recovery from each copy while the original primary is unavailable.
+- [ ] Start with empty profiles and repeat on a second device. Restore using the original key and checkpoints, then the key and encrypted connections file. Confirm the intended primary and backups, compare actual records and verify read-only recovery causes no remote writes.
+- [ ] **D13–D15, E01–E12, F05, H01–H07.** Compare passwords, mappings, OTP settings and counters, passkeys, notes, icons, contacts and message keys wherever supported. Check edits, deletion, older clients and migration. Verify wallet-only exclusions and mobile file compatibility.
+- [ ] Exercise outages, expired tokens, interrupted and concurrent writes, missing objects, wrong keys, tampering and rollback. Verify unaffected destinations keep working. Check that a retry converges without duplicates and a quick check preserves an unresolved deep-check warning.
+- [ ] **G01–G11.** Repeat [manual wallet conflict tests](../guide/keyvault-user-guide.md#edit-a-wallet-login-on-two-devices) in two profiles. Include both deletion orders, timestamp ties, unrelated edits and blocked writes. Back up to GitHub repeatedly between wallet approvals. Confirm no automatic transaction, then verify the published batch and fresh restore. Test rejection, lost replies and optional server sync independently.
+
+## 4. Audit usability and repeat affected tests
+
+- [ ] Walk every browser journey in Chrome and Brave. Include narrow panels, zoom, keyboard navigation, screen readers, focus, contrast, loading, empty states, permission failures and interrupted operations.
+- [ ] Check collapsed Settings and Sync sections, active storage labels, backup status and logout safeguards. Verify that warnings remain discoverable and that [backup results](../guide/keyvault-user-guide.md#verify-backups-in-the-extension) explain what to do next.
+- [ ] Fix findings and repeat the walkthrough. Capture release screenshots and short demonstrations with synthetic data. Record remaining limitations.
+
+## 5. Publish evidence and complete the guide
+
+- [ ] Add a **Security & Reliability** page to the landing site. Link to the tested commit, public runs, coverage by feature, live and simulated recovery results, regression fixes, known limitations and dated internal reviews. Explain what each check demonstrates and what remains unverified. Identify any independent audit separately.
+- [ ] Check each in-scope journey against the illustrated guide. Include prerequisites, exact controls, success indicators, cancellation and recovery steps. Update the README, PDFs, privacy policy, store listing, release notes and upgrade instructions together.
+- [ ] Refresh the landing page after UI fixes. Verify screenshots, feature availability, storage choices, installation links, mobile layout, production build and deployment preview. Keep the preview label until the store serves the new version.
+
+## 6. Make the release decision
+
+**Hold publication** for unresolved credential disclosure, unauthorized actions, silent data loss, failed recovery, a blocked or untested critical journey, failing required checks or a mismatch between tested and submitted packages. Record lower-risk exceptions with their impact, workaround and follow-up.
+
+- [ ] Build from a clean commit, repeat the final internal audit and required tests, and review the evidence above. If a fix changes the package, regenerate the digest and rerun affected checks.
+- [ ] Confirm version, source commit, ZIP and SHA-256 digest. Prepare build provenance and verification instructions. Obtain release approval before tagging or submitting.
+- [ ] Tag the approved commit, attach the tested ZIP, digest and provenance attestation, and submit that same ZIP to the Chrome Web Store. Verify the public install and upgrade paths before changing the website's release label.
+
+## After 0.7.0
+
+- Build an interactive guide from the flow IDs. Route by goal, installed version, storage and available recovery files. Show the next action, expected result and recovery branch. Keep choices local and accept no secrets or uploads.
+- Revisit [Shamir recovery and further OpenPGP work](../plans/openpgp-and-recovery.md), including discovery and new key exchange features. Keep field-level merging, revision restore UI and the separate CLI branch outside this release.
 
 ## Chrome store permission disclosures
 
 - **favicon** is optional. Keyvault reads a site icon from Chrome’s cache when a user chooses a favicon, or when they save a new login for the active HTTPS site after opting in. The image and site mapping sync in the encrypted cloud vault. No request goes to the site or a third-party favicon service.
 - **activeTab** gives Keyvault temporary access when the user invokes the extension on a tab. It lets the vault check the current HTTPS address when a page predates an extension reload and the normal content script cannot answer. It may also use the current page path locally to find a cached favicon for that site when the user has authorized icon capture.
 - **scripting** lets Keyvault restore its bundled fill script in the isolated top frame of that tab if the script is missing and Chrome grants access. Reconnection sends no credentials. The user chooses a login before filling.
-
-## Product
-
-- [ ] Verify the opt-in Page messages workflow in Chrome and Brave, including lock, navigation, edited ciphertext and resource limits. Keep plaintext and key availability out of the page.
-- [ ] Test standalone notes and custom icons across all cloud providers, including stale edits, deletion, backups, rollback and older-client behavior. Confirm wallet-only profiles exclude these record types.
-
-## Settings and usability
-
-- [ ] Simplify **Settings**. Group related controls into expandable sections with brief status summaries. Show essential state and actionable errors while collapsed. Keep advanced options and setup instructions closed until needed. Make keyboard navigation, focus, screen reader labels and deep links work when a section opens.
-- [ ] Audit the full UI and fix findings. Walk through setup, vault search and editing, imports, sync conflicts, browser protection, passkey prompts, contacts and trust changes, messaging, recovery and logout in Chrome and Brave. Cover narrow panels, zoom, keyboard-only use, contrast, loading, empty states and failure recovery. Check for unintended disclosure in previews, copy actions and confirmations.
-- [ ] Repeat the walkthrough after fixes. Record remaining issues, regression results and screenshots with synthetic data only.
-
-## Verification
-
-- [ ] Review credential exposure in the unlocked panel. Assess loading fewer decrypted records, check lock and navigation races, and test clipboard, export and fill boundaries. Repeat `bun run test:protection` on the release build and verify the [credential security explanation](../papers/white-paper.md#who-can-read-a-saved-password) against the results.
-
-- [ ] Check the [browser verification report](../guide/keyvault-user-guide.md#verify-backups-in-the-extension) at narrow panel widths, post-sync reads, optional deep checks and recovery with both files. Confirm a quick check preserves a failed full read warning.
-- [ ] Run unit and integration tests, dependency checks and production builds. Review extension permissions, threat model, key handling and privacy disclosures.
-- [ ] Verify existing logins, codes, notes, icons and contacts across supported storage modes. Cover GitHub, Hardhat, S3-compatible storage, Google Drive and combined backup and restore scenarios. Include isolated live checks for each cloud provider. Record fixture runs separately.
-- [ ] Audit the final candidate, remediate findings and rerun affected tests before tagging.
-
-## Public verification
-
-- [ ] Confirm the [six CI jobs](../../.github/workflows/tests.yml) pass on GitHub and require them before merging. Keep public pull requests isolated from credentials.
-- [ ] Prioritize pull request dependency review and CodeQL scanning, followed by isolated Chromium restore and permission checks. Keep live service rehearsals separate.
-- [ ] For tagged releases, publish the exact tested ZIP, SHA-256 digest and a build provenance attestation. Document how to verify the artifact. Keep publication approval separate from testing.
-
-## Landing site and release materials
-
-- [ ] Prepare the landing site for 0.7.0 after UI fixes. Refresh the feature overview, storage choices, messaging and recovery explanations, screenshots, installation links and upgrade steps. Distinguish preview availability from the version actually in the store.
-- [ ] Update the README, illustrated guide, privacy policy, store listing and release notes. Verify links, mobile layouts, production site build and deployment preview.
-- [ ] Confirm the version and package digest against the tested commit. After release approval, tag that commit, attach the matching ZIP and verify public installation links before switching the site to the released version.
