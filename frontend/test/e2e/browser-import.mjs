@@ -49,8 +49,26 @@ try {
   });
   const summary = panel.getByText("Export unencrypted CSV", { exact: true });
   const proof = panel.getByLabel("Local vault passphrase", { exact: true });
+  const description = control => control.evaluate(element =>
+    Array.from(element.ariaDescribedByElements ?? [], node => node.textContent).join(" "));
   await summary.click();
   await click("Download CSV");
+  const warning = "Anyone with this CSV can read your passwords.";
+  assert.equal(await description(proof), warning);
+  assert.equal(await description(button("Confirm download")), warning);
+  await proof.fill(pass + " incorrect");
+  await button("Confirm download").press("Enter");
+  const failure = "Download failed. Check your passphrase and try again.";
+  await visible(failure);
+  assert(await proof.evaluate(field => document.activeElement === field && field.value === "" && field.type === "password"),
+    "Failed export should return focus to the empty masked passphrase field");
+  assert.equal(await panel.getByRole("alert").innerText(), failure);
+  assert.equal(await description(proof), warning);
+  assert.equal(await panel.evaluate(() => window.csvDownloads), 0);
+  await proof.press("Escape");
+  await click("Download CSV");
+  assert(await proof.evaluate(field => field === document.activeElement));
+  assert.equal(await description(proof), warning);
   await proof.fill(pass);
   await summary.click();
   await proof.waitFor({ state: "detached" });
