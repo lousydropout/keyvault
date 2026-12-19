@@ -491,3 +491,20 @@ Linux, synthetic accounts, [integrated 0.7.0 ZIP](2026-12-19-candidate.md#integr
 | authenticators | Passed in all three. A clean-profile encrypted JSON restore recovered the HOTP counter and answered a fresh passkey challenge. |
 
 The [unpacked upgrade](#integrated-unpacked-upgrade-on-f9aafa5) ran in Chromium and Brave. Chrome also passed authenticator-upgrade. The tests do not claim a Store-delivered upgrade or a physical screen lock.
+
+## Integrated authentication matrix on f9aafa5
+
+**24 of 24 passed.** On Linux, use the [integrated ZIP](2026-12-19-candidate.md#integrated-build-f9aafa5) and the [0.5.0 archive](#integrated-unpacked-upgrade-on-f9aafa5). Extract each separately and set KEYVAULT_DIST and KEYVAULT_LEGACY_DIST respectively. Run the [browser loop](0.7.0-authentication.md) with the test scripts from `f9aafa5`. Each cell represents one passing run on a disposable profile or set of profiles. GitHub was simulated.
+
+| Script under frontend/test/e2e | Chrome | Brave | Chromium |
+| --- | --- | --- | --- |
+| authenticators.mjs | Pass | Pass | Pass |
+| passkey-popup.mjs | Pass | Pass | Pass |
+| hotp-panels.mjs | Pass | Pass | Pass |
+| otp-transfer.mjs | Pass | Pass | Pass |
+| authenticator-upgrade.mjs | Pass | Pass | Pass |
+| login-fill.mjs | Pass | Pass | Pass |
+| github-vault.mjs --hotp-race --keep-local | Pass | Pass | Pass |
+| github-vault.mjs --hotp-race --keep-remote | Pass | Pass | Pass |
+
+The two disconnected profiles reproduced duplicate HOTP issuance while offline. After reconciliation both choices preserved the highest counter through restore. This does not prevent reuse while disconnected. The 0.5.0 upgrade advanced from counter zero to one and verified a fresh assertion using the original public key. Correcting the TOTP clock within the unlocked session changed the displayed code as expected. Revoking access during approval stopped delivery.
