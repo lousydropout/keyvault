@@ -23,6 +23,13 @@ try {
       panel: await chrome.sidePanel.getOptions({}),
       behavior: await chrome.sidePanel.getPanelBehavior(),
       marker: await chrome.storage.local.get("testProfile"),
+      permissions: (await chrome.permissions.getAll()).permissions,
+      nativeAccess: typeof chrome.runtime.connectNative,
+      // getAll also lists HTTPS content-script matches. Ask about the
+      // optional storage origins directly before connecting a provider.
+      bucket: await chrome.permissions.contains({ origins: ["https://bucket.example/*"] }),
+      drive: await chrome.permissions.contains({ origins: ["https://www.googleapis.com/*"] }),
+      github: await chrome.permissions.contains({ origins: ["https://api.github.com/*"] }),
     }));
     assert.equal(info.id, id);
     assert.equal(info.version, manifest.version);
@@ -30,6 +37,12 @@ try {
     assert.equal(info.panel.enabled, true);
     assert.equal(info.behavior.openPanelOnActionClick, true);
     assert.deepEqual(info.marker, {});
+    assert.equal(info.nativeAccess, "undefined");
+    for (const permission of ["nativeMessaging", "idle", "favicon"])
+      assert(!info.permissions.includes(permission), "Unexpected initial permission: " + permission);
+    assert.equal(info.bucket, false);
+    assert.equal(info.drive, false);
+    assert.equal(info.github, true);
     await worker.evaluate(() => chrome.storage.local.set({ testProfile: true }));
     const page = context.pages()[0];
     await page.goto("chrome-extension://" + id + "/" + info.panel.path);
