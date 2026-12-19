@@ -11,6 +11,7 @@ import type { GitHubRepo } from "@/utils/github";
 import { sessionExpired, sessionId } from "@/utils/localVault";
 import { preparePending } from "@/utils/loginIndex";
 import { Button, Icon } from "./controls.solid";
+import { gitHubReposSectionHelpers } from "./repoSettings";
 import { SettingsGroup } from "./SettingsGroup.solid";
 import { createOperation, createWorkflow } from "./solidActor";
 import { createSelection } from "./solidStore";
@@ -74,6 +75,12 @@ function UploadRow(props: {
   busy: boolean; pushing: boolean; complete?: boolean; onPush: () => void;
 }) {
   const disabled = () => props.complete || statusUI.isSyncDisabled(props.status, props.busy);
+  function destination() {
+    if (!props.repoUrl) return props.name;
+    // Display names can repeat, even across different repositories.
+    const repo = gitHubReposSectionHelpers.resolveDisplayName("", props.repoUrl);
+    return "GitHub backup " + (props.name === repo ? repo : `${props.name} (${repo})`);
+  }
   function label() {
     if (props.complete) return "Push complete";
     if (!props.status) return "Unavailable";
@@ -92,9 +99,11 @@ function UploadRow(props: {
     <div class="flex gap-2">
       <Show when={props.chainId}>{id =>
         <Button variant="outline" size="sm" disabled={disabled()} class="px-2.5"
+          aria-label={"Open wallet website for " + props.name}
           onClick={() => chrome.tabs.create({ url: getDappUrlWithChain(id()) })}>Open</Button>}
       </Show>
-      <Button size="sm" onClick={props.onPush} disabled={disabled()} class="px-2.5">
+      <Button size="sm" onClick={props.onPush} disabled={disabled()} class="px-2.5"
+        aria-label={(props.pushing ? "Pushing to " : "Push to ") + destination()}>
         {props.pushing ? "Pushing..." : "Push"}
       </Button>
     </div>

@@ -125,6 +125,10 @@ async function setup() {
   await seen(/networks were unavailable/);
   assert.equal(await button("Generate new vault key").count(), 0);
   await inspect("discovery failed", [["alert", /.*/], ["button", /^Retry$/]]);
+  await enter("Import existing backup");
+  await enter(/Back/);
+  await button("Import existing backup").waitFor();
+  assert(await focused(button("Import existing backup")), "Restore the fallback import action after Back");
   fixture.offline = false;
   await enter("Retry");
   await seen("Enable Chains");
@@ -158,10 +162,12 @@ async function setup() {
   await enter(/Back/);
   await seen("Using Base");
   await inspect("cancel import", [], false);
+  assert(await focused(button("Import vault backup")), "Return focus to the import action");
   await p.keyboard.press("Tab");
-  console.log("After import cancellation, Tab", (await tree()).filter(n =>
-    role(n) === "button" && n.properties?.some(v => v.name === "focused" && v.value.value)).map(brief));
-  await enter("Import vault backup");
+  assert(await focused(button("Reset account")));
+  await p.keyboard.press("Shift+Tab");
+  assert(await focused(button("Import vault backup")));
+  await p.keyboard.press("Enter");
   assert.equal(await paste.inputValue(), "");
   await paste.fill(backupJSON);
   await enter("Import key");
@@ -318,6 +324,8 @@ async function moveCancel() {
 }
 
 const base = p.locator('[data-chain-id="8453"]');
+const openBase = "Open wallet website for Base";
+const pushBackup = "Push to GitHub backup Weekend (synthetic/periodic)";
 const pending = () => seen(/2 changes awaiting blockchain confirmation/);
 async function manual() {
   await enter("Sync");
@@ -325,40 +333,38 @@ async function manual() {
   await enter("GitHub backups");
   const backup = p.locator("[data-repo-url]");
   await backup.getByText(/0 files on GitHub/).waitFor();
-  await enter("Push", backup);
+  await enter(pushBackup, backup);
   await button("Retry").waitFor();
-  assert(await button("Push", backup).isDisabled());
+  assert(await button(pushBackup, backup).isDisabled());
   await inspect("public backup", [["alert", /.*/]]);
   assert.equal(files.length, 0);
   fixture.privateRepo = true;
   await enter("Retry");
   await backup.getByText(/0 files on GitHub/).waitFor();
-  await button("Open", base).waitFor();
+  await button(openBase, base).waitFor();
   await inspect("destinations");
   await capture("destinations", base);
-  const astar = p.locator('[data-chain-id="592"]');
-  const order = await p.locator("[data-chain-id]").evaluateAll(rows => rows.map(el => el.dataset.chainId));
-  const [first, second] = order[0] === "592" ? [astar, base] : [base, astar];
-  await button("Open", first).focus();
-  await traverse(button("Push", first), button("Open", second), button("Push", second), button("GitHub backups"), button("Push", backup));
-  const nodes = await tree();
-  const actions = nodes.filter(n => role(n) === "button" && /^(Push|Open)$/.test(name(n)));
-  console.log("Manual actions", actions.map(n => [name(n), n.description?.value]));
-  await enter("Push", backup);
+  const labels = [openBase, "Push to Base", "Open wallet website for Astar", "Push to Astar", pushBackup];
+  const actions = (await tree()).filter(n => role(n) === "button" && /^(Push|Open)\b/.test(name(n)));
+  assert.deepEqual(actions.map(name).sort(), [...labels].sort());
+  await button(openBase).focus();
+  await traverse(button("Push to Base"), button("Open wallet website for Astar"), button("Push to Astar"),
+    button("GitHub backups"), button(pushBackup));
+  await enter(pushBackup, backup);
   await seen("Push complete");
   assert.equal(files.length, 3);
   await pending();
   await inspect("backup complete");
-  await enter("Push", base);
+  await enter("Push to Base", base);
   await seen(/Open the configured Keyvault website/);
   await inspect("no website", [["alert", /.*/]]);
   await pending();
   await enter("Retry");
-  await button("Open", base).waitFor();
+  await button(openBase, base).waitFor();
 }
 
 async function publication() {
-  const [web] = await Promise.all([ctx.waitForEvent("page"), enter("Open", base)]);
+  const [web] = await Promise.all([ctx.waitForEvent("page"), enter(openBase, base)]);
   // A chrome.tabs.create navigation can start before Playwright attaches.
   // Reload its verified target through the local fixture after attachment.
   await web.waitForURL(/^(https:|chrome-error:)/, { waitUntil: "load" });
@@ -437,7 +443,7 @@ async function publication() {
   console.log("Preview references", await web.getByText(/0\.5\.0/).evaluateAll(nodes =>
     nodes.map(n => [n.tagName, n.checkVisibility()])));
   await web.bringToFront();
-  await enter("Push", base);
+  await enter("Push to Base", base);
   await button("Retry or check confirmation", web).waitFor();
   await website("rejected", [["alert", /.*/], ["button", /Retry or check confirmation/]]);
   const rejection = await web.getByRole("alert").first().evaluate(el => ({
@@ -472,7 +478,7 @@ async function publication() {
   await pending();
   await seen(/Saved publication/);
   assert.equal(await web.evaluate(() => window.attempts), 2);
-  await inspect("lost reply", [["button", /^Resume$/], ["button", /^Open website$/]]);
+  await inspect("lost reply", [["button", /^Resume$/], ["button", /^Open website$/], ["button", /^Pushing to Base$/]]);
   fixture.batch = await web.evaluate(() => window.batch);
   await hash.fill(hashForBatch);
   await enter("Verify transaction", web);

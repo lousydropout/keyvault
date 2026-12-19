@@ -221,7 +221,7 @@ export async function githubBackups(a, b, web, writes, connectSecond) {
     await click(first, "Refresh status");
     await row.getByText(new RegExp("^" + files.length + " files? on GitHub")).waitFor();
     assert.equal(files.length, i === 0 ? 0 : i + 1);
-    await row.getByRole("button", { name: "Push", exact: true }).click();
+    await row.getByRole("button", { name: "Push to GitHub backup synthetic/periodic", exact: true }).click();
     await row.getByText("Push complete").waitFor();
     assert.equal(files.length, i + 2);
     assert.equal(await a.call("pendingCount"), i + 1);
@@ -237,10 +237,10 @@ export async function githubBackups(a, b, web, writes, connectSecond) {
   await click(first, "Sync");
   await web.bringToFront();
   const chain = first.locator('[data-chain-id="31337"]');
-  await chain.getByRole("button", { name: "Push", exact: true }).click();
+  await chain.getByRole("button", { name: "Push to Localhost", exact: true }).click();
   for (let i = 0; i < 100 && await b.call("chainCount") === 1; i++) await first.waitForTimeout(100);
   assert.equal(await b.call("chainCount"), 2, "Wallet must mine exactly one additional entry");
-  await chain.getByRole("button", { name: "Pushing..." }).waitFor({ state: "hidden" });
+  await chain.getByRole("button", { name: "Pushing to Localhost" }).waitFor({ state: "hidden" });
   await click(first, "Vault");
   await Promise.all([first, second].map(panel => refresh(panel, 2)));
   assert.equal(writes(), initial + 1);
@@ -260,7 +260,7 @@ export async function githubBackups(a, b, web, writes, connectSecond) {
   await click(first, "GitHub backups");
   const row = first.locator("[data-repo-url]");
   await row.getByText("4 files on GitHub").waitFor();
-  const push = row.getByRole("button", { name: "Push", exact: true });
+  const push = row.getByRole("button", { name: "Push to GitHub backup synthetic/periodic", exact: true });
   assert(await push.isEnabled(), "A backup with extra snapshots must still offer to copy missing chain history");
   await push.click();
   await row.getByText("Push complete").waitFor();
@@ -312,7 +312,7 @@ export async function walletRecovery(profile, web, writes, unrelatedHash) {
     };
   });
   await web.bringToFront();
-  await click(panel, "Push");
+  await click(panel, "Push to Localhost");
   const retry = button(web, "Retry or check confirmation");
   await retry.waitFor();
   await panel.getByText(/Saved publication/).waitFor();
