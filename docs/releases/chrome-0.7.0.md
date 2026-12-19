@@ -1,6 +1,6 @@
 # Keyvault 0.7.0 release checklist
 
-**Hold upload.** The [replacement build f09d390](../reviews/2026-12-19-candidate.md#replacement-build-f09d390) includes the HOTP, passkey and deletion dialog fixes. That signed build predates the protection fix. Rebuild after the export fix, rerun affected tests and verify the new package before submission. Earlier signed packages are superseded.
+**Hold upload.** The [unsigned afd6998 ZIP](../reviews/2026-12-19-release-followup.md#replacement-zip-afd6998) includes the protection, export, Fill, backup and viewport fixes. Verify the remaining browser checks and match its digest to [public CI](https://github.com/lousydropout/keyvault/actions/runs/50554543826) before signing. All earlier signed packages, including [f09d390](../reviews/2026-12-19-candidate.md#replacement-build-f09d390), are superseded.
 
 ## Remaining priorities in release order
 

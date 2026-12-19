@@ -674,3 +674,10 @@ The UX session reported successful Orca announcements for keyboard Fill on ec530
 ### Backup target-size correction
 
 **Passed on c835857.** After 9f5a28b, a clean frozen build on Linux produced unsigned ZIP SHA-256 `a0669214b471a410371e63ab439291294d3080622a4c4d658df3715ac4bc0156`. On that extraction run `node frontend/test/e2e/github-vault.mjs --backups` with [axe enabled](#backup-accessibility-follow-up). Chrome, Brave and Chromium each passed 54 scans, 162 total. Both numbered Manage backup targets accepted Tab and passed size and hit tests at 320 × 850 and 280 × 560 CSS pixels. This resolves the de56fb1 regression on the tested paths. See [storage keyboard evidence](0.7.0-storage-keyboard-final.md) for the separate forced scroll limitation.
+
+### Replacement ZIP afd6998
+
+**Passed for setup, CSV and backup controls.** A clean Linux archive of `afd6998d65d8f74787585ea5fa2cfbe8238bd848` with a frozen Bun install produced unsigned 0.7.0 ZIP SHA-256 `514d5c06fd4c924e9bd43f98fb0d8a4f91ecde11178481644c3a172e90ece554`. All 23 extracted files matched the ZIP by name and bytes. Set KEYVAULT_DIST to the extraction and [enable axe](#backup-accessibility-follow-up). Use isolated Chrome, Brave and Chromium profiles with synthetic fixtures.
+
+- Run `node frontend/test/e2e/browser-import.mjs`. All nine groups passed per browser. At 200% zoom the error and focused retry control remained visible on setup mismatch, malformed CSV and quota failure. The rejected write preserved the queue and retry succeeded. Delayed reads respected manual scrolling and moved focus. See the [before and after captures](0.7.0-adf-final.md#viewport-follow-up) from the scoped build.
+- Run `node frontend/test/e2e/github-vault.mjs --backups` with simulated GitHub and S3. Both numbered backup controls passed keyboard, target size and hit tests. All 54 scans per browser were clean, 162 in total.
