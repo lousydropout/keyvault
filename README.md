@@ -8,10 +8,11 @@ Keyvault is an open-source password manager. Save logins, generate one-time code
 
 ## Start here
 
-This guide covers **0.7.0** for Chrome and Brave, currently in release testing. The [superseded build](docs/reviews/0.7.0-documentation.md#before-submission) predates fixes for locking, authentication, backup, import, wallet recovery and narrow panels. Check the version and extension ID in `chrome://extensions` or `brave://extensions`. The [Web Store item](https://chromewebstore.google.com/detail/keyvault-password-manager/mgdcnfdccekpbegddnhalbibogjohfoo) and [0.5.0 archive](https://github.com/lousydropout/keyvault/releases/tag/v0.5.0) may have different features. See the [0.7.0 release notes](docs/releases/chrome-0.7.0-notes.md).
+This guide covers **0.7.0** for Chrome and Brave, currently in release testing. The [superseded build](docs/reviews/0.7.0-documentation.md#before-submission) predates fixes for locking, authentication, backup, import, wallet recovery and narrow panels. Check the version and extension ID in `chrome://extensions` or `brave://extensions`. If you have 0.5.0, use the [0.5.0 guide](https://github.com/lousydropout/keyvault/blob/v0.5.0/docs/guide/keyvault-user-guide.md) and [release archive](https://github.com/lousydropout/keyvault/releases/tag/v0.5.0). See the [0.7.0 release notes](docs/releases/chrome-0.7.0-notes.md).
 
-> **Upgrading from 0.5.0?** The first connected GitHub sync can upgrade the repository as soon as you unlock, even without edits. Version 0.5.0 cannot read the new history. [Prepare every browser first](#upgrading-an-unpacked-extension).
+> **Upgrading from 0.5.0?** The first connected GitHub sync can upgrade the repository when the updated panel opens unlocked, even without edits. Version 0.5.0 cannot read the new history. Prepare each [Store](#updating-a-web-store-installation) or [unpacked](#upgrading-an-unpacked-extension) installation first.
 
+- **Chrome Web Store.** Check the version on the [official listing](https://chromewebstore.google.com/detail/keyvault-password-manager/mgdcnfdccekpbegddnhalbibogjohfoo). Choose **Add to Chrome** for a first install. Keep an existing installation in its original profile.
 - **First install from a trusted ZIP.** Extract it into a permanent directory. Enable **Developer mode**, select **Load unpacked** and choose the folder containing `manifest.json`. Open **Keyvault Password Manager** from the Extensions menu.
 - **Starting a new vault.** [Protect this browser](#local-vault-and-recovery), choose a destination below and save the key file outside that destination. Try a fictional login and test recovery in another profile.
 - **Already have a vault?** Leave the working device intact. After local setup, [restore the existing vault](#restore-on-another-device). A new vault generates a different key.
@@ -57,10 +58,16 @@ Choose **Passphrase** on **Protect this browser**. Enter at least 15 characters 
 
 **If the key is missing**, download it from a working profile before clearing anything. If all usable profiles and matching keys are lost, Keyvault cannot decrypt the remaining encrypted copies. If all records are lost, the key alone cannot recreate them. Keep independent account recovery methods.
 
+### Updating a Web Store installation
+
+1. [Chrome updates extensions automatically](https://developer.chrome.com/docs/extensions/develop/concepts/extensions-update-lifecycle). While still on 0.5.0, open **Sync** in each browser using GitHub and wait for **Verified on GitHub**. In **Settings**, save **Download vault backup** and **Export encrypted JSON** separately. Keep independent access to GitHub. Close the panels.
+2. Keep the original profile and extension. Check **Details** in `chrome://extensions` or `brave://extensions`. Verify the version and look for the Store ID in the address bar after `?id=` (expected `mgdcnfdccekpbegddnhalbibogjohfoo`). Review any new permission prompt. Wait for each browser sharing the repository to receive 0.7.0 before opening Keyvault. A remembered unlock can start sync immediately.
+3. If one browser has already upgraded the repository, stop editing in 0.5.0. Preserve each profile with pending edits and let it update in place. Never uninstall, load the ZIP alongside it or try to install a developer CRX to recover an existing vault. Check **Vault → All sites**, the destination and [sync status](docs/guide/keyvault-user-guide.md#upgrade-github-storage) before resuming edits.
+
 ### Upgrading an unpacked extension
 
 1. In the old version, finish syncing all devices. Save the key and fresh encrypted login export separately. In 0.5.0 look in **Settings** for **Download vault backup** and **Export encrypted JSON**. Keep profiles with unsent edits intact. The extension folder holds the program. The browser profile holds your data.
-2. Record the extension ID, path, destination and latest logins. Close panels. Back up the program folder, replace its contents with the extracted build at the same path and select **Reload** on the existing entry. Update all browsers sharing the repository before unlocking. Keep a Store installation on its Store update path.
+2. Record the extension ID, path, destination and latest logins. Close panels. Back up the program folder, replace its contents with the extracted build at the same path and select **Reload** on the existing entry. Update all browsers sharing the repository before opening the panel. For a Store installation, follow the [separate update steps](#updating-a-web-store-installation).
 3. Compare the ID and version. If the ID differs or setup unexpectedly looks empty, stop. Return to the original profile and installation. Avoid uninstalling, clearing local storage or downgrading. [Check the GitHub migration](docs/guide/keyvault-user-guide.md#upgrade-github-storage) and verify **Vault → All sites**, **Sync** and a fresh restore before retiring any copy.
 
 ## GitHub vault

@@ -4,7 +4,7 @@
 
 [Release notes](../docs/releases/chrome-0.7.0-notes.md) · [User guide PDF](../output/pdf/keyvault-user-guide.pdf) · [Store permissions and disclosures](../docs/releases/chrome-store-0.7.0-privacy.md)
 
-**Before upgrading**, sync every browser and keep the original key and a fresh encrypted login export separately. The first connected GitHub sync, including at unlock, can migrate 0.5.0 history without another prompt. Update all clients before resuming sync. [Upgrade an unpacked extension in place](../README.md#upgrading-an-unpacked-extension).
+**Before upgrading**, sync every browser and keep the original key and a fresh encrypted login export separately. The first connected GitHub sync can migrate 0.5.0 history without another prompt. Keep panels closed until all clients have updated. A remembered unlock can start sync as soon as you open the panel. Follow the [Store update](../README.md#updating-a-web-store-installation) or [unpacked upgrade](../README.md#upgrading-an-unpacked-extension) steps for the original installation.
 
 The Chrome package excludes OpenPGP messaging, contact management, page detection for messages, Shamir recovery, Google Drive, CLI and native helpers. Existing encrypted messaging records in vault history must survive sync and recovery. Wallet-only contacts stay local. Development tests can exercise code excluded from the package.
 
