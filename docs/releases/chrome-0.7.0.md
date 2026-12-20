@@ -1,16 +1,16 @@
 # Keyvault 0.7.0 release checklist
 
-**Hold upload.** The [cef3091 ZIP](../reviews/2026-12-19-candidate.md#build-cef3091) supersedes the [21977e8 ZIP](../reviews/2026-12-19-release-followup.md#import-completion-replacement-21977e8). Its [public CI](https://github.com/lousydropout/keyvault/actions/runs/50559209449) and [speech checks](../reviews/0.7.0-adf-final.md#packaged-retest-21977e8) passed on the earlier code. Build and verify the replacement before signing.
+**Hold upload.** The [signed cef3091 replacement](../reviews/2026-12-19-candidate.md#build-cef3091) matches public CI. Evidence review, UX, publisher checks and release approval remain open. Earlier packages are superseded.
 
 ## Remaining priorities in release order
 
 This order groups the open checks below. Run independent work in parallel and keep the results tied to the exact package tested.
 
 1. **Recovery passed on the [cef3091 ZIP](../reviews/2026-12-19-release-followup.md#compact-local-snapshots-cef3091).** All six simulated GitHub and S3 matrix runs passed with zero, one and two backups. The release owner deferred [live GitHub and S3 checks](../reviews/0.7.0-storage-final.md#coverage-and-skipped-live-configurations) for 0.7.0.
-2. **Finish browser and CI checks.** Complete protection, fill, import, authentication and upgrade runs in Chrome, Brave and Chromium. Resolve failing or interrupted checks and preserve regression evidence. Check public CI on the selected commit.
+2. **Browser and CI checks passed.** [All seven jobs](https://github.com/lousydropout/keyvault/actions/runs/50561284064) and all 65 local functional runs passed on cef3091. Review coverage separately.
 3. **Review the integrated extension.** Repeat the internal review, reconcile open journey variants and verify that each confirmed fix has passing evidence. Record blockers explicitly.
 4. **Finish UX and Store review.** Repeat affected Chrome and Brave walkthroughs. Compare the guide, screenshots, permissions and disclosures with the final build and check public URLs.
-5. **Verify and sign one package.** Match a clean ZIP to CI for the same commit. Verify the CRX signature, extension identity and extracted contents. Repeat affected checks if the build changes.
+5. **Signing passed.** Repeat verification and signing if the package changes.
 6. **Obtain approval and publish.** Only after approval, tag, attach verified artifacts and provenance, submit the CRX and verify the published install and upgrade.
 
 ## Physical checks and deferrals
@@ -100,7 +100,7 @@ The separate **keyvault landing site** session owns site review, recommendations
 **Hold publication** for unresolved credential disclosure, unauthorized actions, silent data loss, failed recovery, a blocked or untested critical journey, failing required checks or a mismatch between tested and submitted packages. Record lower-risk exceptions with their impact, workaround and follow-up.
 
 - [ ] Finish the [integrated internal review](../reviews/2026-12-19-extension-review.md#integrated-review-of-cef3091) and review all required evidence, including the clean build and three-browser authentication rerun recorded above. Complete the [final Store copy, screenshot, URL and disclosure checks](../reviews/0.7.0-documentation.md#before-submission). If a fix changes the package, regenerate the digest and rerun affected checks.
-- [ ] Verify the [replacement package](../reviews/2026-12-19-candidate.md#build-cef3091) after local compaction. Build from a clean Git archive with a fresh `bun install --frozen-lockfile`. Match the ZIP SHA-256 to the public CI result for that commit before signing. Verify the CRX signature and compare all extracted files. Record version, source commit, digests and verification instructions.
+- [x] [Signed and verified cef3091](../reviews/2026-12-19-candidate.md#build-cef3091). Two clean builds and the public CI ZIP digest matched. Both CRX signatures, the original upload identity and all 23 files verified.
 - [ ] Obtain release approval before tagging or submitting.
 - [ ] Tag the approved commit, attach the tested ZIP, digest and provenance attestation, and submit the verified CRX with identical contents to the Chrome Web Store. Verify the public install and upgrade paths before changing the website's release label.
 

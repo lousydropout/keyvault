@@ -6,6 +6,13 @@
 
 Two independent Git archives with frozen workspace dependencies produced byte-identical ZIPs. SHA-256 `2ddeece69eb9e6b16562c2b87a508ea134b9376f229d20380c0e43b3861012f3`. The extraction matched all 23 entries. The manifest and all packaged icon sizes match 21977e8. The [storage retest](2026-12-19-release-followup.md#compact-local-snapshots-cef3091) uses isolated Linux profiles and simulated providers.
 
+**Signed locally, no submission.** All seven public jobs passed for `cef30910719eee19bdca3585d2346f20a7f56086`. The [Chromium job](https://github.com/lousydropout/keyvault/actions/runs/50561284064/job/156012220932) reported the same ZIP digest as both local builds. A fresh extraction matched the test directory. The signed Chrome 0.7.0 CRX SHA-256 is `5f4143b85139f4da02232f3f6ce13c84225e8c308d439ad7191ed777ba8afd5a`. Verification passed with normal and optimized Python. Both CRX signatures, the original upload identity and all 23 files matched. From the checkout containing the private local packages, repeat with
+
+```sh
+(cd browser-extension/packages && sha256sum -c keyvault-chrome-0.7.0.sha256)
+python3 scripts/verify-chrome-release.py browser-extension/packages/keyvault-chrome-0.5.0.crx browser-extension/packages/keyvault-chrome-0.7.0.crx browser-extension/packages/keyvault-chrome-0.7.0.zip 2ddeece69eb9e6b16562c2b87a508ea134b9376f229d20380c0e43b3861012f3
+```
+
 ## Superseded build 21977e8
 
 **Hold submission.** [Source](https://github.com/lousydropout/keyvault/commit/21977e8) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50559209449) · [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50559209337)
