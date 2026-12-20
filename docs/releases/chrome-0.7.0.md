@@ -1,13 +1,13 @@
 # Keyvault 0.7.0 release checklist
 
-**Hold upload.** The e7d8246 ZIP failed the 360 px backup comparison in public CI. A replacement needs clean builds, public CI, browser checks and signature verification.
+**Hold upload.** The [c290825 ZIP](../reviews/2026-12-19-candidate.md#build-c290825) passed the public 360 px regression. Complete the remaining gates below before submission.
 
 ## Remaining priorities in release order
 
 This order groups the open checks below. Run independent work in parallel and keep the results tied to the exact package tested.
 
 1. **Recovery passed on the [c290825 ZIP](../reviews/2026-12-19-release-followup.md#replacement-comparison-c290825).** All six simulated GitHub and S3 matrix runs passed with zero, one and two backups. The release owner deferred [live GitHub and S3 checks](../reviews/0.7.0-storage-final.md#coverage-and-skipped-live-configurations) for 0.7.0.
-2. **Repeat browser and CI checks after the 360 px fix.** [All seven jobs](https://github.com/lousydropout/keyvault/actions/runs/50561284064) and all 65 local functional runs passed on cef3091. Review coverage separately.
+2. **Check the [public CI result](https://github.com/lousydropout/keyvault/actions/runs/50564430694).** All [75 local runs](../reviews/0.7.0-c290825-runs.json) and [34 additional Chrome and Brave cases](../reviews/2026-12-19-release-followup.md#additional-provider-cases-on-c290825) passed. Review coverage separately.
 3. **Review the integrated extension.** Repeat the internal review, reconcile open journey variants and verify that each confirmed fix has passing evidence. Record blockers explicitly.
 4. **Finish UX and Store review.** Repeat affected Chrome and Brave walkthroughs. Compare the guide, screenshots, permissions and disclosures with the final build and check public URLs.
 5. **Verify and sign the replacement.** Check the public digest and compare the new signature, identity and extracted contents.

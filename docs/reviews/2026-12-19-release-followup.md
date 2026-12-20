@@ -817,3 +817,49 @@ Rechecked the 23-file extraction against the archive. The only declared page scr
 ## Replacement comparison c290825
 
 The [c290825 package](2026-12-19-candidate.md#build-c290825) passed both tab zoom walkthroughs at 200%. With the same synthetic GitHub primary and two S3 backups, repeat the comparison capture procedure above. Chrome and Brave produced byte-identical PNGs at [240](0.7.0-ux/c290825/240.png), [280](0.7.0-ux/c290825/280.png), [320](0.7.0-ux/c290825/320.png), [360](0.7.0-ux/c290825/360.png) and [480](0.7.0-ux/c290825/480.png) CSS px. Each accessibility tree retained four column headers, seven row headers and 21 cells. The 360 px image shows “Authenticators” intact above all three counts. Both walkthroughs finished independent restores. All six simulated storage matrices also passed with three independent checkpoint restores each. Public Chromium still needs to confirm the 360 px result.
+
+## Browser regression evidence by finding
+
+Use the linked reports for the original reproduction, affected build and specific reruns. Repeating an automated scenario on a replacement package does not repeat its native screen reader session.
+
+| Findings | Checks and evidence |
+| --- | --- |
+| 01–10 | [Initial reproduction and changes](0.7.0-ux.md#findings-in-priority-order) and [regression commands](0.7.0-ux.md#regression-coverage) cover dialog focus, navigation, search, field contrast, narrow controls, feedback and setup guidance. |
+| 11–15 | [Second walkthrough](0.7.0-ux.md#follow-up-after-the-local-merge) and [verification](0.7.0-ux.md#follow-up-verification) cover passkey retry, counter entry, incomplete note search, warnings and logout focus. |
+| 16–19 | [Reproduction and rerun](0.7.0-ux-final.md#repeat-the-affected-checks) for HOTP and Deny in `e2338ce` and both deletion prompts in `14952e2`. |
+| 20 | [Public failure and replacement zoom evidence](#replacement-comparison-c290825). The public 360 px result is still required. |
+| 21–23 | [Original failures](0.7.0-adf-final.md#findings-on-the-earlier-zip-in-priority-order) for sensitive export, keyboard Fill and protection notifications. See [integrated speech results](0.7.0-adf-final.md#integrated-speech-check) and the [later export rerun](0.7.0-adf-final.md#packaged-retest-21977e8). |
+| 24–26 | [Viewport reproduction and rerun](0.7.0-adf-final.md#viewport-follow-up) for import failure and setup mismatch in `4526966`. Generator wrapping was addressed separately in `540179a`. |
+| Import completion | [Ordering experiment and quota retries](0.7.0-adf-final.md#import-completion-follow-up) and [packaged speech counts](0.7.0-adf-final.md#packaged-retest-21977e8) after `83e8dcc`. |
+| Storage | [Backup removal and target size](0.7.0-storage-keyboard-final.md) in `61acf55` and `9f5a28b`. The packaged backup scenario passed in all three browsers on c290825. |
+| Wallet and authentication | [Original wallet checks](0.7.0-wallet-ux-final.md) and [authentication cross-check](0.7.0-authentication-final.md#journey-cross-check) distinguish local simulations from deferred hardware and live transactions. Wallet axe observations remain separate from functional exit codes. |
+
+## Additional provider cases on c290825
+
+Use the [verified extraction](2026-12-19-candidate.md#build-c290825) as `KEYVAULT_DIST` on Linux. Run each command with `node frontend/test/e2e/` before the filename. Set `KEYVAULT_BROWSER` to `/usr/bin/google-chrome` (159.0.8154.112) with `KEYVAULT_LOAD_CDP=1`, then to `/usr/bin/brave-browser` (159.1.101.66) with the CDP flag unset. The fixtures use isolated profiles and simulated services. Each pass means the assertions matched the stated outcome and the process exited zero.
+
+| Runner and arguments | Expected and observed | Chrome | Brave |
+| --- | --- | --- | --- |
+| `github-vault.mjs --first-backup-offline` | First backup denied, second advanced, retry repaired only the failed copy. | Passed | Passed |
+| `github-vault.mjs --expired-token` | GitHub 401 retained the edit. A replacement token synced it once and survived lock. | Passed | Passed |
+| `github-vault.mjs --interrupt-migration` | Interrupted 0.5.0 migration and lost reply produced one published commit. | Passed | Passed |
+| `github-vault.mjs --wallet-to-s3` | A fresh profile recovered saved and pending records after the wallet to S3 move. | Passed | Passed |
+| `github-vault.mjs --scheduled` | Weekly verification survived restart and ran a due deep check followed by a quick check without writes. | Passed | Passed |
+| `github-vault.mjs --scheduled --disable-during-check` | Turning off scheduled checks during verification survived the result update. | Passed | Passed |
+| `cloud-storage.mjs --interrupt-export` | Lock or navigation cancelled delayed JSON operations. Fresh export and import succeeded. | Passed | Passed |
+| `cloud-storage.mjs --s3-backup --lost-reply` | A lost reply caused no duplicate write. The backup restored with the primary offline. | Passed | Passed |
+| `cloud-storage.mjs --s3-backup --same-host` | Separate prefixes on one host recovered after denied access. Only a successful deep check cleared the missing-object warning. | Passed | Passed |
+| `cloud-storage.mjs --s3-backup --grouped` | A valid group did not hide a missing original. Retry made no write. | Passed | Passed |
+| `automatic-sync.mjs --packaged` | Two profiles recovered offline edits after an outage. Requests carried no ambient credentials. See launcher correction below. | Passed after launcher fix | Passed |
+| `github-vault.mjs --independent` | Both disconnected edits survived a fresh restore. A late acknowledgement after logout left local stores empty. | Passed | Passed |
+| `github-vault.mjs --s3-primary` | Three profiles converged after a stale write and a lost reply. | Passed | Passed |
+| `github-vault.mjs --hotp-race --keep-local` | The higher counter survived choosing the older local record. | Passed | Passed |
+| `github-vault.mjs --hotp-race --keep-remote` | The higher counter survived choosing the older GitHub record. | Passed | Passed |
+| `github-vault.mjs --note-edit` | A note-only edit during a delayed acknowledgement survived clean restore. | Passed | Passed |
+| `github-vault.mjs --import-during-sync` | CSV update and addition during delayed sync restored with the original note and authenticator. | Passed | Passed |
+
+Chrome initially timed out waiting for a service worker before automatic sync began. The old runner ignored the Chrome loading flag. Test-only commit `63bb514` uses the shared profile launcher and its installed extension ID. Repeating the same packaged test passed in Chrome, Brave and Chromium. No extension files changed.
+
+All [75 primary functional runs](0.7.0-c290825-runs.json) passed separately. The 399 non-wallet axe scans reported no findings. Each wallet run included 43 scans. Seven target-size flags per browser cleared when centered. The import and invalid JSON contrast checks remained incomplete even when centered. Keep these qualifications with the functional results.
+
+[Public Chromium](https://github.com/lousydropout/keyvault/actions/runs/50564430694/job/156022079375) passed the entire provider restore step, including the 360 px assertion that failed on e7d8246. Finding 20 is closed on c290825.
