@@ -6,7 +6,7 @@
 
 On Linux, extract two independent Git archives, run `bun install --frozen-lockfile` in each root, then `bun run package:chrome` in each browser-extension directory. Set TZ to Pacific/Auckland for the second build. Both ZIPs matched byte for byte with SHA-256 `6bbf1c5601fdcfa43808f35d5009a720d4649da395cc351cadc564a077b8b52e`. Compared all 23 unique entries with the extraction and verified the PNG dimensions at 16, 32, 128 and 192 pixels. The manifest and all four icons are byte-identical to c290825. After normalizing generated JavaScript chunk filenames and references, only the dashboard bundle differed.
 
-**Signed locally, no submission.** The replacement CRX SHA-256 is `5ae69f315de2dbacc4bf652299eb01a5d87faf9994d5113e63e20e404667d985`. Used the [existing upload key procedure](../releases/chrome-0.5.0.md) against the tested ZIP. Verified both CRX3 signatures, continuity with the trusted 0.5.0 upload key and all 23 files before and after staging. The superseded files are retained separately. See [109 functional runs](0.7.0-28b4dc8-runs.json).
+**Signed locally, no submission.** [Public CI and security checks passed](2026-12-19-release-followup.md#regression-review-on-28b4dc8). The Chromium ZIP digest matched both local builds. The replacement CRX SHA-256 is `5ae69f315de2dbacc4bf652299eb01a5d87faf9994d5113e63e20e404667d985`. Used the [existing upload key procedure](../releases/chrome-0.5.0.md) against the tested ZIP. Verified both CRX3 signatures, continuity with the trusted 0.5.0 upload key and all 23 files before and after staging. The superseded files are retained separately. See [109 functional runs](0.7.0-28b4dc8-runs.json).
 
 ```sh
 (cd browser-extension/packages && sha256sum -c keyvault-chrome-0.7.0.sha256)

@@ -1,15 +1,15 @@
 # Keyvault 0.7.0 release checklist
 
-**Hold upload.** The [28b4dc8 replacement](../reviews/2026-12-19-candidate.md#build-28b4dc8) is signed locally. Public CI confirmation, evidence review, publisher checks and approval remain open.
+**Hold upload.** The [28b4dc8 replacement](../reviews/2026-12-19-candidate.md#build-28b4dc8) is signed locally. All seven public suites and security checks passed. Publisher review, approval and publication remain open.
 
 ## Remaining priorities in release order
 
 This order groups the open checks below. Run independent work in parallel and keep the results tied to the exact package tested.
 
 1. **Recovery passed on the [c290825 ZIP](../reviews/2026-12-19-release-followup.md#replacement-comparison-c290825).** All six simulated GitHub and S3 matrix runs passed with zero, one and two backups. The release owner deferred [live GitHub and S3 checks](../reviews/0.7.0-storage-final.md#coverage-and-skipped-live-configurations) for 0.7.0.
-2. **Verify [replacement CI](https://github.com/lousydropout/keyvault/actions/runs/50569853299).** All [109 local browser runs](../reviews/2026-12-19-release-followup.md#replacement-28b4dc8) passed. Compare the public build digest with the local ZIP.
-3. **Review the integrated extension.** Repeat the internal review, reconcile open journey variants and verify that each confirmed fix has passing evidence. Record blockers explicitly.
-4. **Finish Store review.** Retain the Chrome and Brave walkthrough evidence. Compare the guide, screenshots, permissions and disclosures with the final build and check public URLs.
+2. **Passed [replacement CI](https://github.com/lousydropout/keyvault/actions/runs/50569853299).** All [111 local browser runs](../reviews/2026-12-19-release-followup.md#variant-evidence-disposition-for-28b4dc8) passed. The public ZIP digest matches both local builds.
+3. **[Regression review complete](../reviews/2026-12-19-release-followup.md#regression-review-on-28b4dc8).** Retain the recorded limits on live and physical testing.
+4. **[Publisher review blocked](../reviews/2026-12-19-release-followup.md#publisher-review-access).** Confirm the existing item, Verified CRX Uploads, preview, permission justifications and privacy declarations in the developer dashboard.
 5. **Signing complete.** Preserve the verified replacement while reviewing evidence.
 6. **Obtain approval and publish.** Only after approval, tag, attach verified artifacts and provenance, submit the CRX and verify the published install and upgrade.
 
@@ -40,7 +40,7 @@ The release remains open until each requirement has evidence or an explicit defe
 - [x] Map all 99 journeys in the [development test record](../reviews/2026-12-18-journeys.md). Each has at least one passing variant, including Chrome Autofill on an Android emulator. Follow up on remaining in-scope variants before sign-off.
 - [x] Record the exact test or manual procedure, build or commit, ZIP digest where applicable, platform, provider, live or simulated environment, expected and observed outcome, status and sanitized evidence. Use **passed**, **failed**, **blocked** or **untested** for each variant. Explain exclusions.
   - [126 named assertions across 58 journeys](../reviews/0.7.0-c290825-assertions.md) identify the exact command and browsers for each observed result. The [variant register](../reviews/2026-12-19-release-followup.md#variant-evidence-disposition-for-28b4dc8) separates failed attempts, manual and development results, blocked checks and untested paths.
-- [ ] For every confirmed bug, reproduce it, add a failing regression test, fix the cause and rerun the test and related journeys. If automation is impractical, record a repeatable manual regression. Link the finding, fix and passing rerun. Keep sensitive details private until safe to disclose.
+- [x] [Regression record](../reviews/2026-12-19-release-followup.md#regression-review-on-28b4dc8). For every confirmed bug, reproduce it, add a failing regression test, fix the cause and rerun the test and related journeys. If automation is impractical, record a repeatable manual regression. Link the finding, fix and passing rerun. Keep sensitive details private until safe to disclose.
 - [x] Run checks on pushes and pull requests to main with read-only permissions and synthetic data. Keep direct pushes enabled. Review failures before release.
 - [x] Add automated Chromium checks for lock, fill, permissions and clean-profile recovery. Publish separate unit and mounted UI coverage in the development record.
 
