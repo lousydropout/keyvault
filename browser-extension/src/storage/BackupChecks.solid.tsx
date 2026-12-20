@@ -6,7 +6,7 @@ import { verificationMachine } from "../machines/backups.machine";
 import { checks, titles, type Check } from "../../../shared/backupHealth";
 import { SettingsGroup } from "../components/SettingsGroup.solid";
 import { SyncStatus } from "../components/SyncStatus.solid";
-import { VerificationResult, type Props as ResultProps } from "../components/VerificationResult.solid";
+import { verificationSummary, VerificationResult, type Props as ResultProps } from "../components/VerificationResult.solid";
 import { Button } from "../components/controls.solid";
 import { backUp, type Primary } from "../github/storage";
 import type { StorageSetter } from "../hooks/useBrowserStore";
@@ -69,6 +69,13 @@ function CheckForm(props: Props) {
       retry: props.canUpdate && !last.report.localBehind ? index => run(index) : undefined };
   });
 
+  // Keep the live region mounted while the keyed report is replaced. Renaming
+  // the focused button can interrupt the screen reader's completion message.
+  const announcement = createMemo(() => {
+    const snapshot = result();
+    return snapshot ? titles[snapshot.report.mode] + ". " + verificationSummary(snapshot).title : busy();
+  });
+
   async function run(copy?: number) {
     if (attempt || !props.ready || (copy && !props.canUpdate)) return;
     setMessage("");
@@ -123,10 +130,11 @@ function CheckForm(props: Props) {
       <p class="hint">Find your key under Settings → Vault backup and export your sync connections under Import and export.</p>
     </>}
     <Button class="w-full" disabled={!!busy() || !props.ready} onClick={() => run()}>
-      {busy() || "Run " + titles[mode()].toLowerCase()}
+      {"Run " + titles[mode()].toLowerCase()}
     </Button>
     {!props.ready && <p class="hint">Wait for sync to finish or reconnect your primary.</p>}
     {(message() || props.error) && <p role="alert">{message() || props.error}</p>}
+    <div class={busy() ? "hint" : "sr-only"} role="status" aria-atomic="true">{announcement()}</div>
     <Show keyed when={result()}>{snapshot => <VerificationResult {...snapshot}/>}</Show>
     <label class="field">Scheduled deep verification
       <select value={props.state.schedule ?? "off"} disabled={!!busy()} class={select} onChange={e => {

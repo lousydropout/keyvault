@@ -29,17 +29,24 @@ export type Props = {
   report: Report; time: number; retry?: (index: number) => void; names?: string[]; deepWarnings?: boolean[];
 };
 
-export function VerificationResult({ report, time, retry, names, deepWarnings = [] }: Props) {
-  const { results, mode, pending, localBehind } = report;
+export function verificationSummary({ report, deepWarnings = [] }: Props) {
+  const { results, pending, localBehind } = report;
   const ok = !pending && !localBehind && !results.some(problem) && !deepWarnings.some(Boolean);
+  return { ok, title: ok ? results.length > 1 ? "All backups match" : "Primary verified" : "Needs attention" };
+}
+
+export function VerificationResult(snapshot: Props) {
+  const { report, time, retry, names, deepWarnings = [] } = snapshot;
+  const { ok, title } = verificationSummary(snapshot);
+  const { results, mode, pending, localBehind } = report;
   const multiple = results.length > 1;
   const label = (i: number) => locationLabel(i, results.length - 1);
   const prefix = createUniqueId();
   return <section aria-label="Verification results" class="rounded-lg bg-background p-3 space-y-3 min-w-0">
-    <div role="status" class="space-y-1">
+    <div class="space-y-1">
       <h3 class={"flex items-center gap-2 font-medium " + (ok ? "text-emerald-300" : "text-amber-300")}>
         <Icon name={ok ? "check" : "error"} size={17} class="shrink-0"/>
-        {ok ? multiple ? "All backups match" : "Primary verified" : "Needs attention"}
+        {title}
       </h3>
       <p class="hint">{titles[mode]} · {new Date(time).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</p>
       {ok && multiple && <p class="text-sm">{results.length === 2 ? "Your backup matches the primary" : "All locations have the same history"} through revision {results[0].revision}.</p>}

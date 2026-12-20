@@ -1,6 +1,6 @@
 # Keyvault 0.7.0 release checklist
 
-**Hold upload.** The [c290825 package](../reviews/2026-12-19-candidate.md#build-c290825) is signed and verified locally. Evidence review, Store checks and approval remain open.
+**Hold upload.** The [signed c290825 package](../reviews/2026-12-19-candidate.md#build-c290825) missed [backup result announcements](../reviews/2026-12-19-release-followup.md#c07-manual-deep-check-announcement). A replacement build, verification, signing, publisher review and approval remain open.
 
 ## Remaining priorities in release order
 
@@ -10,7 +10,7 @@ This order groups the open checks below. Run independent work in parallel and ke
 2. **[All seven public CI suites passed](https://github.com/lousydropout/keyvault/actions/runs/50566866423).** All [75 local runs](../reviews/0.7.0-c290825-runs.json) and [34 additional Chrome and Brave cases](../reviews/2026-12-19-release-followup.md#additional-provider-cases-on-c290825) passed. Review coverage separately.
 3. **Review the integrated extension.** Repeat the internal review, reconcile open journey variants and verify that each confirmed fix has passing evidence. Record blockers explicitly.
 4. **Finish Store review.** Retain the Chrome and Brave walkthrough evidence. Compare the guide, screenshots, permissions and disclosures with the final build and check public URLs.
-5. **Signing complete.** Keep the [verified c290825 package](../reviews/2026-12-19-candidate.md#build-c290825) unchanged during final review.
+5. **Rebuild and verify the replacement.** Retain the old package for comparison only.
 6. **Obtain approval and publish.** Only after approval, tag, attach verified artifacts and provenance, submit the CRX and verify the published install and upgrade.
 
 ## Physical checks and deferrals
@@ -101,7 +101,7 @@ The separate **keyvault landing site** session owns site review, recommendations
 **Hold publication** for unresolved credential disclosure, unauthorized actions, silent data loss, failed recovery, a blocked or untested critical journey, failing required checks or a mismatch between tested and submitted packages. Record lower-risk exceptions with their impact, workaround and follow-up.
 
 - [ ] Finish the [integrated internal review](../reviews/2026-12-19-extension-review.md#integrated-review-of-c290825) and review all required evidence, including the clean build and three-browser authentication rerun recorded above. Complete the [final Store copy, screenshot, URL and disclosure checks](../reviews/0.7.0-documentation.md#before-submission). If a fix changes the package, regenerate the digest and rerun affected checks.
-- [x] [Signed and verified c290825](../reviews/2026-12-19-candidate.md#build-c290825). Both clean builds matched the public CI ZIP digest. Both CRX3 signatures, the original upload identity and all 23 files verified.
+- [ ] Sign and verify the replacement. Historical evidence — [signed and verified c290825](../reviews/2026-12-19-candidate.md#build-c290825). Both clean builds matched the public CI ZIP digest. Both CRX3 signatures, the original upload identity and all 23 files verified.
 - [ ] Obtain release approval before tagging or submitting.
 - [ ] Tag the approved commit, attach the tested ZIP, digest and provenance attestation, and submit the verified CRX with identical contents to the Chrome Web Store. Verify the public install and upgrade paths before changing the website's release label.
 

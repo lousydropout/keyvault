@@ -1315,6 +1315,10 @@ async function runVaultScenario() {
     await click("Run quick check");
     await report.getByText(/Quick check ·/).waitFor();
     await panel.getByLabel("Check type").selectOption("deep");
+    const verifyAction = panel.getByRole("button", { name: "Run deep verification", exact: true });
+    const announcement = verifyAction.locator("..").locator('[role="status"][aria-atomic="true"]');
+    assert.equal(await announcement.count(), 1, "Keep a single live verification status mounted across retries");
+    const liveNode = await announcement.elementHandle();
     // Hold a real fetch at the fixture boundary while checking schedule controls.
     const manifest = "https://objects.example.test/bucket/vault/keyvault-v1/manifest.enc";
     let releaseRead;
@@ -1322,18 +1326,23 @@ async function runVaultScenario() {
     try {
       await Promise.all([
         panel.waitForRequest(r => r.url() === manifest && r.method() === "GET"),
-        click("Run deep verification"),
+        verifyAction.press("Enter"),
       ]);
       assert(await schedule.isDisabled());
       assert.equal(await schedule.inputValue(), "weekly");
       assert(await panel.getByLabel("Check type").isDisabled());
+      assert(await verifyAction.isDisabled(), "Keep the action name stable while checking");
+      assert.equal(await liveNode.textContent(), "Verifying vault history…");
     } finally {
       state.readBarrier = undefined;
       releaseRead();
     }
     await report.getByText(/Deep verification ·/).waitFor();
     assert(await schedule.isEnabled());
-    console.log("PASS C07 schedule and check type locked during manual verification and restored on completion");
+    assert(await verifyAction.isEnabled());
+    assert(await liveNode.evaluate(node => node.isConnected));
+    assert.equal(await liveNode.textContent(), "Deep verification. All backups match");
+    console.log("PASS C07 stable action, persistent result announcement and locked schedule during manual verification");
     await report.getByText("All backups match").waitFor();
     await schedule.selectOption("off");
     await click("Verify backups");
