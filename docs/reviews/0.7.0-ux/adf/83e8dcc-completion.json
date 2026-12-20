@@ -1,0 +1,231 @@
+{
+  "baselineCommit": "6156a1643d0f036c95941297b5719de8ad4550df",
+  "baselineSha256": "9dad9f5e27b98a8a22f5fc7000eb270244895a858510764a4f196f781eec337e",
+  "localCommit": "83e8dcce7164d732bfdc44c24b6b4970b84c4f3d",
+  "platform": "Linux, Orca 49.4, Speech Dispatcher and eSpeak NG",
+  "browsers": {
+    "Chrome": "159.0.8154.112",
+    "Brave": "159.1.101.66"
+  },
+  "measurement": "Each row contains counts in action order. Except where specified, target is Import complete. Zero means Orca did not request the phrase during the action window.",
+  "otherTargets": {
+    "quota": "Could not save the import. Check available browser storage and try again.",
+    "preview": "Preview logins",
+    "warn-CSV": "Anyone with this CSV can read your passwords.",
+    "confirm-CSV": "Anyone with this CSV can read your passwords.",
+    "wrong-CSV": "Download failed. Check your passphrase and try again."
+  },
+  "status": "Saved locally. Open Sync to publish.",
+  "scenarios": {
+    "Standard HTML controls": {
+      "same": {
+        "Chrome": {
+          "target": [1, 1, 1, 1, 1, 1, 1, 1],
+          "status": [0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "Brave": {
+          "target": [1, 1, 1, 1, 1, 1, 1, 1],
+          "status": [0, 0, 0, 0, 0, 0, 0, 0]
+        }
+      },
+      "delay": {
+        "Chrome": {
+          "target": [1, 1, 1, 1, 1, 1, 1, 1],
+          "status": [0, 0, 0, 0, 0, 0, 0, 0]
+        },
+        "Brave": {
+          "target": [1, 1, 1, 1, 0, 1, 1, 1],
+          "status": [0, 0, 0, 0, 0, 0, 0, 0],
+          "document": [0, 0, 0, 0, 1, 0, 0, 0]
+        }
+      },
+      "preserve": {
+        "Chrome": {
+          "target": [1, 1, 1, 1, 1, 1, 1, 1],
+          "status": [1, 1, 1, 1, 1, 1, 1, 1]
+        },
+        "Brave": {
+          "target": [1, 1, 1, 1, 1, 1, 1, 1],
+          "status": [1, 1, 1, 1, 1, 1, 1, 1]
+        }
+      }
+    },
+    "6156a16 ZIP": {
+      "quota": {
+        "Chrome": {
+          "target": [1, 1, 1, 1]
+        },
+        "Brave": {
+          "target": [1, 1, 1, 1]
+        }
+      },
+      "retry": {
+        "Chrome": {
+          "target": [1, 0, 1, 1],
+          "status": [0, 0, 0, 0],
+          "saving": [0, 1, 0, 0]
+        },
+        "Brave": {
+          "target": [1, 1, 1, 1],
+          "status": [0, 0, 0, 0]
+        }
+      },
+      "save": {
+        "Chrome": {
+          "target": [1, 1, 1, 1],
+          "status": [0, 0, 0, 0]
+        },
+        "Brave": {
+          "target": [1, 1, 1, 1],
+          "status": [0, 0, 0, 0]
+        }
+      }
+    },
+    "Isolated delayed focus and status description": {
+      "quota": {
+        "Chrome": {
+          "target": [1, 1, 1, 1]
+        },
+        "Brave": {
+          "target": [1, 1, 1, 1]
+        }
+      },
+      "retry": {
+        "Chrome": {
+          "target": [1, 1, 1, 1],
+          "status": [1, 1, 1, 0],
+          "document": [1, 1, 1, 1]
+        },
+        "Brave": {
+          "target": [1, 1, 1, 1],
+          "status": [1, 1, 1, 0],
+          "document": [1, 1, 1, 1]
+        }
+      },
+      "save": {
+        "Chrome": {
+          "target": [1, 1, 1, 1],
+          "status": [0, 0, 1, 0],
+          "document": [1, 1, 1, 1]
+        },
+        "Brave": {
+          "target": [1, 1, 1, 1],
+          "status": [0, 0, 1, 0],
+          "document": [1, 1, 1, 1]
+        }
+      }
+    },
+    "Isolated focus before removal": {
+      "quota": {
+        "Chrome": {
+          "target": [1, 1, 1, 1]
+        },
+        "Brave": {
+          "target": [1, 1, 1, 1]
+        }
+      },
+      "retry": {
+        "Chrome": {
+          "target": [1, 1, 1, 1],
+          "status": [1, 1, 1, 1]
+        },
+        "Brave": {
+          "target": [1, 1, 1, 1],
+          "status": [1, 1, 1, 1]
+        }
+      },
+      "save": {
+        "Chrome": {
+          "target": [1, 1, 1, 1],
+          "status": [1, 1, 1, 1]
+        },
+        "Brave": {
+          "target": [1, 1, 1, 1],
+          "status": [1, 1, 1, 1]
+        }
+      }
+    },
+    "UX branch": {
+      "quota": {
+        "Chrome": {
+          "target": [1, 1, 1, 1]
+        },
+        "Brave": {
+          "target": [1, 1, 1, 1]
+        }
+      },
+      "retry": {
+        "Chrome": {
+          "target": [1, 1, 1, 1],
+          "status": [1, 1, 1, 1]
+        },
+        "Brave": {
+          "target": [1, 1, 1, 1],
+          "status": [1, 1, 1, 1]
+        }
+      },
+      "save": {
+        "Chrome": {
+          "target": [1, 1, 1, 1],
+          "status": [1, 1, 1, 1]
+        },
+        "Brave": {
+          "target": [1, 1, 1, 1],
+          "status": [1, 1, 1, 1]
+        }
+      }
+    },
+    "UX branch with post-import CSV export": {
+      "preview": {
+        "Chrome": {
+          "target": [1]
+        },
+        "Brave": {
+          "target": [1]
+        }
+      },
+      "quota": {
+        "Chrome": {
+          "target": [1]
+        },
+        "Brave": {
+          "target": [1]
+        }
+      },
+      "retry": {
+        "Chrome": {
+          "target": [1],
+          "status": [1]
+        },
+        "Brave": {
+          "target": [1],
+          "status": [1]
+        }
+      },
+      "warn-CSV": {
+        "Chrome": {
+          "target": [1, 1, 1]
+        },
+        "Brave": {
+          "target": [1, 1, 1]
+        }
+      },
+      "confirm-CSV": {
+        "Chrome": {
+          "target": [1, 1, 1]
+        },
+        "Brave": {
+          "target": [1, 1, 1]
+        }
+      },
+      "wrong-CSV": {
+        "Chrome": {
+          "target": [1, 1, 1]
+        },
+        "Brave": {
+          "target": [1, 1, 1]
+        }
+      }
+    }
+  }
+}
