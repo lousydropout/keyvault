@@ -936,3 +936,11 @@ Both runs generated “Lock vault button” followed by “Unlock Keyvault headi
 Passed in headless Chrome and Brave using the extracted candidate ZIP. In a temporary copy of the otp-transfer fixture, capture the rendered setup canvas after successful passphrase confirmation. Cancel and incorrect passphrases must leave no QR. Read the synthetic PNG using ZBar 0.23.93 with `zbarimg --quiet --nodbus --raw`, then parse the URI locally with PyOTP 2.9.0. Compare the issuer, account, algorithm, digits, starting counter and first code to the fixture and the extension's Generate code result.
 
 Both scans recovered Store, alex, SHA256, eight digits and counter 9007199254740993. Both first codes matched. PyOTP's `at(0)` uses the imported initial counter. Passing that counter again as the offset produced a mismatch in the first test harness attempt. No physical handset or third-party online service was used. No QR or code is retained in this report.
+
+### A01 native toolbar on c290825
+
+Passed on Linux in headed [Chrome](0.7.0-ux/c290825/ch-toolbar.png) and [Brave](0.7.0-ux/c290825/br-toolbar.png). Load the extracted ZIP into a new profile on a private X11 display. On a blank tab, pin Keyvault from Extensions if needed and click its hexagonal toolbar icon using a display-level pointer event. In each profile, exactly one SIDE_PANEL context opened at the loaded extension's side_panel/index.html and the header showed 0.7.0. The first Chrome harness queried the worker before startup. Waiting for startup allowed the same unmodified package to run. Store-managed installation remains blocked pending publication.
+
+### Public CI on 2b6bf37
+
+All seven [test suites](https://github.com/lousydropout/keyvault/actions/runs/50566866423) and [security checks](https://github.com/lousydropout/keyvault/actions/runs/50566866389) passed. The [Chromium build log](https://github.com/lousydropout/keyvault/actions/runs/50566866423/job/156029636598) reported ZIP SHA-256 `2cd8947d00c16194b8d34244410a56af176fe693796644ca9e3506350befb84b`, matching the signed candidate's ZIP. The browser-extension tree was unchanged from c290825.
