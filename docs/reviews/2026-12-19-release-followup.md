@@ -875,3 +875,11 @@ All [75 primary functional runs](0.7.0-c290825-runs.json) passed separately. The
 ## Guide check on c290825
 
 Eight synthetic Chromium capture runs passed on the extracted ZIP. Repeated the [illustration procedure](0.7.0-docs-final.md#listing-images-and-guide) at 400 × 2100 after manual deep verification. The verification section grew from 368 × 879 to 368 × 1090 with the new stacked counts. Replaced the browser guide image and rendered only the browser PDF in a clean archive. Pixel comparison of all 36 pages changed only page 8. Inspected pages 8 and 9 with Poppler and checked all 84 internal link targets against the 26 named destinations. The five listing images and both promotional graphics reproduced byte for byte from the checked-in sources. The publisher dashboard remains unverified.
+
+## D14 damaged remote icon batch
+
+**Passed on the [c290825 extraction](2026-12-19-candidate.md#build-c290825).** Set `KEYVAULT_DIST` to the extracted ZIP and run `node frontend/test/e2e/github-vault.mjs --cloud-items` with the [Chrome and Brave settings](#additional-provider-cases-on-c290825), then with both browser overrides unset for Playwright Chromium. Each run uses disposable Linux profiles and an in-memory GitHub fixture.
+
+After syncing the synthetic note and icon, the fixture truncates the last numbered batch and recalculates its Git metadata without changing the vault manifest. All three browsers rejected restore. The receiving profile had no vault key, primary connection or pending records, and the fixture recorded no new write. After restoring the original object, retry in the same profile decoded the 16 px icon. A truncated replacement PNG was rejected, cancellation kept the original, and explicit removal returned to the initial. This checks a damaged numbered batch, not a live repository or a damaged checkpoint with intact originals.
+
+The full default `node frontend/test/e2e/github-vault.mjs` scenario also passed in Chrome, Brave and Chromium after the fixture change. It still rejects the altered manifest before saving local data and covers concurrent edits, logout, migration and restoration.

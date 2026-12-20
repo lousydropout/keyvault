@@ -611,7 +611,7 @@ async function editDeleteRace(a, deleteFirst, keepLocal, s3) {
     keepLocal ? "keep local" : "keep remote", "offline restart and unrelated login survived");
 }
 
-async function restore(fileName, directory) {
+async function restore(fileName, directory, { corruptLastBatch = false } = {}) {
   const b = await profile(false, false, directory);
   await b.click("Restore");
   assert.equal(await b.panel.getByRole("link", { name: "Create on GitHub" }).count(), 0);
@@ -626,18 +626,34 @@ async function restore(fileName, directory) {
   await b.panel.getByRole("checkbox", { name: /Restore without a checkpoint/ }).check();
   if (fileName === backup) {
     const valid = file;
-    const tampered = JSON.parse(Buffer.from(valid.content, "base64").toString());
-    tampered.signature = "00".repeat(64);
-    file = { ...valid, content: Buffer.from(JSON.stringify(tampered)).toString("base64") };
-    await b.panel.getByLabel("Vault backup").setInputFiles(fileName);
-    await b.click("Restore from GitHub");
-    await b.panel.getByText(/Could not verify this vault/).waitFor();
-    const before = await b.panel.evaluate(() =>
-      chrome.storage.local.get(["jwk", "githubPrimaryV1", "pendingCreds"]),
-    );
-    assert.deepEqual(before, {});
-    file = valid;
-    console.log("PASS rejected a tampered restore before saving the key, token or credentials");
+    const count = writes.length;
+    const last = corruptLastBatch && [...parts.values()].filter(entry => /\/\d+\.enc$/.test(entry.path)).at(-1);
+    if (corruptLastBatch) {
+      assert(last, "Expected a numbered batch containing the latest icon edit");
+      // Keep the manifest intact and serve a truncated object with consistent Git metadata.
+      const text = Buffer.from(last.content, "base64").toString();
+      parts.set(last.path, blob(last.path, text.slice(0, -8)));
+    } else {
+      const tampered = JSON.parse(Buffer.from(valid.content, "base64").toString());
+      tampered.signature = "00".repeat(64);
+      file = { ...valid, content: Buffer.from(JSON.stringify(tampered)).toString("base64") };
+    }
+    try {
+      await b.panel.getByLabel("Vault backup").setInputFiles(fileName);
+      await b.click("Restore from GitHub");
+      await b.panel.getByText(/Could not verify this vault/).waitFor();
+      const before = await b.panel.evaluate(() =>
+        chrome.storage.local.get(["jwk", "githubPrimaryV1", "pendingCreds"]),
+      );
+      assert.deepEqual(before, {});
+      assert.equal(writes.length, count);
+    } finally {
+      file = valid;
+      if (last) parts.set(last.path, last);
+    }
+    console.log(corruptLastBatch
+      ? "PASS D14 damaged icon batch blocked restore without importing credentials or writing"
+      : "PASS rejected a tampered restore before saving the key, token or credentials");
   } else await b.panel.getByLabel("Vault backup").setInputFiles(fileName);
   await b.click("Restore from GitHub");
   await b.visible("Credentials");
@@ -1426,7 +1442,7 @@ async function runVaultScenario() {
     const stored = JSON.stringify(await a.panel.evaluate(() => chrome.storage.local.get(null))) +
       [...writes, ...[...parts.values()].map(part => Buffer.from(part.content, "base64").toString())].join("");
     for (const marker of markers) assert(!stored.includes(marker));
-    const restored = await restore(backup);
+    const restored = await restore(backup, undefined, { corruptLastBatch: true });
     await checkItems(restored, true);
     await testFavicons(restored);
     assert.deepEqual(errors, []);
