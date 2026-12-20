@@ -1,6 +1,6 @@
 # Keyvault 0.7.0 release checklist
 
-**Hold upload.** The [signed cef3091 replacement](../reviews/2026-12-19-candidate.md#build-cef3091) matches public CI. Evidence review, UX, publisher checks and release approval remain open. Earlier packages are superseded.
+**Hold upload.** The narrow comparison fix supersedes signed cef3091. Repeat packaging, CI comparison and verification on the replacement.
 
 ## Remaining priorities in release order
 
@@ -100,7 +100,7 @@ The separate **keyvault landing site** session owns site review, recommendations
 **Hold publication** for unresolved credential disclosure, unauthorized actions, silent data loss, failed recovery, a blocked or untested critical journey, failing required checks or a mismatch between tested and submitted packages. Record lower-risk exceptions with their impact, workaround and follow-up.
 
 - [ ] Finish the [integrated internal review](../reviews/2026-12-19-extension-review.md#integrated-review-of-cef3091) and review all required evidence, including the clean build and three-browser authentication rerun recorded above. Complete the [final Store copy, screenshot, URL and disclosure checks](../reviews/0.7.0-documentation.md#before-submission). If a fix changes the package, regenerate the digest and rerun affected checks.
-- [x] [Signed and verified cef3091](../reviews/2026-12-19-candidate.md#build-cef3091). Two clean builds and the public CI ZIP digest matched. Both CRX signatures, the original upload identity and all 23 files verified.
+- [ ] Repeat signing and package verification for the narrow comparison fix. Previous result — [Signed and verified cef3091](../reviews/2026-12-19-candidate.md#build-cef3091). Two clean builds and the public CI ZIP digest matched. Both CRX signatures, the original upload identity and all 23 files verified.
 - [ ] Obtain release approval before tagging or submitting.
 - [ ] Tag the approved commit, attach the tested ZIP, digest and provenance attestation, and submit the verified CRX with identical contents to the Chrome Web Store. Verify the public install and upgrade paths before changing the website's release label.
 

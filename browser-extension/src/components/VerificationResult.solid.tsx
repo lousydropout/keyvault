@@ -61,8 +61,8 @@ export function VerificationResult({ report, time, retry, names, deepWarnings = 
             size="sm" variant="secondary" class="w-full" onClick={() => retry(i)}>Back up now</Button>}
       </div>;
     })}
-    <div class="overflow-x-auto">
-      <table aria-label="Vault contents by location" class="w-full text-[13px] tabular-nums text-right">
+    <div class="backup-comparison overflow-x-auto">
+      <table style={{ "--locations": String(results.length) }} aria-label="Vault contents by location" class="w-full text-[13px] tabular-nums text-right">
         <thead><tr>
           <th scope="col" class="text-left font-normal text-muted-foreground">Location</th>
           {results.map((r, i) => <th scope="col" aria-label={r.provider + " " + label(i)} class="pl-2 pb-1 font-medium align-bottom">

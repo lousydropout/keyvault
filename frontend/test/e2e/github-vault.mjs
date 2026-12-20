@@ -1212,6 +1212,26 @@ async function runVaultScenario() {
     await click("Sync now");
     await report.getByText(/Quick check ·/).waitFor();
     await report.getByText("All backups match").waitFor();
+    const originalSize = panel.viewportSize();
+    try {
+      for (const width of [240, 280, 320, 360, 480]) {
+        await panel.setViewportSize({width, height: 560});
+        const table = report.getByRole("table", { name: "Vault contents by location" });
+        const metrics = await table.evaluate(el => {
+          const range = document.createRange();
+          const split = [...el.querySelectorAll("th:first-child")].filter(label => {
+            range.selectNodeContents(label);
+            return range.getClientRects().length > 1;
+          }).map(label => label.innerText);
+          return { split, overflow: el.parentElement.scrollWidth - el.parentElement.clientWidth };
+        });
+        assert.deepEqual(metrics, { split: [], overflow: 0 }, "Unreadable backup table at " + width);
+        assert.equal(await table.getByRole("rowheader").count(), 7);
+        assert.equal(await table.getByRole("cell").count(), 21);
+      }
+    } finally {
+      await panel.setViewportSize(originalSize);
+    }
     await preview(panel, "verification-quick");
     await schedule.selectOption("weekly");
     await panel.locator("select:has(option[value=weekly]:checked)").waitFor();

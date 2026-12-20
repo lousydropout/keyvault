@@ -83,3 +83,15 @@
   }
   .text-action { @apply text-[13px] text-violet-300 hover:text-violet-200 hover:underline font-medium; }
 }
+
+/* Keep comparison labels on their own line when three columns leave
+   too little room for a row heading. Preserve the native table markup. */
+.backup-comparison { container-type: inline-size; }
+@container (max-width: 270px) {
+  .backup-comparison table, .backup-comparison thead, .backup-comparison tbody { display: block; }
+  .backup-comparison tr { display: grid; grid-template-columns: repeat(var(--locations), minmax(48px, 1fr)); }
+  .backup-comparison th:first-child { grid-column: 1 / -1; grid-row: 1; }
+  .backup-comparison tr > :not(:first-child) { grid-row: 2; padding-inline: 0; text-align: center; }
+  .backup-comparison th span { white-space: normal; }
+  .backup-comparison td { padding-bottom: 0.375rem; }
+}
