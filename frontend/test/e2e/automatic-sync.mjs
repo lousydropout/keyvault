@@ -1,6 +1,6 @@
 import { expandLogin } from "./login-card.mjs";
 // Two disposable profiles using the public setup file and the actual loopback service.
-import { chromium } from "playwright-core";
+import { extensionProfile } from "./extension-profile.mjs";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
@@ -58,18 +58,8 @@ async function stopServer() {
   }
 }
 async function setup(first) {
-  const context = await chromium.launchPersistentContext("", {
-    channel: "chromium",
-    headless: true, executablePath: process.env.KEYVAULT_BROWSER,
-    args: [
-      "--disable-extensions-except=" + dist,
-      "--load-extension=" + dist,
-      "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
-    ],
-  });
+  const { ctx: context, extensionId } = await extensionProfile("", 12500, undefined, dist);
   profiles.push(context);
-  context.setDefaultTimeout(12500);
-  const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
   const panel = context.pages()[0];
   panel.on("pageerror", (e) => console.error(e.message));
   if (packaged) await context.addCookies([{ name: "session", value: "synthetic-cookie", url: remote }]);
@@ -114,7 +104,7 @@ async function setup(first) {
     return route.abort();
   });
   await panel.setViewportSize({ width: 360, height: 900 });
-  await panel.goto("chrome-extension://" + new URL(worker.url()).host + "/side_panel/index.html");
+  await panel.goto("chrome-extension://" + extensionId + "/side_panel/index.html");
   const b = (name) => panel.getByRole("button", { name, exact: true });
   const click = async (name) => b(name).click();
   const download = async (name, file) => {
