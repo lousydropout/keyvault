@@ -905,7 +905,7 @@ Read this alongside the [development test paths](2026-12-18-journeys.md#results-
 | --- | --- |
 | Blocked | A01 and A02 Store-managed installation and automatic upgrade to 0.7.0 require publication. The unpacked checks passed. The publisher preview and certifications are [blocked separately](#publisher-review-access). |
 | Passed | F01 and F03 native import completion and sensitive export feedback on [21977e8](0.7.0-adf-final.md#packaged-retest-21977e8). This corrects the earlier open result on afd6998. No new native reader result is inferred for c290825. |
-| Untested | D01 audible lock announcement, E10 Brave OS handoff and E07 scanning into an independent app. Browser fixtures and QR decoding cover the data paths only. |
+| Untested | D01 audible lock announcement and E07 scanning into an independent app. Browser fixtures and QR decoding cover the data paths only. |
 | Untested | D06, D07 and D11 real sign-in pages and E01, E03, E04, E08 and E09 third-party account enrollment and authentication. Use only synthetic accounts and authorized destinations. The simulated flows do not require a real account. |
 | Untested | C06 waiting a real week, A03 and D03 clipboard behavior outside Linux, A04 isolation under a second OS login, and G09–G10 hosted service outage. Simulated time, disposable profiles and loopback are the tested environments. |
 | Untested, explicitly deferred | Physical-device scenarios, additional older-client migrations, full live GitHub and S3 rehearsals, and funded wallet activity. Retain the owner's separate quick-check observation and the local Hardhat results. |
@@ -916,3 +916,11 @@ Read this alongside the [development test paths](2026-12-18-journeys.md#results-
 **Passed in Chrome and Brave.** Use the [verified extraction](2026-12-19-candidate.md#build-c290825) in disposable Linux profiles on separate private Xvfb displays. Run the [Scan tab steps](../releases/chrome-0.7.0-hands-on.md#e02--camera-and-tab-sharing) using only the extension page and a synthetic tab showing the public demo image. No fake capture grant or replacement of getDisplayMedia was used. Press Escape in the first picker and retry. Select the fixture tab and use the browser’s Share button. The first Brave attempt missed the button because its dialog height differed from Chrome. Selecting the correct button worked.
 
 Both browsers reported cancellation without changing the pending queue. After sharing, both produced this [identical preview](0.7.0-ux/c290825/native-tab-preview.png) for Keyvault Demo, alex, HOTP next 42. The video stream observed on playback was inactive with every track ended before saving. Start over preserved the original queue. A separate synthetic counter of 9007199254740993 also survived native capture in both browsers. This does not exercise a physical camera.
+
+### E10 native chooser on c290825
+
+Passed in headed [Chrome](0.7.0-ux/c290825/ch-native-passkey.png) and [Brave](0.7.0-ux/c290825/br-native-passkey.png) on Linux with the extracted release ZIP. Use a fresh profile and isolated display per browser. Serve the popup fixture over loopback HTTPS at signin.example.test with a temporary certificate trusted only by the disposable test environment. Leave virtual authenticators off. Register and sign with Keyvault, start another request and select **Use browser instead**.
+
+Expected and observed in both browsers — Keyvault closed its approval window. The request remained pending after 650 ms and the browser offered a phone or tablet and a USB security key for example.test. Escape returned `NotAllowedError` with just the site tab left. No device was selected. This covers browser handoff and cancellation. Physical authentication remains deferred.
+
+An earlier intercepted page without valid TLS returned the same error immediately, even without the extension. That attempt does not count as a cancellation test. The pending request and visible chooser distinguish the successful runs.
