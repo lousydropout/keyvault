@@ -146,6 +146,8 @@ async function setup() {
   const paste = p.locator("#backupInput");
   await paste.waitFor();
   await inspect("import", [["textbox", /paste the contents/], ["button", /Select your vault backup/]]);
+  // axe can report incomplete contrast on a textarea even with opaque colors.
+  await checkContrast(paste, "empty backup input");
   console.log("Paste field", await paste.evaluate(el => {
     el.scrollIntoView({ block: "center" });
     const { color, backgroundColor } = getComputedStyle(el);
@@ -159,6 +161,7 @@ async function setup() {
   await enter("Import key");
   await seen(/Invalid JSON format/);
   await inspect("invalid JSON", [["alert", /.*/]]);
+  await checkContrast(paste, "invalid backup input");
   await enter(/Back/);
   await seen("Using Base");
   await inspect("cancel import", [], false);
@@ -373,14 +376,14 @@ async function checkContrast(control, state) {
       canvas.fillStyle = color;
       canvas.fillRect(0, 0, 1, 1);
       const [r, g, b, alpha] = canvas.getImageData(0, 0, 1, 1).data;
-      if (alpha !== 255) throw Error("Expected opaque button colors");
+      if (alpha !== 255) throw Error("Expected opaque control colors");
       const linear = v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
       return 0.2126 * linear(r / 255) + 0.7152 * linear(g / 255) + 0.0722 * linear(b / 255);
     }
     const text = luminance(style.color), background = luminance(style.backgroundColor);
     return (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
   });
-  console.log("Button contrast", state, ratio.toFixed(2));
+  console.log("Control contrast", state, ratio.toFixed(2));
   assert(ratio >= 4.5);
 }
 

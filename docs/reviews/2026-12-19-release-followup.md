@@ -827,7 +827,7 @@ Use the linked reports for the original reproduction, affected build and specifi
 | 01–10 | [Initial reproduction and changes](0.7.0-ux.md#findings-in-priority-order) and [regression commands](0.7.0-ux.md#regression-coverage) cover dialog focus, navigation, search, field contrast, narrow controls, feedback and setup guidance. |
 | 11–15 | [Second walkthrough](0.7.0-ux.md#follow-up-after-the-local-merge) and [verification](0.7.0-ux.md#follow-up-verification) cover passkey retry, counter entry, incomplete note search, warnings and logout focus. |
 | 16–19 | [Reproduction and rerun](0.7.0-ux-final.md#repeat-the-affected-checks) for HOTP and Deny in `e2338ce` and both deletion prompts in `14952e2`. |
-| 20 | [Public failure and replacement zoom evidence](#replacement-comparison-c290825). The public 360 px result is still required. |
+| 20 | [Public failure and replacement zoom evidence](#replacement-comparison-c290825). The [public 360 px rerun](https://github.com/lousydropout/keyvault/actions/runs/50564430694/job/156022079375) passed on c290825. |
 | 21–23 | [Original failures](0.7.0-adf-final.md#findings-on-the-earlier-zip-in-priority-order) for sensitive export, keyboard Fill and protection notifications. See [integrated speech results](0.7.0-adf-final.md#integrated-speech-check) and the [later export rerun](0.7.0-adf-final.md#packaged-retest-21977e8). |
 | 24–26 | [Viewport reproduction and rerun](0.7.0-adf-final.md#viewport-follow-up) for import failure and setup mismatch in `4526966`. Generator wrapping was addressed separately in `540179a`. |
 | Import completion | [Ordering experiment and quota retries](0.7.0-adf-final.md#import-completion-follow-up) and [packaged speech counts](0.7.0-adf-final.md#packaged-retest-21977e8) after `83e8dcc`. |
@@ -944,3 +944,15 @@ Passed on Linux in headed [Chrome](0.7.0-ux/c290825/ch-toolbar.png) and [Brave](
 ### Public CI on 2b6bf37
 
 All seven [test suites](https://github.com/lousydropout/keyvault/actions/runs/50566866423) and [security checks](https://github.com/lousydropout/keyvault/actions/runs/50566866389) passed. The [Chromium build log](https://github.com/lousydropout/keyvault/actions/runs/50566866423/job/156029636598) reported ZIP SHA-256 `2cd8947d00c16194b8d34244410a56af176fe693796644ca9e3506350befb84b`, matching the signed candidate's ZIP. The browser-extension tree was unchanged from c290825.
+
+### Direct wallet contrast check on c290825
+
+**Passed** in Linux Chrome and Brave with the extracted candidate and locally served frontend. Follow the [wallet runner instructions](0.7.0-wallet-ux-final.md) with axe-core 4.10.3. The original incomplete node is the paste textarea `#backupInput`. It is separate from the file selector.
+
+In the empty import form and after submitting a single opening brace, inspect the unblended foreground and background and require a text contrast ratio of at least 4.5 to 1. In both states and browsers the text and fill were RGB (245, 245, 250) over (31, 31, 40), with full opacity throughout the ancestor chain, no gradient and no placeholder. The [runner](../../frontend/test/e2e/wallet-ux.mjs) now independently asserts the ratio. Both full reruns measured 15.04 to 1 twice and passed the functional checks. Each included 43 panel scans. The incomplete axe results remain in the logs.
+
+### Additional desktop authorization and backup checks
+
+**B04 passed** in Linux Chrome and Brave. From a clean c290825 source archive run `bun run test:github-device` with each browser executable specified by `KEYVAULT_BROWSER` and `KEYVAULT_LOAD_CDP=1` for Chrome only. Both simulated GitHub flows allowed retries following denial and expiry, then approved the synthetic OAuth client. This optional build does not establish live OAuth support in the release ZIP.
+
+**G04 passed** in both browsers. In a disposable copy of the same archive, use the executable and extension loading method from extension-profile.mjs in publication.mjs. Preserve the localhost resolver and separate profile directories. Run `node frontend/test/e2e/publication.mjs --hardhat-github` with local Hardhat and simulated GitHub. Three manual backups preserved all queued changes without a transaction. One explicit publication confirmed all three revisions on both profiles. The file limit prevented stale publication, later edits copied successfully, and disconnect retained the files. These are local development builds.
