@@ -4,7 +4,7 @@ This follow-up revisits the [December 18 findings](2026-12-18-security-audit.md)
 
 ## Scope and reproduction
 
-The [6156a16 review](#integrated-review-of-6156a16) records the latest packaged evidence. The original interim review below covers Linux candidate `f94237b`. Evidence from earlier builds is identified separately. Recheck affected areas after integrating branch changes. See the [candidate record](2026-12-19-candidate.md) for package identity and the [rehearsal log](2026-12-19-release-followup.md) for browser versions, test modes and limitations. Run `bun run test:browser-extension` from the repository root. All 854 tests across 56 files passed with 3,629 assertions. Separately, `bun run test:extension-hooks` passed 359 cases across 32 files. These counts include development-only coverage.
+The [c290825 review](#integrated-review-of-c290825) and [follow-up checks](2026-12-19-release-followup.md#journey-coverage-reconciliation) record the latest packaged evidence. The original interim review below covers Linux candidate `f94237b`. Evidence from earlier builds is identified separately. Recheck affected areas after integrating branch changes. See the [candidate record](2026-12-19-candidate.md) for package identity and the [rehearsal log](2026-12-19-release-followup.md) for browser versions, test modes and limitations. Run `bun run test:browser-extension` from the repository root. All 854 tests across 56 files passed with 3,629 assertions. Separately, `bun run test:extension-hooks` passed 359 cases across 32 files. These counts include development-only coverage.
 
 ## Sync integrity and restore
 
