@@ -871,3 +871,7 @@ All [75 primary functional runs](0.7.0-c290825-runs.json) passed separately. The
 ## Wallet evidence on c290825
 
 [Wallet and authorization cross-check](0.7.0-c290825-assertions.md#wallet-and-optional-authorization-checks) records the production fixture walkthroughs, both Hardhat runs, and the local Anvil publication and recovery runs separately. All four development commands exited zero. [Unnumbered browser output](0.7.0-c290825-assertions.md#checks-with-unnumbered-output) adds results for setup, storage, field detection and authentication. These checks do not cover live provider accounts or the Store-managed update path.
+
+## Guide check on c290825
+
+Eight synthetic Chromium capture runs passed on the extracted ZIP. Repeated the [illustration procedure](0.7.0-docs-final.md#listing-images-and-guide) at 400 × 2100 after manual deep verification. The verification section grew from 368 × 879 to 368 × 1090 with the new stacked counts. Replaced the browser guide image and rendered only the browser PDF in a clean archive. Pixel comparison of all 36 pages changed only page 8. Inspected pages 8 and 9 with Poppler and checked all 84 internal link targets against the 26 named destinations. The five listing images and both promotional graphics reproduced byte for byte from the checked-in sources. The publisher dashboard remains unverified.
