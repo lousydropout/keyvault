@@ -883,3 +883,36 @@ Eight synthetic Chromium capture runs passed on the extracted ZIP. Repeated the 
 After syncing the synthetic note and icon, the fixture truncates the last numbered batch and recalculates its Git metadata without changing the vault manifest. All three browsers rejected restore. The receiving profile had no vault key, primary connection or pending records, and the fixture recorded no new write. After restoring the original object, retry in the same profile decoded the 16 px icon. A truncated replacement PNG was rejected, cancellation kept the original, and explicit removal returned to the initial. This checks a damaged numbered batch, not a live repository or a damaged checkpoint with intact originals.
 
 The full default `node frontend/test/e2e/github-vault.mjs` scenario also passed in Chrome, Brave and Chromium after the fixture change. It still rejects the altered manifest before saving local data and covers concurrent edits, logout, migration and restoration.
+
+## Signed-out checks after 2b6bf37
+
+All 32 anonymous downloads from `https://raw.githubusercontent.com/lousydropout/keyvault/main/` matched `git show 2b6bf37:<path>` byte for byte. Checked the repository and extension READMEs, PRIVACY.md, browser guide and PDF, Chrome notes, Store description and privacy worksheet, 17 browser illustrations and seven Store graphics. This includes the updated page 8 and the numbered S3 cards. Independent anonymous GETs returned HTTP 200 for the [live listing](https://chromewebstore.google.com/detail/keyvault-password-manager/mgdcnfdccekpbegddnhalbibogjohfoo), [support](https://github.com/lousydropout/keyvault/issues) and [policy](https://github.com/lousydropout/keyvault/blob/main/PRIVACY.md). The listing still references 0.5.0 and both correct links. These checks do not inspect the publisher preview or certify the disclosures.
+
+## Publisher review access
+
+**Blocked.** On December 19, Chrome refused read-only browser automation for the existing developer dashboard with “The extensions gallery cannot be scripted.” The signed-out checks above cover the public listing only. No publisher fields changed. The requested owner decision is pending. This is not a deferral.
+
+1. Open **Keyvault Password Manager** in the developer dashboard. Confirm the item ID is `mgdcnfdccekpbegddnhalbibogjohfoo` and check whether Verified CRX Uploads is enabled. Do not change the setting.
+2. Compare the category, support and privacy links with the [listing worksheet](../releases/chrome-store-0.7.0-privacy.md#listing). Record which version the preview shows. A 0.5.0 preview cannot verify the 0.7.0 artwork.
+3. Review the permission justifications and data categories with the [publisher checks](../releases/chrome-store-0.7.0-privacy.md#publisher-checks-before-certification). Flag IP logging, service retention, transfers and treatment of free-text notes or older encrypted records for owner confirmation. Leave the current disclosures unchanged.
+4. Record any discrepancies. If using screenshots, crop out account details, private identifiers and keys. No upload, certification or submission is needed for this review of the current settings.
+
+## Remaining variant register
+
+Read this alongside the [development test paths](2026-12-18-journeys.md#results-by-journey) and [candidate results](0.7.0-c290825-assertions.md). Each status applies only to the specified environment.
+
+| Status | Variant and limit |
+| --- | --- |
+| Blocked | A01 and A02 Store-managed installation and automatic upgrade to 0.7.0 require publication. The unpacked checks passed. The publisher preview and certifications are [blocked separately](#publisher-review-access). |
+| Passed | F01 and F03 native import completion and sensitive export feedback on [21977e8](0.7.0-adf-final.md#packaged-retest-21977e8). This corrects the earlier open result on afd6998. No new native reader result is inferred for c290825. |
+| Untested | D01 audible lock announcement, E10 Brave OS handoff and E07 scanning into an independent app. Browser fixtures and QR decoding cover the data paths only. |
+| Untested | D06, D07 and D11 real sign-in pages and E01, E03, E04, E08 and E09 third-party account enrollment and authentication. Use only synthetic accounts and authorized destinations. The simulated flows do not require a real account. |
+| Untested | C06 waiting a real week, A03 and D03 clipboard behavior outside Linux, A04 isolation under a second OS login, and G09–G10 hosted service outage. Simulated time, disposable profiles and loopback are the tested environments. |
+| Untested, explicitly deferred | Physical-device scenarios, additional older-client migrations, full live GitHub and S3 rehearsals, and funded wallet activity. Retain the owner's separate quick-check observation and the local Hardhat results. |
+| Excluded | B06 Drive, H01–H07 messaging, CLI and native helpers. Historical results do not imply these features ship in 0.7.0. Mobile preview tests M01–M06 are recorded separately from extension coverage. |
+
+## E02 native tab picker on c290825
+
+**Passed in Chrome and Brave.** Use the [verified extraction](2026-12-19-candidate.md#build-c290825) in disposable Linux profiles on separate private Xvfb displays. Run the [Scan tab steps](../releases/chrome-0.7.0-hands-on.md#e02--camera-and-tab-sharing) using only the extension page and a synthetic tab showing the public demo image. No fake capture grant or replacement of getDisplayMedia was used. Press Escape in the first picker and retry. Select the fixture tab and use the browser’s Share button. The first Brave attempt missed the button because its dialog height differed from Chrome. Selecting the correct button worked.
+
+Both browsers reported cancellation without changing the pending queue. After sharing, both produced this [identical preview](0.7.0-ux/c290825/native-tab-preview.png) for Keyvault Demo, alex, HOTP next 42. The video stream observed on playback was inactive with every track ended before saving. Start over preserved the original queue. A separate synthetic counter of 9007199254740993 also survived native capture in both browsers. This does not exercise a physical camera.
