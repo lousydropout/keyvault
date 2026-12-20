@@ -1,16 +1,16 @@
 # Keyvault 0.7.0 release checklist
 
-**Hold upload.** The [e7d8246 ZIP](../reviews/2026-12-19-candidate.md#build-e7d8246) supersedes signed cef3091. Verify the new package before signing.
+**Hold upload.** The e7d8246 ZIP failed the 360 px backup comparison in public CI. A replacement needs clean builds, public CI, browser checks and signature verification.
 
 ## Remaining priorities in release order
 
 This order groups the open checks below. Run independent work in parallel and keep the results tied to the exact package tested.
 
 1. **Recovery passed on the [e7d8246 ZIP](../reviews/2026-12-19-release-followup.md#narrow-backup-comparison).** All six simulated GitHub and S3 matrix runs passed with zero, one and two backups. The release owner deferred [live GitHub and S3 checks](../reviews/0.7.0-storage-final.md#coverage-and-skipped-live-configurations) for 0.7.0.
-2. **Repeat browser and CI checks on e7d8246.** [All seven jobs](https://github.com/lousydropout/keyvault/actions/runs/50561284064) and all 65 local functional runs passed on cef3091. Review coverage separately.
+2. **Repeat browser and CI checks after the 360 px fix.** [All seven jobs](https://github.com/lousydropout/keyvault/actions/runs/50561284064) and all 65 local functional runs passed on cef3091. Review coverage separately.
 3. **Review the integrated extension.** Repeat the internal review, reconcile open journey variants and verify that each confirmed fix has passing evidence. Record blockers explicitly.
 4. **Finish UX and Store review.** Repeat affected Chrome and Brave walkthroughs. Compare the guide, screenshots, permissions and disclosures with the final build and check public URLs.
-5. **Verify and sign e7d8246.** Check the public digest and compare the new signature, identity and extracted contents.
+5. **Verify and sign the replacement.** Check the public digest and compare the new signature, identity and extracted contents.
 6. **Obtain approval and publish.** Only after approval, tag, attach verified artifacts and provenance, submit the CRX and verify the published install and upgrade.
 
 ## Physical checks and deferrals

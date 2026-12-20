@@ -87,7 +87,8 @@
 /* Keep comparison labels on their own line when three columns leave
    too little room for a row heading. Preserve the native table markup. */
 .backup-comparison { container-type: inline-size; }
-@container (max-width: 270px) {
+.backup-comparison th:first-child { white-space: nowrap; }
+@container (max-width: 340px) {
   .backup-comparison table, .backup-comparison thead, .backup-comparison tbody { display: block; }
   .backup-comparison tr { display: grid; grid-template-columns: repeat(var(--locations), minmax(48px, 1fr)); }
   .backup-comparison th:first-child { grid-column: 1 / -1; grid-row: 1; }
