@@ -29,7 +29,13 @@ export function SensitiveExport(props: Props) {
   const device = vaultFrequency() === "device";
   const disabled = () => props.disabled || (!props.download && !props.prepare);
   const open = () => session() !== undefined && session() === sessionId() && !disabled();
-  const [opening, setOpening] = createSignal(false);
+  const [csvNotice, setCsvNotice] = createSignal<string>();
+  // Keep the trigger until focus moves into the CSV form. Empty text during
+  // verification clears the notice without bringing back the trigger.
+  const opening = () => props.csv && !device && open() && csvNotice() === undefined;
+  const csvWarning = "Anyone with this CSV can read your passwords.";
+  const failure = () => device ? action() + " failed. Reopen your vault and try again." :
+    action() + " failed. Check your passphrase and try again.";
   let trigger!: HTMLButtonElement;
   const shouldRestoreFocus = () => !device && document.hasFocus() &&
     (document.activeElement === document.body || document.activeElement === trigger);
@@ -40,12 +46,18 @@ export function SensitiveExport(props: Props) {
     queueMicrotask(() => {
       if (node.isConnected && shouldRestoreFocus())
         node.closest("form")?.querySelector<HTMLInputElement>('[name="password"]')?.focus();
+      // A caret event can silence Orca's focus announcement. Update the
+      // live region after focus settles, even if focus moved to Cancel.
+      if (props.csv) requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (node.isConnected && !attempt)
+          setCsvNotice(node.id === errorId ? failure() : csvWarning);
+      }));
     });
   }
   onCleanup(() => { attempt = undefined; });
   function cancel() {
     attempt = undefined;
-    setOpening(false);
+    setCsvNotice(undefined);
     setSession(undefined);
     transition({ type: "CANCEL" });
   }
@@ -53,12 +65,6 @@ export function SensitiveExport(props: Props) {
     if (open()) return;
     cancel();
     transition({ type: "OPEN" });
-    if (props.csv && !device) {
-      // Orca can silently relocate focus when the trigger disappears in the
-      // same update. Expose the field focus for a frame before removing it.
-      setOpening(true);
-      requestAnimationFrame(() => requestAnimationFrame(() => setOpening(false)));
-    }
     setSession(sessionId());
   }
   return <>
@@ -76,6 +82,7 @@ export function SensitiveExport(props: Props) {
       const started = session();
       const { download, prepare } = props;
       if (started === undefined || disabled() || attempt || !transition({ type: "SUBMIT" })) return;
+      if (props.csv && !device) setCsvNotice("");
       const form = event.currentTarget;
       const token = attempt = Symbol();
       const proof = device ? { deviceConfirmed: true as const } : { password: String(new FormData(form).get("password") ?? "") };
@@ -94,17 +101,16 @@ export function SensitiveExport(props: Props) {
         transition({ type: "FAILED" });
       }
     }}>
+    {props.csv && !device && <span class="sr-only" role="alert">{csvNotice()}</span>}
     <p id={warningId} class="hint text-amber-200">{props.connections ? "Anyone with this file and your vault key can use the saved storage credentials." : props.qr ? "Anyone who scans this QR can generate your codes. Stop screen sharing first." : props.csv
-      ? "Anyone with this CSV can read your passwords."
+      ? csvWarning
       : "Anyone with this key file and your encrypted records can read your vault."}</p>
     {device ? <p id={id + "-device"} class="hint">This browser has no vault passphrase. Confirm only on a trusted device.</p> :
       <SecretInput id={id} label="Local vault passphrase" name="password" required disabled={busy()}
-        aria-describedby={props.csv && state().matches("retry") ? errorId + " " + warningId : warningId} />}
-    {/* Returning to the described field already announces the failure. Keep
-        the alert when focus moved elsewhere or there is no passphrase. */}
+        aria-describedby={props.csv ? undefined : warningId}
+        aria-details={props.csv ? (state().matches("retry") ? errorId : warningId) : undefined} />}
     {state().matches("retry") && <p id={errorId} class="text-sm text-rose-300"
-      role={props.csv && shouldRestoreFocus() ? undefined : "alert"} ref={focusPassphrase}>{device ? action() + " failed. Reopen your vault and try again." :
-      action() + " failed. Check your passphrase and try again."}</p>}
+      role={props.csv && !device ? undefined : "alert"} ref={focusPassphrase}>{failure()}</p>}
     <Button class="w-full" type="submit" disabled={busy()} aria-describedby={device ? warningId + " " + id + "-device" : warningId}>
       {busy() ? "Checking…" : props.qr ? "Reveal for 30 seconds" : "Confirm download"}
     </Button>

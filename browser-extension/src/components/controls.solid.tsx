@@ -105,6 +105,7 @@ export function createVisibility(label: string, disabled: () => boolean) {
 export function SecretInput(props: {
   id: string; label: string; name?: string; required?: boolean; disabled?: boolean; class?: string;
   "aria-describedby"?: string;
+  "aria-details"?: string;
   externalLabel?: boolean; value?: string; maxlength?: number; children?: JSX.Element;
   onInput?: JSX.EventHandler<HTMLInputElement, InputEvent>;
   autoFocus?: boolean; minLength?: number; placeholder?: string; autoComplete?: "new-password" | "current-password";
@@ -121,7 +122,8 @@ export function SecretInput(props: {
     <div class="relative">
       <input ref={node => { input = node; }} onInput={props.onInput} maxlength={props.maxlength}
         autofocus={props.autoFocus} id={props.id} name={props.name} required={props.required} disabled={props.disabled}
-        aria-describedby={props["aria-describedby"]} placeholder={props.placeholder} minlength={props.minLength} autocomplete={props.autoComplete ?? "off"}
+        aria-describedby={props["aria-describedby"]} aria-details={props["aria-details"]}
+        placeholder={props.placeholder} minlength={props.minLength} autocomplete={props.autoComplete ?? "off"}
         autocapitalize="none" spellcheck={false} type={visible() ? "text" : "password"}
         class={cn(inputClass, props.children ? "pr-[76px]" : "pr-11", props.class)} />
       <div class="absolute flex right-1 top-1">{toggle}{props.children}</div>
