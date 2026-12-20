@@ -1,5 +1,11 @@
 # Chrome 0.7.0 candidate checks · December 19, 2026
 
+## Unsigned build 7551aeb
+
+**Hold signing and submission.** [Source](https://github.com/lousydropout/keyvault/commit/7551aeb) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50556557127) · [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50556557120)
+
+Two local builds produced ZIP SHA-256 `1fd926c5df70fdc1e6e98892b7703068f28c030ebd8222b340655ca57eb704f7`. The [packaged results](2026-12-19-release-followup.md#csv-speech-replacement-7551aeb) include 47 functional runs and six simulated recovery runs. The [Orca walkthrough](0.7.0-adf-final.md#replacement-zip-7551aeb) isolated remaining missed announcements to Chrome CSV export following import. Verify this sequence again on any replacement build.
+
 ## Unsigned build afd6998
 
 **Hold signing and submission.** [Source](https://github.com/lousydropout/keyvault/commit/afd6998) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50554543826) · [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50554543793)
