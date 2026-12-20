@@ -867,3 +867,7 @@ All [75 primary functional runs](0.7.0-c290825-runs.json) passed separately. The
 ## Signature verification on c290825
 
 [All seven public suites](https://github.com/lousydropout/keyvault/actions/runs/50564430694) and [security checks](https://github.com/lousydropout/keyvault/actions/runs/50564430667) passed. [Package verification](2026-12-19-candidate.md#build-c290825) passed against the public ZIP digest and original upload identity, with all 23 files matching. The later launcher change affects only a test. No upload, submission or tag.
+
+## Wallet evidence on c290825
+
+[Wallet and authorization cross-check](0.7.0-c290825-assertions.md#wallet-and-optional-authorization-checks) records the production fixture walkthroughs, both Hardhat runs, and the local Anvil publication and recovery runs separately. All four development commands exited zero. [Unnumbered browser output](0.7.0-c290825-assertions.md#checks-with-unnumbered-output) adds results for setup, storage, field detection and authentication. These checks do not cover live provider accounts or the Store-managed update path.
