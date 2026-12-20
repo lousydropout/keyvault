@@ -1,6 +1,6 @@
 # Keyvault 0.7.0 release checklist
 
-**Hold upload.** The [unsigned 7551aeb ZIP](../reviews/2026-12-19-release-followup.md#csv-speech-replacement-7551aeb) addresses the [afd6998 CSV speech failures](../reviews/0.7.0-adf-final.md#integrated-speech-check). Chrome missed one rejection message after import. Complete the speech review and match the final package to its own [public CI run](https://github.com/lousydropout/keyvault/actions/runs/50556557127) before signing. Earlier signed builds are superseded.
+**Hold upload.** The [unsigned 7551aeb ZIP](../reviews/2026-12-19-release-followup.md#csv-speech-replacement-7551aeb) addresses the [afd6998 CSV speech failures](../reviews/0.7.0-adf-final.md#integrated-speech-check). Across four [post-import attempts](../reviews/0.7.0-adf-final.md#replacement-zip-7551aeb), Chrome missed one opening warning and two rejection messages. Complete the speech review and match the final package to its own [public CI run](https://github.com/lousydropout/keyvault/actions/runs/50556557127) before signing. Earlier signed builds are superseded.
 
 ## Remaining priorities in release order
 
@@ -85,7 +85,7 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 - [x] [Verify forward and reverse keyboard order in docked setup](../reviews/2026-12-19-release-followup.md#docked-panel-keyboard-order) in Google Chrome and Brave.
 - [ ] Walk every browser journey in Chrome and Brave. Include narrow panels, zoom, keyboard navigation, screen readers, focus, contrast, loading, empty states, permission failures and interrupted operations.
 - [x] [Check collapsed Settings and Sync sections](../reviews/2026-12-19-release-followup.md#settings-and-backup-warnings), active storage labels, backup status and logout safeguards. Verify that warnings remain discoverable and that [backup results](../guide/keyvault-user-guide.md#verify-backups-in-the-extension) explain what to do next.
-- [ ] Verify the protection status and export warning and focus fixes on the next package. Recheck the affected controls and retain the [earlier Chrome and Brave walkthroughs](../reviews/0.7.0-ux-final.md) on f09d390. Capture release screenshots and [short demonstrations](../reviews/2026-12-19-demos/backup-checks.mp4) with synthetic data. Record remaining limitations.
+- [ ] Verify CSV export speech after import in Chrome on the next package. [Protection, backup export and direct CSV passed on 7551aeb](../reviews/0.7.0-adf-final.md#replacement-zip-7551aeb). Recheck the affected controls and retain the [earlier Chrome and Brave walkthroughs](../reviews/0.7.0-ux-final.md) on f09d390. Capture release screenshots and [short demonstrations](../reviews/2026-12-19-demos/backup-checks.mp4) with synthetic data. Record remaining limitations.
 
 ## 5. Complete the guide
 
