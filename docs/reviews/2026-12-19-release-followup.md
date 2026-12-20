@@ -731,3 +731,9 @@ Excluding wallet runs, 112 axe checks per browser returned empty findings (336 t
 - `authenticator-upgrade.mjs` used KEYVAULT_LEGACY_DIST pointing to an extraction of the 0.5.0 ZIP. After the upgrade, 0.7.0 issued HOTP counter one after counter zero and verified a fresh assertion against the original public key.
 - `hotp-panels.mjs` issued one code and persisted one advance under simultaneous requests. Lock preserved the next code for retry.
 - `github-vault.mjs --cloud-items` used simulated GitHub storage. Edited notes and icons survived restore, malformed images were rejected and favicon capture respected consent.
+
+### Post-import speech replacement 6156a16
+
+**Local builds passed.** Repeated the [two clean builds](#csv-speech-replacement-7551aeb) at 6156a16. Both ZIPs matched byte for byte with SHA-256 `9dad9f5e27b98a8a22f5fc7000eb270244895a858510764a4f196f781eec337e`. All 23 extracted files matched the ZIP. The manifest and all four icons matched 7551aeb. The extension source differs from the scoped 87a512d build only in the integrated Manage backup line height.
+
+**CSV automation passed.** Against the new extraction, Chrome, Brave and Chromium each passed nine `browser-import.mjs` groups and ten clean axe checks. Native speech requires separate verification.

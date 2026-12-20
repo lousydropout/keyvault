@@ -1,6 +1,6 @@
 # Keyvault 0.7.0 release checklist
 
-**Hold upload.** The [unsigned 7551aeb ZIP](../reviews/2026-12-19-release-followup.md#csv-speech-replacement-7551aeb) addresses the [afd6998 CSV speech failures](../reviews/0.7.0-adf-final.md#integrated-speech-check). Across four [post-import attempts](../reviews/0.7.0-adf-final.md#replacement-zip-7551aeb), Chrome missed one opening warning and two rejection messages. Complete the speech review and match the final package to its own [public CI run](https://github.com/lousydropout/keyvault/actions/runs/50556557127) before signing. Earlier signed builds are superseded.
+**Hold upload.** The [unsigned 6156a16 ZIP](../reviews/2026-12-19-release-followup.md#post-import-speech-replacement-6156a16) changes how CSV export warnings and errors are announced after [missed messages in Chrome](../reviews/0.7.0-adf-final.md#replacement-zip-7551aeb). Complete the packaged speech review and compare the ZIP to [public CI](https://github.com/lousydropout/keyvault/actions/runs/50557896177) before signing. Earlier signed builds are superseded.
 
 ## Remaining priorities in release order
 
