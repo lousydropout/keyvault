@@ -329,8 +329,23 @@ try {
   } finally {
     await panel.evaluate(() => chrome.storage.local.remove("quotaProbe"));
   }
-  await click("Confirm import");
+  // Removing the active control first can make Orca move silently to the
+  // result. Transfer focus while the old action is still unavailable.
+  await button("Confirm import").evaluate(action => {
+    const heading = action.closest("main").querySelector("h1");
+    heading.addEventListener("focus", () => {
+      window.importFocusTransferred = action.isConnected && action.getAttribute("aria-disabled") === "true";
+    }, { once: true });
+  });
+  await button("Confirm import").press("Enter");
   await visible("Import complete");
+  await button("Done").waitFor();
+  assert(await panel.evaluate(() => window.importFocusTransferred), "Focus the result before removing Confirm import");
+  assert(await panel.getByRole("heading", { name: "Import complete" }).evaluate(el => el === document.activeElement));
+  assert.equal(await panel.locator("main").getByRole("status").innerText(), "Saved locally. Open Sync to publish.");
+  assert.equal(await button("Confirm import").count(), 0);
+  await panel.keyboard.press("Tab");
+  assert(await button("Done").evaluate(el => el === document.activeElement));
   console.log("PASS actual browser quota rejection preserved the queue and retry succeeded");
   assert.deepEqual(issues, [], "Keep each error, retry action and focus ring visible at 200% zoom");
   console.log("PASS A03/F01/F02 narrow error feedback and keyboard focus at 200% zoom");
