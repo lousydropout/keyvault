@@ -39,6 +39,7 @@ The release remains open until each requirement has evidence or an explicit defe
 
 - [x] Map all 99 journeys in the [development test record](../reviews/2026-12-18-journeys.md). Each has at least one passing variant, including Chrome Autofill on an Android emulator. Follow up on remaining in-scope variants before sign-off.
 - [ ] Record the exact test or manual procedure, build or commit, ZIP digest where applicable, platform, provider, live or simulated environment, expected and observed outcome, status and sanitized evidence. Use **passed**, **failed**, **blocked** or **untested** for each variant. Explain exclusions.
+  - [126 named assertions across 58 journeys](../reviews/0.7.0-c290825-assertions.md) identify the exact command and browsers for each observed result. Reconcile unnumbered and manual variants separately.
 - [ ] For every confirmed bug, reproduce it, add a failing regression test, fix the cause and rerun the test and related journeys. If automation is impractical, record a repeatable manual regression. Link the finding, fix and passing rerun. Keep sensitive details private until safe to disclose.
 - [x] Run checks on pushes and pull requests to main with read-only permissions and synthetic data. Keep direct pushes enabled. Review failures before release.
 - [x] Add automated Chromium checks for lock, fill, permissions and clean-profile recovery. Publish separate unit and mounted UI coverage in the development record.
