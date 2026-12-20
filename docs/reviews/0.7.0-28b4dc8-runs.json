@@ -1,0 +1,881 @@
+{
+  "source": "28b4dc8547f2cb7ec0f3dd39b68b7366ffbad477",
+  "zipSha256": "6bbf1c5601fdcfa43808f35d5009a720d4649da395cc351cadc564a077b8b52e",
+  "platform": "Linux",
+  "providers": "Simulated",
+  "scope": "Run each command with node frontend/test/e2e/ preceding its filename. Final functional results only. See 2026-12-19-release-followup.md for fixture retries and accessibility observations.",
+  "runs": [
+    {
+      "browser": "brave",
+      "runner": "authentication-feedback.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "authenticators.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --backups",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 54,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "browser-import.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 10,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "cloud-storage.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 5,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --connections",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 39,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --edit-delete --delete-first --keep-local --s3-primary",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 9,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --edit-delete --delete-first --keep-remote --s3-primary",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 9,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --edit-delete --edit-first --keep-local --s3-primary",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 9,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --edit-delete --edit-first --keep-remote --s3-primary",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 9,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --storage-matrix",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 24,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --wallet-compat --s3-primary",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 6,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "installation.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "login-fill.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "otp-copy-interruption.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "otp-transfer.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 3,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "panel.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "passkey-popup.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "protection.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "cloud-storage.mjs --s3-backup",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 1,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --storage-matrix --s3-primary",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 24,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "unpacked-upgrade.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "wallet-ux.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 43,
+      "scansWithObservations": 8
+    },
+    {
+      "browser": "chrome",
+      "runner": "authentication-feedback.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "authenticators.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --backups",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 54,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "browser-import.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 10,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "cloud-storage.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 5,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --connections",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 39,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --edit-delete --delete-first --keep-local",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 27,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --edit-delete --delete-first --keep-remote",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 27,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --edit-delete --edit-first --keep-local",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 27,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --edit-delete --edit-first --keep-remote",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 27,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --storage-matrix",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 24,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --wallet-compat",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 6,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "installation.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "login-fill.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "otp-copy-interruption.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "otp-transfer.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 3,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "panel.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "passkey-popup.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "protection.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "cloud-storage.mjs --s3-backup",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 1,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --storage-matrix --s3-primary",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 24,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "unpacked-upgrade.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "wallet-ux.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 43,
+      "scansWithObservations": 8
+    },
+    {
+      "browser": "chromium",
+      "runner": "authentication-feedback.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "authenticators.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "github-vault.mjs --backups",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 54,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "browser-import.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 10,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "cloud-storage.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 5,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "github-vault.mjs --connections",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 39,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "github-vault.mjs --storage-matrix",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 24,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "installation.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "login-fill.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "otp-copy-interruption.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "otp-transfer.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 3,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "panel.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "passkey-popup.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "protection.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "cloud-storage.mjs --s3-backup",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 1,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "github-vault.mjs --storage-matrix --s3-primary",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 24,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "unpacked-upgrade.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "authenticator-upgrade.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --cloud-items",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 21,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "form-fields.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "hotp-panels.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "authenticator-upgrade.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --cloud-items",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 21,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "form-fields.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "hotp-panels.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "authenticator-upgrade.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "github-vault.mjs --cloud-items",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 21,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "form-fields.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chromium",
+      "runner": "hotp-panels.mjs",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --first-backup-offline",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 27,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --first-backup-offline",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 27,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --expired-token",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 18,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --expired-token",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 18,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --interrupt-migration",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 6,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --interrupt-migration",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 6,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --wallet-to-s3",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 3,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --wallet-to-s3",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 3,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --scheduled",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 39,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --scheduled",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 39,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --scheduled --disable-during-check",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 36,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --scheduled --disable-during-check",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 36,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "cloud-storage.mjs --interrupt-export",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "cloud-storage.mjs --interrupt-export",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "cloud-storage.mjs --s3-backup --lost-reply",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "cloud-storage.mjs --s3-backup --lost-reply",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "cloud-storage.mjs --s3-backup --same-host",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 1,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "cloud-storage.mjs --s3-backup --same-host",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 1,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "cloud-storage.mjs --s3-backup --grouped",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "cloud-storage.mjs --s3-backup --grouped",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "automatic-sync.mjs --packaged",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "automatic-sync.mjs --packaged",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 0,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --independent",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 30,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --independent",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 30,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --s3-primary",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 9,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --s3-primary",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 9,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --hotp-race --keep-local",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 27,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --hotp-race --keep-local",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 27,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --hotp-race --keep-remote",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 27,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --hotp-race --keep-remote",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 27,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --note-edit",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 24,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --note-edit",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 24,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "chrome",
+      "runner": "github-vault.mjs --import-during-sync",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 24,
+      "scansWithObservations": 0
+    },
+    {
+      "browser": "brave",
+      "runner": "github-vault.mjs --import-during-sync",
+      "exitCode": 0,
+      "status": "passed",
+      "accessibilityScans": 24,
+      "scansWithObservations": 0
+    }
+  ]
+}

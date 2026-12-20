@@ -108,3 +108,9 @@ The runtime changes since cef3091 are confined to the verification table wrapper
 ## Integrated review of c290825
 
 The only extension change from e7d8246 is two CSS declarations in the backup comparison. The row header stays on one line and the stacked layout now covers container widths up to 340 px. The extracted manifest matched the previous candidate byte for byte. The update changes neither storage nor authorization. [Packaged zoom captures and accessibility tree checks](2026-12-19-release-followup.md#replacement-comparison-c290825) cover the wider breakpoint. Publisher dashboard preview and disclosure review remain open.
+
+## Integrated review of 28b4dc8
+
+Compared with c290825, the extension diff touches only BackupChecks.solid.tsx and VerificationResult.solid.tsx. The visible heading and the persistent announcement derive their outcome from the same report. Pending changes, a browser behind its primary, problem rows and outstanding deep warnings still prevent a success headline. The action remains disabled while running and its label stays stable. The progress text appears separately. No permission, storage, network, proof or retry policy changed. See the [extracted ZIP speech and backup checks](2026-12-19-release-followup.md#replacement-28b4dc8).
+
+Repeated the Chromium [verification capture](2026-12-19-release-followup.md#guide-check-on-c290825) with the extracted ZIP, GitHub and two synthetic backups. At 400 × 2100 the section remained 368 × 1090. Exactly 213 differing pixels were confined to the time of day on the verification line. The completed state still matches the guide. No listing image shows the changed progress state. Publisher preview and certifications remain unverified.

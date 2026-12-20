@@ -1,8 +1,22 @@
 # Chrome 0.7.0 candidate checks · December 19, 2026
 
+## Build 28b4dc8
+
+**Hold upload.** [Source](https://github.com/lousydropout/keyvault/commit/28b4dc8547f2cb7ec0f3dd39b68b7366ffbad477) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50569853299) · [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50569853254) · [Backup announcement regression and reruns](2026-12-19-release-followup.md#replacement-28b4dc8)
+
+On Linux, extract two independent Git archives, run `bun install --frozen-lockfile` in each root, then `bun run package:chrome` in each browser-extension directory. Set TZ to Pacific/Auckland for the second build. Both ZIPs matched byte for byte with SHA-256 `6bbf1c5601fdcfa43808f35d5009a720d4649da395cc351cadc564a077b8b52e`. Compared all 23 unique entries with the extraction and verified the PNG dimensions at 16, 32, 128 and 192 pixels. The manifest and all four icons are byte-identical to c290825. After normalizing generated JavaScript chunk filenames and references, only the dashboard bundle differed.
+
+**Signed locally, no submission.** The replacement CRX SHA-256 is `5ae69f315de2dbacc4bf652299eb01a5d87faf9994d5113e63e20e404667d985`. Used the [existing upload key procedure](../releases/chrome-0.5.0.md) against the tested ZIP. Verified both CRX3 signatures, continuity with the trusted 0.5.0 upload key and all 23 files before and after staging. The superseded files are retained separately. See [109 functional runs](0.7.0-28b4dc8-runs.json).
+
+```sh
+(cd browser-extension/packages && sha256sum -c keyvault-chrome-0.7.0.sha256)
+p=browser-extension/packages/keyvault-chrome
+python3 -O scripts/verify-chrome-release.py "$p-0.5.0.crx" "$p-0.7.0.crx" "$p-0.7.0.zip" 6bbf1c5601fdcfa43808f35d5009a720d4649da395cc351cadc564a077b8b52e
+```
+
 ## Build c290825
 
-**Signed locally. Hold upload pending release approval and remaining checks.** [Source](https://github.com/lousydropout/keyvault/commit/c290825b36415b47b8f7f22cfdd7bdb2e430195e) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50564430694) · [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50564430667)
+**Superseded following the C07 screen reader finding.** [Source](https://github.com/lousydropout/keyvault/commit/c290825b36415b47b8f7f22cfdd7bdb2e430195e) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50564430694) · [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50564430667)
 
 Two clean source archives with separate frozen installs produced byte-identical ZIPs, SHA-256 `2cd8947d00c16194b8d34244410a56af176fe693796644ca9e3506350befb84b`. The 23-file extraction passed `frontend/test/e2e/github-vault.mjs --backups` in Linux Chrome, Brave and Chromium. All three passed the unchanged 240, 280, 320, 360 and 480 px comparison assertions and 54 axe scans each. The public 360 px failure on e7d8246 supersedes that build’s local visual result.
 
