@@ -98,6 +98,16 @@ try {
   const proof = panel.getByLabel("Local vault passphrase", { exact: true });
   const description = control => control.evaluate(element =>
     Array.from(element.ariaDescribedByElements ?? [], node => node.textContent).join(" "));
+  const warning = "Anyone with this CSV can read your passwords.";
+  const failure = "Download failed. Check your passphrase and try again.";
+  const announcement = panel.locator('form[aria-label="Download CSV"] [role="alert"]');
+  const expectNotice = async text => {
+    await announcement.filter({ hasText: text }).waitFor();
+    assert.equal(await announcement.textContent(), text);
+    assert.equal(await proof.evaluate(field => document.getElementById(field.getAttribute("aria-details"))?.textContent), text);
+    assert.equal(await description(button("Confirm download")), warning);
+    assert.equal(await description(proof), "", "Avoid speaking the live message twice on field focus");
+  };
   const waitForProof = () => panel.waitForFunction(() =>
     document.activeElement?.matches('form[aria-label="Download CSV"] input[type="password"]'));
   await summary.click();
@@ -107,6 +117,7 @@ try {
     document.addEventListener("focusin", function entering(event) {
       if (!event.target.matches('form[aria-label="Download CSV"] input[type="password"]')) return;
       window.csvFocusBeforeRemoval = trigger.isConnected;
+      window.csvEmptyOnEntry = event.target.form.querySelector('[role="alert"]')?.textContent === "";
       document.removeEventListener("focusin", entering);
     });
   });
@@ -114,18 +125,19 @@ try {
   await waitForProof();
   assert(await panel.evaluate(() => window.csvFocusBeforeRemoval), "Focus the CSV field before removing its trigger");
   await button("Download CSV").waitFor({ state: "detached" });
-  const warning = "Anyone with this CSV can read your passwords.";
-  assert.equal(await description(proof), warning);
-  assert.equal(await description(button("Confirm download")), warning);
+  assert(await panel.evaluate(() => window.csvEmptyOnEntry), "Populate the warning after field focus");
+  await expectNotice(warning);
   await checkAccessibility(panel, "CSV exposure warning");
+  await proof.evaluate(field => field.addEventListener("focus", () => {
+    window.csvEmptyOnRetry = field.form.querySelector('[role="alert"]')?.textContent === "";
+  }, { once: true }));
   await proof.fill(pass + " incorrect");
   await button("Confirm download").press("Enter");
-  const failure = "Download failed. Check your passphrase and try again.";
-  await visible(failure);
+  await expectNotice(failure);
+  await panel.locator("form p").filter({ hasText: failure }).waitFor();
   assert(await proof.evaluate(field => document.activeElement === field && field.value === "" && field.type === "password"),
     "Failed export should return focus to the empty masked passphrase field");
-  assert.equal(await panel.getByRole("alert").count(), 0, "The focused field should announce the failure only once");
-  assert.equal(await description(proof), failure + " " + warning);
+  assert(await panel.evaluate(() => window.csvEmptyOnRetry), "Populate the error after field focus");
   await checkAccessibility(panel, "CSV retry");
   assert.equal(await panel.evaluate(() => window.csvDownloads), 0);
   await proof.press("Escape");
@@ -137,14 +149,14 @@ try {
     cancel.form.addEventListener("submit", () => queueMicrotask(() => cancel.focus()), { once: true });
   });
   await button("Confirm download").press("Enter");
-  assert.equal(await panel.getByRole("alert").innerText(), failure);
+  await expectNotice(failure);
   assert(await button("Cancel export").evaluate(el => el === document.activeElement));
   assert.equal(await proof.inputValue(), "");
   await panel.keyboard.press("Escape");
   assert.equal(await panel.evaluate(() => window.csvDownloads), 0);
   await click("Download CSV");
   await waitForProof();
-  assert.equal(await description(proof), warning);
+  await expectNotice(warning);
   await proof.fill(pass);
   await summary.click();
   await proof.waitFor({ state: "detached" });
@@ -166,6 +178,7 @@ try {
     });
     await click("Confirm download");
     await panel.waitForFunction(() => !!window.resumeCSV);
+    assert.equal(await announcement.textContent(), "", "Clear stale feedback during verification");
     if (action === "collapse") await summary.click();
     else await click(action);
     await proof.waitFor({ state: "detached" });
@@ -176,6 +189,7 @@ try {
       await navigator.locks.request("keyvault:local-vault", () => {});
     });
     assert.equal(await panel.evaluate(() => window.csvDownloads), 0);
+    assert.equal(await announcement.count(), 0, "No pending live region after leaving the prompt");
     if (action === "Cancel export") continue;
     if (action === "collapse") { await summary.click(); continue; }
     if (action === "Lock vault") {
@@ -323,6 +337,23 @@ try {
   await snapshot("done");
   assert(!JSON.stringify(await queue()).includes("new-test-password"));
   await click("Done");
+  // On Chrome, the third prompt after a quota retry could open silently.
+  const handoffs = await panel.evaluate(() => window.csvDownloads);
+  await summary.press("Enter");
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await button("Download CSV").press("Enter");
+    await waitForProof();
+    await expectNotice(warning);
+    await proof.fill(pass + " incorrect");
+    await button("Confirm download").press("Enter");
+    await expectNotice(failure);
+    await waitForProof();
+    assert.equal(await proof.inputValue(), "");
+    await proof.press("Escape");
+    await proof.waitFor({ state: "detached" });
+  }
+  assert.equal(await panel.evaluate(() => window.csvDownloads), handoffs);
+  await summary.press("Enter");
   await start();
   await choose(csv);
   await button("Duplicates 3").waitFor();
