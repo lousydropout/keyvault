@@ -1,0 +1,293 @@
+{
+  "package": "7551aeb64d267cd95dd51eace430be45754ba68a",
+  "sha256": "1fd926c5df70fdc1e6e98892b7703068f28c030ebd8222b340655ca57eb704f7",
+  "localCommit": "619d5756ba540bf44cfb97abccb4026e363c69d8",
+  "platform": "Linux, Orca 49.4, Speech Dispatcher and eSpeak NG",
+  "browsers": {
+    "Chrome": "159.0.8154.112",
+    "Brave": "159.1.101.66"
+  },
+  "unit": "Number of matching Orca SPEECH OUTPUT events in each action window, in execution order",
+  "scenarios": {
+    "Local build, export with display keyboard": {
+      "open1": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "confirmation1": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "rejection1": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "open2": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "confirmation2": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "rejection2": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "open3": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "confirmation3": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "rejection3": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      }
+    },
+    "Local build, import with display keyboard confirmation": {
+      "quoted1": {
+        "phrase": "Check the quotation marks in the record starting on line 2.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quoted2": {
+        "phrase": "Check the quotation marks in the record starting on line 2.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quoted3": {
+        "phrase": "Check the quotation marks in the record starting on line 2.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota1": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota2": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota3": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota4": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "retry": {
+        "phrase": "Import complete",
+        "Chrome": 1,
+        "Brave": 1
+      }
+    },
+    "7551aeb ZIP, panel walkthrough": {
+      "setup": {
+        "phrase": "Passphrases do not match.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "save": {
+        "phrase": "Browser protection updated.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "denied": {
+        "phrase": "Allow computer lock detection or choose a different interval.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "malformed320": {
+        "phrase": "Check the quotation marks in the record starting on line 2.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "malformed240": {
+        "phrase": "Check the quotation marks in the record starting on line 2.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "preview": {
+        "phrase": "Preview logins",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota1": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota2": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota3": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "retry": {
+        "phrase": "Import complete",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "warn-CSV": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "confirm-CSV": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "wrong-CSV": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 0,
+        "Brave": 1
+      },
+      "warn-backup": {
+        "phrase": "Anyone with this key file and your encrypted records can read your vault.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "confirm-backup": {
+        "phrase": "Anyone with this key file and your encrypted records can read your vault.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "wrong-backup": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      }
+    },
+    "7551aeb ZIP, export with display keyboard": {
+      "open1": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "confirmation1": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "rejection1": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "open2": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "confirmation2": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "rejection2": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "open3": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "confirmation3": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "rejection3": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      }
+    },
+    "7551aeb ZIP, repeated export after import": {
+      "preview": {
+        "phrase": "Preview logins",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota1": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "retry": {
+        "phrase": "Import complete",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "warn-CSV1": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "confirm-CSV1": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "wrong-CSV1": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "warn-CSV2": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "confirm-CSV2": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "wrong-CSV2": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "warn-CSV3": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 0,
+        "Brave": 1
+      },
+      "confirm-CSV3": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "wrong-CSV3": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 0,
+        "Brave": 1
+      }
+    }
+  }
+}
