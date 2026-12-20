@@ -1,5 +1,11 @@
 # Chrome 0.7.0 candidate checks · December 19, 2026
 
+## Build 21977e8
+
+**Hold submission.** [Source](https://github.com/lousydropout/keyvault/commit/21977e8) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50559209449) · [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50559209337)
+
+Local ZIP SHA-256 `9683c816d516184635516fb4817766589dfe2a4076cd617dcf6655c3e7448fb9`. Two clean builds matched byte for byte. See the [65 local runs](2026-12-19-release-followup.md#import-completion-replacement-21977e8), [native reader retest](0.7.0-adf-final.md#packaged-retest-21977e8) and [integrated review](2026-12-19-extension-review.md#integrated-review-of-21977e8). Public CI digest comparison and signing remain pending.
+
 ## Unsigned build 6156a16
 
 **Hold submission.** [Source](https://github.com/lousydropout/keyvault/commit/6156a16) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50557896177) · [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50557896258)

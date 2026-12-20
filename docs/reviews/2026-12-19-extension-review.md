@@ -88,3 +88,9 @@ Chrome and Brave each announced the warning, confirmation and rejection in all f
 
 
 **Import completion follow-up.** The [speech record](0.7.0-adf-final.md#integrated-zip-6156a16) shows that Chrome can leave a screen-reader user unsure whether an import finished after retry. Before repeating an import, read the focused heading and summary, then check the imported logins in Vault. The observed successful write changed the queue and showed the completion screen. Check both the spoken outcome and the stored result when repeating this case.
+
+## Integrated review of 21977e8
+
+The extension diff from 6156a16 is confined to BrowserImport. The existing state machine still decides when the import has succeeded. The view keeps the previous action unavailable while moving focus to the heading and then renders the existing result and Done button. The stored data, permission requests, export authorization and provider interfaces are unchanged.
+
+[All 65 local runs](2026-12-19-release-followup.md#import-completion-replacement-21977e8) passed with synthetic fixtures. The [packaged speech retest](0.7.0-adf-final.md#packaged-retest-21977e8) resolved the missed import completion and confirmed export feedback in both browsers. The startup limitation affects setup focus during automatic Orca reading. Let that reading finish before submitting. Wallet background contrast remains only partially assessed. See the [measured controls and keyboard checks](2026-12-19-release-followup.md#post-import-speech-replacement-6156a16) on the unchanged wallet code. These results are internal testing, with no independent audit or Store-managed installation claim.
