@@ -9,7 +9,7 @@ import { credentialRevisionKey, decryptEntry, type Cred } from "../utils/credent
 import { decrypt, encrypt, hash } from "../utils/encryption";
 import type { Api } from "./api";
 import { StorageError, type VaultStorage, snapshotFile, vaultFile, type Head, type Repository } from "../storage/types";
-import { validateCloudRow, planAppend, readCatalog, rowsDigest, type Catalog } from "./batches";
+import { validateCloudRow, planAppend, readCatalog, sameCatalog, rowsDigest, type Catalog } from "./batches";
 
 const format = "keyvault-github-v1";
 export type Checkpoint = { count: number; digest: string; verified?: Record<string, string> };
@@ -89,6 +89,35 @@ function latest(rows: Cred[]) {
     if (!prior || prior.timestamp <= row.timestamp) result.set(item(row), row);
   }
   return result;
+}
+
+// Local only. The remote checkpoint always counts the full append-only log.
+// Never compact the unsent tail, including repeated edits to the same ID.
+export type Compact = { count: number; digest: string };
+export function currentRows(rows: Cred[]) {
+  const keep = new Map<string, number>();
+  rows.forEach((row, i) => {
+    const prior = keep.get(item(row));
+    if (prior === undefined || rows[prior].timestamp <= row.timestamp) keep.set(item(row), i);
+  });
+  // Legacy keys and shares are collections, not replaceable login revisions.
+  return rows.filter((row, i) => row.type === 1 || row.type === 2 || keep.get(item(row)) === i);
+}
+
+export async function compactHistory(rows: Cred[], point: Checkpoint) {
+  if (rows.length !== point.count) throw missing();
+  await verifyPrefix(point, rows);
+  const kept = point.verified ? currentRows(rows) : rows;
+  const compact = kept.length < rows.length
+    ? { count: kept.length, digest: await rowsDigest(kept) } : undefined;
+  return { rows: kept, compact };
+}
+
+export async function verifyLocal(point: Checkpoint, rows: Cred[], compact?: Compact) {
+  if (!compact) return verifyPrefix(point, rows);
+  if (!point.verified || !Number.isSafeInteger(compact.count) || compact.count < 1 ||
+      compact.count >= point.count || rows.length < compact.count ||
+      await rowsDigest(rows.slice(0, compact.count)) !== compact.digest) throw missing();
 }
 
 const login = (row: Cred) => row.type === 0 && !row.isDeleted ? row : undefined;
@@ -229,7 +258,18 @@ const receiptText = (repo: Repository, keys: Keys, iv: string, ciphertext: strin
 export async function createReceipt(repo: Repository, keys: Keys, rows: Cred[], point: Checkpoint) {
   if (!point.count || rows.length !== point.count) throw new StorageError("Sync your edits before saving a checkpoint.");
   await verifyPrefix(point, rows);
-  const { iv, ciphertext } = await encrypt(keys.key, { count: point.count, digest: await rowsDigest(rows) });
+  return signReceipt(repo, keys, point.count, await rowsDigest(rows));
+}
+
+// A verified v2 checkpoint already has the canonical full-history digest.
+// Receipts remain available offline even when the local snapshot is compact.
+export async function verifiedReceipt(repo: Repository, keys: Keys, point: Checkpoint) {
+  if (!point.verified || !point.count) throw missing();
+  return signReceipt(repo, keys, point.count, point.digest);
+}
+
+async function signReceipt(repo: Repository, keys: Keys, count: number, digest: string) {
+  const { iv, ciphertext } = await encrypt(keys.key, { count, digest });
   const signature = await keys.signing.sign(receiptText(repo, keys, iv, ciphertext));
   return { format: receiptFormat, vault: keys.scope.vault, repository: repo.id, branch: repo.branch, iv, ciphertext, signature };
 }
@@ -260,15 +300,17 @@ export async function restore(api: VaultStorage, repo: Repository, keys: Keys, r
 }
 
 export async function synchronize(api: VaultStorage, repo: Repository, keys: Keys,
-  local: Cred[], point: Checkpoint, choice?: Resolution): Promise<SyncResult> {
+  local: Cred[], point: Checkpoint, choice?: Resolution, compact?: Compact): Promise<SyncResult> {
   validate(local);
-  await verifyPrefix(point, local);
+  await verifyLocal(point, local, compact);
   await api.verify(repo);
   const head = await api.head(repo);
   if (!head) throw missing();
   if (!head.index && (point.verified || !head.snapshot || head.files.size)) throw missing();
+  if (compact && local.length === compact.count && point.verified &&
+      await sameCatalog(api, repo, keys, head, point.verified, point.count)) return { rows: local, point };
   const previous = head.index ? await readCatalog(api, repo, keys, head,
-    point.verified && { rows: local.slice(0, point.count), verified: point.verified }) : empty();
+    !compact && point.verified ? { rows: local.slice(0, point.count), verified: point.verified } : undefined) : empty();
   const remote = head.index ? previous.rows : await snapshot(api, repo, keys, head);
   if (!point.verified && head.index) {
     // A second browser upgraded the snapshot. Compare canonical revisions
@@ -280,7 +322,7 @@ export async function synchronize(api: VaultStorage, repo: Repository, keys: Key
   // complete revisions so an in-flight edit of the same ID cannot be dropped.
   const unknown = remote.slice(point.count);
   const other = new Set(unknown.map(credentialRevisionKey));
-  const changes = local.slice(point.count);
+  const changes = local.slice(compact?.count ?? point.count);
   const mine = new Set(changes.map(credentialRevisionKey));
   const additions = changes.filter(row => !other.has(credentialRevisionKey(row)));
   // A verified snapshot still needs its first index even when there are

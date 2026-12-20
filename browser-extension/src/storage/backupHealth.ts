@@ -1,6 +1,6 @@
 import type { Check, Counts, Report, Result } from "../../../shared/backupHealth";
-import { readCatalog, rowsDigest } from "../github/batches";
-import { verifyPrefix, type Checkpoint } from "../github/history";
+import { readCatalog, rowsDigest, sameCatalog } from "../github/batches";
+import { verifyLocal, verifyPrefix, type Checkpoint } from "../github/history";
 import type { Primary } from "../github/storage";
 import type { Keys } from "../sync/browserSync";
 import { openVaultKeys } from "../sync/vaultKeys";
@@ -68,12 +68,17 @@ export async function verifyBackups(mode: Check, live: Keys, { config, rows }: S
     active: () => boolean, files?: RecoveryFiles, connect = provider): Promise<Report> {
   requireActive(active);
   if (config.vault !== live.scope.vault || !config.point.verified) throw Error();
-  await verifyPrefix(config.point, rows);
+  await verifyLocal(config.point, rows, config.compact);
   const kit = mode === "recovery" ? await recovery(files, config, active) : undefined;
   const keys = kit?.keys ?? live;
   const results: Result[] = [];
   const targets = [{ repo: config.repo, access: config.token, point: config.point }, ...config.backups ?? []];
   let primary: Cred[] | undefined;
+  // Only skip batches when every location is pinned to the same prefix.
+  // If the primary advances, compare full histories as usual.
+  const compact = mode === "quick" && config.compact && targets.every(t =>
+    t.point.count === config.point.count && t.point.digest === config.point.digest)
+    ? rows.slice(0, config.compact.count) : undefined;
   const recheck: (() => Promise<void>)[] = [];
   for (const [i, target] of targets.entries()) {
     requireActive(active);
@@ -89,21 +94,30 @@ export async function verifyBackups(mode: Check, live: Keys, { config, rows }: S
       await api.verify(repo);
       const head = await api.head(repo);
       if (!head?.index) throw Error();
-      const cached = mode === "quick" && point.verified ?
-        { rows: rows.slice(0, point.count), verified: point.verified } : undefined;
-      const remote = await readCatalog(api, repo, keys, head, cached, undefined, mode !== "quick");
-      requireActive(active);
-      try {
-        await verifyPrefix(point, remote.rows);
-        if (entry) await verifyPrefix({ count: entry.count, digest: entry.digest, verified: {} }, remote.rows);
-      } catch {
-        results.push({ provider: name, status: "rollback" });
-        continue;
+      if (compact && (!i || primary === compact) && point.verified &&
+          await sameCatalog(api, repo, keys, head, point.verified, point.count)) {
+        primary = compact;
+        results.push({ provider: name, status: i ? "current" : "primary",
+          counts: inventory(compact), revision: point.count, degraded: false });
+      } else {
+        const cached = mode === "quick" && !config.compact && point.verified ?
+          { rows: rows.slice(0, point.count), verified: point.verified } : undefined;
+        const remote = await readCatalog(api, repo, keys, head, cached, undefined, mode !== "quick");
+        requireActive(active);
+        try {
+          await verifyPrefix(point, remote.rows);
+          if (entry) await verifyPrefix({ count: entry.count, digest: entry.digest, verified: {} }, remote.rows);
+        } catch {
+          results.push({ provider: name, status: "rollback" });
+          continue;
+        }
+        const counts = inventory(remote.rows);
+        const status = !i ? "primary" : !primary ? "unknown" :
+          primary === compact ? (remote.rows.length === point.count ? "current" : "ahead") :
+          await compare(primary, remote.rows);
+        if (!i) primary = remote.rows;
+        results.push({ provider: name, status, counts, revision: remote.rows.length, degraded: !!remote.repairs.size });
       }
-      const counts = inventory(remote.rows);
-      const status = !i ? "primary" : primary ? await compare(primary, remote.rows) : "unknown";
-      if (!i) primary = remote.rows;
-      results.push({ provider: name, status, counts, revision: remote.rows.length, degraded: !!remote.repairs.size });
       // Compare pinned snapshots again after reading all providers. A write
       // while reading must not produce a green report based on a stale head.
       recheck.push(async () => {
@@ -121,6 +135,6 @@ export async function verifyBackups(mode: Check, live: Keys, { config, rows }: S
   requireActive(active);
   if (results[0].status !== "primary")
     for (const row of results) if (row.counts) row.status = "unknown";
-  return { mode, pending: rows.length - config.point.count,
+  return { mode, pending: rows.length - (config.compact?.count ?? config.point.count),
     localBehind: (results[0].revision ?? 0) > config.point.count, results };
 }

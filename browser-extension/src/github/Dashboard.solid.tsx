@@ -23,7 +23,7 @@ import { readPending } from "@/utils/loginIndex";
 import { download } from "@/utils/utility";
 import { failure } from "./api";
 import { CloudSync } from "./CloudSync.solid";
-import { createReceipt, type Conflict } from "./history";
+import { verifyLocal, verifiedReceipt, createReceipt, type Conflict } from "./history";
 import { changeAccess, primaryField, syncPrimary, type Primary } from "./storage";
 
 const summary = (rows: Cred[]) => ({
@@ -85,7 +85,7 @@ function PrimaryVault(props: Props) {
   const busy = () => state().matches("syncing") || state().matches("disconnecting");
   const connected = createMemo(() => !!props.config.token && !moving());
   const needsUpgrade = () => !props.config.point.verified;
-  const pending = createMemo(() => props.rows.count - props.config.point.count);
+  const pending = createMemo(() => props.rows.count - (props.config.compact?.count ?? props.config.point.count));
   const batches = new Set<() => void>();
   onCleanup(() => {
     for (const stop of batches) stop();
@@ -168,7 +168,11 @@ function PrimaryVault(props: Props) {
     if (!active() || !primary.getSnapshot().matches("ready")) return;
     const { config, keys } = props;
     try {
-      const receipt = await createReceipt(config.repo, keys, await readPending(), config.point);
+      const rows = await readPending();
+      if (config.compact && rows.length !== config.compact.count) throw new Error("Sync before saving a checkpoint.");
+      await verifyLocal(config.point, rows, config.compact);
+      const receipt = config.compact ? await verifiedReceipt(config.repo, keys, config.point)
+        : await createReceipt(config.repo, keys, rows, config.point);
       if (active()) download(receipt, "keyvault-checkpoint-" + config.point.count + ".json");
     } catch (cause) { if (active()) setError(failure(cause)); }
   }

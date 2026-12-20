@@ -43,10 +43,14 @@ async function inspect(p, passphrase, fixture, credentials, hosts, expected) {
   const read = await openTestFields(p, passphrase);
   equal(await read("jwk"), fixture.backup, "Original vault key changed");
   const rows = await read("pendingCreds");
-  equal(rows.slice(0, fixture.rows.length), fixture.rows, "Migration changed the original revisions");
+  const primary = await read("githubPrimaryV1");
+  equal(rows.slice(0, 4), [0, 3, 4, 6].map(i => fixture.rows[i]), "Migration changed current records");
+  assert.equal(primary.compact.count, rows.length);
+  assert.equal(primary.point.count, 12);
+  assert.equal(rows.length, 7);
+  assert(!JSON.stringify(rows).includes("5281 draft"));
   if (expected) equal(rows, expected, "Restored history differs from the source");
   equal(await read("keypairs"), fixture.rows.filter(row => row.type === 1), "Legacy keypair index changed");
-  const primary = await read("githubPrimaryV1");
   const locations = [primary, ...primary.backups ?? []];
   assert.deepEqual(locations.map(({ repo }) => repo.destination?.url ?? repo.owner + "/" + repo.name),
     hosts.map(host => host === github ? "demo-user/keyvault" : host + "/bucket/vault"));
@@ -57,7 +61,7 @@ async function inspect(p, passphrase, fixture, credentials, hosts, expected) {
       assert(access.kind === "s3" && access.id === id && access.secret === secret && (access.session ?? "") === (session ?? ""),
         "S3 access settings changed");
     } else assert(access === "synthetic-repo-token", "GitHub access settings changed");
-    assert.equal(copy.point.count, rows.length);
+    assert.equal(copy.point.count, primary.point.count);
     assert.equal(copy.point.digest, primary.point.digest);
     assert(!copy.error && copy.point.verified);
   }
@@ -195,8 +199,8 @@ export async function storageMatrix({ source, keyFile, fixture, temp, passphrase
     await download(source, proof(host), () => action(host, "Download backup checkpoint"));
   }
   const expected = await inspect(source, passphrase, fixture, credentials, hosts);
-  assert.equal(expected.length, 12);
-  assert.equal(expected.filter(row => row.type === 4).length, 2);
+
+  assert.equal(expected.filter(row => row.type === 4).length, 1);
   assert.equal(expected.filter(row => row.type === 5).length, 1);
   const edited = expected.at(-1);
   equal(edited, { ...fixture.rows[1], timestamp: edited.timestamp, description: "after first backup" },
@@ -302,7 +306,7 @@ export async function storageMatrix({ source, keyFile, fixture, temp, passphrase
     const report = p.panel.getByRole("region", { name: "Verification results" });
     await report.getByText(/Deep verification ·/).waitFor();
     await report.getByText(n ? "All backups match" : "Primary verified", { exact: true }).waitFor();
-    const counts = [expected.length, 2, 1, 2, 1, 1, 1];
+    const counts = [12, 2, 1, 2, 1, 1, 1];
     assert.deepEqual(await report.locator("td").allTextContents(), counts.flatMap(count => locations.map(() => String(count))));
     const active = await saved(p);
     await p.panel.getByLabel("Check type").selectOption("recovery");
@@ -315,7 +319,7 @@ export async function storageMatrix({ source, keyFile, fixture, temp, passphrase
     assert.equal(await p.panel.getByLabel("Encrypted sync connections", { exact: true }).inputValue(), "");
     equal(await saved(p), active, "Rehearsal changed the active vault");
     await finish(p, locations);
-    console.log("PASS", name(primary), "connections, deep verification and rehearsal with", n, "backups,", expected.length, "revisions");
+    console.log("PASS", name(primary), "connections, deep verification and rehearsal with", n, "backups, 12 revisions and 7 local records");
   }
   const p = await empty();
   await p.click("Use S3");

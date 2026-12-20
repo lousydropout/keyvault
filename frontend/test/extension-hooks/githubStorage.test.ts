@@ -340,3 +340,30 @@ it("moves encrypted wallet history and pending logins while leaving the wallet a
   expect(files).toEqual(remote);
   expect(api.publish).toHaveBeenCalledTimes(1);
 });
+
+it("migrates an existing encrypted cache on an unchanged sync and preserves the offline tail", async () => {
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2uoAAAAASUVORK5CYII=";
+  const log = Array.from({length: 100}, (_, i) => ({
+    version: 1, type: 5, id: 5, timestamp: i + 1, title: "host:example.test", body: png, isDeleted: false,
+  } as const));
+  const { point } = await initialize(api, repo, keys, log);
+  local[STEP] = String(GITHUB_DASHBOARD);
+  await seed(primaryField, { vault: keys.scope.vault, token, repo, point, checked: 1 });
+  await seed(PENDING_CREDS, log);
+  const size = () => JSON.stringify([local[primaryField], local[PENDING_CREDS]]).length;
+  const before = size();
+  const write = vi.spyOn(storage.local, "set");
+  await syncPrimary(keys, alive);
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(await decode(PENDING_CREDS)).toEqual(log.slice(-1));
+  expect(await config()).toMatchObject({ point, compact: { count: 1 } });
+  expect(size()).toBeLessThan(before / 10);
+  await syncPrimary(keys, alive);
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(api.publish).toHaveBeenCalledTimes(1);
+  const tail = [row, { ...row, timestamp: 2, password: "offline edit" }];
+  await seed(PENDING_CREDS, [...log.slice(-1), ...tail]);
+  await syncPrimary(keys, alive);
+  expect(await decode(PENDING_CREDS)).toEqual([log.at(-1), tail[1]]);
+  expect((await restore(api, repo, keys)).rows).toEqual([...log, ...tail]);
+});

@@ -1,6 +1,6 @@
 # Keyvault 0.7.0 release checklist
 
-**Hold upload.** The [unsigned 21977e8 ZIP](../reviews/2026-12-19-release-followup.md#import-completion-replacement-21977e8) changes the focus order on successful import. [Packaged speech checks passed](../reviews/0.7.0-adf-final.md#packaged-retest-21977e8). Compare the ZIP to [public CI](https://github.com/lousydropout/keyvault/actions/runs/50559209449) before signing. Earlier signed builds are superseded.
+**Hold upload.** Local snapshot compaction supersedes the [21977e8 ZIP](../reviews/2026-12-19-release-followup.md#import-completion-replacement-21977e8). Its [public CI](https://github.com/lousydropout/keyvault/actions/runs/50559209449) and [speech checks](../reviews/0.7.0-adf-final.md#packaged-retest-21977e8) passed on the earlier code. Build and verify the replacement before signing.
 
 ## Remaining priorities in release order
 
@@ -64,6 +64,8 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 - [x] Run dependency checks and triage findings. Review dependency changes, CodeQL results and secret scanning alerts. Document remediation or the rationale for any accepted residual risk.
 
 ## 3. Prove sync, backup and recovery on the candidate
+
+- [ ] Recheck [local compaction](../plans/github-storage.md#encrypted-history-and-concurrency) on the replacement package. Compare local record counts with remote revision counts, restore from the primary and independent backups, check offline changes and conflict resolution, and exercise icon replacement and removal.
 
 - [x] **B07, B10 and D05.** Restart an offline browser, exercise both edit/delete orders and both resolution choices, and compare unrelated changes across three profiles using the GitHub fixture.
 - [x] **C03, C06.** [Isolate the failed S3 backup and retry](../reviews/2026-12-19-release-followup.md#c03-first-backup-unavailable). [Recover a lost reply and keep a failed deep-check warning visible after a quick check](../reviews/2026-12-19-release-followup.md#c03--backup-committed-before-connection-loss) with simulated providers.

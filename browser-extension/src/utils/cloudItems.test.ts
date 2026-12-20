@@ -1,3 +1,4 @@
+import { currentRows } from "../github/history";
 import { expect, it } from "bun:test";
 import { applyIconChange, appendItem, currentItems, iconId, siteIcons } from "./cloudItems";
 import { decryptEntry, encryptEntries, isCloudItem, type Cred } from "./credentials";
@@ -89,4 +90,20 @@ it("rejects stale icon changes and mismatched groups", async () => {
   expect(() => applyIconChange(rows, { group: "host:other.test", id, base })).toThrow();
   applyIconChange(rows, { group: title, id, base });
   expect(() => applyIconChange(rows, { group: title, id, base, body: png })).toThrow();
+});
+
+it("retains one thumbnail across replacements and only a removal marker after deletion", async () => {
+  const rows: Cred[] = [];
+  const id = await iconId(title);
+  let icon = appendItem(rows, 5, undefined, { title, body: png }, id);
+  for (let i = 0; i < 99; i++) icon = appendItem(rows, 5, icon, { title, body: png }, id);
+  const kept = currentRows(rows);
+  expect(kept).toEqual([icon]);
+  expect(JSON.stringify(kept).length).toBeLessThan(JSON.stringify(rows).length / 90);
+  const removed = appendItem(rows, 5, icon);
+  const snapshot = currentRows(rows);
+  expect(snapshot).toEqual([removed]);
+  expect(JSON.stringify(snapshot)).not.toContain(png);
+  applyIconChange(snapshot, { id, group: title, automatic: true, body: png });
+  expect(snapshot).toEqual([removed]);
 });

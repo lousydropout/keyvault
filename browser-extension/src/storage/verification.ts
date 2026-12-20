@@ -75,7 +75,7 @@ export function runVerification(request: Check | "auto", keys: Keys, alive: () =
     if (config.vault !== keys.scope.vault) throw new StorageError("Reopen the active vault.");
     let mode: Check;
     if (request === "auto") {
-      if (!config.token || !config.backups?.length || rows.length !== config.point.count) return;
+      if (!config.token || !config.backups?.length || rows.length !== (config.compact?.count ?? config.point.count)) return;
       const stored = await browser.storage.local.get([backupHealthField]);
       const raw = await reveal(backupHealthField, stored[backupHealthField]);
       const state: VerificationState = raw === undefined ? {} : JSON.parse(String(raw));

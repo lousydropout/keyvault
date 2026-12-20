@@ -11,7 +11,7 @@ import { incomingConnectionsField, protect, reveal, saveVaultData, sessionId } f
 import { credentialRevisionKey, decryptEntry, isKeypairCred, isSecretShareCred, type Cred, type CredsByUrl } from "../utils/credentials";
 import type { Encrypted } from "../utils/encryption";
 import { failure, GitHubError, github, type Repository } from "./api";
-import { appendBackup, verifyPrefix, initialize, restore, readLegacy, synchronize, type Checkpoint, type Resolution } from "./history";
+import { currentRows, compactHistory, type Compact, verifyLocal, appendBackup, verifyPrefix, initialize, restore, readLegacy, synchronize, type Checkpoint, type Resolution } from "./history";
 
 // Preserve the protected field, dashboard step and lock used by existing profiles.
 export const primaryField = "githubPrimaryV1";
@@ -19,6 +19,7 @@ export type BackupCopy = {
   repo: Repository; access: CloudAccess; point: Checkpoint; checked: number; error?: string;
 };
 export type Primary = {
+  compact?: Compact;
   backups?: BackupCopy[];
   repo: Repository; vault: string; token: Access | null; point: Checkpoint; checked: number;
 };
@@ -53,9 +54,9 @@ async function source(moving: boolean, keys: Keys) {
   const fingerprint = JSON.stringify(Object.entries(data).sort(([a], [b]) => a.localeCompare(b)));
   if (switching) {
     const config = await decode<Primary | null>(data, primaryField, null);
-    if (!config || config.vault !== keys.scope.vault || config.point.count !== pending.length) throw changed();
-    await verifyPrefix(config.point, pending);
-    return { history: pending, fingerprint, backups: config.backups };
+    if (!config || config.vault !== keys.scope.vault || (config.compact?.count ?? config.point.count) !== pending.length) throw changed();
+    await verifyLocal(config.point, pending, config.compact);
+    return { history: pending, fingerprint, backups: config.backups, config };
   }
   const byUrl = await decode<CredsByUrl>(data, CREDS_BY_URL, {});
   const pairs = await decode<Cred[]>(data, KEYPAIRS, []);
@@ -75,13 +76,26 @@ async function source(moving: boolean, keys: Keys) {
   return { history: [...history.values()], fingerprint };
 }
 
-// In cloud mode the append-only local log includes the verified prefix as well
-// as unsent edits. Existing login/OTP/passkey writers append with the same lock.
-// Install the checkpoint, log and provider together, never across separate writes.
+// Moves and backups require every revision. Rebuild only the pinned prefix,
+// even if a second browser has published newer edits since our last sync.
+async function confirmedHistory(config: Primary, rows: Cred[], keys: Keys, active: () => boolean) {
+  await verifyLocal(config.point, rows, config.compact);
+  if (!config.compact) return rows.slice(0, config.point.count);
+  const source = config.token ? { repo: config.repo, access: config.token } :
+    config.backups?.find(copy => copy.point.digest === config.point.digest);
+  if (!source) throw new StorageError("Reconnect the primary to read the full vault history.");
+  const api = await provider(source.repo, source.access, keys, active);
+  const remote = await restore(api, source.repo, keys);
+  await verifyPrefix(config.point, remote.rows);
+  return remote.rows.slice(0, config.point.count);
+}
+
+// Install the protected snapshot, queue boundary and checkpoint atomically.
 async function commit(config: Primary, rows: Cred[], active: () => boolean, backup?: VaultBackup, clearTransfer = false) {
+  const snapshot = await compactHistory(rows, config.point);
   const updates: Record<string, unknown> = {
-    [primaryField]: await box(primaryField, config),
-    [PENDING_CREDS]: await box(PENDING_CREDS, rows),
+    [primaryField]: await box(primaryField, { ...config, compact: snapshot.compact }),
+    [PENDING_CREDS]: await box(PENDING_CREDS, snapshot.rows),
     [KEYPAIRS]: await box(KEYPAIRS, rows.filter(isKeypairCred)),
     [SECRET_SHARES]: await box(SECRET_SHARES, rows.filter(isSecretShareCred)),
   };
@@ -103,9 +117,11 @@ async function verifyConnections(keys: Keys, item: ConnectionTransfer, active: (
   let history = local?.rows;
   let next = config && { ...config, backups: [...(config.backups ?? [])] };
   if (local) {
-    if (local.config.point.count !== local.rows.length || !local.config.point.verified)
+    if ((local.config.compact?.count ?? local.config.point.count) !== local.rows.length || !local.config.point.verified)
       throw new StorageError("Finish syncing this vault before applying connections.");
-    await verifyPrefix(local.config.point, local.rows);
+    await verifyLocal(local.config.point, local.rows, local.config.compact);
+    if (!connections.some(c => c.role === "primary"))
+      history = await confirmedHistory(local.config, local.rows, keys, active);
   }
   for (const { role, repo, access, count, digest } of connections) {
     if (!active()) throw changed();
@@ -181,8 +197,9 @@ export async function install(mode: SetupMode, repo: Repository, token: Access, 
     if (mode === "legacy" && typeof token !== "string") throw changed();
     const before = await source(mode === "move", keys);
     await api.verify(repo);
+    const history = before.config ? await confirmedHistory(before.config, before.history, keys, active) : before.history;
     const { rows, point } = mode === "restore" ? await restore(api, repo, keys, receipt)
-      : await initialize(api, repo, keys, mode === "legacy" && typeof token === "string" ? await readLegacy(github(token, active), repo, keys) : before.history);
+      : await initialize(api, repo, keys, mode === "legacy" && typeof token === "string" ? await readLegacy(github(token, active), repo, keys) : history);
     const config: Primary = { repo, token, vault: keys.scope.vault, point, checked: Date.now() };
     if (before.backups) config.backups = before.backups.filter(copy => copy.repo.branch !== repo.branch);
     await navigator.locks.request(queueLock, async () => {
@@ -219,12 +236,13 @@ export async function syncPrimary(keys: Keys, alive: () => boolean, choice?: Res
   return navigator.locks.request(lock, async () => {
     const { config, rows } = await current();
     if (!config.token || config.vault !== keys.scope.vault || !active()) throw changed();
-    const result = await synchronize(await provider(config.repo, config.token, keys, active), config.repo, keys, rows, config.point, choice);
+    const result = await synchronize(await provider(config.repo, config.token, keys, active), config.repo, keys, rows, config.point, choice, config.compact);
     if ("conflicts" in result) return result;
     await navigator.locks.request(queueLock, async () => {
       const latest = await current();
       if (JSON.stringify(latest.rows) !== JSON.stringify(rows)) throw changed();
-      if (JSON.stringify(config.point) !== JSON.stringify(result.point))
+      if (JSON.stringify(config.point) !== JSON.stringify(result.point) ||
+          (!config.compact && result.point.verified && currentRows(result.rows).length < result.rows.length))
         await commit({ ...config, point: result.point, checked: Date.now() }, result.rows, active);
     });
     if (active()) onVerified?.((config.backups ?? [])
@@ -305,10 +323,10 @@ export async function backUp(keys: Keys, request: CopyRequest, alive: () => bool
     if (request.kind === "auto" && (!config.token ||
         (previous?.point.digest === config.point.digest && !previous.error))) return;
     // Never publish unsynced edits or unresolved conflicts to a backup.
-    const source = rows.slice(0, config.point.count);
-    await verifyPrefix(config.point, source);
+
     let point: Checkpoint;
     try {
+      const source = await confirmedHistory(config, rows, keys, active);
       const api = await provider(repo, access, keys, active);
       point = await appendBackup(api, repo, keys, source, previous?.point, request.kind !== "auto");
     } catch (error) {

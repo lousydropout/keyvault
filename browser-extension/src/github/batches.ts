@@ -126,6 +126,30 @@ async function unpack(keys: Keys, text: string, expected: number) {
   return rows;
 }
 
+async function partIdentity(head: Head, part: Part) {
+  const path = pathOf(part);
+  const ids = [head.files.get(path)];
+  if (part.numbered) {
+    for (let i = part.first; i <= part.last; i++) ids.push(head.files.get(numberedPath(i)));
+  }
+  return hash(JSON.stringify([part.digest, part.rows, part.count, ...ids]));
+}
+
+// An idle poll still authenticates the manifest and checks every group and
+// original object identity. Missing or changed parts require a full read.
+export async function sameCatalog(api: VaultStorage, repo: Repository, keys: Keys, head: Head,
+    verified: Record<string, string>, count: number) {
+  if (!head.index || head.snapshot) throw invalid();
+  const index = await api.read(repo, vaultFile, head.sha);
+  if (index.sha !== head.index) throw invalid();
+  const parts = await decodeIndex(repo, keys, index.text, head);
+  if (parts.length !== Object.keys(verified).length || parts.reduce((n, p) => n + p.count, 0) !== count) return false;
+  for (const part of parts) {
+    if ((span(part) !== 1 && !part.numbered) || verified[pathOf(part)] !== await partIdentity(head, part)) return false;
+  }
+  return true;
+}
+
 // A Git object ID is a cache hint only. Reuse a previously authenticated part
 // only when both the signed ciphertext digest and the local rows still match.
 export async function readCatalog(api: VaultStorage, repo: Repository, keys: Keys, head: Head,
@@ -140,11 +164,7 @@ export async function readCatalog(api: VaultStorage, repo: Repository, keys: Key
   const repairs = new Map<string, string>();
   for (const part of parts) {
     const path = pathOf(part);
-    const ids = [head.files.get(path)];
-    if (part.numbered) {
-      for (let i = part.first; i <= part.last; i++) ids.push(head.files.get(numberedPath(i)));
-    }
-    const identity = await hash(JSON.stringify([part.digest, ...ids]));
+    const identity = await partIdentity(head, part);
     const reusable = !originals && (span(part) === 1 || part.numbered) && cached?.verified[path] === identity;
     const batch = reusable
       ? cached.rows.slice(rows.length, rows.length + part.count)

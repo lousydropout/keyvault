@@ -3,7 +3,7 @@ import "./solidFixture";
 import { beforeEach, expect, it, vi } from "vitest";
 import { alice, bob, passkey, startVault } from "./panelFixture";
 import { githubFixture } from "@/github/__tests__/githubFixture";
-import { initialize, synchronize } from "@/github/history";
+import { compactHistory, initialize, synchronize } from "@/github/history";
 import type { Primary } from "@/github/storage";
 import { verifyBackups, inventory } from "@/storage/backupHealth";
 import { location } from "@/storage/objects";
@@ -137,4 +137,26 @@ it("allowlists report fields and rejects terminal escapes, forged modes and inva
   expect(() => report(r, "quick")).toThrow();
   expect(() => report({ ...r, pending: -1 }, "deep")).toThrow();
   expect(() => report({ ...r, results: [{ ...r.results[0], provider: "\x1b[2J" }] }, "deep")).toThrow();
+});
+
+it("checks compact snapshots against full remote counts and excludes unsynced edits", async () => {
+  const rows = [alice, { ...alice, timestamp: alice.timestamp + 1 }];
+  const f = await fixture(rows);
+  const snapshot = await compactHistory(rows, f.config.point);
+  f.config.compact = snapshot.compact;
+  f.snapshot.rows = [...snapshot.rows, bob];
+  const check = () => verifyBackups("quick", f.keys, f.snapshot, () => true, undefined, f.connect);
+  const result = await check();
+  expect(result.pending).toBe(1);
+  for (const status of result.results) {
+    expect(status.revision).toBe(2);
+    expect(status.counts).toEqual(inventory([alice]));
+  }
+  for (const api of [f.main, f.copy]) expect(api.reads).toEqual(["keyvault.json"]);
+  await synchronize(f.copy.api, f.config.backups![0].repo, f.keys, [...rows, bob], f.config.backups![0].point);
+  expect((await check()).results[1].status).toBe("ahead");
+  await synchronize(f.main.api, f.config.repo, f.keys, [...rows, deletePasswordCred(alice)], f.config.point);
+  const different = await check();
+  expect(different.localBehind).toBe(true);
+  expect(different.results[1].status).toBe("different");
 });

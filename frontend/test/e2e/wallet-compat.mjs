@@ -99,15 +99,17 @@ async function receive(p, fixture, passphrase, mobile) {
   console.log("PASS F05 legacy encrypted CSV-only file still accepted by both readers");
 }
 
-async function inspect(p, fixture, passphrase, source, expected) {
+async function inspect(p, fixture, passphrase, source, revisions, expected) {
   const data = await local(p, ["jwk", "encrypteds", "pendingCreds", "githubPrimaryV1", "keypairs", "secretShares", "localContactsV1"]);
   const read = await openTestFields(p, passphrase, data);
   same(await read("jwk"), fixture.backup, "Original wallet key changed");
   const rows = await read("pendingCreds");
-  same(rows.slice(0, fixture.rows.length), fixture.rows, "Wallet revisions changed");
+  const original = [3, 4, 6, 7, 8, 9].map(i => fixture.rows[i]);
+  same(rows.filter(row => row.id !== fixture.rows[1].id && row.type < 4), original, "Current wallet rows changed");
   if (expected) same(rows, expected, "Unexpected cloud revisions");
   const primary = await read("githubPrimaryV1");
-  assert.equal(primary.point.count, rows.length);
+  assert.equal(primary.compact.count, rows.length);
+  assert.equal(primary.point.count, revisions);
   for (const [index, type] of [["keypairs", 1], ["secretShares", 2]])
     same(await read(index), fixture.rows.filter(row => row.type === type), "Legacy index changed");
   if (source) {
@@ -170,9 +172,9 @@ export async function walletCompatibility({ fresh, temp, passphrase, githubWrite
   await click(submit);
   await click("Sync");
   await visible("Verified on " + primary);
-  await inspect(p, fixture, passphrase, true, fixture.rows);
+  await inspect(p, fixture, passphrase, true, 10, [1, 3, 4, 6, 7, 8, 9].map(i => fixture.rows[i]));
   assert.equal(await p.button("Blockchain").count(), 0);
-  console.log("PASS wallet →", primary, "all 10 revisions, indexes and ciphertext retained, local contact stayed local");
+  console.log("PASS wallet →", primary, "10 remote revisions, 7 current records, indexes and ciphertext retained, local contact stayed local");
 
   await click("Vault");
   await createItems(p);
@@ -184,11 +186,11 @@ export async function walletCompatibility({ fresh, temp, passphrase, githubWrite
   await click("Save and back up");
   const copy = panel.getByRole("article", { name: "S3 backup" });
   await copy.getByText("Up to date").waitFor();
-  const expected = await inspect(p, fixture, passphrase, true);
+  const expected = await inspect(p, fixture, passphrase, true, 14);
   // Saving an icon also saves a fresh version of its login.
-  const additions = expected.slice(fixture.rows.length);
-  assert.deepEqual(additions.map(row => row.type), [4, 4, 0, 5]);
-  same(additions[2], { ...fixture.rows[1], timestamp: additions[2].timestamp }, "Icon changed its login");
+  const additions = expected.slice(6);
+  assert.deepEqual(additions.map(row => row.type), [4, 0, 5]);
+  same(additions[1], { ...fixture.rows[1], timestamp: additions[1].timestamp }, "Icon changed its login");
   await click("Restore on another device");
   const primaryProof = join(temp, "primary-checkpoint.json");
   await download(p, "Download checkpoint", primaryProof);
@@ -217,7 +219,7 @@ export async function walletCompatibility({ fresh, temp, passphrase, githubWrite
   await primaryProfile.visible("Credentials");
   await primaryProfile.click("Sync");
   await primaryProfile.visible("Verified on " + primary);
-  await inspect(primaryProfile, fixture, passphrase, false, expected);
+  await inspect(primaryProfile, fixture, passphrase, false, 14, expected);
   console.log("PASS", primary, "primary recovered every revision without local wallet state");
   const b = await fresh();
   await mount(b.panel.context(), b.panel);
@@ -237,7 +239,7 @@ export async function walletCompatibility({ fresh, temp, passphrase, githubWrite
   await b.visible("Credentials");
   await b.click("Sync");
   await b.visible("Verified on S3");
-  await inspect(b, fixture, passphrase, false, expected);
+  await inspect(b, fixture, passphrase, false, 14, expected);
   await checkItems(b);
   const mobile = await transfer(b, fixture, temp, passphrase);
   await b.panel.context().close();
@@ -253,9 +255,11 @@ export async function walletCompatibility({ fresh, temp, passphrase, githubWrite
   await checkItems(primaryProfile, true);
   await primaryProfile.click("Sync");
   await primaryProfile.visible("Verified on " + primary);
-  const deleted = await inspect(primaryProfile, fixture, passphrase, false);
-  same(deleted.slice(0, expected.length), expected, "Deletion rewrote earlier history");
-  assert.deepEqual(deleted.slice(expected.length).map(row => [row.type, row.isDeleted]),
+  const deleted = await inspect(primaryProfile, fixture, passphrase, false, 17);
+  same(deleted.slice(0, 6), expected.slice(0, 6), "Deletion changed unrelated records");
+  assert.equal(deleted.length, expected.length);
+  assert(!JSON.stringify(deleted).includes("data:image/png"));
+  assert.deepEqual(deleted.slice(6).map(row => [row.type, row.isDeleted]),
     [[0, false], [5, true], [4, true]]);
   await testFavicons(primaryProfile);
   assert.deepEqual(errors, []);

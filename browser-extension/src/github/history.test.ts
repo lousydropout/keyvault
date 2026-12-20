@@ -11,7 +11,7 @@ import { readHistory } from "../sync/migration";
 import { decrypt, encrypt } from "../utils/encryption";
 import { advanceHotp, parseOtp } from "../utils/otp";
 import { vaultFile, snapshotFile, checkName, sameRepository } from "./api";
-import { factorWarnings, checkpoint, initialize, openHistory, restore, readLegacy, sealHistory, synchronize } from "./history";
+import { compactHistory, currentRows, verifiedReceipt, factorWarnings, checkpoint, initialize, openHistory, restore, readLegacy, sealHistory, synchronize } from "./history";
 
 const repo = { owner: "demo", name: "vault", branch: "main", id: 174 };
 const first = { ...basePasswordCred, id: 12, timestamp: 1, username: "alice", password: "example", url: "example.test" };
@@ -610,4 +610,60 @@ it("preserves existing encrypted messaging records through an unrelated login sy
   expect((await restore(api, repo, await openVaultKeys(backup))).rows).toEqual([...rows, second]);
   for (const marker of [pair.privateKey, pair.publicKey, contact.name, contact.address, contact.additionalInfo])
     expect([...files.values()].join("")).not.toContain(marker);
+});
+
+it("keeps only current local values by type and ID, including equal-time deletions and older arrivals", () => {
+  const newer = { ...first, timestamp: 5 };
+  const deleted = { ...deletePasswordCred(newer), timestamp: 5 };
+  const note = { version: 1, type: 4, timestamp: 2, id: first.id, title: "test", body: "new", isDeleted: false } as const;
+  expect(currentRows([newer, note, first, deleted, { ...note, body: "old", timestamp: 1 }])).toEqual([note, deleted]);
+});
+
+it("compacts verified histories without writing on idle polls, loses no queued edits or remote receipts", async () => {
+  const k = await keys(), { api, reads, writes } = server();
+  const history = Array.from({length: 80}, (_, i) => ({ ...first, timestamp: i + 1, password: "revision-" + i }));
+  const { point } = await initialize(api, repo, k, history);
+  const { rows, compact } = await compactHistory(history, point);
+  expect(rows).toEqual(history.slice(-1));
+  expect(compact?.count).toBe(1);
+  expect(JSON.stringify({rows,compact}).length).toBeLessThan(JSON.stringify(history).length / 20);
+  reads.length = 0;
+  await synchronize(api, repo, k, rows, point, undefined, compact);
+  expect(reads).toEqual([vaultFile]);
+  const receipt = JSON.stringify(await verifiedReceipt(repo, k, point));
+  expect((await restore(api, repo, k, receipt)).rows).toEqual(history);
+  await expect(synchronize(api, repo, k, [first], point, undefined, compact)).rejects.toThrow("rewritten");
+  await expect(compactHistory([...history, second], point)).rejects.toThrow("rewritten");
+  expect(writes()).toBe(1);
+  const tail = [second, deletePasswordCred(second)];
+  const sync = () => synchronize(api, repo, k, [...rows, ...tail], point, undefined, compact);
+  await sync();
+  expect(await sync()).toMatchObject({rows: [...history, ...tail]});
+  expect(writes()).toBe(2);
+  expect((await restore(api, repo, k, receipt)).rows).toEqual([...history, ...tail]);
+});
+
+it("checks rollback and resolves deletion races from a compact snapshot without losing unrelated edits", async () => {
+  const k = await keys(), {api, files} = server();
+  const base = await initialize(api, repo, k, [first]);
+  const old = [...files];
+  const edit = updatePasswordCred(first, { password: "second" });
+  const log = [first, edit];
+  const next = await synchronize(api, repo, k, log, base.point);
+  if ("conflicts" in next) throw Error();
+  const {point} = next;
+  const {rows, compact} = await compactHistory(log, point);
+  const deleted = deletePasswordCred(edit);
+  await synchronize(api, repo, k, [...log, deleted], point);
+  const local = [...rows, updatePasswordCred(edit, { password: "offline" }), second];
+  const review = await synchronize(api, repo, k, local, point, undefined, compact);
+  if (!("conflicts" in review)) throw Error();
+  expect(review.conflicts).toHaveLength(1);
+  const result = await synchronize(api, repo, k, local, point,
+    {version: review.version, keep: {"0/12": "remote"}}, compact);
+  if ("conflicts" in result) throw Error();
+  expect(currentRows(result.rows)).toEqual([second, expect.objectContaining({id: first.id, isDeleted: true})]);
+  files.clear();
+  for (const [path, body] of old) files.set(path, body);
+  await expect(synchronize(api, repo, k, rows, point, undefined, compact)).rejects.toThrow("rewritten");
 });

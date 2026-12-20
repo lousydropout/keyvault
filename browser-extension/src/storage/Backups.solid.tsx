@@ -6,11 +6,10 @@ import { backupMachine } from "../machines/backups.machine";
 import { focusCancel } from "../components/panelFocus";
 import { Button } from "../components/controls.solid";
 import { failure } from "../github/api";
-import { createReceipt } from "../github/history";
+import { verifiedReceipt } from "../github/history";
 import { backUp, removeCopy, type Primary, type BackupCopy } from "../github/storage";
 import type { Keys } from "../sync/browserSync";
 import { createSessionGuard } from "../components/solidStore";
-import { readPending } from "../utils/loginIndex";
 import { download } from "../utils/utility";
 import { CloudAccessForm } from "./CloudSetup.solid";
 import { locationLabel, providerName, type Destination } from "./types";
@@ -77,9 +76,8 @@ function Copy(props: {
         <summary aria-describedby={context} class="text-action leading-6">Manage backup</summary>
         <Button aria-describedby={context} variant="outline" class="w-full" disabled={!props.copy.point.count} onClick={() => run("CHECKPOINT", async active => {
           const { copy, keys } = props;
-          const rows = (await readPending()).slice(0, copy.point.count);
           if (!active()) return;
-          const receipt = await createReceipt(copy.repo, keys, rows, copy.point);
+          const receipt = await verifiedReceipt(copy.repo, keys, copy.point);
           if (active()) download(receipt, "keyvault-" + copy.repo.destination!.kind + "-" + copy.repo.branch.slice(0, 8) + "-" + copy.point.count + ".json");
         })}>Download backup checkpoint</Button>
         {target().kind === "s3" && <Button aria-describedby={context} variant="ghost" class="w-full" onClick={() => transition({ type: "RENEW" })}>Update access</Button>}
