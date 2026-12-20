@@ -1,8 +1,16 @@
 # Chrome 0.7.0 candidate checks · December 19, 2026
 
+## Build c290825
+
+**Unsigned, hold upload.** [Source](https://github.com/lousydropout/keyvault/commit/c290825b36415b47b8f7f22cfdd7bdb2e430195e) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50564430694) · [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50564430667)
+
+Two clean source archives with separate frozen installs produced byte-identical ZIPs, SHA-256 `2cd8947d00c16194b8d34244410a56af176fe693796644ca9e3506350befb84b`. The 23-file extraction passed `frontend/test/e2e/github-vault.mjs --backups` in Linux Chrome, Brave and Chromium. All three passed the unchanged 240, 280, 320, 360 and 480 px comparison assertions and 54 axe scans each. The public 360 px failure on e7d8246 supersedes that build’s local visual result.
+
+All 23 ZIP paths were unique and each file matched its extraction byte for byte. The 16, 32, 128 and 192 px PNG dimensions match the manifest, including all three toolbar sizes. Compared with e7d8246, the only package changes were the stylesheet and its filename references in the dashboard bundle and side panel HTML. Replacing the old CSS hash in those two files produced byte-identical copies of the new ones. See the [200% zoom checks](2026-12-19-release-followup.md#replacement-comparison-c290825).
+
 ## Build e7d8246
 
-**Unsigned, hold upload.** [Source](https://github.com/lousydropout/keyvault/commit/e7d82461f671728317c3f095af8005f58adab7e6) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50563437741) · [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50563437820)
+**Superseded after the public Chromium failure at 360 px.** [Source](https://github.com/lousydropout/keyvault/commit/e7d82461f671728317c3f095af8005f58adab7e6) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50563437741) · [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50563437820)
 
 Two independent clean archives and frozen installs produced identical ZIPs with SHA-256 `ee95f5d89bd6cbc005efd8dfe483ae71ada77cb362a8ce372ecc309b6b0a259a`. All 23 extracted files matched their ZIP entries. The manifest and packaged icons matched cef3091. See the [comparison regression](2026-12-19-release-followup.md#narrow-backup-comparison).
 

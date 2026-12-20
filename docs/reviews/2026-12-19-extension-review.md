@@ -104,3 +104,7 @@ The smaller footprint trades local storage for extra reads when history changes.
 ## Integrated review of e7d8246
 
 The runtime changes since cef3091 are confined to the verification table wrapper, the column count derived from the existing result array and container styles for widths up to 270 CSS pixels. No provider requests, record codecs, verification comparisons, permission declarations or approval handlers changed. [Recovery and zoom checks](2026-12-19-release-followup.md#narrow-backup-comparison) confirmed all three locations, row labels and native cell roles with synthetic records. The captures cover a primary and two backups. They do not test every possible number of destinations or prove speech output.
+
+## Integrated review of c290825
+
+The only extension change from e7d8246 is two CSS declarations in the backup comparison. The row header stays on one line and the stacked layout now covers container widths up to 340 px. The extracted manifest matched the previous candidate byte for byte. The update changes neither storage nor authorization. [Packaged zoom captures and accessibility tree checks](2026-12-19-release-followup.md#replacement-comparison-c290825) cover the wider breakpoint. Publisher dashboard preview and disclosure review remain open.
