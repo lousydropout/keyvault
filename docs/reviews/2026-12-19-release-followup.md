@@ -905,7 +905,7 @@ Read this alongside the [development test paths](2026-12-18-journeys.md#results-
 | --- | --- |
 | Blocked | A01 and A02 Store-managed installation and automatic upgrade to 0.7.0 require publication. The unpacked checks passed. The publisher preview and certifications are [blocked separately](#publisher-review-access). |
 | Passed | F01 and F03 native import completion and sensitive export feedback on [21977e8](0.7.0-adf-final.md#packaged-retest-21977e8). This corrects the earlier open result on afd6998. No new native reader result is inferred for c290825. |
-| Untested | D01 audible lock announcement and E07 scanning into an independent app. Browser fixtures and QR decoding cover the data paths only. |
+| Passed | [D01 lock speech](#d01-lock-feedback-on-c290825) and [E07 independent software scan](#e07-independent-qr-check-on-c290825). Physical scanning remains deferred. |
 | Untested | D06, D07 and D11 real sign-in pages and E01, E03, E04, E08 and E09 third-party account enrollment and authentication. Use only synthetic accounts and authorized destinations. The simulated flows do not require a real account. |
 | Untested | C06 waiting a real week, A03 and D03 clipboard behavior outside Linux, A04 isolation under a second OS login, and G09–G10 hosted service outage. Simulated time, disposable profiles and loopback are the tested environments. |
 | Untested, explicitly deferred | Physical-device scenarios, additional older-client migrations, full live GitHub and S3 rehearsals, and funded wallet activity. Retain the owner's separate quick-check observation and the local Hardhat results. |
@@ -924,3 +924,15 @@ Passed in headed [Chrome](0.7.0-ux/c290825/ch-native-passkey.png) and [Brave](0.
 Expected and observed in both browsers — Keyvault closed its approval window. The request remained pending after 650 ms and the browser offered a phone or tablet and a USB security key for example.test. Escape returned `NotAllowedError` with just the site tab left. No device was selected. This covers browser handoff and cancellation. Physical authentication remains deferred.
 
 An earlier intercepted page without valid TLS returned the same error immediately, even without the extension. That attempt does not count as a cancellation test. The pending request and visible chooser distinguish the successful runs.
+
+### D01 lock feedback on c290825
+
+Passed in Chrome and Brave on the extracted candidate ZIP. In isolated X11 sessions with private profiles, run Orca with Speech Dispatcher and eSpeak NG routed to a private ALSA file. In a 360 × 740 panel tab, protect a synthetic vault with a passphrase, select All sites, expand the sample login and use Shift+Tab to reach Lock vault. Press Enter and wait for Unlock.
+
+Both runs generated “Lock vault button” followed by “Unlock Keyvault heading 1 clickable” and rendered Unlock. Both produced audio data. Neither synthetic password nor passphrase appeared in the speech output. This checks the spoken destination through Orca's output log and synthesis, without a human listening test. The earlier forward Tab test crossed into browser controls and gave inconclusive speech evidence.
+
+### E07 independent QR check on c290825
+
+Passed in headless Chrome and Brave using the extracted candidate ZIP. In a temporary copy of the otp-transfer fixture, capture the rendered setup canvas after successful passphrase confirmation. Cancel and incorrect passphrases must leave no QR. Read the synthetic PNG using ZBar 0.23.93 with `zbarimg --quiet --nodbus --raw`, then parse the URI locally with PyOTP 2.9.0. Compare the issuer, account, algorithm, digits, starting counter and first code to the fixture and the extension's Generate code result.
+
+Both scans recovered Store, alex, SHA256, eight digits and counter 9007199254740993. Both first codes matched. PyOTP's `at(0)` uses the imported initial counter. Passing that counter again as the offset produced a mismatch in the first test harness attempt. No physical handset or third-party online service was used. No QR or code is retained in this report.
