@@ -77,3 +77,11 @@ The signed build is superseded. Use the following evidence to identify which che
 | Backup management | [Three browsers on c835857](2026-12-19-release-followup.md#backup-target-size-correction) passed focus and hit testing for both copies. [Illustration review](0.7.0-docs-final.md) found the guide and Store images still usable. | Repeat the two-copy keyboard and accessibility checks on the final ZIP. Check changed screens against the guide and listing. |
 
 Do not carry the earlier signature or CI digest forward to a different package. Record the exact replacement files and their source in the [candidate record](2026-12-19-candidate.md).
+
+## Integrated review of 6156a16
+
+The [packaged evidence](2026-12-19-release-followup.md#post-import-speech-replacement-6156a16) covers 47 functional runs, 12 additional browser runs and six simulated recovery runs. Counts are separate invocations, not unique journeys. The earlier signed builds are historical.
+
+Compared with 7551aeb, the extension changes are confined to the CSV warning and rejection announcements in SensitiveExport and the optional field detail reference in controls. The warning and correction use predefined text. Neither includes the passphrase or record contents. The confirmation warning remains linked, and the changes leave the proof and download checks in place. The manifest and packaged icons are unchanged. The packaged CSV test covered interruptions, cancellation and a single successful download after fresh confirmation in three browsers.
+
+Chrome and Brave each announced the warning, confirmation and rejection in all four post-import attempts. One Chrome import completion announcement was missed despite the successful queue update. Wallet checks have incomplete contrast and focus results. Retain these limitations in the release decision. Public CI digest verification, signing, Store declarations and owner approval remain separate.
