@@ -1,0 +1,302 @@
+{
+  "package": "21977e8031649e6a02460b76b72af82bf93bdb7b",
+  "sha256": "9683c816d516184635516fb4817766589dfe2a4076cd617dcf6655c3e7448fb9",
+  "verifiedFiles": 23,
+  "platform": "Linux, Orca 49.4, Speech Dispatcher and eSpeak NG",
+  "browsers": {
+    "Chrome": "159.0.8154.112",
+    "Brave": "159.1.101.66"
+  },
+  "measurement": "Each value counts matching Orca SPEECH OUTPUT events from the action to the next input. Status counts the local save message separately from the heading. Field counts the passphrase field name separately from the warning or rejection.",
+  "statusPhrase": "Saved locally. Open Sync to publish.",
+  "scenarios": {
+    "Eight imports": {
+      "quota1": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "retry1": {
+        "phrase": "Import complete",
+        "Chrome": 1,
+        "ChromeStatus": 1,
+        "Brave": 1,
+        "BraveStatus": 1
+      },
+      "save2": {
+        "phrase": "Import complete",
+        "Chrome": 1,
+        "ChromeStatus": 1,
+        "Brave": 1,
+        "BraveStatus": 1
+      },
+      "quota3": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "retry3": {
+        "phrase": "Import complete",
+        "Chrome": 1,
+        "ChromeStatus": 1,
+        "Brave": 1,
+        "BraveStatus": 1
+      },
+      "save4": {
+        "phrase": "Import complete",
+        "Chrome": 1,
+        "ChromeStatus": 1,
+        "Brave": 1,
+        "BraveStatus": 1
+      },
+      "quota5": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "retry5": {
+        "phrase": "Import complete",
+        "Chrome": 1,
+        "ChromeStatus": 1,
+        "Brave": 1,
+        "BraveStatus": 1
+      },
+      "save6": {
+        "phrase": "Import complete",
+        "Chrome": 1,
+        "ChromeStatus": 1,
+        "Brave": 1,
+        "BraveStatus": 1
+      },
+      "quota7": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "retry7": {
+        "phrase": "Import complete",
+        "Chrome": 1,
+        "ChromeStatus": 1,
+        "Brave": 1,
+        "BraveStatus": 1
+      },
+      "save8": {
+        "phrase": "Import complete",
+        "Chrome": 1,
+        "ChromeStatus": 1,
+        "Brave": 1,
+        "BraveStatus": 1
+      }
+    },
+    "Repeated CSV export after import": {
+      "preview": {
+        "phrase": "Preview logins",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota1": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "retry": {
+        "phrase": "Import complete",
+        "Chrome": 1,
+        "ChromeStatus": 1,
+        "Brave": 1,
+        "BraveStatus": 1
+      },
+      "warn-CSV1": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "ChromeField": 1,
+        "Brave": 1,
+        "BraveField": 1
+      },
+      "confirm-CSV1": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "wrong-CSV1": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "ChromeField": 1,
+        "Brave": 1,
+        "BraveField": 1
+      },
+      "warn-CSV2": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "ChromeField": 1,
+        "Brave": 1,
+        "BraveField": 1
+      },
+      "confirm-CSV2": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "wrong-CSV2": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "ChromeField": 1,
+        "Brave": 1,
+        "BraveField": 1
+      },
+      "warn-CSV3": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "ChromeField": 1,
+        "Brave": 1,
+        "BraveField": 1
+      },
+      "confirm-CSV3": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "wrong-CSV3": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "ChromeField": 1,
+        "Brave": 1,
+        "BraveField": 1
+      }
+    },
+    "Focused panel walkthrough": {
+      "setup": {
+        "phrase": "Passphrases do not match.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "save": {
+        "phrase": "Browser protection updated.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "denied": {
+        "phrase": "Allow computer lock detection or choose a different interval.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "malformed320": {
+        "phrase": "Check the quotation marks in the record starting on line 2.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "malformed240": {
+        "phrase": "Check the quotation marks in the record starting on line 2.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "preview": {
+        "phrase": "Preview logins",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota1": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota2": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "quota3": {
+        "phrase": "Could not save the import. Check available browser storage and try again.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "retry": {
+        "phrase": "Import complete",
+        "Chrome": 1,
+        "ChromeStatus": 1,
+        "Brave": 1,
+        "BraveStatus": 1
+      },
+      "warn-CSV": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "ChromeField": 1,
+        "Brave": 1,
+        "BraveField": 1
+      },
+      "confirm-CSV": {
+        "phrase": "Anyone with this CSV can read your passwords.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "wrong-CSV": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "ChromeField": 1,
+        "Brave": 1,
+        "BraveField": 1
+      },
+      "warn-backup": {
+        "phrase": "Anyone with this key file and your encrypted records can read your vault.",
+        "Chrome": 1,
+        "ChromeField": 1,
+        "Brave": 1,
+        "BraveField": 1
+      },
+      "confirm-backup": {
+        "phrase": "Anyone with this key file and your encrypted records can read your vault.",
+        "Chrome": 1,
+        "Brave": 1
+      },
+      "wrong-backup": {
+        "phrase": "Download failed. Check your passphrase and try again.",
+        "Chrome": 1,
+        "ChromeField": 1,
+        "Brave": 1,
+        "BraveField": 1
+      }
+    }
+  },
+  "startup": {
+    "description": "Setup input timing after 200% zoom. Early profiles are excluded from the completed walkthrough counts. The Chrome timeout occurred before a speech window finished.",
+    "earlyDelayMs": 1150,
+    "settledDelayMs": 8400,
+    "Chrome": {
+      "firstWalk": {
+        "result": "No mismatch alert observed within nine seconds"
+      },
+      "earlyWalk": {
+        "readerTraversingPage": true,
+        "mismatchUtterances": 1,
+        "focusOnSubmitAtCheck": false,
+        "fullRingAtCheck": false
+      },
+      "zipWalk": {
+        "readerTraversingPage": false,
+        "mismatchUtterances": 1,
+        "focusOnSubmitAtCheck": true,
+        "fullRingAtCheck": true
+      }
+    },
+    "Brave": {
+      "firstWalk": {
+        "readerTraversingPage": true,
+        "mismatchUtterances": 1,
+        "focusOnSubmitAtCheck": false,
+        "fullRingAtCheck": false
+      },
+      "earlyWalk": {
+        "readerTraversingPage": true,
+        "mismatchUtterances": 1,
+        "focusOnSubmitAtCheck": false,
+        "fullRingAtCheck": false
+      },
+      "zipWalk": {
+        "readerTraversingPage": false,
+        "mismatchUtterances": 1,
+        "focusOnSubmitAtCheck": true,
+        "fullRingAtCheck": true
+      }
+    }
+  }
+}
