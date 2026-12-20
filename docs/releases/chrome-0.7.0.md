@@ -1,6 +1,6 @@
 # Keyvault 0.7.0 release checklist
 
-**Hold upload.** The [unsigned afd6998 ZIP](../reviews/2026-12-19-release-followup.md#replacement-zip-afd6998) includes the protection, export, Fill, backup and viewport fixes. [CSV speech checks failed](../reviews/0.7.0-adf-final.md#integrated-speech-check) despite passing functional tests. Repeat the affected checks on the corrected ZIP and match its digest to its own public CI run before signing. The [afd6998 CI run](https://github.com/lousydropout/keyvault/actions/runs/50554543826) covers only that build. All earlier signed packages, including [f09d390](../reviews/2026-12-19-candidate.md#replacement-build-f09d390), are superseded.
+**Hold upload.** The [unsigned 7551aeb ZIP](../reviews/2026-12-19-release-followup.md#csv-speech-replacement-7551aeb) addresses the [afd6998 CSV speech failures](../reviews/0.7.0-adf-final.md#integrated-speech-check). Chrome missed one rejection message after import. Complete the speech review and match the final package to its own [public CI run](https://github.com/lousydropout/keyvault/actions/runs/50556557127) before signing. Earlier signed builds are superseded.
 
 ## Remaining priorities in release order
 
