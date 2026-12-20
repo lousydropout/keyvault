@@ -4,7 +4,7 @@ This follow-up revisits the [December 18 findings](2026-12-18-security-audit.md)
 
 ## Scope and reproduction
 
-This interim review covers Linux candidate `f94237b`. Evidence from earlier builds is identified separately. Recheck affected areas after integrating branch changes. See the [candidate record](2026-12-19-candidate.md) for package identity and the [rehearsal log](2026-12-19-release-followup.md) for browser versions, test modes and limitations. Run `bun run test:browser-extension` from the repository root. All 854 tests across 56 files passed with 3,629 assertions. Separately, `bun run test:extension-hooks` passed 359 cases across 32 files. These counts include development-only coverage.
+The [6156a16 review](#integrated-review-of-6156a16) records the latest packaged evidence. The original interim review below covers Linux candidate `f94237b`. Evidence from earlier builds is identified separately. Recheck affected areas after integrating branch changes. See the [candidate record](2026-12-19-candidate.md) for package identity and the [rehearsal log](2026-12-19-release-followup.md) for browser versions, test modes and limitations. Run `bun run test:browser-extension` from the repository root. All 854 tests across 56 files passed with 3,629 assertions. Separately, `bun run test:extension-hooks` passed 359 cases across 32 files. These counts include development-only coverage.
 
 ## Sync integrity and restore
 
@@ -40,9 +40,9 @@ The [GitHub device authorization test](../../frontend/test/e2e/github-device.mjs
 
 The packaging change at 8e601b2 stages runtime files with fixed timestamps and permissions. A separate Linux Git archive build in the Asia/Tokyo time zone produced the same normalized ZIP digest as a local America/Los_Angeles packaging run, `9b552b13255ae46c60df242ecb937a03daffc0eaba15b9f425b693b2ef1d28c5`. All extracted files matched the signed f94237b payload. The normalized archive is a reproducibility test only. The [candidate record](2026-12-19-candidate.md) identifies the actual release files. Compare hashes again after integration.
 
-## Remaining live authorization check
+## Deferred live authorization check
 
-**Blocked pending a dedicated grant.** The prior [live rehearsal](2026-12-19-candidate.md) used a restricted test bridge. A direct token check must exercise the packaged extension using its normal GitHub endpoint. Never place the developer's general GitHub CLI credentials in the test profile. Do not include tokens, vault keys, authorization headers or raw request bodies in evidence.
+**Deferred by the owner for 0.7.0.** The [storage review](0.7.0-storage-final.md#coverage-and-skipped-live-configurations) distinguishes simulated results from live observations. The following procedure is retained for future work and requires a dedicated grant. The prior [live rehearsal](2026-12-19-candidate.md) used a restricted test bridge. A direct token check must exercise the packaged extension using its normal GitHub endpoint. Never place the developer's general GitHub CLI credentials in the test profile. Do not include tokens, vault keys, authorization headers or raw request bodies in evidence.
 
 1. Use a disposable extension profile with the exact extracted candidate and the retained synthetic repository. Confirm the matching test key and checkpoint are available. Record the repository's default-branch commit before starting. Do not change the default branch.
 2. Use a short-lived fine-grained token restricted to the synthetic repository with Contents read/write and required Metadata read access. Enter it only into the extension. Avoid screenshots or network traces during entry.
@@ -85,3 +85,6 @@ The [packaged evidence](2026-12-19-release-followup.md#post-import-speech-replac
 Compared with 7551aeb, the extension changes are confined to the CSV warning and rejection announcements in SensitiveExport and the optional field detail reference in controls. The warning and correction use predefined text. Neither includes the passphrase or record contents. The confirmation warning remains linked, and the changes leave the proof and download checks in place. The manifest and packaged icons are unchanged. The packaged CSV test covered interruptions, cancellation and a single successful download after fresh confirmation in three browsers.
 
 Chrome and Brave each announced the warning, confirmation and rejection in all four post-import attempts. One Chrome import completion announcement was missed despite the successful queue update. Wallet checks have incomplete contrast and focus results. Retain these limitations in the release decision. Public CI digest verification, signing, Store declarations and owner approval remain separate.
+
+
+**Import completion follow-up.** The [speech record](0.7.0-adf-final.md#integrated-zip-6156a16) shows that Chrome can leave a screen-reader user unsure whether an import finished after retry. Before repeating an import, read the focused heading and summary, then check the imported logins in Vault. The observed successful write changed the queue and showed the completion screen. Check both the spoken outcome and the stored result when repeating this case.
