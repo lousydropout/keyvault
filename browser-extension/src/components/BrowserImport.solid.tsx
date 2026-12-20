@@ -270,11 +270,13 @@ export function Wizard(props: ImportProps) {
   const actor = createActor(browserImportMachine);
   const state = createActorSnapshot(actor);
   const send = actor.send;
-  const busy = () => state().matches("reading") || state().matches("saving");
   const step = createMemo(() => {
     const phase = state().value;
     return phase === "reading" ? "choose" : phase === "saving" ? "confirm" : phase;
   });
+  const [resultVisible, setResultVisible] = createSignal(false);
+  const finishing = () => step() === "done" && !resultVisible();
+  const busy = () => state().matches("reading") || state().matches("saving") || finishing();
   const [choices, setChoices] = createSignal<Decisions>(new Map());
   // A stale preview returns to the heading. Retryable errors stay by the action.
   const [restarting, setRestarting] = createSignal(false);
@@ -292,9 +294,16 @@ export function Wizard(props: ImportProps) {
   onCleanup(discardPreview);
   let heading!: HTMLHeadingElement;
   const active = () => actor.getSnapshot().status === "active" && sessionId() === session && !sessionExpired();
-  createEffect(step, () => {
+  createEffect(step, next => {
     window.scrollTo(0, 0);
     heading.focus({ preventScroll: true });
+    if (next !== "done") return;
+    // Keep the unavailable Confirm button for one frame after focus moves.
+    // Removing it in the same update can silence the heading in Orca.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setResultVisible(true));
+    });
+    return () => cancelAnimationFrame(frame);
   });
 
   async function load(file: File) {
@@ -360,7 +369,7 @@ export function Wizard(props: ImportProps) {
       <Preview rows={rows} choices={choices()} change={setChoices}
         next={() => send({ type: "REVIEW", counts: totals(rows, choices()) })} />
     </Show>
-    <Show when={step() === "confirm" && state().context.counts}>
+    <Show when={(step() === "confirm" || finishing()) && state().context.counts}>
       {counts => <>
         <Summary counts={counts()} />
         <Destination github={props.github} />
@@ -368,7 +377,7 @@ export function Wizard(props: ImportProps) {
         <button class={secondary} disabled={busy()} onClick={() => send({ type: "BACK" })}>Back to preview</button>
       </>}
     </Show>
-    <Show when={step() === "done" && state().context.counts}>
+    <Show when={resultVisible() && state().context.counts}>
       {counts => <>
         <p role="status" class="flex items-center gap-2 text-emerald-300">
           {props.github ? props.github.status : "Saved locally. Open Sync to publish."}
