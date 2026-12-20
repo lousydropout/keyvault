@@ -863,3 +863,7 @@ Chrome initially timed out waiting for a service worker before automatic sync be
 All [75 primary functional runs](0.7.0-c290825-runs.json) passed separately. The 399 non-wallet axe scans reported no findings. Each wallet run included 43 scans. Seven target-size flags per browser cleared when centered. The import and invalid JSON contrast checks remained incomplete even when centered. Keep these qualifications with the functional results.
 
 [Public Chromium](https://github.com/lousydropout/keyvault/actions/runs/50564430694/job/156022079375) passed the entire provider restore step, including the 360 px assertion that failed on e7d8246. Finding 20 is closed on c290825.
+
+## Signature verification on c290825
+
+[All seven public suites](https://github.com/lousydropout/keyvault/actions/runs/50564430694) and [security checks](https://github.com/lousydropout/keyvault/actions/runs/50564430667) passed. [Package verification](2026-12-19-candidate.md#build-c290825) passed against the public ZIP digest and original upload identity, with all 23 files matching. The later launcher change affects only a test. No upload, submission or tag.

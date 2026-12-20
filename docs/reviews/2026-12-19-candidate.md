@@ -2,11 +2,22 @@
 
 ## Build c290825
 
-**Unsigned, hold upload.** [Source](https://github.com/lousydropout/keyvault/commit/c290825b36415b47b8f7f22cfdd7bdb2e430195e) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50564430694) · [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50564430667)
+**Signed locally. Hold upload pending release approval and remaining checks.** [Source](https://github.com/lousydropout/keyvault/commit/c290825b36415b47b8f7f22cfdd7bdb2e430195e) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50564430694) · [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50564430667)
 
 Two clean source archives with separate frozen installs produced byte-identical ZIPs, SHA-256 `2cd8947d00c16194b8d34244410a56af176fe693796644ca9e3506350befb84b`. The 23-file extraction passed `frontend/test/e2e/github-vault.mjs --backups` in Linux Chrome, Brave and Chromium. All three passed the unchanged 240, 280, 320, 360 and 480 px comparison assertions and 54 axe scans each. The public 360 px failure on e7d8246 supersedes that build’s local visual result.
 
 All 23 ZIP paths were unique and each file matched its extraction byte for byte. The 16, 32, 128 and 192 px PNG dimensions match the manifest, including all three toolbar sizes. Compared with e7d8246, the only package changes were the stylesheet and its filename references in the dashboard bundle and side panel HTML. Replacing the old CSS hash in those two files produced byte-identical copies of the new ones. See the [200% zoom checks](2026-12-19-release-followup.md#replacement-comparison-c290825).
+
+All seven public test suites and [security checks](https://github.com/lousydropout/keyvault/actions/runs/50564430667) passed. The [public Chromium log](https://github.com/lousydropout/keyvault/actions/runs/50564430694/job/156022079375) reported the same ZIP digest as both clean builds. Chrome signed a fresh extraction after a recursive comparison with the tested files. The CRX SHA-256 is `c55aaafe7845593f73839a9c98cd3d92e94b20e1c01b52be6ec4d2221358f32f`. The verifier passed before and after copying the package, including with Python optimizations. Both CRX3 signatures, continuity with the 0.5.0 upload identity and all 23 files passed verification. The previous signed pair and checksum file are archived locally under `superseded-cef3091`.
+
+```sh
+(cd browser-extension/packages && sha256sum -c keyvault-chrome-0.7.0.sha256)
+python3 -O scripts/verify-chrome-release.py \
+  browser-extension/packages/keyvault-chrome-0.5.0.crx \
+  browser-extension/packages/keyvault-chrome-0.7.0.crx \
+  browser-extension/packages/keyvault-chrome-0.7.0.zip \
+  2cd8947d00c16194b8d34244410a56af176fe693796644ca9e3506350befb84b
+```
 
 ## Build e7d8246
 
