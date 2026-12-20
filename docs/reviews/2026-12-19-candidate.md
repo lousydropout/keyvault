@@ -4,7 +4,7 @@
 
 **Hold submission.** [Source](https://github.com/lousydropout/keyvault/commit/6156a16) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50557896177) · [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50557896258)
 
-Two clean local builds matched ZIP SHA-256 `9dad9f5e27b98a8a22f5fc7000eb270244895a858510764a4f196f781eec337e`. The [packaged results](2026-12-19-release-followup.md#post-import-speech-replacement-6156a16) cover 47 functional runs, 12 additional browser runs and six simulated recovery runs. [Native Orca results](0.7.0-adf-final.md#integrated-zip-6156a16) confirm CSV export speech in direct and post-import flows. Chrome missed one import completion announcement.
+Two clean local builds and the [public Chromium job](https://github.com/lousydropout/keyvault/actions/runs/50557896177/job/156001405973) matched ZIP SHA-256 `9dad9f5e27b98a8a22f5fc7000eb270244895a858510764a4f196f781eec337e`. The [packaged results](2026-12-19-release-followup.md#post-import-speech-replacement-6156a16) cover 47 functional runs, 12 additional browser runs and six simulated recovery runs. [Native Orca results](0.7.0-adf-final.md#integrated-zip-6156a16) confirm CSV export speech in direct and post-import flows. Chrome missed one import completion announcement.
 
 All seven offline verifier tests passed with `python3 scripts/test_verify_chrome_release.py`. The verifier tests use generated fixtures. The actual upload artifact still requires comparison with CI and signature verification.
 
