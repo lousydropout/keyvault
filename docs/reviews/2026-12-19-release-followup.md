@@ -724,3 +724,10 @@ Excluding wallet runs, 112 axe checks per browser returned empty findings (336 t
 **Regression sequence for the remaining CSV speech gap.** In both browsers with Orca and display-level keyboard input, compare three CSV export attempts on a fresh profile with three after a simulated quota rejection and successful import retry in the same profile. On every attempt check the initial warning, the warning on Confirm download, the wrong-phrase correction, the cleared and focused field and zero downloads. Both fresh profiles passed. After import, Brave passed. Chrome missed the third initial warning and third correction despite speaking the confirmation warning. Visible feedback and focus were correct and no file was downloaded. Repeat both sequences before closing this finding.
 
 **Recovery passed on 7551aeb.** Repeated the [six simulated recovery runs](#replacement-zip-afd6998) with this extraction. Chrome, Brave and Chromium each reported three independent checkpoint restores per primary and verified 12 revisions for each configuration of zero, one and two backups. Both GitHub and S3 primary modes passed in each browser, including the permission-denial retry after recovery. No live accounts were used.
+
+**Additional packaged checks passed.** Use Chrome, Brave and Chromium with the 7551aeb extraction and isolated Linux profiles. Run the following with Node from `frontend/test/e2e`. All 12 runs passed.
+
+- `form-fields.mjs` used an offline IAM form. Detection, manual mapping, picker and preview passed. The redesigned form used the new target. Child, one-time and exact linked fills omitted extra fields.
+- `authenticator-upgrade.mjs` used KEYVAULT_LEGACY_DIST pointing to an extraction of the 0.5.0 ZIP. After the upgrade, 0.7.0 issued HOTP counter one after counter zero and verified a fresh assertion against the original public key.
+- `hotp-panels.mjs` issued one code and persisted one advance under simultaneous requests. Lock preserved the next code for retry.
+- `github-vault.mjs --cloud-items` used simulated GitHub storage. Edited notes and icons survived restore, malformed images were rejected and favicon capture respected consent.
