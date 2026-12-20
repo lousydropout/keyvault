@@ -1,6 +1,14 @@
 # Chrome 0.7.0 candidate checks · December 19, 2026
 
+## Build e7d8246
+
+**Unsigned, hold upload.** [Source](https://github.com/lousydropout/keyvault/commit/e7d82461f671728317c3f095af8005f58adab7e6) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50563437741) · [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50563437820)
+
+Two independent clean archives and frozen installs produced identical ZIPs with SHA-256 `ee95f5d89bd6cbc005efd8dfe483ae71ada77cb362a8ce372ecc309b6b0a259a`. All 23 extracted files matched their ZIP entries. The manifest and packaged icons matched cef3091. See the [comparison regression](2026-12-19-release-followup.md#narrow-backup-comparison).
+
 ## Build cef3091
+
+**Superseded by e7d8246.**
 
 **Hold submission.** [Source](https://github.com/lousydropout/keyvault/commit/cef3091) · [Tests](https://github.com/lousydropout/keyvault/actions/runs/50561284064) · [Security checks](https://github.com/lousydropout/keyvault/actions/runs/50561284113)
 
