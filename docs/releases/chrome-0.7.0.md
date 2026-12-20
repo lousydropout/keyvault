@@ -6,7 +6,7 @@
 
 This order groups the open checks below. Run independent work in parallel and keep the results tied to the exact package tested.
 
-1. **Recovery passed on the [7551aeb ZIP](../reviews/2026-12-19-release-followup.md#csv-speech-replacement-7551aeb).** All six simulated GitHub and S3 matrix runs passed with zero, one and two backups. The release owner deferred [live GitHub and S3 checks](../reviews/0.7.0-storage-final.md#coverage-and-skipped-live-configurations) for 0.7.0.
+1. **Recovery passed on the [6156a16 ZIP](../reviews/2026-12-19-release-followup.md#post-import-speech-replacement-6156a16).** All six simulated GitHub and S3 matrix runs passed with zero, one and two backups. The release owner deferred [live GitHub and S3 checks](../reviews/0.7.0-storage-final.md#coverage-and-skipped-live-configurations) for 0.7.0.
 2. **Finish browser and CI checks.** Complete protection, fill, import, authentication and upgrade runs in Chrome, Brave and Chromium. Resolve failing or interrupted checks and preserve regression evidence. Check public CI on the selected commit.
 3. **Review the integrated extension.** Repeat the internal review, reconcile open journey variants and verify that each confirmed fix has passing evidence. Record blockers explicitly.
 4. **Finish UX and Store review.** Repeat affected Chrome and Brave walkthroughs. Compare the guide, screenshots, permissions and disclosures with the final build and check public URLs.
@@ -85,7 +85,7 @@ See the [December 19 protection checks](../reviews/2026-12-18-journeys.md#decemb
 - [x] [Verify forward and reverse keyboard order in docked setup](../reviews/2026-12-19-release-followup.md#docked-panel-keyboard-order) in Google Chrome and Brave.
 - [ ] Walk every browser journey in Chrome and Brave. Include narrow panels, zoom, keyboard navigation, screen readers, focus, contrast, loading, empty states, permission failures and interrupted operations.
 - [x] [Check collapsed Settings and Sync sections](../reviews/2026-12-19-release-followup.md#settings-and-backup-warnings), active storage labels, backup status and logout safeguards. Verify that warnings remain discoverable and that [backup results](../guide/keyvault-user-guide.md#verify-backups-in-the-extension) explain what to do next.
-- [ ] Verify CSV export speech after import in Chrome on the next package. [Protection, backup export and direct CSV passed on 7551aeb](../reviews/0.7.0-adf-final.md#replacement-zip-7551aeb). Recheck the affected controls and retain the [earlier Chrome and Brave walkthroughs](../reviews/0.7.0-ux-final.md) on f09d390. Capture release screenshots and [short demonstrations](../reviews/2026-12-19-demos/backup-checks.mp4) with synthetic data. Record remaining limitations.
+- [x] [Verify CSV export speech after import on 6156a16](../reviews/2026-12-19-release-followup.md#post-import-speech-replacement-6156a16). Chrome and Brave each passed four attempts. Track the separate missed Chrome import completion in the full walkthrough. [Protection, backup export and direct CSV passed on 7551aeb](../reviews/0.7.0-adf-final.md#replacement-zip-7551aeb). Recheck the affected controls and retain the [earlier Chrome and Brave walkthroughs](../reviews/0.7.0-ux-final.md) on f09d390. Capture release screenshots and [short demonstrations](../reviews/2026-12-19-demos/backup-checks.mp4) with synthetic data. Record remaining limitations.
 
 ## 5. Complete the guide
 
